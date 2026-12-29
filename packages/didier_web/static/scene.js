@@ -197,7 +197,6 @@ function afficherEtatScene(msg) {
 
   majBadgeEtat("scene-etat-route", LIBELLE_ETAT_ROUTE, route, route === "on");
   surlignerGroupe("groupe-route", route);
-  state.route = route;   // lu par « Suis-moi » (scene_jeu.js)
 
   afficherEtatRegisseur(valeurTopic(msg.topics, "rehearsal/state"));
 
@@ -254,7 +253,6 @@ function afficherEtatRegisseur(brut) {
   }
   const seance = etat !== null && typeof etat === "object" ? etat.seance : null;
   state.seance = typeof seance === "string" ? seance : null;   // lu par le GO (scene_jeu.js)
-  state.arretDavid = etat !== null && typeof etat === "object" && etat.arret_david === true;   // idem, « Suis-moi »
   majBadgeEtat("scene-etat-seance", LIBELLE_ETAT_SEANCE, typeof seance === "string" ? seance : null,
                seance === "en_cours");
   $("scene-arret-vocal").hidden = !(etat !== null && typeof etat === "object" && etat.arret_vocal === true);

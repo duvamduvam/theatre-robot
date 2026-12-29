@@ -42,7 +42,7 @@ const document = { createElement: el, querySelector: (s) => $(s),
                    querySelectorAll: (s) => (s === ".jeu-bouton" ? [$(".jeu-stop"), $(".jeu-go")] : []),
                    addEventListener(type, f) { clavier[type].push(f); }, visibilityState: "visible" };
 const window = { addEventListener() {} };
-const state = { isWriter: true, attenteAck: {}, rehearsal: true, route: null, arretDavid: false };
+const state = { isWriter: true, attenteAck: {}, rehearsal: true };
 const liaison = {};
 function afficherMission() {}
 function afficherCorpsSur() {}
@@ -59,7 +59,7 @@ function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
 JOUER = """
 installerPartenaire();
 installerRaccourcis();
-const verts = [];
+const boutons = [];
 for (const [quoi, arg, plus] of ETAPES) {
   if (quoi === "t") { maintenant = arg; }
   else if (quoi === "poser") { Object.assign(state, arg); }
@@ -70,18 +70,19 @@ for (const [quoi, arg, plus] of ETAPES) {
       if (valeur !== null) { topics[nom] = { msg: valeur, age_s: 0.1 }; }
     }
     liaison.surEtat({ topics: topics, jeu_paire: null });
-    verts.push($("suis-moi").classList.has("en-cours"));
+    boutons.push([$("suis-moi").classList.has("en-cours"), $("suis-moi").textContent]);
   }
   else if (quoi === "tic") { if (minuterie) { minuterie(); } }
   else {                                // keydown / keyup
     const ev = Object.assign({ key: arg, target: el("page"), shiftKey: false, ctrlKey: false, altKey: false,
                                metaKey: false, isComposing: false, repeat: false,
                                preventDefault() { envois.push("preventDefault"); } }, plus || {});
-    if (ev.champ) { ev.target = el("champ", "INPUT"); }
+    if (ev.champ === true) { ev.target = Object.assign(el("champ", "INPUT"), { type: "text" }); }
+    else if (ev.champ) { ev.target = Object.assign(el("champ", ev.champ[0]), ev.champ[1]); }
     clavier[quoi].forEach((f) => f(ev));
   }
 }
-console.log(JSON.stringify({ envois: envois, verts: verts }));
+console.log(JSON.stringify({ envois: envois, boutons: boutons }));
 """
 
 
@@ -94,71 +95,51 @@ def jouer(*etapes):
 
 
 SUIS_MOI = ["clic", "suis-moi"]
-ROUTE_OFF, ON, OFF = ["route", "off"], ["follow", "on"], ["follow", "off"]
+FOCUS_RENDU, ROUTE_OFF, ON, OFF = ["blur", "suis-moi"], ["route", "off"], ["follow", "on"], ["follow", "off"]
+DEMANDE, ARRET = [FOCUS_RENDU, ROUTE_OFF, ON], [FOCUS_RENDU, OFF]     # ce qu'envoie un clic
 
 
-def etat(route, suivi="off", arret=False):
-    return ["state", {"route_state": route, "follow_state": suivi,
-                      "rehearsal/state": {"seance": "en_cours", "arret_david": arret}}]
+def etat(suivi, route="off"):
+    return ["state", {"route_state": route, "follow_state": suivi, "rehearsal/state": {"seance": "en_cours"}}]
 
 
 # ---------------------------------------------------------------- « Suis-moi » (§3)
 @node
-@pytest.mark.parametrize("coupee", ["off", "arrived"])
-def test_route_coupee_d_abord_puis_follow_on_seulement_une_fois_vue(coupee):
-    attente = [etat("on"), SUIS_MOI, etat("on"), etat("goto"), etat(None)]
-    assert jouer(*attente)["envois"] == [ROUTE_OFF]                      # pas encore vue coupée : il attend
-    r = jouer(*attente, etat(coupee), etat("off", "on"))
-    assert r["envois"] == [ROUTE_OFF, ON]
-    assert r["verts"] == [False, False, False, False, False, True]      # l'état publié, jamais le clic
+@pytest.mark.parametrize("route", ["on", "goto", "off", "arrived", None])
+@pytest.mark.parametrize("suivi", ["off", None])
+def test_le_clic_coupe_la_route_et_demande_le_suivi_aussitot(suivi, route):
+    """L'attente de la route coupée est dans person_follower : la page ne retient aucune demande."""
+    assert jouer(etat(suivi, route), SUIS_MOI)["envois"] == DEMANDE
 
 
 @node
-def test_route_deja_coupee_on_attend_quand_meme_un_state_recu_apres_le_clic():
-    assert jouer(etat("off"), SUIS_MOI)["envois"] == [ROUTE_OFF]
-    assert jouer(etat("off"), SUIS_MOI, etat("off"))["envois"] == [ROUTE_OFF, ON]
-    # Route remise entre-temps : c'est l'état de CE message qui compte, pas celui du précédent.
-    assert jouer(etat("off"), SUIS_MOI, etat("on"))["envois"] == [ROUTE_OFF]
+@pytest.mark.parametrize("entre", [[], [["clic", ".jeu-stop"]], [["keydown", "Escape"]], [["t", 5001]]])
+def test_apres_le_clic_plus_rien_ne_part_tout_seul(entre):
+    """STOP perdu (relecture du 29/12) : un `follow on` retenu par la page partait APRÈS l'arrêt."""
+    r = jouer(etat("off", "on"), SUIS_MOI, *entre, etat("off"), etat("off", "arrived"), etat("attente"))
+    assert [e for e in r["envois"] if e != "scene_stop"] == DEMANDE
+
+
+@node
+def test_le_bouton_montre_l_etat_publie_jamais_le_clic():
+    r = jouer(etat("off"), SUIS_MOI, etat("off"), etat("attente"), etat("on"), etat("off"), etat(None))
+    assert r["boutons"] == [[False, "Suis-moi"], [False, "Suis-moi"], [False, "Suis-moi (attente)"],
+                            [True, "Suis-moi"], [False, "Suis-moi"], [False, "Suis-moi"]]
 
 
 @node
 def test_rappuye_il_s_arrete():
-    assert jouer(etat("off", "on"), SUIS_MOI, etat("off"))["envois"] == [OFF]
-    # Second clic avant que l'état ne soit relu : c'est un arrêt, jamais un second départ.
-    assert jouer(etat("off"), SUIS_MOI, SUIS_MOI, etat("off"))["envois"] == [ROUTE_OFF, OFF]
-    assert jouer(etat("off"), SUIS_MOI, etat("off"), SUIS_MOI, etat("off"))["envois"] == [ROUTE_OFF, ON, OFF]
-
-
-@node
-def test_un_follow_on_refuse_n_est_pas_redemande():
-    r = jouer(etat("off"), SUIS_MOI, etat("off"), etat("off"), etat("off"))
-    assert r["envois"] == [ROUTE_OFF, ON]
-    assert r["verts"] == [False] * 4
-
-
-@node
-@pytest.mark.parametrize("entre, envoye", [
-    (["clic", ".jeu-stop"], ["scene_stop"]),
-    (["keydown", "Escape"], ["scene_stop"]),
-    (["clic", ".jeu-go"], [["jeu/console", {"cmd": "go", "presence": True}]]),
-    (["poser", {"isWriter": False}], []),
-    (["t", 5001], []),
-])
-def test_une_demande_en_attente_tombe(entre, envoye):
-    assert jouer(etat("on"), SUIS_MOI, entre, etat("off"), etat("off"))["envois"] == [ROUTE_OFF, *envoye]
-
-
-@node
-def test_un_arret_de_david_pose_pendant_l_attente_la_fait_tomber():
-    """« stop » dit, ou STOP de la télécommande, entre le clic et le `follow on`."""
-    assert jouer(etat("on"), SUIS_MOI, etat("off", arret=True), etat("off"))["envois"] == [ROUTE_OFF]
-    # Arrêté AVANT le clic : « Suis-moi » est le nouveau départ voulu.
-    assert jouer(etat("off", arret=True), SUIS_MOI, etat("off", arret=True))["envois"] == [ROUTE_OFF, ON]
+    assert jouer(etat("on"), SUIS_MOI)["envois"] == ARRET
+    assert jouer(etat("attente"), SUIS_MOI)["envois"] == ARRET
+    # Second clic avant que l'état ne soit relu (2 s) : c'est un arrêt, jamais un second départ.
+    assert jouer(etat("off"), SUIS_MOI, SUIS_MOI)["envois"] == DEMANDE + ARRET
+    # Demande refusée ou tombée : le clic suivant en est une nouvelle.
+    assert jouer(etat("off"), SUIS_MOI, etat("off"), SUIS_MOI)["envois"] == DEMANDE + DEMANDE
 
 
 @node
 def test_sans_la_main_rien_ne_part():
-    assert jouer(["poser", {"isWriter": False}], etat("off"), SUIS_MOI, etat("off"))["envois"] == []
+    assert jouer(["poser", {"isWriter": False}], etat("off"), SUIS_MOI, etat("off"))["envois"] == [FOCUS_RENDU]
 
 
 # ---------------------------------------------------------------- flèches (§2)
@@ -188,6 +169,23 @@ def test_entree_va_au_champ_echap_en_sort_puis_stop():
     # Échap gardé enfoncé dans le champ : la répétition du clavier n'est pas un STOP.
     assert jouer(["keydown", "Escape", {"champ": True}], ["keydown", "Escape", {"repeat": True}])["envois"] == [
         ["blur", "champ"]]
+
+
+@node
+@pytest.mark.parametrize("champ, envoye", [
+    (["INPUT", {"type": "text"}], [["blur", "champ"]]),
+    (["INPUT", {"type": "search"}], [["blur", "champ"]]),
+    (["INPUT", {"type": "number"}], [["blur", "champ"]]),
+    (["TEXTAREA", {}], [["blur", "champ"]]),
+    (["DIV", {"isContentEditable": True}], [["blur", "champ"]]),
+    (["INPUT", {"type": "range"}], ["scene_stop"]),         # le curseur de vitesse garde le focus
+    (["INPUT", {"type": "checkbox"}], ["scene_stop"]),
+    (["INPUT", {"type": "file"}], ["scene_stop"]),
+    (["SELECT", {}], ["scene_stop"]),
+    (["BUTTON", {"type": "button"}], ["scene_stop"]),
+])
+def test_echap_ne_sort_que_d_un_champ_de_texte_ailleurs_c_est_stop(champ, envoye):
+    assert jouer(["keydown", "Escape", {"champ": champ}])["envois"] == envoye
 
 
 @node

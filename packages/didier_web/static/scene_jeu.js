@@ -40,15 +40,10 @@ const corps = { brut: null, vuA: 0 };
 // relancé ni fermé. Accusé : GRIS jusqu'à une intention à `verrou` faux (Didier repart : rouge) ;
 // corps/etat muet, rouge. L'accusé, un GO envoyé d'ici ou un nouveau STOP avec un jeu vivant
 // ferment le cycle.
-// « Suis-moi » (spec-suiveur-sim.md §3) : le suivi aux roues et la route partagent cmd_vel_follow. Le
-// clic coupe donc la route, puis `follow on` part à un `state` reçu APRÈS lui qui dit la route coupée :
-// les deux ordres vont sur deux topics, sans ordre garanti. `demande` : null, "attente" (route pas
-// encore vue coupée) ou "envoye" (`follow on` parti, état pas encore relu). Une demande en attente
-// tombe sur STOP, GO, un second clic, la main perdue, un arrêt de David posé entre-temps (voix,
-// télécommande : `arret_david` de rehearsal/state ; pas le `verrou` de jeu/intention, que la route
-// coupée pose aussi) ou SUIVI_ATTENTE_MS : jamais un départ que David n'attend plus.
-const SUIVI_ATTENTE_MS = 5000;
-const suivi = { etat: null, demande: null, depuis: 0, arret: false };
+// « Suis-moi » (spec-suiveur-sim.md §3) : le clic coupe la route et demande le suivi, ensemble. C'est
+// person_follower qui attend la route coupée (`attente`) : la page ne retient aucune demande, un STOP
+// d'où qu'il vienne n'a donc rien à annuler ici. `suivi` : le dernier follow_state lu.
+let suivi = null;
 const STOP_NON_RECU = "STOP non reçu · retente";
 const stopJeu = { etat: null, depuis: 0, brut: null, intentionVue: null, paireTexte: "" };
 
@@ -102,37 +97,24 @@ function afficherBugsSeuls(intention) {
 }
 
 function basculerSuivi() {
+  $("suis-moi").blur();   // sinon Espace, plus tard, le rebasculerait
   if (!state.isWriter) {
     return;
   }
-  if (suivi.etat === "on" || suivi.demande !== null) {
-    suivi.demande = null;
+  if (suivi === "on" || suivi === "attente") {
     envoyerSaisie("follow", "off", $("suis-moi"));
     return;
   }
-  Object.assign(suivi, { demande: "attente", depuis: Date.now(), arret: state.arretDavid });
   envoyerSaisie("route", "off", $("suis-moi"));
-}
-
-function oublierSuivi() {
-  suivi.demande = null;
+  envoyerSaisie("follow", "on", $("suis-moi"));
+  suivi = "attente";   // jusqu'au prochain state (2 s) : un second clic arrête, jamais un second départ
 }
 
 function suivreSuivi(etat) {
-  // Appelé à chaque state, après la lecture de route_state et de rehearsal/state (scene.js). Le bouton montre l'état
-  // publié par person_follower, jamais le clic.
-  suivi.etat = etat;
-  if (suivi.demande === "attente") {
-    if (!state.isWriter || (state.arretDavid && !suivi.arret) || Date.now() - suivi.depuis > SUIVI_ATTENTE_MS) {
-      suivi.demande = null;
-    } else if (state.route === "off" || state.route === "arrived") {
-      suivi.demande = "envoye";
-      envoyerSaisie("follow", "on", $("suis-moi"));
-    }
-  } else {
-    suivi.demande = null;
-  }
+  // Appelé à chaque state. Le bouton montre l'état publié par person_follower, jamais le clic.
+  suivi = etat;
   $("suis-moi").classList.toggle("en-cours", etat === "on");
+  $("suis-moi").textContent = etat === "attente" ? "Suis-moi (attente)" : "Suis-moi";
 }
 
 function afficherPaire(paire) {
@@ -332,8 +314,6 @@ document.querySelector(".jeu-go").addEventListener("click", () => {
   }
 });
 $("suis-moi").addEventListener("click", basculerSuivi);
-document.querySelector(".jeu-stop").addEventListener("click", oublierSuivi);
-document.querySelector(".jeu-go").addEventListener("click", oublierSuivi);
 
 // Battement : seulement si on a la main, si la répétition est annoncée et si
 // l'onglet est VISIBLE (un onglet caché ne surveille rien — spec A1 §5).

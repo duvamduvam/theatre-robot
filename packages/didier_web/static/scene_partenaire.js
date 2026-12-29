@@ -11,8 +11,9 @@
  * tard (didier_sim, partenaire_logic). Rien dans un champ de saisie (on y écrit, on ne marche pas),
  * rien sans la répétition (hello.rehearsal : le pont refuse le topic) ni sans la main (écriture).
  *
- * ENTRÉE hors d'un champ : le curseur va dans le champ de texte. ÉCHAP dans un champ : on en sort ;
- * hors champ : le gros STOP (spec-suiveur-sim.md §4).
+ * ENTRÉE hors d'un champ : le curseur va dans le champ de texte. ÉCHAP dans un champ où l'on tape du
+ * texte : on en sort ; partout ailleurs, curseur, case, liste et bouton compris : le gros STOP
+ * (spec-suiveur-sim.md §4).
  */
 
 const PARTENAIRE_TOPIC = "sim/partenaire_cmd";
@@ -25,6 +26,12 @@ let partenaireMinuterie = null;
 
 function dansUnChamp(el) {
   return Boolean(el) && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+}
+
+// Échap ne sort que de là : le focus resté sur un curseur ou une liste ne doit pas avaler un STOP.
+function recoitDuTexte(el) {
+  return Boolean(el) && (el.isContentEditable || el.tagName === "TEXTAREA"
+    || (el.tagName === "INPUT" && ["text", "search", "number"].includes(el.type)));
 }
 
 // Une touche de la page, pas un raccourci du navigateur (Alt + ← = page précédente) ni un accent en
@@ -66,7 +73,7 @@ function installerRaccourcis() {
       ev.preventDefault();   // sinon Entrée presserait aussi le dernier bouton cliqué
       choisirOnglet("jouer");
       $("scene-texte").focus();
-    } else if (ev.key === "Escape" && dansUnChamp(ev.target)) {
+    } else if (ev.key === "Escape" && recoitDuTexte(ev.target)) {
       ev.target.blur();
     } else if (ev.key === "Escape") {
       document.querySelector(".jeu-stop").click();   // le bouton lui-même : même envoi, même accusé
