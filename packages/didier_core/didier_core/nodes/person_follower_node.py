@@ -119,6 +119,9 @@ class PersonFollowerNode(Node):
         # twist_mux qui arbitre partout) ---
         self.pub = self.create_publisher(Twist, CMD_VEL_TOPIC, 10)
         self.state_pub = self.create_publisher(StringTime, topics.FOLLOW_STATE, qos.latched())
+        # Le suivi verrouille la vision sur la personne d'en face (comme « c'est moi » du gant) : sans lui, elle
+        # prend la plus sûre et la plus grosse boîte, donc parfois un passant (vu en sim, 29/12, à 4 m).
+        self.designate_pub = self.create_publisher(StringTime, topics.DESIGNATE, 10)
         self.route_state = None   # dernier route_state reçu ; None = jamais reçu
         self.corps_arme = False   # corps_sur/etat dit ARME ; faux tant qu'il n'a rien dit
         self.demande_ms = None    # heure d'un `follow on` qui attend la route coupée ; None = aucun
@@ -180,6 +183,7 @@ class PersonFollowerNode(Node):
             self.demande_ms = None
             self.vue_ms = now
             self.follow.set_enabled(True)
+            self._designer("on")
             self._publish_state()
             self.get_logger().info("follow ON : suivi aux roues activé")
 
@@ -189,9 +193,14 @@ class PersonFollowerNode(Node):
         if not self.follow.enabled and self.demande_ms is None:
             return
         self.demande_ms = None
+        if self.follow.enabled:
+            self._designer("off")
         self.follow.set_enabled(False)
         self._publish_state()
         self.get_logger().info(f"suivi coupé : {cause}")
+
+    def _designer(self, valeur):
+        self.designate_pub.publish(StringTime(msg=valeur, time=0, anim=False))
 
     def _publish_state(self):
         etat = "on" if self.follow.enabled else "off" if self.demande_ms is None else "attente"

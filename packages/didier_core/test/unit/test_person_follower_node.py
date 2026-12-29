@@ -290,8 +290,8 @@ def test_un_stop_a_l_arret_ne_publie_rien(suiveur):
     assert _etats(suiveur) == ["off"]
 
 
-def test_n_ecrit_que_sa_demande_de_roues_et_son_etat(suiveur):
-    assert sorted(suiveur.publishers) == ["cmd_vel_follow", "follow_state"]
+def test_n_ecrit_que_sa_demande_de_roues_son_etat_et_la_designation(suiveur):
+    assert sorted(suiveur.publishers) == ["cmd_vel_follow", "designate", "follow_state"]
 
 
 def test_le_stop_de_la_console_est_celui_du_pont_et_de_la_telecommande():
@@ -299,3 +299,26 @@ def test_le_stop_de_la_console_est_celui_du_pont_et_de_la_telecommande():
     assert json.dumps({"cmd": console.STOP}) == '{"cmd": "stop"}'
     assert (topics.JEU_CONSOLE, topics.REHEARSAL_CHAT_MOVE, topics.REHEARSAL_CMD, topics.CORPS_SUR_ETAT) == (
         "jeu/console", "rehearsal/chat_move", "rehearsal/cmd", "corps_sur/etat")
+
+
+def _designations(noeud):
+    return [p for t, p in noeud.publies if t == "designate"]
+
+
+def test_le_suivi_verrouille_la_personne_d_en_face_et_la_rend_a_la_coupure(suiveur):
+    """Sans verrou, la vision prend la plus grosse boîte : un passant peut devenir celui que Didier suit."""
+    _recevoir(suiveur, "corps_sur/etat", ARME)
+    _recevoir(suiveur, "route_state", "on")
+    _recevoir(suiveur, "follow", '"on"')
+    assert _designations(suiveur) == []                     # en attente : rien n'est verrouillé
+    _recevoir(suiveur, "follow", '"off"')
+    assert _designations(suiveur) == []                     # annulé en attente : rien à rendre
+    _recevoir(suiveur, "follow", '"on"')
+    _recevoir(suiveur, "route_state", "off")
+    assert _designations(suiveur) == ["on"]
+    _recevoir(suiveur, "follow", '"on"')
+    assert _designations(suiveur) == ["on"]                 # répété : jamais une autre personne en route
+    _recevoir(suiveur, "jeu/console", '{"cmd": "stop"}')
+    assert _designations(suiveur) == ["on", "off"]
+    _recevoir(suiveur, "follow", '"off"')
+    assert _designations(suiveur) == ["on", "off"]          # déjà coupé : « c'est moi » du gant reste en place
