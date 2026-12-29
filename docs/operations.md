@@ -1445,9 +1445,10 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   `machines/sim/seance-chantiers.sh --muet --monde nantes --depart anneaux`, puis la page scène,
   « Prendre la main » si besoin.
   1. Le personnage peut être n'importe où, derrière Didier compris : Didier connaît sa position, se tourne
-     vers lui sur place, puis ne suit que la boîte vue à cet endroit. Un passant juste devant ou tout à côté
-     du personnage peut encore être pris pour lui. À `nantes`, le personnage part sur la route : s'écarter
-     avant un GO.
+     vers lui sur place, puis ne suit que la boîte vue à cet endroit et de la taille qui va avec sa distance.
+     Un passant dans le même axe et à peu près à la même distance peut encore être pris pour lui ; le personnage
+     à moins de 3 m, un passant plus près aussi (il s'arrête alors). À `nantes`, le personnage part sur la
+     route : s'écarter avant un GO.
   2. **« Suis-moi »** (sous l'image, bloc Route) : la route est coupée, puis Didier suit le
      personnage : il s'arrête vers 3 m et roule à 0,5 m/s au plus, l'allure des flèches (avec **Maj**, on le sème). Le bouton est vert quand il suit VRAIMENT
      (`follow_state`) : compter 2 à 4 s après le clic ; « Suis-moi (attente) » = la route n'est pas encore
@@ -1457,14 +1458,17 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
      régisseur ne la rallume jamais contre une coupure de David. Pour repartir sur la route : **Route
      ON**, qui coupe le suivi. « Finir », la page fermée ou la main prise ailleurs, le corps sûr
      verrouillé, 10 s sans voir le personnage (hors rotation : le compte repart de zéro quand elle finit) et
-     plus de 20 s de rotation, cumulées, sans l'avoir vu une fois le coupent aussi : recliquer « Suis-moi ».
+     30 s sans l'avoir vu une fois, rotation comprise, le coupent aussi : recliquer « Suis-moi ». Choisir
+     « Webcam PC » le coupe, et le refuse au départ : Didier ne suit que par sa propre caméra.
   4. Au clavier : **Entrée** met le curseur dans le champ de texte (« Dire » envoie) ; **Échap** en
      sort, les flèches marchent de nouveau ; **Échap** partout ailleurs = **STOP**. Un « stop » tapé
      pendant que Didier parle attend la fin de sa réplique : pour arrêter tout de suite, Échap hors du champ.
   À côté du bouton, un texte (`follow_info`) dit ce qu'il fait, ou pourquoi il s'est arrêté. « refusé : le
   corps sûr n'est pas armé » : « Réarmer ». « la route n'a pas été coupée à temps » : elle conduit encore.
-  « personne perdue depuis 10 s » : se montrer, puis recliquer. « il n'arrive pas à se tourner vers toi » :
-  20 s de rotation sans l'avoir vu ; cesser de tourner autour de lui, ou chercher ce qui retient les roues.
+  « la vision n'est pas sur la caméra de Didier (Gazebo) » : bouton « Gazebo » du panneau caméra, puis
+  recliquer ; s'il est déjà choisi, la vision n'a pas encore démarré.
+  « personne perdue depuis 10 s » (ou 30 s, s'il a tourné entre-temps) : se montrer, puis recliquer.
+  « il n'arrive pas à se tourner vers toi » : 30 s sans l'avoir vu, et il tournait encore ; cesser de tourner autour de lui, ou chercher ce qui retient les roues.
   « position de David ou cap de Didier inconnu » : `scene/partenaire` ou `ground_truth/odom` est muet.
 
 **2. La tête** (`machines/sim/`, surcouche banc) :

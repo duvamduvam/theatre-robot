@@ -22,10 +22,15 @@ CHAMP_CAMERA_RAD = 1.047
 # Écart d'azimut admis entre la boîte et David : celui où la vision elle-même tient deux boîtes pour la même
 # personne (target_picker, designated_radius) ; 0,5 m de côté à 2,9 m. Il absorbe le retard de l'image et du lissage.
 TOLERANCE_AZIMUT = 0.3
+# Hauteur de boîte × distance, mesuré en sim le 29/12 (personnage de 1,88 m) : 2,02 à 2,28 de 3 à 4,7 m, et la
+# projection de la caméra donne 2,17. Plus près, il sort du cadre : la hauteur sature à 1 (0,97 vu à 2,05 m).
+HAUTEUR_FOIS_DISTANCE = 2.17
+# Rapport admis, dans les deux sens, entre la hauteur vue et l'attendue. Mesures : de 0,93 à 1,05. Le reste est pour
+# le retard de l'image et du lissage : 0,86 m d'écart au pire (à 2,2 m, David venant vers lui), soit 0,8 s de marche
+# à 0,5 m/s chacun. Pas plus large : à 1,4, David à moins de 2,3 m, aucune boîte admise ne fait avancer (cible 0,75).
+TOLERANCE_HAUTEUR = 1.4
 # David dans l'axe et aucune boîte de lui depuis ce temps (un autre tenu, ou personne) : on désigne de nouveau.
 SANS_DAVID_MS = 1000
-# Tourner plus que cela sans une seule boîte de David, d'affilée ou en plusieurs fois : le suivi se coupe.
-ROTATION_MAX_MS = 20000
 
 TOURNE, FACE, INCONNU = "tourne", "face", "inconnu"
 
@@ -51,6 +56,11 @@ def azimut_attendu(ecart):
     return -math.tan(ecart) / math.tan(CHAMP_CAMERA_RAD / 2)
 
 
+def hauteur_attendue(distance):
+    """Hauteur de la boîte de David à `distance` (m), en fraction de l'image, 1 au plus."""
+    return HAUTEUR_FOIS_DISTANCE / max(distance, HAUTEUR_FOIS_DISTANCE)
+
+
 def texte_info(phase, hauteur, config):
     """Ce que dit la page pendant le suivi. `hauteur` : silhouette lissée, None si aucune boîte retenue."""
     if phase == TOURNE:
@@ -74,10 +84,8 @@ class GuideSuivi:
     def demarrer(self):
         """Nouveau suivi : personne n'est désigné. Les positions reçues restent."""
         self.designe = False
-        self.rotation_ms = 0       # temps passé à tourner depuis la dernière boîte de David (ou le départ)
         self._tenu = False         # une boîte de David acceptée depuis la dernière désignation
         self._vu_ms = None         # dernière boîte de David ou désignation ; None = à désigner, face à lui
-        self._tourne_ms = None     # dernier tick, s'il tournait
         self._ang = 0.0
 
     def position_david(self, x, y, now_ms):
@@ -95,22 +103,25 @@ class GuideSuivi:
                 return None
         return ecart_de_cap(self._didier[:3], self._david[:2])
 
-    def accepter(self, azimut, now_ms):
+    def accepter(self, azimut, hauteur, confiance, now_ms):
         """La boîte est-elle celle de David ? Jamais avant de l'avoir désigné, ni pendant une rotation."""
+        if not all(map(math.isfinite, (azimut, hauteur, confiance))):
+            return False
         ecart = self.ecart(now_ms)
         # Au-delà de DEBUT la rotation part au prochain tick ; et derrière lui, la tangente mentirait.
         if ecart is None or self._vu_ms is None or abs(ecart) > DEBUT_ROTATION_RAD:
             return False
         if abs(azimut - azimut_attendu(ecart)) > TOLERANCE_AZIMUT:
             return False
-        self._tenu, self._vu_ms, self.rotation_ms = True, now_ms, 0
+        # Dans l'axe mais pas à sa distance : quelqu'un entre eux deux, ou derrière lui.
+        attendue = hauteur_attendue(math.dist(self._didier[:2], self._david[:2]))
+        if not attendue / TOLERANCE_HAUTEUR <= hauteur <= attendue * TOLERANCE_HAUTEUR:
+            return False
+        self._tenu, self._vu_ms = True, now_ms
         return True
 
     def avancer(self, now_ms):
         """-> (phase, rotation en rad/s, ordres `designate` à publier dans l'ordre)."""
-        if self._tourne_ms is not None:
-            self.rotation_ms += now_ms - self._tourne_ms
-            self._tourne_ms = None
         ecart = self.ecart(now_ms)
         if ecart is None:
             self._ang = 0.0
@@ -119,7 +130,7 @@ class GuideSuivi:
             self._tenu = False
         # Pas tenu, il va jusque sous FIN : la vision désigne la personne la plus centrée, ce doit être lui.
         if abs(ecart) > DEBUT_ROTATION_RAD if self._tenu else abs(ecart) >= FIN_ROTATION_RAD:
-            self._tenu, self._vu_ms, self._tourne_ms = False, None, now_ms
+            self._tenu, self._vu_ms = False, None
             cible = math.copysign(self.max_ang, ecart)
             self._ang += max(-self.pas_ang, min(self.pas_ang, cible - self._ang))
             return TOURNE, self._ang, ()

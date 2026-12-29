@@ -52,7 +52,7 @@ def _tenu(ms=0):
     """David désigné et tenu : une boîte de lui acceptée à `ms`."""
     guide = _guide(0.0, ms)
     assert guide.avancer(ms) == ("face", 0.0, ("on",))
-    assert guide.accepter(0.0, ms) is True
+    assert guide.accepter(0.0, 0.217, 0.9, ms) is True
     return guide
 
 
@@ -84,24 +84,6 @@ def test_avant_de_designer_de_nouveau_il_revient_sous_10_degres():
     assert guide.avancer(1000) == ("tourne", pytest.approx(0.15), ())
     _placer(guide, 9.0, 1100)
     assert guide.avancer(1100) == ("face", 0.0, ("on",))
-
-
-def test_le_temps_de_rotation_se_cumule_jusqu_a_une_boite_de_david():
-    guide = _guide(90.0)
-    cumuls = []
-    # deux rotations, une désignation, la position perdue (à l'arrêt : pas compté), une troisième rotation
-    for ms, degres in ((0, 90), (300, 90), (500, 0), (900, 0), (1000, 50), (1200, None), (3300, None), (3400, 50), (3500, 0)):
-        if degres is None:
-            guide._david = None
-        else:
-            _placer(guide, degres, ms)
-        guide.avancer(ms)
-        cumuls.append(guide.rotation_ms)
-    assert cumuls == [0, 300, 500, 500, 500, 700, 700, 700, 800]
-    assert guide.accepter(0.9, 3500) is False
-    assert guide.rotation_ms == 800                            # un passant n'efface rien
-    assert guide.accepter(0.0, 3500) is True
-    assert guide.rotation_ms == 0
 
 
 @pytest.mark.parametrize("degres, signe", [(90.0, 1), (-90.0, -1)])
@@ -140,22 +122,85 @@ def test_une_boite_n_est_admise_qu_a_l_azimut_de_david(azimut, acceptee):
     guide = _guide(0.0)
     guide.avancer(0)
     _placer(guide, 10.0, 0)
-    assert guide.accepter(azimut, 0) is acceptee
+    assert guide.accepter(azimut, 0.217, 0.9, 0) is acceptee
+
+
+# Relevé en sim le 29/12 : distance de David (m) -> hauteur de sa boîte. Les deux « en mouvement » portent le retard
+# du lissage ; les trois dernières sont celles du personnage de 1,70 m.
+MESURES = [(3.00, 0.72), (3.26, 0.66), (3.45, 0.66), (3.95, 0.57), (4.33, 0.51), (4.69, 0.43), (2.05, 0.97),
+           (2.7, 0.76), (4.0, 0.52), (6.0, 0.35)]
+
+
+def _en_face(distance):
+    """David désigné, droit devant, à `distance`."""
+    guide = _guide(0.0)
+    guide.avancer(0)
+    guide.position_david(distance, 0.0, 0)
+    return guide
+
+
+@pytest.mark.parametrize("distance, hauteur", MESURES)
+def test_les_boites_mesurees_sont_admises(distance, hauteur):
+    assert _en_face(distance).accepter(0.0, hauteur, 0.9, 0) is True
+
+
+@pytest.mark.parametrize("distance, hauteur", [
+    (8.0, 0.72),      # David à 8 m, masqué par un passant à 3 m : « il est assez près », immobile
+    (1.5, 0.24),      # David à 1,5 m non détecté, un passant à 9 m derrière lui : il accélérait vers David
+])
+def test_un_passant_dans_l_axe_mais_pas_a_la_distance_de_david_est_refuse(distance, hauteur):
+    guide = _en_face(distance)
+    assert guide.accepter(0.0, hauteur, 0.9, 0) is False
+    assert guide._tenu is False
+
+
+@pytest.mark.parametrize("distance, hauteur", [(0.0, 1.0), (1.0, 1.0), (2.17, 1.0), (3.1, 0.7), (4.34, 0.5), (8.0, 0.27125)])
+def test_hauteur_attendue_saturee_de_pres(distance, hauteur):
+    assert g.hauteur_attendue(distance) == pytest.approx(hauteur)
+
+
+@pytest.mark.parametrize("distance, hauteur, admise", [
+    (4.34, 0.356, False), (4.34, 0.358, True), (4.34, 0.699, True), (4.34, 0.701, False),
+    (1.5, 0.72, True), (1.5, 0.71, False), (1.5, 1.0, True)])
+def test_tolerance_de_hauteur_un_rapport_de_1_4(distance, hauteur, admise):
+    """À 4,34 m, attendue 0,5 : de 0,357 à 0,7. De près, attendue 1 : à partir de 0,714."""
+    assert _en_face(distance).accepter(0.0, hauteur, 0.9, 0) is admise
+
+
+@pytest.mark.parametrize("distance, vue_a", [(2.2, 3.0), (3.0, 3.8), (5.0, 5.8), (8.0, 8.8), (2.2, 1.7), (3.0, 2.2), (8.0, 7.2)])
+def test_la_boite_en_retard_de_david_qui_marche_est_admise(distance, vue_a):
+    """0,8 m de retard, qu'il vienne ou qu'il s'éloigne : la boîte dit encore où il était."""
+    hauteur = {3.0: 0.72, 3.8: 0.571, 5.8: 0.374, 8.8: 0.247, 1.7: 1.0, 2.2: 0.986, 7.2: 0.301}[vue_a]
+    assert _en_face(distance).accepter(0.0, hauteur, 0.9, 0) is True
+
+
+def test_david_a_moins_de_2_3_m_aucune_boite_admise_ne_fait_avancer():
+    """Réglages de la sim : cible 0,75, zone morte 0,08 : il n'avance que sous 0,67."""
+    assert _en_face(2.3).accepter(0.0, 0.67, 0.9, 0) is False
+
+
+@pytest.mark.parametrize("boite", [
+    tuple(valeur if i == champ else bon for i, bon in enumerate((0.0, 0.217, 0.9)))
+    for champ in range(3) for valeur in (math.nan, math.inf, -math.inf)])
+def test_une_boite_dont_un_champ_n_est_pas_fini_est_refusee(boite):
+    guide = _guide(0.0)
+    guide.avancer(0)
+    assert guide.accepter(*boite, 0) is False
 
 
 def test_aucune_boite_avant_la_designation_pendant_la_rotation_ou_hors_de_l_axe():
     guide = _guide(0.0)
-    assert guide.accepter(0.0, 0) is False                     # pas encore désigné
+    assert guide.accepter(0.0, 0.217, 0.9, 0) is False                     # pas encore désigné
     guide.avancer(0)
-    assert guide.accepter(0.0, 0) is True
+    assert guide.accepter(0.0, 0.217, 0.9, 0) is True
     _placer(guide, 21.0, 0)
     guide.avancer(0)
     _placer(guide, 12.0, 0)
-    assert guide.accepter(-0.368, 0) is False                  # il tourne encore (pas sous 10°)
+    assert guide.accepter(-0.368, 0.217, 0.9, 0) is False                  # il tourne encore (pas sous 10°)
     _placer(guide, 5.0, 0)
     guide.avancer(0)
     _placer(guide, 180.0, 0)                                   # tan(180°) = 0 : la personne d'en face n'est pas lui
-    assert guide.accepter(0.0, 0) is False
+    assert guide.accepter(0.0, 0.217, 0.9, 0) is False
 
 
 def _passant(guide, debut, fin, pas=100):
@@ -163,7 +208,7 @@ def _passant(guide, debut, fin, pas=100):
     ordres = []
     for ms in range(debut, fin + 1, pas):
         _placer(guide, 0.0, ms)
-        assert guide.accepter(0.9, ms) is False
+        assert guide.accepter(0.9, 0.217, 0.9, ms) is False
         ordre = guide.avancer(ms)[2]
         if ordre:
             ordres.append((ms, ordre))
@@ -190,7 +235,7 @@ def test_david_revu_remet_le_compte_de_la_mauvaise_personne_a_zero():
     guide = _guide(0.0)
     guide.avancer(0)
     assert _passant(guide, 100, 900) == []
-    assert guide.accepter(0.0, 1050) is True
+    assert guide.accepter(0.0, 0.217, 0.9, 1050) is True
     assert _passant(guide, 1100, 2000) == []
     assert _passant(guide, 2100, 2100) == [(2100, ("off", "on"))]
 
@@ -210,8 +255,8 @@ def test_position_ou_cap_absents_ou_vieux_de_plus_de_2_s_inconnu():
             guide.pose_didier(0.0, 0.0, 0.0, 2001)
         else:
             guide.position_david(10.0, 0.0, 2001)
-        assert (guide.accepter(0.0, 2000), guide.avancer(2000)[0]) == (True, "face")
-        assert (guide.accepter(0.0, 2001), guide.avancer(2001)[0]) == (False, "inconnu")
+        assert (guide.accepter(0.0, 0.217, 0.9, 2000), guide.avancer(2000)[0]) == (True, "face")
+        assert (guide.accepter(0.0, 0.217, 0.9, 2001), guide.avancer(2001)[0]) == (False, "inconnu")
 
 
 @pytest.mark.parametrize("pose", [(math.nan, 0.0, 0.0), (0.0, math.inf, 0.0), (0.0, 0.0, math.nan)])

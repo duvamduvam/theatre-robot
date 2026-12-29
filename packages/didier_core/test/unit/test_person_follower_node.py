@@ -6,9 +6,11 @@ qu'ils n'y sont jamais ensemble, et qu'un STOP ne se défait que par un nouveau 
 Contrôlé par mutation (une par règle du §3 et du §3 bis, rapportées dans la PR).
 La première boîte retenue est celle d'APRÈS la désignation, faite au premier tick : il roule au deuxième.
 """
+import ast
 import json
 import math
 import types
+from pathlib import Path
 
 import pytest
 import rclpy_factice
@@ -30,6 +32,7 @@ def suiveur(monkeypatch):
     monkeypatch.setattr(module, "_now_ms", lambda: horloge["ms"])
     noeud = module.PersonFollowerNode()
     noeud.horloge = horloge
+    _recevoir(noeud, "camera_source_state", "gazebo")    # une sim normale ; brut et latché, comme person_tracker
     return noeud
 
 
@@ -43,12 +46,12 @@ def _personne_loin(noeud):
         types.SimpleNamespace(point=types.SimpleNamespace(x=0.0, y=0.35, z=0.9)))
 
 
-def _placer(noeud, degres=0.0):
-    """Didier en (0, 0), cap 0 ; David à 10 m, `degres` à sa gauche. Les deux positions sont fraîches."""
+def _placer(noeud, degres=0.0, distance=6.0):
+    """Didier en (0, 0), cap 0 ; David à 6 m (hauteur 0,35), `degres` à sa gauche. Les deux positions sont fraîches."""
     pose = types.SimpleNamespace(position=types.SimpleNamespace(x=0.0, y=0.0),
                                  orientation=types.SimpleNamespace(z=0.0, w=1.0))
     noeud.abonnements["ground_truth/odom"].rappel(types.SimpleNamespace(pose=types.SimpleNamespace(pose=pose)))
-    x, y = 10 * math.cos(math.radians(degres)), 10 * math.sin(math.radians(degres))
+    x, y = distance * math.cos(math.radians(degres)), distance * math.sin(math.radians(degres))
     _recevoir(noeud, "scene/partenaire", json.dumps({"x": x, "y": y, "repere": "monde", "t_ms": 0}))
 
 
@@ -98,7 +101,7 @@ def test_demarre_desactive_etat_off_latche_et_roues_muettes(suiveur):
     assert "enabled" not in suiveur.params                  # aucun réglage ne le démarre
     qos = suiveur.publishers["follow_state"].qos
     assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")
-    for topic in ("route_state", "corps_sur/etat"):         # sinon l'état d'avant son démarrage est perdu
+    for topic in ("route_state", "corps_sur/etat", "camera_source_state"):         # sinon l'état d'avant son démarrage est perdu
         qos = suiveur.abonnements[topic].qos
         assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")
 
@@ -409,20 +412,20 @@ def test_tout_ce_qui_coupe_coupe_aussi_la_rotation(suiveur, topic, texte):
     assert _roues(suiveur) == [(0.0, 0.15), (0.0, 0.0)]
 
 
-def test_une_rotation_de_plus_de_20_s_est_coupee(suiveur):
-    """§3 bis, règle 8 b. Elle commence au premier tick : 20,0 s de rotation au 201e."""
+def test_30_s_de_rotation_sans_une_boite_de_david_coupent(suiveur):
+    """§3 bis, règle 9 c : 30,0 s après le départ, au 300e tick."""
     _demander(suiveur)
-    _tick(suiveur, 201, 164.0)
+    _tick(suiveur, 299, 164.0)
     assert _etats(suiveur) == ["off", "on"]
     assert _roues(suiveur)[-1] == (0.0, 0.6)
     _tick(suiveur, 3, 164.0)
     assert _etats(suiveur) == ["off", "on", "off"]
-    assert _roues(suiveur)[201:] == [(0.0, 0.0)]            # au tick même de la coupure, puis silence
+    assert _roues(suiveur)[299:] == [(0.0, 0.0)]            # au tick même de la coupure, puis silence
     assert _infos(suiveur)[-1] == "suivi coupé : il n'arrive pas à se tourner vers toi"
     suiveur.publies.clear()
     _recevoir(suiveur, "follow", '"on"')
     _tick(suiveur, 2, 164.0)
-    assert _roues(suiveur) == [(0.0, 0.15), (0.0, 0.3)]     # relancé : le cumul repart de zéro
+    assert _roues(suiveur) == [(0.0, 0.15), (0.0, 0.3)]     # relancé : le compte repart de zéro
 
 
 def test_les_10_s_sans_le_voir_repartent_de_zero_a_la_fin_de_la_rotation(suiveur):
@@ -459,37 +462,119 @@ def _douteuse(noeud):
         types.SimpleNamespace(point=types.SimpleNamespace(x=0.0, y=0.35, z=0.3)))
 
 
-@pytest.mark.parametrize("boite", [lambda n: _boite(n, 0.6), lambda n: None, _douteuse], ids=["passant", "personne", "douteuse"])
-@pytest.mark.parametrize("cycle, duree_ms", [
-    ([90.0] * 20 + [0.0] * 20, 40_200),                     # rotation 2 s, désignation, 2 s sans lui, rotation…
-    ([90.0] * 20 + [0.0] * 5, 25_200),                      # il repart avant même la seconde du remède
-    ([90.0] * 20 + [None] * 19 + [0.0], 40_200),            # sa position se perd entre deux rotations
-    ([15.0, 5.0], 40_200),                                  # il oscille autour de 10°, jamais tenu
-    ([15.0] + [0.0] * 99, 2_000_200),                       # le PIRE : 0,1 s de rotation toutes les 10 s, 33 min
-], ids=["designe", "bref", "position-perdue", "oscille", "pire"])
-def test_aucun_enchainement_ne_dure_sans_une_boite_de_david(suiveur, cycle, duree_ms, boite):
-    """§3 bis, règle 8 b : rotation, désignation, mauvaise boîte, rotation… Chaque rotation remet les 10 s à
-    zéro ; leur cumul, lui, ne s'efface que sur une boîte de David. Durée : autant de cycles qu'il en faut pour
-    20,0 s de rotation (10 ou 200), puis 0,2 s, les deux premiers ticks du suivant, qui font passer AU-DELÀ."""
-    assert _jusqu_a_la_coupure(suiveur, cycle, boite) == duree_ms
+TOURNE_PAS = "suivi coupé : il n'arrive pas à se tourner vers toi"
+PERDUE = "suivi coupé : personne perdue depuis 30 s"
+INCONNUE = "suivi coupé : position de David ou cap de Didier inconnu"
+
+
+@pytest.mark.parametrize("boite", [lambda n: _boite(n, 0.6), lambda n: _boite(n, 0.0, 0.72), lambda n: None, _douteuse],
+                         ids=["passant", "passant-devant-lui", "personne", "douteuse"])
+@pytest.mark.parametrize("cycle, cause", [
+    ([90.0] * 20 + [0.0] * 20, TOURNE_PAS),                 # rotation 2 s, désignation, 2 s sans lui, rotation…
+    ([90.0] * 20 + [0.0] * 5, PERDUE),                      # il repart avant même la seconde du remède
+    ([90.0] * 20 + [None] * 19 + [0.0], TOURNE_PAS),        # sa position se perd entre deux rotations
+    ([90.0] * 10 + [None] * 10, INCONNUE),                  # …et manque au moment de la coupure
+    ([15.0, 5.0], TOURNE_PAS),                              # il oscille autour de 10°, jamais tenu
+    ([15.0] + [0.0] * 99, PERDUE),                          # 0,1 s de rotation toutes les 10 s : durait 33 min
+], ids=["designe", "bref", "position-perdue", "position-absente", "oscille", "pire"])
+def test_aucun_enchainement_ne_dure_plus_de_30_s_sans_une_boite_de_david(suiveur, cycle, cause, boite):
+    """§3 bis, règle 9 c : rotation, désignation, mauvaise boîte, rotation… Chaque rotation remet les 10 s à zéro ;
+    les 30 s, elles, ne repartent que sur une boîte de David. Le texte dit s'il tournait au dernier tick."""
+    assert _jusqu_a_la_coupure(suiveur, cycle, boite) == 30_000
     assert _etats(suiveur) == ["off", "on", "off"]
-    assert _infos(suiveur)[-1] == "suivi coupé : il n'arrive pas à se tourner vers toi"
+    assert _infos(suiveur)[-1] == cause
     assert _roues(suiveur)[-1] == (0.0, 0.0)
     assert all(lin == 0.0 for lin, _ in _roues(suiveur))    # et il n'a jamais avancé
-    assert _designations(suiveur)[-1] == "off"              # la vision est rendue
+    assert _designations(suiveur)[-1:] in ([], ["off"])     # la vision est rendue, si elle avait été prise
     fait = len(_roues(suiveur))
     _tick(suiveur, 5)
     assert len(_roues(suiveur)) == fait                     # coupé : David revu, il ne repart pas
 
 
-def test_une_boite_de_david_efface_le_cumul_des_rotations(suiveur):
-    """Trois fois 15 s de rotation, David vu entre deux : le suivi tient."""
+def test_une_boite_de_david_fait_repartir_les_30_s(suiveur):
+    """Trois fois 25 s de rotation, David vu entre deux : le suivi tient."""
     _demander(suiveur)
     for _ in range(3):
-        _tick(suiveur, 150, 164.0)
+        _tick(suiveur, 250, 164.0)
         _tick(suiveur, 3, 0.0)
         assert _roues(suiveur)[-2:] == [(0.05, 0.0), (0.1, 0.0)]
     assert _etats(suiveur) == ["off", "on"]
+
+
+@pytest.mark.parametrize("champ", [0, 1, 2])
+def test_une_boite_non_finie_ne_fait_ni_avancer_ni_durer_le_suivi(suiveur, champ):
+    boite = [0.0, 0.35, 0.9]
+    boite[champ] = math.nan
+    _demander(suiveur)
+    for _ in range(100):
+        suiveur.horloge["ms"] += 100
+        _placer(suiveur)
+        suiveur.abonnements["vision/person_box"].rappel(types.SimpleNamespace(
+            point=types.SimpleNamespace(x=boite[0], y=boite[1], z=boite[2])))
+        suiveur._on_tick()
+    assert _roues(suiveur) == [(0.0, 0.0)]                  # le zéro de la coupure, à 10 s
+    assert _etats(suiveur) == ["off", "on", "off"]
+
+
+# ---------------------------------------------------------------- la caméra de Didier, pas une autre (règle 9 d)
+AUTRES_CAMERAS = ["webcam", '"webcam"', "", "inconnue"]
+REFUS_CAMERA = "refusé : la vision n'est pas sur la caméra de Didier (Gazebo)"
+
+
+@pytest.mark.parametrize("source", [None, *AUTRES_CAMERAS])
+def test_autre_camera_ou_jamais_annoncee_refuse_et_y_revenir_ne_relance_rien(suiveur, source):
+    if source is None:
+        suiveur.camera_ok = False                           # l'état du constructeur, gravé plus bas
+    else:
+        _recevoir(suiveur, "camera_source_state", source)
+    _demander(suiveur)
+    assert _infos(suiveur) == ["", REFUS_CAMERA]
+    _recevoir(suiveur, "camera_source_state", "gazebo")
+    _tick(suiveur, 3)
+    assert _roues(suiveur) == []
+    assert _etats(suiveur) == ["off"]
+    _recevoir(suiveur, "follow", '"on"')
+    _tick(suiveur, 2)
+    assert _roues(suiveur) == [(0.05, 0.0)]
+
+
+def test_camera_inconnue_au_demarrage_du_noeud(suiveur):
+    assert type(suiveur)().camera_ok is False
+
+
+@pytest.mark.parametrize("source", AUTRES_CAMERAS)
+@pytest.mark.parametrize("degres, vitesse", [(0.0, (0.15, 0.0)), (164.0, (0.0, 0.15))], ids=["suit", "tourne"])
+def test_changer_de_camera_en_route_coupe(suiveur, degres, vitesse, source):
+    _en_suivi(suiveur)
+    _tick(suiveur, 1, degres)
+    assert _roues(suiveur) == [vitesse]
+    _recevoir(suiveur, "camera_source_state", source)
+    assert _infos(suiveur)[-1] == "suivi coupé : la vision n'est pas sur la caméra de Didier (Gazebo)"
+    _recevoir(suiveur, "camera_source_state", "gazebo")
+    _tick(suiveur, 5, degres)
+    assert _roues(suiveur) == [vitesse, (0.0, 0.0)]         # un zéro franc, puis rien
+    assert _etats(suiveur) == ["off"]
+
+
+def test_changer_de_camera_pendant_l_attente_annule_la_demande(suiveur):
+    _en_attente(suiveur)
+    _recevoir(suiveur, "camera_source_state", "webcam")
+    _recevoir(suiveur, "camera_source_state", "gazebo")
+    _recevoir(suiveur, "route_state", "off")
+    _tick(suiveur, 3)
+    assert _roues(suiveur) == []
+    assert _etats(suiveur) == ["off"]
+
+
+def test_la_camera_de_didier_a_le_nom_que_lui_donne_la_vision():
+    """Le cœur n'importe pas didier_vision : ses constantes sont lues dans l'arbre du module."""
+    vision = Path(__file__).resolve().parents[3] / "didier_vision" / "didier_vision"
+
+    def constante(fichier, nom):
+        return [ast.literal_eval(n.value) for n in ast.parse((vision / fichier).read_text(encoding="utf-8")).body
+                if isinstance(n, ast.Assign) and n.targets[0].id == nom]
+    assert constante("tracking/camera_source.py", "SOURCE_GAZEBO") == ["gazebo"]
+    assert constante("nodes/person_tracker_node.py", "CAMERA_SOURCE_STATE_TOPIC") == ["camera_source_state"]
 
 
 def test_un_passant_ne_fait_ni_avancer_ni_tourner_ni_durer_le_suivi(suiveur):
@@ -555,7 +640,7 @@ def test_follow_info_latche_dit_ce_qui_se_passe(suiveur):
     _tick(suiveur, 3, 0.0)
     for _ in range(10):                                     # hauteur 0,55, la cible par défaut
         suiveur.horloge["ms"] += 100
-        _placer(suiveur)
+        _placer(suiveur, distance=4.0)
         _boite(suiveur, 0.0, 0.55)
         suiveur._on_tick()
     _recevoir(suiveur, "jeu/console", '{"cmd": "stop"}')
