@@ -26,7 +26,7 @@ const CAUSES_IMPRO = { sans_superviseur: "personne ne surveille", e_stop: "arrê
 const temoinPresence = document.createElement("span");
 // total : premier reste_ms vu pour une échéance (fin_prevue_ms) = durée de la
 // barre ; l'intention ne porte pas la durée totale de l'action.
-const jeu = { intention: null, recuA: 0, piste: null, objets: "", fin: null, total: 1, impro: null };
+const jeu = { intention: null, recuA: 0, piste: null, objets: "", fin: null, total: 1, impro: null, improAttente: null };
 // État du corps (lot S2a, 27/11) : corps/etat, latché, republié par le sélecteur au plus tard
 // toutes les 2 s, et son `t_ms` change à chaque publication. Le `state` du pont arrive toutes
 // les 2 s : un brut inchangé depuis CORPS_MUET_MS (péremption de 3 s du contrat + une période du
@@ -89,6 +89,9 @@ function afficherImpro(etat) {
   // illisible, ou jeu muet (fraîcheur de la ligne « Corps ») : « ? ».
   const dit = corpsFrais() && etat !== null && typeof etat === "object" ? etat.impro : null;
   jeu.impro = dit === "on" || dit === "off" ? dit : null;
+  if (jeu.improAttente !== null && jeu.improAttente.voulu === jeu.impro) {
+    jeu.improAttente = null;
+  }
   const cause = jeu.impro === "off" && Object.hasOwn(CAUSES_IMPRO, etat.cause) ? " · " + CAUSES_IMPRO[etat.cause] : "";
   $("impro").textContent = "IMPRO " + (jeu.impro === null ? "?" : jeu.impro === "on" ? "ALLUMÉE" : "ÉTEINTE") + cause;
   $("impro").classList.toggle("impro-allumee", jeu.impro === "on");
@@ -271,10 +274,15 @@ function envoyerJeu(cmd, bouton) {
 document.querySelectorAll(".jeu-bouton").forEach((bouton) => {
   bouton.addEventListener("click", () => envoyerJeu(bouton.dataset.jeu, bouton));
 });
-// Pas un « .jeu-bouton » : un interrupteur, pas un ordre. État inconnu : le clic éteint.
+// Pas un « .jeu-bouton » : un interrupteur, pas un ordre. L'état affiché a jusqu'à 2 s de retard : un clic
+// n'allume que si le sélecteur la dit éteinte ET qu'aucune demande n'attend sa confirmation (CORPS_MUET_MS au
+// plus : un « on » refusé n'est jamais confirmé). Au doute, il éteint.
 $("impro").addEventListener("click", () => {
   if (state.isWriter) {
-    envoyerSaisie("jeu/impro", jeu.impro === "off" ? "on" : "off", $("impro"));
+    const attente = jeu.improAttente !== null && Date.now() - jeu.improAttente.depuis <= CORPS_MUET_MS;
+    const voulu = jeu.impro === "off" && !attente ? "on" : "off";
+    jeu.improAttente = { voulu: voulu, depuis: Date.now() };
+    envoyerSaisie("jeu/impro", voulu, $("impro"));
   }
 });
 // T56 : l'accusé du gros STOP suit APRÈS l'envoi (écouteurs posés après celui d'envoyerJeu, une

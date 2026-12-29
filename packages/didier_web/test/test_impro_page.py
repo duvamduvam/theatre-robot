@@ -50,6 +50,29 @@ def test_l_etat_affiche_est_celui_du_selecteur_pas_celui_du_clic():
 
 
 @node
+def test_allumer_puis_eteindre_sans_etat_entre_les_deux_eteint():
+    """L'état affiché a jusqu'à 2 s de retard : le second clic, et les suivants, éteignent (relecture du 29/12)."""
+    r = jouer([etat(0, "off"), CLIC, CLIC, CLIC])
+    assert r["envois"] == [["jeu/impro", "on"], ["jeu/impro", "off"], ["jeu/impro", "off"]]
+    # Un état d'AVANT le premier clic, arrivé entre les deux, ne le confirme pas.
+    assert jouer([etat(0, "off"), CLIC, etat(1, "off"), CLIC])["envois"] == [["jeu/impro", "on"], ["jeu/impro", "off"]]
+
+
+@node
+def test_un_allumage_refuse_se_redemande_apres_5_s():
+    """Refusé, « on » n'est jamais confirmé : passé 5 s, l'état affiché fait foi de nouveau."""
+    for delai, second in ((5000, "off"), (5001, "on")):
+        r = jouer([etat(0, "off"), CLIC, ["t", delai], etat(delai, "off", "e_stop"), CLIC])
+        assert r["envois"] == [["jeu/impro", "on"], ["jeu/impro", second]], delai
+
+
+@node
+def test_l_extinction_confirmee_le_clic_suivant_rallume():
+    r = jouer([etat(0, "on"), CLIC, etat(1, "off"), CLIC])
+    assert r["envois"] == [["jeu/impro", "off"], ["jeu/impro", "on"]]
+
+
+@node
 @pytest.mark.parametrize("cause, libelle", [
     ("e_stop", "IMPRO ÉTEINTE · arrêt d'urgence"), ("corps_sur", "IMPRO ÉTEINTE · corps verrouillé"),
     ("sans_superviseur", "IMPRO ÉTEINTE · personne ne surveille"), ("inconnue", "IMPRO ÉTEINTE")])
