@@ -1119,6 +1119,8 @@ class ChatNode(Node):
         except (ValueError, TypeError):
             value = raw
         if value in ("on", True, 1, "1"):
+            if self._suivi is not None:
+                self._suivi.annuler(time.monotonic())   # ni celui tapé pendant la pause
             self._enabled.set()
             self.get_logger().info("chat ON : mode interactif activé")
         elif value in ("off", False, 0, "0"):

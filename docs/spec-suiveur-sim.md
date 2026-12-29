@@ -125,7 +125,7 @@ le corps sûr ne changent pas ; ils gardent tous leurs refus et toutes leurs cou
    rien entendu), ni depuis une réplique de Didier ou un tour spontané. « Ne me suis plus », lui, passe malgré la panne.
 6. **Sa réplique ne ment pas.** Tour de `dire` seul, sans geste (la route est coupée, un geste serait refusé), avec une
    direction : on vient de lui demander de suivre, son corps s'en occupe, une phrase courte, sans affirmer qu'il avance déjà. Demande
-   annulée par la règle 4 : il répond sans cette direction.
+   annulée : `dire` seul aussi (un geste le ferait repartir après le STOP), il dit qu'il faut le redire.
 
 **Règles ajoutées après la relecture adverse du 29/12 (elles priment sur les précédentes) :**
 
@@ -136,7 +136,7 @@ le corps sûr ne changent pas ; ils gardent tous leurs refus et toutes leurs cou
 8. **Même protection que tout ordre qui met en marche** (`_emit_start`) : attendre que l'écoute garde précédente ait fini de juger ce
    qu'elle a entendu, puis vérifier et publier sous son verrou. Attente dépassée = pas de départ.
 9. **L'arrêt du suivi est entendu pendant que Didier parle**, avec ou sans casque : la garde publie `follow off`, sans couper la réplique.
-10. **Un ordre expire 30 s après sa réception**, et la mise en pause du chat l'oublie.
+10. **Un ordre expire 30 s après sa réception**, et la pause du chat oublie celui tapé avant ou pendant.
 11. **Annulent aussi un ordre en attente** : le corps sûr qui n'est pas armé (`corps_sur/etat`), et `route on` (David a choisi la route).
 12. **Heure d'un message = son arrivée**, pas l'exécution du callback (même lecture que `chat_move`, T191).
 13. **La réplique du départ ne reçoit pas l'état « ta route est coupée »**, qui contredit la direction ; le vérificateur de la réflexion non plus.

@@ -1251,18 +1251,19 @@ class ConversationEngine:
         # « Suis-moi » : APRÈS l'attente (un STOP tombé dedans l'annule), jamais sur un contresens. Parti,
         # la réplique est `dire` seul (la route est coupée, un geste serait refusé), et jamais vérifiée :
         # l'état du corps dit encore « arrêté, route coupée ».
-        suit = (self._suivi is not None and op != "garble" and suivi_voix.ordre_de_suivi(text) == suivi_voix.ON
+        ordre = suivi_voix.ordre_de_suivi(text) if self._suivi is not None else None
+        suit = (ordre == suivi_voix.ON and op != "garble"
                 and self._sous_garde(lambda: self._suivi.partir(text, donne_a, time.monotonic()),
                                      "« Suis-moi »", tardif=False))
-        if suit:
-            direction = suivi_voix.DIRECTION
-        elif self._suivi is not None and suivi_voix.ordre_de_suivi(text) == suivi_voix.OFF:
+        if ordre == suivi_voix.ON:
+            direction = suivi_voix.DIRECTION if suit else suivi_voix.DIRECTION_ANNULE
+        elif ordre == suivi_voix.OFF:
             direction = direction or suivi_voix.DIRECTION_ARRET
         self._turn_rattrapage = suit
         try:
             return self._speak_reply(text, stt_ms=stt_ms, stt_text=stt_text,
                                      speech_end_at=speech_end_at, mute=(op == "mute"),
-                                     direction=direction, spontaneous=suit)
+                                     direction=direction, spontaneous=ordre == suivi_voix.ON)
         finally:
             self._turn_rattrapage = False
 
@@ -1496,7 +1497,7 @@ class ConversationEngine:
         `direction` : direction de jeu d'un tour spontané (cf. _serve_prompt),
         transmise au brain avec le tableau de situation — ignorée sans `stage`.
 
-        `spontaneous` : tour spontané (cf. _serve_prompt) ou « suis-moi » parti — `dire` seul (lot S1).
+        `spontaneous` : tour spontané (cf. _serve_prompt) ou « suis-moi », parti ou annulé — `dire` seul (lot S1).
         Une continuation (lot M4) est reconnue à `_turn_continuation`.
 
         `apres_corps` : tour de rattrapage (lot S4-g, cf. _serve_rattrapage) — servi par le modèle

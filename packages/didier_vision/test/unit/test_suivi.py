@@ -16,6 +16,7 @@ import pytest
 
 from didier_vision.ai import outils, stage as stage_module
 from didier_vision.ai.stage import StageState
+from didier_vision.ai.ecoute_garde import EcouteGarde
 from didier_vision.ai.suivi import TOPICS_STOP, Suivi, est_un_stop, heure_d_arrivee, ordre_de_suivi
 from didier_vision.audio.vad import VadEvent
 
@@ -50,6 +51,8 @@ def test_ordre_de_partir(texte):
     "Ne me suis plus du tout", "Arrête de me suivre tout de suite", "Cesse de me suivre", "Arrête de nous suivre",
     "Attends, ne me suis plus", "Mais arrête de me suivre", "Arrête-toi, ne me suis plus", "Halte, ne me suis plus",
     "Ne me suis plus, merci", "Arrête de me suivre ?",
+    "Ne me suis surtout pas", "Tu ne me suis vraiment plus", "Ne me suis donc plus", "Ne plus me suivre",
+    "Je t'ai dit de ne plus me suivre", "Ne me suive plus",
     "Cessez de me suivre", "Tu me suis plus ?", "Je veux que tu arrêtes tout de suite de me suivre",
     "Suis-moi, non, ne me suis plus", "Ne me suis plus. Suis-moi !",       # les deux = arrêt
 ])
@@ -214,6 +217,10 @@ def _info(il_y_a_s=0.0):
 _MOTEURS = []       # ceux du test en cours, pour effacer leurs bips
 
 
+ANNULE = ("on t'avait demandé de suivre, mais l'ordre n'est pas parti : tu restes où tu es. Dis en une "
+          "phrase courte que tu ne suis pas et qu'il faut te le redire.")
+
+
 class Banc:
     """Les callbacks de chat_node (leur source, exécutée), un bus et le vrai moteur."""
 
@@ -279,9 +286,9 @@ def test_tape_il_part_et_repond_sans_geste_avec_la_direction(timeline):
     assert appel["mode"] == outils.SPONTANE == "spontane"
     assert appel["user_text"] == "Suis-moi !"
     assert appel["direction"] == (
-        "on vient de te demander de suivre. Ton corps s'en occupe, tu n'as rien à lancer. Réponds d'une "
-        "phrase courte, sans affirmer que tu avances déjà. Rien ne te bloque et personne n'a de départ à te "
-        "donner : ne dis pas le contraire, même si tu l'as dit avant.")
+        "on vient de te demander de suivre. Ton corps s'en occupe, tu n'as rien à lancer. Accepte d'une "
+        "phrase courte, sans parler de tes roues ni affirmer que tu avances déjà. Rien ne te bloque et personne "
+        "n'a de départ à te donner : ne dis pas le contraire, même si tu l'as dit avant.")
     assert b.lignes == [("david", "Suis-moi !"), ("didier", "Je suis à toi.")]
 
 
@@ -327,8 +334,8 @@ def test_stop_pendant_que_le_texte_attend_en_file(timeline, topic, brut):
     b.recevoir(topic, brut)
     b.moteur.run_once()
     assert b.envois == []
-    # Il répond sans la direction : rien ne lui fait croire qu'il suit.
-    assert b.brain.calls[-1]["direction"] is None and b.brain.calls[-1]["mode"] == "humain"
+    # Aucun geste offert (« repartir » le ferait rouler après le STOP), rien ne lui fait croire qu'il suit.
+    assert b.brain.calls[-1]["direction"] == ANNULE and b.brain.calls[-1]["mode"] == "spontane"
 
 
 def test_un_nouvel_ordre_apres_le_stop_part(timeline):
@@ -366,7 +373,7 @@ def test_stop_pendant_la_transcription(timeline):
 
     b.moteur._stt.transcribe = lente
     b.moteur.run_once()
-    assert b.envois == [] and b.brain.calls[-1]["direction"] is None
+    assert b.envois == [] and b.brain.calls[-1]["direction"] == ANNULE
 
 
 @pytest.mark.parametrize("il_y_a_s, part", [(0.5, False), (5.0, True)])
@@ -387,7 +394,7 @@ def test_stop_pendant_la_panne_delay(timeline, monkeypatch):
                         lambda s: b.recevoir("rehearsal/cmd", "stop"))
     b.taper("Suis-moi")
     b.moteur.run_once()
-    assert b.envois == [] and b.brain.calls[-1]["direction"] is None
+    assert b.envois == [] and b.brain.calls[-1]["direction"] == ANNULE
 
 
 def test_la_panne_delay_seule_laisse_partir(timeline, monkeypatch):
@@ -440,7 +447,7 @@ def test_un_stop_crie_en_fin_de_replique_et_transcrit_tard_annule_le_depart(time
     b.moteur.run_once()
     minuterie.join()
     assert b.envois == [("rehearsal/chat_move", STOP_DAVID)]
-    assert b.brain.calls[-1]["mode"] == "humain" and b.brain.calls[-1]["direction"] is None
+    assert b.brain.calls[-1]["mode"] == "spontane" and b.brain.calls[-1]["direction"] == ANNULE
 
 
 def test_garde_precedente_trop_lente_pas_de_depart(timeline, monkeypatch):
@@ -454,7 +461,7 @@ def test_garde_precedente_trop_lente_pas_de_depart(timeline, monkeypatch):
         b.moteur.run_once()
     finally:
         hold.set()
-    assert b.brain.calls[-1]["mode"] == "humain" and ("follow", "on") not in b.envois
+    assert b.brain.calls[-1]["mode"] == "spontane" and ("follow", "on") not in b.envois
 
 
 def test_le_depart_se_verifie_et_se_publie_sous_le_verrou_de_la_garde(timeline):
@@ -478,6 +485,15 @@ def test_ne_me_suis_plus_pendant_sa_replique_coupe_le_suivi_pas_la_parole(timeli
     assert b.moteur.run_once() is True              # la réplique va au bout
     assert b.envois == ARRET
     assert "player_interrupt" not in _tags(timeline) and _tags(timeline).count("player_play") == 2
+
+
+@pytest.mark.parametrize("deja_coupee", [False, True])
+def test_au_casque_apres_la_coupure_ne_me_suis_plus_reste_dans_sa_phrase(deja_coupee):
+    garde, gardees = EcouteGarde.__new__(EcouteGarde), []
+    garde._arret_suivi, garde.coupee = (lambda texte, now: True), deja_coupee
+    garde._couper = lambda texte, entiere: gardees.append(texte) or True
+    assert garde._handle_text("Ne me suis plus") is False
+    assert gardees == (["Ne me suis plus"] if deja_coupee else [])
 
 
 def test_ne_me_suis_plus_pendant_sa_replique_annule_l_ordre_en_attente(timeline):
@@ -518,7 +534,16 @@ def test_la_pause_du_chat_oublie_l_ordre(timeline):
     for cmd in ("off", "on"):
         b._on_chat_cmd(types.SimpleNamespace(msg=cmd))
     b.moteur.run_once()
-    assert b.envois == [] and b.brain.calls[-1]["direction"] is None
+    assert b.envois == [] and b.brain.calls[-1]["direction"] == ANNULE
+
+
+def test_un_ordre_tape_pendant_la_pause_ne_part_pas_a_la_reprise(timeline):
+    b = Banc(timeline, brain_deltas=["Bon."])
+    b._on_chat_cmd(types.SimpleNamespace(msg="off"))
+    b.taper("Suis-moi")
+    b._on_chat_cmd(types.SimpleNamespace(msg="on"))
+    b.moteur.run_once()
+    assert b.envois == [] and b.brain.calls[-1]["direction"] == ANNULE
 
 
 @pytest.mark.parametrize("brut", PAS_ARMES)

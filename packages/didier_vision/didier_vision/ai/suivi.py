@@ -49,17 +49,24 @@ _PARS = r"suis moi|suivez moi"      # pas « tu me suis » : à l'oral, rien ne 
 _RE_PARS = re.compile(rf"(?:(?:{_REMPLISSAGE}) )*(?:{_PARS}) (?:(?:{_PARS}|{_REMPLISSAGE}) )*")
 # N'importe où dans l'énoncé : une négation de suivre (« suit » : faute courante du STT), ou un verbe d'arrêt
 # puis « me suivre ». « Je ne me suis pas trompé » n'est pas « suivre ».
-_RE_ARRETE = re.compile(r"\b(?:me|nous) (?:suis|suit|suivez) plus\b"
-                        r"|(?<!\bje )(?<!\bje ne )\b(?:me|nous) (?:suis|suit|suivez) pas\b"
+_SUIS = r"\b(?:me|nous) (?:suis|suit|suive|suivez) (?:(?:surtout|vraiment|donc|absolument) )?"
+_RE_ARRETE = re.compile(_SUIS + r"plus\b"
+                        r"|(?<!\bje )(?<!\bje ne )" + _SUIS + r"pas\b"
+                        r"|\b(?:plus|pas) (?:me|nous) suivre\b"
                         r"|\b(?:arr?ete|cesse)[srz]? .*\b(?:me|nous) suivre\b")
 
 # Direction de la réplique (règle 6). Le tableau de situation et ses répliques d'avant disent encore « route
 # coupée » : sans la dernière phrase, il répond « je suis bloqué, David doit me lancer » en roulant (sim, 29/12).
-DIRECTION = ("on vient de te demander de suivre. Ton corps s'en occupe, tu n'as rien à lancer. Réponds d'une "
-             "phrase courte, sans affirmer que tu avances déjà. Rien ne te bloque et personne n'a de départ à te "
-             "donner : ne dis pas le contraire, même si tu l'as dit avant.")
+DIRECTION = ("on vient de te demander de suivre. Ton corps s'en occupe, tu n'as rien à lancer. Accepte d'une "
+             "phrase courte, sans parler de tes roues ni affirmer que tu avances déjà. Rien ne te bloque et personne "
+             "n'a de départ à te donner : ne dis pas le contraire, même si tu l'as dit avant.")
 DIRECTION_ARRET = ("on vient de te demander de ne plus suivre, et c'est fait : tu ne suis plus personne. Réponds "
                    "d'une phrase courte qui l'accepte, sans dire que tu suis encore ni que tu es bloqué.")
+
+# L'ordre reconnu n'est pas parti (STOP depuis, trop vieux, corps pas armé) : `dire` seul aussi, sinon le modèle
+# pourrait le faire repartir par un geste après le STOP.
+DIRECTION_ANNULE = ("on t'avait demandé de suivre, mais l'ordre n'est pas parti : tu restes où tu es. Dis en une "
+                    "phrase courte que tu ne suis pas et qu'il faut te le redire.")
 
 # Les topics où passe un message qui annule un ordre pas encore parti : les STOP que person_follower écoute,
 # et `route` (seul « on » annule : notre propre « off » y repasse).
