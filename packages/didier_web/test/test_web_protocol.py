@@ -1536,6 +1536,48 @@ def test_pont_de_bout_en_bout_scene_cmd_et_flux(pont, monkeypatch):
 
 
 @pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+@pytest.mark.parametrize("repetition, suivi", [(True, ['"off"']), (False, None)])
+@pytest.mark.parametrize("perte", ["onglet_ferme", "battement_muet", "main_prise"])
+def test_pilote_perdu_coupe_roues_web_et_suivi(pont, monkeypatch, perte, repetition, suivi):
+    """spec-suiveur-sim.md §3 : sans personne à la page, Didier ne suit plus. Un seul zéro et un seul
+    `follow off`, au même moment ; hors répétition, `follow` n'existe pas et le zéro part quand même."""
+    from aiohttp.test_utils import TestClient, TestServer
+
+    noeud = _creer_noeud(pont, monkeypatch, rehearsal_enabled=repetition, drive_enabled=True)
+    monkeypatch.setattr(pont, "STATE_PERIOD_S", 0.02)
+
+    def ordres():
+        roues = [(m.linear.x, m.angular.z) for m in noeud.publishers["cmd_vel_web"].messages]
+        return roues, [m.msg for m in noeud.publishers["follow"].messages] if repetition else None
+
+    async def scenario():
+        async with TestServer(pont.build_app(noeud)) as serveur, TestClient(serveur) as client:
+            async def auth():
+                ws = await client.ws_connect("/ws")
+                await ws.send_json({"type": "auth", "token": None})
+                while noeud.sessions.client_count() < len(serveur.app["clients"]):
+                    await asyncio.sleep(0.01)
+                return ws
+            pilote, autre = await auth(), await auth()
+            assert ordres() == ([], [] if repetition else None)
+            await autre.close()                              # un spectateur qui part ne coupe rien
+            await asyncio.sleep(0.1)
+            assert ordres() == ([], [] if repetition else None)
+            if perte == "onglet_ferme":
+                await pilote.close()
+            elif perte == "battement_muet":
+                noeud.sessions._sessions[noeud.sessions.writer_id].last_hb_s -= 3.1
+            else:
+                autre = await auth()
+                await autre.send_json({"type": "take_control"})
+            await asyncio.sleep(0.2)
+            assert ordres() == ([(0.0, 0.0)], suivi)
+
+    asyncio.run(scenario())
+    assert ("follow" in noeud.publishers) is repetition
+
+
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
 def test_pont_de_bout_en_bout_repetition_desactivee_refuse_route(pont, monkeypatch):
     from aiohttp.test_utils import TestClient, TestServer
 

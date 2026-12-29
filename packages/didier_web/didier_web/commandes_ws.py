@@ -4,7 +4,7 @@ contenus (cmd), roues (drive, SIM-ONLY), tickets, données (data_edit, valider_r
 Sorti de web_bridge_node.py le 05/12 (lot L5-7a, dette D11) sans rien changer : fonctions
 déplacées telles quelles, STOP compris (_envoyer_stop, _handle_stop_all, _handle_scene_stop :
 roues d'abord, puis les arrêts dans leur ordre). Aucun rclpy ici : chaque handler publie par
-les méthodes du nœud (publish_cmd, publish_drive_zero, on_drive_received, publier_brut). La
+les méthodes du nœud (publish_cmd, publish_drive_zero, couper_pilote, on_drive_received, publier_brut). La
 table de dispatch (_HANDLERS) reste dans le nœud : c'est lui qui câble type -> handler, et
 le réarmement du corps sûr (message ROS Empty) y reste avec elle.
 """
@@ -43,7 +43,7 @@ async def _handle_take_control(node, app, client_id, ws, msg):
     node.get_logger().info("prise de main écriture id={}".format(client_id))
     # Passation d'écriture = perte d'écriture pour l'ancien writer : on coupe
     # tout mouvement web en cours par prudence (cf. spec §3, "zéro immédiat").
-    node.publish_drive_zero()
+    node.couper_pilote()
     await _send_json_safe(ws, node.hello_message(client_id))
     # L'ancien writer (autre onglet/opérateur) doit voir son bandeau repasser
     # en lecture seule sans attendre le prochain "state".
