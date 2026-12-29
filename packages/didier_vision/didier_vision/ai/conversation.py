@@ -168,7 +168,7 @@ from didier_vision.audio.mic import frame_peak
 from didier_vision.ai.ecoute_garde import (COUPE_DIRECTION, GUARD_JOIN_TIMEOUT_S, GUARD_LATE_GO_WAIT_S,
                                            EcouteGarde, has_usable_text)
 from didier_vision.ai.emergency import is_emergency_stop
-from didier_vision.ai import outils
+from didier_vision.ai import outils, suivi as suivi_voix
 from didier_vision.ai.move_task import MoveTask
 from theatre_contrats import objets, reponse_corps
 
@@ -325,7 +325,9 @@ class ConversationEngine:
                  coupe_parole: bool = False,
                  move_task: Optional[MoveTask] = None,
                  numero_depart: Optional[int] = None,
-                 sequence_en_scene: Optional[Callable[[], Optional[str]]] = None):
+                 sequence_en_scene: Optional[Callable[[], Optional[str]]] = None,
+                 suivi: Optional["suivi_voix.Suivi"] = None):
+        self._suivi = suivi     # « suis-moi » dit ou tapé (didier_vision.ai.suivi) ; None = phrase ordinaire
         self._mic = mic
         self._vad = vad
         # Écoute garde (cf. docstring de ai.ecoute_garde) : une SECONDE
@@ -426,7 +428,7 @@ class ConversationEngine:
         self._last_spontaneous_at: Optional[float] = None
         # Début du dernier tour de RATTRAPAGE servi (horloge monotone) ; None = aucun encore.
         self._last_rattrapage_at: Optional[float] = None
-        # Vrai pendant un tour de rattrapage ou de bug joué : ses lignes de transcript sont marquées (cf. _notify_transcript).
+        # Vrai en rattrapage, bug joué ou départ de « suis-moi » : lignes de transcript marquées (_notify_transcript).
         self._turn_rattrapage = False
         self._stt = stt
         self._brain = brain
@@ -756,17 +758,22 @@ class ConversationEngine:
         `label` (« Outil repartir ») ne sert qu'aux journaux. -> False si
         l'ordre a été JETÉ (réplique interrompue par un arrêt vocal) : un
         geste jeté n'ouvre aucune tâche."""
+        return self._sous_garde(lambda: self._emit_move(intent, ORIGINE_DAVID), label)
+
+    def _sous_garde(self, emettre: Callable[[], Optional[bool]], label: str, tardif: bool = True) -> bool:
+        """Suite de _emit_start, partagée avec « suis-moi ». `tardif` faux : si la garde précédente n'a pas
+        fini à temps, rien ne part. -> False aussi si `emettre` rend False."""
         # Un stop TARDIF de la réplique précédente (B1) doit partir AVANT cet
         # ordre : sinon il annulerait la nouvelle intention de David.
         closed = self._closed_guard
         if closed is not None and not closed.join_transcriber(GUARD_LATE_GO_WAIT_S):
-            logger.warning("Écoute garde précédente encore en cours après %.0f s : %s "
-                           "émis quand même (un stop tardif l'annulerait).",
-                           GUARD_LATE_GO_WAIT_S, label)
+            logger.warning("Écoute garde précédente encore en cours après %.0f s : %s %s.", GUARD_LATE_GO_WAIT_S,
+                           label, "émis quand même (un stop tardif l'annulerait)" if tardif else "ignoré")
+            if not tardif:
+                return False
         guard = self._guard
         if guard is None:
-            self._emit_move(intent, ORIGINE_DAVID)
-            return True
+            return emettre() is not False
         # Sous le verrou de la garde : l'urgence (stop émis PUIS interrupted
         # levé, atomiquement) et cet ordre ne peuvent pas se croiser — jamais
         # de mise en mouvement APRÈS un arrêt vocal de la même réplique.
@@ -774,8 +781,7 @@ class ConversationEngine:
             if guard.interrupted.is_set():
                 logger.warning("%s ignoré : réplique interrompue par David.", label)
                 return False
-            self._emit_move(intent, ORIGINE_DAVID)
-            return True
+            return emettre() is not False
 
     def _emit_move(self, cmd, origine: str) -> None:
         """Seul point d'émission d'une intention de marche — partagé par les outils de la
@@ -800,6 +806,8 @@ class ConversationEngine:
             self._on_move(payload)
         except Exception:
             logger.exception("Callback on_move en échec (ordre %r perdu).", payload)
+        if cmd == "stop" and self._suivi is not None:
+            self._suivi.stop_vu(time.monotonic())   # sans attendre que ce stop nous revienne par le topic
 
     def _notify_reflect(self, demande) -> None:
         """Champ `demande_au_regisseur` de `dire` -> `on_reflect(demande)` (cf.
@@ -1016,7 +1024,9 @@ class ConversationEngine:
 
         logger.info("STT : %r", text)
         self._jetes_de_suite = 0
-        return self._reply_with_stage(text, stt_ms=stt_ms, speech_end_at=speech_end_at)
+        # Début de la phrase, d'après sa durée (S16 mono) : un STOP donné pendant qu'il parle compte aussi.
+        return self._reply_with_stage(text, stt_ms=stt_ms, speech_end_at=speech_end_at,
+                                      donne_a=speech_end_at - len(speech_bytes) / (2 * self._mic.sample_rate))
 
     def _wait_dead_mic_backoff(self) -> None:
         """Backoff « micro mort » quand la régie est branchée : même durée
@@ -1050,7 +1060,7 @@ class ConversationEngine:
         self._set_state("thinking")
         self._biper()
         logger.info("Texte tapé : %r", text)
-        return self._reply_with_stage(text)
+        return self._reply_with_stage(text, donne_a=getattr(self._stage, "texte_recu_a", None))
 
     def _biper(self) -> None:   # rend la main tout de suite ; jamais sur un son de spectacle (T216 : une chanson)
         if self._beeps_path is not None and not (self._show_audio_active and self._show_audio_active()):
@@ -1138,13 +1148,14 @@ class ConversationEngine:
 
     def _reply_with_stage(self, text: str, *, stt_ms: float = 0.0,
                           speech_end_at: Optional[float] = None,
-                          direction: Optional[str] = None) -> bool:
+                          direction: Optional[str] = None, donne_a: Optional[float] = None) -> bool:
         """Teste l'arrêt d'urgence sur l'énoncé ENTENDU, applique la PANNE de
         régie courante au texte compris (STT ou texte tapé), publie la ligne
         "david" du transcript, puis répond. Sans `stage` : panne "pass" ->
         appel _speak_reply strictement historique. La panne est lue UNE fois
         par tour (instantané) : une échéance qui tombe en pleine réplique ne
-        la coupe pas à moitié."""
+        la coupe pas à moitié. `donne_a` : heure où l'énoncé a été dit ou reçu, None = inconnue (parole
+        venue de l'écoute garde, fantôme) : « suis-moi » ne part pas."""
         if self._stage is not None:
             # Revue adversariale du 23/10 (I7) : David vient de parler — une
             # direction de tour spontané calculée AVANT cette réplique est
@@ -1182,6 +1193,8 @@ class ConversationEngine:
             else:
                 logger.warning("ARRÊT D'URGENCE vocal : %r", stt_text)
                 self._emit_move("stop", ORIGINE_DAVID)   # un mot d'arrêt est un ORDRE de David
+        if self._suivi is not None:
+            self._suivi.arreter(stt_text, time.monotonic())     # comme l'arrêt : malgré toute panne
         # Écoute garde armée DÈS ICI (revue du 31/10, I3), pas seulement au
         # début de la réplique : la panne delay (jusqu'à 9 s) et l'attente du
         # LLM sont des phases où Didier roule sans écouter. Fermée par
@@ -1189,7 +1202,7 @@ class ConversationEngine:
         guard = self._start_reply_guard()
         try:
             return self._apply_fault_and_reply(text, stt_text, stt_ms, speech_end_at, guard,
-                                               direction)
+                                               direction, donne_a)
         except Exception:
             self._stop_reply_guard(guard)
             raise
@@ -1197,7 +1210,7 @@ class ConversationEngine:
     def _apply_fault_and_reply(self, text: str, stt_text: str, stt_ms: float,
                                speech_end_at: Optional[float],
                                guard: Optional[EcouteGarde],
-                               direction: Optional[str] = None) -> bool:
+                               direction: Optional[str] = None, donne_a: Optional[float] = None) -> bool:
         """Suite de _reply_with_stage, écoute garde déjà armée (ou None) :
         panne de régie, ligne "david", delay, puis réplique."""
         op, params = (self._stage.fault(time.monotonic()) if self._stage is not None
@@ -1235,9 +1248,24 @@ class ConversationEngine:
                 # Un arrêt vocal ÉCOURTE l'attente : la réplique sera
                 # abandonnée dès l'entrée de _speak_reply, sans appel LLM.
                 guard.interrupted.wait(timeout=params["delay_ms"] / 1000)
-        return self._speak_reply(text, stt_ms=stt_ms, stt_text=stt_text,
-                                 speech_end_at=speech_end_at, mute=(op == "mute"),
-                                 direction=direction)
+        # « Suis-moi » : APRÈS l'attente (un STOP tombé dedans l'annule), jamais sur un contresens. Parti,
+        # la réplique est `dire` seul (la route est coupée, un geste serait refusé), et jamais vérifiée :
+        # l'état du corps dit encore « arrêté, route coupée ».
+        ordre = suivi_voix.ordre_de_suivi(text) if self._suivi is not None else None
+        suit = (ordre == suivi_voix.ON and op != "garble"
+                and self._sous_garde(lambda: self._suivi.partir(text, donne_a, time.monotonic()),
+                                     "« Suis-moi »", tardif=False))
+        if ordre == suivi_voix.ON:
+            direction = suivi_voix.DIRECTION if suit else suivi_voix.DIRECTION_ANNULE
+        elif ordre == suivi_voix.OFF:
+            direction = direction or suivi_voix.DIRECTION_ARRET
+        self._turn_rattrapage = suit
+        try:
+            return self._speak_reply(text, stt_ms=stt_ms, stt_text=stt_text,
+                                     speech_end_at=speech_end_at, mute=(op == "mute"),
+                                     direction=direction, spontaneous=ordre == suivi_voix.ON)
+        finally:
+            self._turn_rattrapage = False
 
     def _listen_for_utterance(self) -> Union[bytes, str, SpontaneousPrompt, TaskContinuation,
                                              Rattrapage, None]:
@@ -1397,7 +1425,8 @@ class ConversationEngine:
         """Ouvre le tour de la bouche pour `text` (seul point d'appel du brain). Sans régie : seule
         une continuation (lot M4) ou un tour spontané porte une direction. Avec régie : consigne de
         jeu, tableau de situation et état du corps (None si absents, levés ou périmés, cf.
-        StageState), relus sur le MÊME instant ; l'état du corps à CHAQUE réplique (spec S2 §4).
+        StageState), relus sur le MÊME instant ; l'état du corps à CHAQUE réplique (spec S2 §4), sauf
+        au départ de « suis-moi » : « ta route est coupée » contredirait la direction.
         `apres_corps` (rattrapage, lot S4-g) : transmis au brain SEULEMENT quand il est vrai."""
         suite = {"apres_corps": True} if apres_corps else {}
         if self._stage is None:
@@ -1405,7 +1434,8 @@ class ConversationEngine:
         now = time.monotonic()
         return self._brain.tour(text, mode=mode, extra_system=self._stage.instruction(now),
                                 situation=self._stage.situation(now), direction=direction,
-                                corps=self._stage.corps_phrase(now), **suite)
+                                corps=None if direction == suivi_voix.DIRECTION else self._stage.corps_phrase(now),
+                                **suite)
 
     def _lire_reponse(self, tour, timing_marks: dict, mute: bool):
         """Une réponse du tour : `dire` est dit au fil de l'eau (phrases, didascalies), un geste est
@@ -1467,7 +1497,7 @@ class ConversationEngine:
         `direction` : direction de jeu d'un tour spontané (cf. _serve_prompt),
         transmise au brain avec le tableau de situation — ignorée sans `stage`.
 
-        `spontaneous` : tour spontané (cf. _serve_prompt) — `dire` seul (lot S1).
+        `spontaneous` : tour spontané (cf. _serve_prompt) ou « suis-moi », parti ou annulé — `dire` seul (lot S1).
         Une continuation (lot M4) est reconnue à `_turn_continuation`.
 
         `apres_corps` : tour de rattrapage (lot S4-g, cf. _serve_rattrapage) — servi par le modèle
@@ -1666,7 +1696,8 @@ class ConversationEngine:
                                 emit_stop=lambda: self._emit_move("stop", ORIGINE_DAVID),
                                 interrupt_audio=self._player.interrupt,
                                 should_listen=self._chat_enabled,
-                                coupe_parole=self._coupe_parole)
+                                coupe_parole=self._coupe_parole,
+                                arret_suivi=None if self._suivi is None else self._suivi.arreter)
             self._mic.start()
             guard.start()
         except Exception:

@@ -34,8 +34,8 @@ setup(
             "gaze_follower = didier_core.nodes.gaze_follower_node:main",
             "lights_node = didier_core.nodes.lights_node:main",
             # Suivi de personne AUX ROUES (cmd_vel_follow -> twist_mux prio 20).
-            # SIM-ONLY, lancé À LA MAIN : test scénique au sol + protocole caméra
-            # requis avant tout usage réel (cf. person_follower_node.py).
+            # SIM-ONLY : lancé, désactivé, par complement_sim.launch.py ; relecture adverse et
+            # protocole caméra requis avant tout usage réel (cf. person_follower_node.py).
             "person_follower = didier_core.nodes.person_follower_node:main",
             "relays_node = didier_core.nodes.relays_node:main",
             "servo_node = didier_core.nodes.servo_node:main",

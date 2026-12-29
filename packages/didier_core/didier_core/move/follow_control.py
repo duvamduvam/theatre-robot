@@ -37,6 +37,7 @@ Découpage identique à didier_core.move.gaze_control (le modèle du genre) :
    d'un FLUX — un trou de publication ferait retomber l'arbitrage).
 """
 
+import math
 from dataclasses import dataclass
 
 # Plafonds ABSOLUS (garde-fou ultime, mêmes valeurs que le plafond dur du
@@ -144,7 +145,8 @@ class FollowControl:
         if not self.enabled:
             return
         cfg = self.config
-        if confidence < cfg.confidence_min:
+        # Un seul NaN resterait dans le lissage, et min(max_lin, nan) rend max_lin : pleine avance, sans retour.
+        if not all(map(math.isfinite, (azimuth, height, confidence))) or confidence < cfg.confidence_min:
             return
         if self.ema_azimuth is None:
             self.ema_azimuth = azimuth

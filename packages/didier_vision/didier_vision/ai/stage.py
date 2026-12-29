@@ -184,7 +184,10 @@ class StageState:
         self._lock = threading.Lock()
         # File NON bornée : elle n'est remplie que par un humain au clavier
         # (et par phantom, ponctuel) — un tour la vide d'un texte à la fois.
-        self._texts: deque = deque()
+        self._texts: deque = deque()        # (texte, heure de réception ou None)
+        # Heure de réception du dernier texte rendu par pop_text (None = inconnue, un fantôme) : lue par
+        # le seul thread de conversation, qui dépile (« suis-moi », didier_vision.ai.suivi).
+        self.texte_recu_a: Optional[float] = None
         self._instruction: Optional[str] = None
         self._instruction_deadline_s = 0.0
         self._fault_op = "pass"
@@ -219,7 +222,7 @@ class StageState:
 
     # --- Textes tapés (topic chat_text, et phantom) -----------------------
 
-    def push_text(self, text: str) -> None:
+    def push_text(self, text: str, recu_a: Optional[float] = None) -> None:
         """Enfile un texte « entendu » sans micro. Vide (après strip) =
         ValueError : un Entrée sans texte sur la console ne doit pas coûter un
         appel LLM ni faire répondre Didier au silence."""
@@ -227,12 +230,15 @@ class StageState:
         if not text:
             raise ValueError("texte tapé vide ignoré")
         with self._lock:
-            self._texts.append(text)
+            self._texts.append((text, recu_a))
 
     def pop_text(self) -> Optional[str]:
         """Le plus ancien texte en attente, ou None."""
         with self._lock:
-            return self._texts.popleft() if self._texts else None
+            if not self._texts:
+                return None
+            text, self.texte_recu_a = self._texts.popleft()
+            return text
 
     def has_text(self) -> bool:
         """Sondage SANS consommer (attente « micro mort » du moteur, cf.

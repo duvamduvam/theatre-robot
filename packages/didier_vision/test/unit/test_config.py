@@ -324,3 +324,28 @@ def test_micro_de_confiance_reserve_au_domaine_43():
     # Défaut du robot, sans variable : gate conservé.
     assert vision_config.config["chat_mic_trusted"] is False
     assert vision_config.chat_env_overrides({})[0]["chat_mic_trusted"] is False
+
+
+# --- « Suis-moi » dit ou tapé (CHAT_SUIVI, T230, spec-suiveur-sim.md §3 ter règle 3) --------
+
+@pytest.mark.parametrize("env, attendu", [
+    ({"CHAT_SUIVI": "true", "CHAT_MOUVEMENT": "true", "ROS_DOMAIN_ID": "43"}, True),
+    ({"CHAT_SUIVI": "true", "CHAT_MOUVEMENT": "true", "ROS_DOMAIN_ID": "42"}, False),
+    ({"CHAT_SUIVI": "true", "CHAT_MOUVEMENT": "true"}, False),
+    # Sans le mouvement à la voix, un « stop » dit ne partirait pas.
+    ({"CHAT_SUIVI": "true", "ROS_DOMAIN_ID": "43"}, False),
+    ({"CHAT_SUIVI": "false", "CHAT_MOUVEMENT": "true", "ROS_DOMAIN_ID": "43"}, False),
+    ({"CHAT_MOUVEMENT": "true", "ROS_DOMAIN_ID": "43"}, False),
+    ({}, False),
+])
+def test_suis_moi_seulement_en_sim_et_demande(env, attendu):
+    overrides, warnings = vision_config.chat_env_overrides(env)
+    assert overrides["chat_suivi_enabled"] is attendu
+    refuse = env.get("CHAT_SUIVI") == "true" and not attendu
+    assert any("CHAT_SUIVI IGNORÉ" in w for w in warnings) is refuse
+
+
+def test_suis_moi_absent_par_defaut_et_valeur_inconnue_refusee():
+    assert vision_config.config["chat_suivi_enabled"] is False
+    with pytest.raises(ValueError, match="CHAT_SUIVI"):
+        vision_config.chat_env_overrides({"CHAT_SUIVI": "peut-être", "ROS_DOMAIN_ID": "43"})

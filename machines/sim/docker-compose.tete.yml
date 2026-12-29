@@ -17,6 +17,8 @@ services:
       - CHAT=true
       # Mouvement à la voix : les ordres de la bouche partent au régisseur (domaine 43 seulement).
       - CHAT_MOUVEMENT=true
+      # « Suis-moi » tapé (spec-suiveur-sim.md §3 ter) : sim seulement.
+      - CHAT_SUIVI=true
       # Metteur en scène intérieur coupé : un appel LLM de plus par événement, inutile ici.
       - CHAT_REFLEXION=false
       # Fournisseur : défaut de la tête (Anthropic si la clé est montée, OpenRouter en secours).

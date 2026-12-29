@@ -6,6 +6,8 @@ confiance minimale) est figé ici par un test. Horloge passée en paramètre
 (now_ms) : aucun sleep, tests déterministes.
 """
 
+import math
+
 import pytest
 
 from didier_core.move.follow_control import (
@@ -157,6 +159,20 @@ def test_confiance_basse_ignoree_et_ne_rafraichit_pas_le_timeout():
         ctl.update(0.5, 0.2, 0.1, t)  # confiance 0.1 < seuil 0.4
     late = 1000 + FollowConfig().timeout_ms + 1
     assert ctl.tick(late) == (0.0, 0.0)  # cible perdue malgré les updates douteux
+
+
+@pytest.mark.parametrize("illisible", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("champ", [0, 1, 2])
+def test_un_champ_non_fini_est_ignore_et_n_entre_pas_dans_le_lissage(champ, illisible):
+    """Un seul NaN de hauteur donnait l'avance maximale, sans retour (min(max_lin, nan) = max_lin)."""
+    ctl = FollowControl(FollowConfig(), enabled=True)
+    ctl.update(0.0, 0.55, 0.9, 1000)                 # à la distance de confort : il ne bouge pas
+    boite = [0.0, 0.55, 0.9]
+    boite[champ] = illisible
+    ctl.update(*boite, 1500)
+    assert _converge(ctl, 1510) == (0.0, 0.0)
+    assert ctl.tick(1601) == (0.0, 0.0)              # 601 ms après la dernière boîte lisible : cible perdue
+    assert ctl.tick(1611) is None
 
 
 # --------------------------------------------------------------------------
