@@ -1532,8 +1532,9 @@ class ConversationEngine:
                 # partir pendant la course), garde fermée, micro rendu.
                 return self._finish_interrupted_reply(
                     guard, stt_ms, stt_text, timing_marks, reply_started_at, speech_end_at)
-            if self._turn_initiative:
-                self._player.drain()        # ce qui est en file se dit encore sous la veille de STOP IMPRO
+            # Ce qui est en file se dit sous la garde de CE tour (T246, relecture) : laissé au suivant,
+            # STOP IMPRO le prendrait pour une phrase d'initiative.
+            self._player.drain()
             self._publish_all(self._perf.speaking_stop())
             # Rattrapage visage (2026-09-13, "la bouche n'est pas raccord avec
             # la parole" -- David ; cf. DÉCISION/CORRECTIF en tête de module) :
@@ -1547,18 +1548,17 @@ class ConversationEngine:
             # INCONDITIONNEL ici, contrairement au chemin nominal ci-dessous
             # qui peut se permettre de retenir une émotion réellement conclue.
             self._publish_all(self._perf.idle())
+            if guard is not None and self._coupe_parole:
+                guard.finir_phrase()        # comme au chemin nominal : sa phrase commencée est gardée
             # Garde fermée AVANT de rendre le micro à l'écoute normale (jeton
             # périmé + lecteur arrêté : un seul lecteur du micro à la fois).
             self._stop_reply_guard(guard)
+            if guard is not None and guard.interrupted.is_set():
+                # David a parlé PENDANT le drain : sa parole n'est pas perdue avec la panne.
+                return self._finish_interrupted_reply(
+                    guard, stt_ms, stt_text, timing_marks, reply_started_at, speech_end_at)
             if self._gate is not None:
-                # Queue acoustique (C2) même sur ABANDON : le player peut
-                # encore être en train de jouer ce qui était déjà enfilé
-                # (aucun drain() sur ce chemin, cf. commentaire du test
-                # test_erreur_llm_publie_quand_meme_speaking_stop) — la
-                # réverbération/le tampon ALSA de CE résidu ne doit pas être
-                # réécoutée dès la reprise du micro (§10.5, arm_tail avant
-                # _mic.start() dans les DEUX sorties de _speak_reply).
-                self._gate.arm_tail()
+                self._gate.arm_tail()       # queue acoustique (C2, §10.5), avant de rendre le micro
             self._mic.start()
             self._set_state("listening")
             # abandoned=True comme le cas STT inexploitable de run_once (même

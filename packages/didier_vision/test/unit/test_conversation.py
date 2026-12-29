@@ -546,9 +546,8 @@ def test_erreur_llm_publie_quand_meme_speaking_stop(timeline):
     publishes = [event[1] for event in timeline if event[0] == "publish"]
     assert publishes[-2] == RosMessage(ANIMATION, json.dumps(False))
     assert publishes[-1] == RosMessage(FACE, json.dumps("stop"))
-    # drain() n'est PAS appelé : on abandonne immédiatement sur erreur, sans
-    # attendre la fin de la lecture de ce qui est déjà en file.
-    assert "player_drain" not in tags
+    # Ce qui est déjà en file finit AVANT que la bouche s'arrête et que le tour rende la main (T246).
+    assert timeline.index(("player_drain",)) < timeline.index(("publish", SPEAKING_STOP))
     assert tags[-1] == "mic_start"
     # Le tour est rangé dans l'historique quoi qu'il arrive (la demande de David y reste).
     assert engine._brain.tours_clos == 1
@@ -992,9 +991,7 @@ def test_apres_drain_le_micro_redemarre_avec_le_gate_amorce(timeline):
 
 def test_apres_une_erreur_llm_le_micro_redemarre_aussi_avec_le_gate_amorce(timeline):
     # Même exigence que ci-dessus, sur l'AUTRE sortie de _speak_reply (celle
-    # de l'exception) : le player peut encore jouer un reliquat déjà enfilé
-    # (pas de drain() sur ce chemin) -- la queue acoustique doit quand même
-    # être armée avant de réécouter.
+    # de l'exception) : la queue acoustique doit être armée avant de réécouter.
     frames, events = _speech_frames_and_events()
     gate = FakeGate(timeline, blocked_sequence=[False, False, False])
 
@@ -3093,6 +3090,22 @@ def test_garde_panne_llm_apres_urgence_rejoue_interrupt(timeline):
     assert states[-1] == "listening" and timeline[-1] == ("mic_start",)
 
 
+def test_garde_stop_pendant_le_drain_d_une_reponse_en_panne(timeline):
+    ordres, on_move = _ordres_thread_safe()
+    mic, tenu = GuardMic(timeline, GUARD_FRAMES), {}
+
+    def pendant_le_drain():
+        mic.release.set()
+        tenu["player"].interrupted.wait(timeout=WAIT_S)
+
+    player = tenu["player"] = InterruptiblePlayer(timeline, mic, release_on_play=False, on_drain=pendant_le_drain)
+    engine, _mic, _vad, _player, lines, _states = _guard_engine(
+        timeline, stt=GuardStt("Stop !"), on_move=on_move, mic=mic, player=player, raise_after_pause=True)
+    assert engine.run_once() is False
+    assert lines[-1] == ("david", "Stop !") and ordres == [STOP_DAVID]
+    assert timeline[-1] == ("mic_start",)
+
+
 # --- m1 : la garde n'écrase pas la source STT du tour -----------------------
 
 def test_garde_n_ecrase_pas_la_source_stt(timeline):
@@ -4348,6 +4361,28 @@ def test_impro_eteinte_les_phrases_en_file_d_une_reponse_a_david(timeline):
     assert son.sortis == ["Un.", "Deux.", "Trois."] and (brain.tours_clos, brain.dit) == (1, None)
 
 
+def test_une_reponse_a_david_en_panne_dit_sa_file_avant_de_rendre_la_main(timeline):
+    """Sinon STOP IMPRO, au tour d'initiative suivant, retirerait la fin de la réponse à David."""
+    engine, _brain, stage, son, donnees = _moteur_vrai_son(timeline)
+    synthese = engine._tts.synthesize
+
+    def synthesize(texte):
+        if texte == "Trois.":
+            donnees.set()
+            raise RuntimeError("panne de voix simulée (test)")
+        return synthese(texte)
+
+    engine._tts.synthesize = synthesize
+    stage.push_text("Ça va ?")
+    engine._biper = lambda: None
+    try:
+        assert engine.run_once() is False
+        assert son.sortis == ["Un.", "Deux."] and son.player.vider_file() == 0
+    finally:
+        _cleanup_beeps(engine)
+        son.player.stop()
+
+
 @pytest.mark.parametrize("panne", [False, True], ids=["synthese_lente", "synthese_en_panne"])
 def test_impro_eteinte_pendant_que_la_suite_se_prepare(timeline, panne):
     """La deuxième phrase est en file, la troisième bloque la synthèse, ou la casse : la deuxième ne sort pas."""
@@ -4676,6 +4711,18 @@ def test_coupe_parole_phrase_a_cheval_sur_la_fin_de_didier(timeline):
     player._on_drain = lambda: threading.Timer(0.2, fini.set).start()
     assert engine.run_once() is False
     assert _dites(timeline) == ["Première phrase.", "Deuxième phrase."]
+    assert engine._parole == "Et le chien alors"
+
+
+def test_coupe_parole_pendant_la_fin_d_une_reponse_en_panne(timeline):
+    # Le modèle casse ; David parle pendant que Didier finit ce qu'il avait en file : gardé pour le tour suivant.
+    fini = threading.Event()
+    mic = GuardMic(timeline, GUARD_FRAMES, gates={2: fini})
+    engine, mic, player, _lines, _ordres = _coupeur(
+        timeline, GuardStt("Et le chien alors"), mic=mic, raise_after_pause=True,
+        pause=lambda: _wait_until(lambda: mic.reads == 2))
+    player._on_drain = lambda: threading.Timer(0.2, fini.set).start()
+    assert engine.run_once() is False
     assert engine._parole == "Et le chien alors"
 
 
