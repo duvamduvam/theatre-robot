@@ -31,6 +31,7 @@ import time
 
 from theatre_gabarit.pilotes import ABSENT, ERREUR, OK
 
+from telecommande_core.pilotes.table_gant import TableGant
 from telecommande_core.pilotes.trames import AXE_MAX, TOUCHES_GANT, decode_frame, decode_gant
 
 BAUDS = 115200          # sans effet sur de l'USB CDC ; surtout pas 1 200 (retour au chargeur du RP2040)
@@ -181,23 +182,23 @@ class MancheFaders(_PiloteSerie):
         """Une position d'essai n'a de sens qu'en sim : ignorée sur le matériel (spec L4 décision 49)."""
 
 
-class Gant(_PiloteSerie):
+class Gant(_PiloteSerie, TableGant):
     """Le gant (décision 57) : la trame `G;seq;masque;crc8` -> les actions de `gant.touches` dont la
     touche vient d'être ENFONCÉE, `stop` en tête. Aucune `injecter` : le protocole du gant n'en a pas."""
 
     def __init__(self, horloge=time.monotonic):
-        super().__init__(horloge)
-        self.actions = {}                       # numéro de touche -> action
+        _PiloteSerie.__init__(self, horloge)
+        TableGant.__init__(self)
         self._masque = None                     # état des touches à la dernière trame valide ; None : aucun
 
     def preparer(self, config):
         gant = config["gant"]
-        self.actions = {n: action for action, n in (gant["touches"] or {}).items()}
+        self.charger(gant)
         self.lecteur.preparer(gant["port"])
 
     def lire_fronts(self):
-        """Les numéros (0 à 11) des touches passées de relâchée à enfoncée, trame après trame ; `lire` et
-        calibrer.py passent par ici. La première trame valide après une ouverture du port ne fait que
+        """Les numéros (0 à 11) des touches passées de relâchée à enfoncée, trame après trame ; `lire`,
+        la réassignation à l'écran (décision 79) et calibrer.py passent par ici. La première trame valide après une ouverture du port ne fait que
         poser l'état : une touche tenue au branchement n'envoie rien. Une trame refusée ne compte pas,
         ne date rien, et ne change pas l'état d'où se lisent les fronts."""
         lignes = self.lecteur.lignes()
@@ -217,5 +218,6 @@ class Gant(_PiloteSerie):
     def lire(self):
         """Une action par front montant d'une touche de la table (hors table : ignorée) ; `stop` EN TÊTE
         de ce qui arrive au même tic, pour que rien ne passe avant lui (décision 57)."""
-        actions = [self.actions[n] for n in self.lire_fronts() if n in self.actions]
+        table = {n: action for action, n in self.touches.items()}
+        actions = [table[n] for n in self.lire_fronts() if n in table]
         return sorted(actions, key=lambda action: action != "stop")

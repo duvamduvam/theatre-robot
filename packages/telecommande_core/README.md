@@ -99,7 +99,12 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    exception dans le tic (D27).
 7. **Gant** (L4a-2, décidé le 29/11) : **C'EST MOI** publie `designate` `"on"` (le suivi se verrouille sur la
    personne centrée), **REGARD LIBRE** `designate` `"off"` ; ils partent sans liaison ni jeu (décision 63 ;
-   le suivi n'en dépend pas) ; le bandeau les dit.
+   le suivi n'en dépend pas) ; le bandeau les dit. **Boutons du gant** (décision 79, 5e ligne de Réglages) :
+   la liste des neuf actions et de leur bouton ; toucher une action, puis appuyer sur le bouton du gant (ou
+   « Aucun »). La première touche enfoncée est retenue sans agir (ni son rebond, 1 s) ; déjà prise, elle change
+   d'action et le bandeau le dit. Le bouton de STOP n'est jamais retenu : il fait STOP ; STOP peut changer de
+   bouton, jamais en être privé. Tout STOP, « Retour » ou 10 s sans contact ferment l'attente. Manche armé,
+   l'écran n'est pas atteignable : passer sur Réglages désarme.
 8. **Réplique en cours** : l'écran Jeu la montre sur **2 lignes** (retour à la ligne au mot) ; au-delà, « … »
    en fin de 2e ligne (un mot plus large qu'une ligne est coupé de même).
 9. **Refus** : dits à l'écran (bandeau 2,5 s) et dans l'enveloppe (`refus`, remis à `null` par la
@@ -172,8 +177,11 @@ c-2, T4) : `manche.port` (le port série, vide = manche `absent` ; modèle `fade
 (100 à 400, décision 75), obligatoires avec un port, mesurés par `calibrer.py faders`. `hote.demande` (L4d-1c c-3) : le
 fichier que « Éteindre » écrit, dans le dossier de l'hôte monté dans le conteneur (vide par défaut :
 `absent`, l'extinction est refusée). Gant (L4d-1c c-4, décision 57) : `gant.port` (vide = gant `absent`)
-et `gant.touches` (la touche, 0 à 11, de chacune des cinq actions `suivant`, `stop`, `stop_impro`,
-`c_est_moi`, `regard_libre`, cinq numéros distincts), obligatoires ensemble, relevés par `calibrer.py gant`.
+et `gant.touches` (action -> touche, numéros distincts de 0 à 11), obligatoires ensemble ; `stop` toujours,
+`suivant`, `stop_impro`, `c_est_moi`, `regard_libre` (les cinq que relève `calibrer.py gant`), `coupe`,
+`haut`, `bas`, `bug` au choix. `gant.memoire` (décision 79 ; vide = rien n'est gardé) : le fichier JSON où
+l'écran garde la table qu'il a changée ; il prime d'un bloc sur `gant.touches`. Absent : la table du YAML ;
+illisible ou refusé (même règle, `reglages.table_gant`) : la table du YAML aussi, dit au journal.
 
 ## Pilotes
 
@@ -224,6 +232,9 @@ par seconde, sans redémarrer le nœud.
   avec d'autres touches au même tic agit SEUL, les autres sont ignorées (décision 78, dans `logique.py`).
   Le firmware retient tout appui jusqu'à sa trame suivante (décision 77) : une tape sèche part. Firmware :
   `atelier/firmware/gant/` (posé par `poser.sh`).
+- **`table_gant.py`** (décision 79) : la table action -> touche, commune au gant série et à celui de sim :
+  lue de `gant.memoire` ou du YAML, changée par l'écran (`affecter`), écrite à côté puis renommée. Une
+  écriture impossible ne lève pas : la table sert jusqu'au redémarrage, le bandeau le dit.
 
 **Aucun pilote
 matériel n'obéit à une entrée d'essai** (D42, spec L4 décision 49) : `test/test_pilotes.py` parcourt
@@ -245,7 +256,7 @@ au pied de l'écran :
 manche tenu au centre sur `telecommande/sim/manche` (à 20 Hz : il est muet au bout de 200 ms), ARMER
 (165, 120), puis pousser (`{"x": 0, "y": 1}`), LÂCHER (400, 150). L'épreuve de fumée `telecommande`
 (`machines/sim/validate-telecommande.sh`, TC1-TC24, roues en TC8-TC12, page scène en TC15 et TC17, BUG en TC18, liaison perdue et retour du lien en TC19-TC20 (le deadman du robot gelé), un seul écrivain de `cmd_vel_remote` en TC21, la route en TC23-TC24 (T6 : zéro après `route off`, la télécommande écrase la route), arrêt du service en TC22, joué en dernier) fait de même. Sans ROS :
-`python3 test/vues.py` regénère les onze images de référence (à relire à l'œil).
+`python3 test/vues.py` regénère les treize images de référence (à relire à l'œil).
 
 ## Tester
 
@@ -255,7 +266,7 @@ cd packages/telecommande_core && ../../.venv/bin/python -m pytest -q -o addopts=
 
 Gravé : chaque règle de `logique.py` (valeurs en dur, horloge injectée ; le chemin roues dans
 `test/test_roues.py`, chaque règle contrôlée par mutation), les formes exactes des messages comparées à
-celles de la page scène, du corps sûr et de l'entrée `remote` du mux, les onze écrans au pixel près et la table
+celles de la page scène, du corps sûr et de l'entrée `remote` du mux, les treize écrans au pixel près et la table
 des zones touchables (testée contre ces images), `ros.py` avec un faux rclpy, les pilotes, les réglages,
 et la liste EXACTE des gestes du gabarit qui restent (L4d). « Éteindre » (`test/test_eteindre.py`) : la
 confirmation, le désarmement AVANT la demande, le pilote `hote`, le même chemin dans `telecommande.yaml`,

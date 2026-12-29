@@ -1,0 +1,319 @@
+"""« Boutons du gant » (spec L4 décision 79, T219) : réassigner une touche depuis l'écran, et la garder.
+Le gant est le VRAI pilote sur un port FACTICE (faux_materiel.Port) ; les trames viennent de
+`encode_gant` (gravée par test_pilotes_gant.py), l'attendu est écrit EN DUR.
+
+Mutations jouées (chacune rougit au moins un test) :
+  - STOP capturé comme une autre touche              -> test_le_bouton_de_stop_fait_stop_pendant_l_attente
+  - gant pas lu pendant l'attente (STOP perdu)       -> test_le_bouton_de_stop_fait_stop_pendant_l_attente
+  - STOP qui laisse l'attente ouverte                -> test_le_bouton_de_stop_…, test_le_stop_de_l_ecran_…
+  - « Aucun » admis pour STOP                        -> test_stop_n_est_jamais_sans_bouton
+  - touche retenue ET exécutée                       -> test_la_premiere_touche_est_retenue_et_n_agit_pas
+  - rebond de la touche retenue exécuté              -> test_le_rebond_de_la_touche_retenue_n_agit_pas
+  - touche déjà prise laissée aux deux actions       -> test_une_touche_deja_prise_change_d_action
+  - fichier corrompu qui lève, ou cru sans validation -> test_fichier_refuse_table_du_yaml_dite_au_journal
+  - écriture directe, sans renommage                 -> test_une_ecriture_coupee_laisse_l_ancien_fichier
+"""
+import json
+import sys
+
+import pytest
+
+import faux_materiel
+from telecommande_core import ecran, logique, reglages
+from telecommande_core.pilotes import serie, sim
+from telecommande_core.pilotes.base import Pilotes
+from test_roues import arme
+
+CHEMIN = "/faux/gant"
+YAML = {"suivant": 4, "stop": 1, "stop_impro": 6, "c_est_moi": 7, "regard_libre": 9}
+STOP_PAGE = [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0), ("audio", "stop", 0)]
+RIEN = b"G;0;000;3a\n"
+T = 5000
+
+
+def trame(masque):
+    """Une trame du gant : le bit n du masque = la touche n enfoncée."""
+    from telecommande_core.pilotes.trames import encode_gant
+    return encode_gant(1, masque).encode()
+
+
+def _tc(monkeypatch, memoire=""):
+    """Réglages ouvert à T, manche désarmé, gant réel relâché ; sorties vidées."""
+    tc, sorties, pilotes = arme()
+    port = faux_materiel.Port()
+    monkeypatch.setitem(sys.modules, "serial", faux_materiel.serial({CHEMIN: port}))
+    gant = serie.Gant(lambda: 100.0)
+    gant.preparer({"gant": {"port": CHEMIN, "touches": YAML, "memoire": str(memoire)}})
+    gant.lecteur._fil.join(2)
+    port.emettre(RIEN)
+    assert gant.lire() == []
+    tc.pilotes = Pilotes(pilotes.ecran, pilotes.toucher, gant, pilotes.manche, pilotes.hote)
+    tc.action("onglet", "ecran", "reglages", T)
+    sorties.clear()
+    return tc, sorties, port, gant
+
+
+def _attendre(tc, action, t=T):
+    assert tc.action("choisir", "ecran", 4, t) == "" and tc.vue(t)["ecran"] == "boutons"
+    assert tc.action("reassigner", "ecran", action, t) == "" and tc.vue(t)["ecran"] == "appui"
+
+
+def _appuyer(tc, port, masque, t):
+    port.emettre(trame(masque))
+    tc.tic(t)
+
+
+# ---------------------------------------------------------------- la liste
+def test_la_liste_dit_chaque_action_et_son_bouton(monkeypatch):
+    tc, sorties, _, _ = _tc(monkeypatch)
+    tc.action("choisir", "ecran", 4, T)
+    assert [(li["action"], li["val"]) for li in tc.vue(T)["corps"]["lignes"]] == [
+        ("stop", "bouton 1 · index 2e"), ("suivant", "bouton 4 · majeur 2e"), ("c_est_moi", "bouton 7 · annulaire 2e"),
+        ("regard_libre", "bouton 9 · auriculaire 1er"), ("stop_impro", "bouton 6 · annulaire 1er"),
+        ("coupe", "aucun"), ("haut", "aucun"), ("bas", "aucun"), ("bug", "aucun")]
+    assert logique._bouton_gant(0) == "bouton 0 · index 1er" and logique._bouton_gant(11) == "bouton 11 · auriculaire 3e"
+    assert sorties == []
+
+
+def test_l_ecran_offre_exactement_ce_que_les_reglages_admettent():
+    neuf = {"stop", "suivant", "c_est_moi", "regard_libre", "stop_impro", "coupe", "haut", "bas", "bug"}
+    assert set(logique.LIBELLES_GANT) == set(reglages.ACTIONS_GANT_ADMISES) == neuf
+    assert neuf <= set(logique.ACTIONS)
+
+
+# ---------------------------------------------------------------- retenir un bouton
+def test_la_premiere_touche_est_retenue_et_n_agit_pas(monkeypatch):
+    """La touche 9 faisait REGARD LIBRE : retenue pour « Noter un bug », elle n'envoie rien ; relâchée puis
+    renfoncée plus tard, elle note."""
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "bug")
+    _appuyer(tc, port, 0x200, T + 50)
+    assert sorties == [] and tc.vue(T + 50)["ecran"] == "boutons"
+    assert gant.touches == {"suivant": 4, "stop": 1, "stop_impro": 6, "c_est_moi": 7, "bug": 9}
+    port.emettre(trame(0x000))
+    _appuyer(tc, port, 0x200, T + 2000)
+    assert [t for t, _, _ in sorties] == ["ticket"]
+
+
+def test_une_touche_deja_prise_change_d_action(monkeypatch, tmp_path):
+    tc, sorties, port, gant = _tc(monkeypatch, tmp_path / "gant.json")
+    _attendre(tc, "suivant")
+    _appuyer(tc, port, 0x080, T + 50)                                  # la 7 : C'EST MOI
+    assert gant.touches == {"stop": 1, "stop_impro": 6, "regard_libre": 9, "suivant": 7}
+    assert tc.vue(T + 50)["flash"] == "Suivant = bouton 7 · pris à C'est moi" and sorties == []
+
+
+def test_le_rebond_de_la_touche_retenue_n_agit_pas(monkeypatch):
+    """Un bouton qui tremble (T53) : un second front juste après. STOP, lui, passe toujours."""
+    tc, sorties, port, _ = _tc(monkeypatch)
+    _attendre(tc, "coupe")
+    _appuyer(tc, port, 0x020, T + 50)
+    port.emettre(trame(0x000))
+    _appuyer(tc, port, 0x020, T + 1049)
+    assert sorties == []
+    port.emettre(trame(0x000))
+    _appuyer(tc, port, 0x020, T + 1050)                                # 1,000 s après : l'action
+    assert sorties == [("audio", "stop", 0), ("animation", False, 0)]
+
+
+def test_stop_passe_juste_apres_une_touche_retenue(monkeypatch):
+    tc, sorties, port, _ = _tc(monkeypatch)
+    _attendre(tc, "coupe")
+    _appuyer(tc, port, 0x020, T + 50)
+    _appuyer(tc, port, 0x022, T + 100)
+    assert sorties == STOP_PAGE
+
+
+def test_aucun_libere_l_action(monkeypatch):
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "suivant")
+    assert tc.action("liberer", "ecran", None, T) == ""
+    assert gant.touches == {"stop": 1, "stop_impro": 6, "c_est_moi": 7, "regard_libre": 9}
+    assert tc.vue(T)["ecran"] == "boutons"
+    _appuyer(tc, port, 0x010, T + 2000)                                # la 4 ne fait plus rien
+    assert sorties == []
+
+
+def test_retour_et_dix_secondes_abandonnent(monkeypatch):
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "suivant")
+    tc.action("retour", "ecran", None, T)
+    assert tc.vue(T)["ecran"] == "boutons"
+    tc.action("reassigner", "ecran", "suivant", T)
+    tc.tic(T + 9999)
+    assert tc.vue(T + 9999)["ecran"] == "appui"
+    tc.tic(T + 10000)
+    assert tc.vue(T + 10000)["ecran"] == "boutons" and gant.touches == YAML
+    tc.action("retour", "ecran", None, T + 10000)
+    assert tc.vue(T + 10000)["ecran"] == "reglages"
+    assert tc.action("liberer", "ecran", None, T + 10000) != "" and gant.touches == YAML    # un contact en retard
+    _appuyer(tc, port, 0x080, T + 10050)                               # le gant agit de nouveau
+    assert sorties == [("designate", "on", 0)]
+
+
+# ---------------------------------------------------------------- STOP
+def test_le_bouton_de_stop_fait_stop_pendant_l_attente(monkeypatch):
+    """Enfoncé avec la touche 0 (libre, rendue avant lui) : STOP seul, rien de retenu, attente fermée."""
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "suivant")
+    _appuyer(tc, port, 0x003, T + 50)
+    assert sorties == STOP_PAGE and gant.touches == YAML
+    vue = tc.vue(T + 50)
+    assert vue["ecran"] == "boutons" and vue["flash"].endswith(" · ce bouton reste à STOP")
+
+
+def test_stop_change_de_bouton_l_ancien_ne_fait_plus_rien(monkeypatch):
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "stop")
+    _appuyer(tc, port, 0x010, T + 50)
+    assert gant.touches == {"stop": 4, "stop_impro": 6, "c_est_moi": 7, "regard_libre": 9} and sorties == []
+    _appuyer(tc, port, 0x002, T + 2000)
+    assert sorties == []
+    _appuyer(tc, port, 0x012, T + 2050)
+    assert sorties == STOP_PAGE
+
+
+def test_stop_n_est_jamais_sans_bouton(monkeypatch):
+    tc, _, _, gant = _tc(monkeypatch)
+    _attendre(tc, "stop")
+    assert tc.vue(T)["corps"]["liberer"] == ""
+    assert [z[4] for z in ecran.zones(tc.vue(T))[4:]] == ["stop", "retour"]        # le pied, puis « Retour »
+    assert tc.action("liberer", "ecran", None, T) == "refusé : STOP garde toujours un bouton"
+    assert gant.touches == YAML
+
+
+def test_le_stop_de_l_ecran_reste_au_pied_et_ferme_l_attente(monkeypatch):
+    tc, sorties, _, gant = _tc(monkeypatch)
+    _attendre(tc, "suivant")
+    tc.tic(T + 200)                                                     # l'attente est affichée
+    tc._toucher(418, 290, T + 300)
+    assert sorties == STOP_PAGE and tc.vue(T + 300)["ecran"] == "boutons" and gant.touches == YAML
+
+
+# ---------------------------------------------------------------- jamais manche armé
+def test_manche_arme_la_reassignation_ne_s_ouvre_pas():
+    """Armé, on est sur Conduire : ses lignes n'existent pas ; passer sur Réglages désarme d'abord."""
+    tc, sorties, _ = arme()
+    tc.action("choisir", "ecran", 4, 1050)
+    assert tc.action("reassigner", "ecran", "suivant", 1050) != ""
+    assert tc._arme and tc.sous is None and tc.vue(1050)["ecran"] == "conduite"
+    tc.action("onglet", "ecran", "reglages", 1100)
+    assert not tc._arme and sorties == [("cmd_vel_remote", (0.0, 0.0), 0)] * 5 + [("jeu/console", {"cmd": "stop"}, 0)]
+
+
+def test_attente_ouverte_armer_est_refuse_et_conduire_la_ferme(monkeypatch):
+    tc, _, _, _ = _tc(monkeypatch)
+    _attendre(tc, "suivant")
+    assert tc.action("armer", "ecran", None, T) == "refusé : onglet Conduire seulement"
+    tc.action("onglet", "ecran", "conduire", T)
+    assert tc.sous is None and tc.vue(T)["ecran"] == "armer"
+
+
+# ---------------------------------------------------------------- la mémoire
+def _gant(memoire, touches=YAML):
+    gant = sim.GantSim()
+    gant.preparer({"gant": {"port": "/x", "touches": touches, "memoire": str(memoire)}})
+    return gant
+
+
+def _journal_du_noeud(gant):
+    """Ce que `noeud.main` écrit au journal au démarrage, ROS et le gabarit remplacés par des faux."""
+    from unittest import mock
+
+    from telecommande_core import noeud
+    app = mock.MagicMock()
+    app.pilote.gant = gant
+    app.config = {"rendu_ms": 200, "manche": {"modele": "boitier", "lineaire_max": 0.25}}
+    with mock.patch.object(noeud, "NoeudAppareil", return_value=app), mock.patch.object(noeud, "ros"):
+        noeud.main()
+    return [appel.args[0] for appel in app.ros.get_logger().info.call_args_list]
+
+
+def test_la_table_changee_survit_au_redemarrage(monkeypatch, tmp_path):
+    memoire = tmp_path / "gant.json"
+    tc, _, port, _ = _tc(monkeypatch, memoire)
+    _attendre(tc, "suivant")
+    _appuyer(tc, port, 0x400, T + 50)
+    assert tc.vue(T + 50)["flash"] == "Suivant = bouton 10"
+    assert json.loads(memoire.read_text()) == {"stop": 1, "stop_impro": 6, "c_est_moi": 7, "regard_libre": 9,
+                                               "suivant": 10}
+    assert _gant(memoire).touches == {"stop": 1, "stop_impro": 6, "c_est_moi": 7, "regard_libre": 9, "suivant": 10}
+    assert [f.name for f in tmp_path.iterdir()] == ["gant.json"]
+
+
+def test_le_fichier_prime_d_un_seul_bloc(tmp_path):
+    """Une action du YAML absente du fichier reste sans touche : pas de mélange des deux tables."""
+    (tmp_path / "gant.json").write_text('{"stop": 5}')
+    assert _gant(tmp_path / "gant.json").touches == {"stop": 5}
+
+
+def test_fichier_absent_table_du_yaml_sans_rien_dire(tmp_path):
+    gant = _gant(tmp_path / "gant.json")
+    assert gant.touches == YAML and gant.origine == "gant : table du YAML"
+
+
+@pytest.mark.parametrize("contenu", [
+    b"", b'{"stop": 1', b"\xff\xfe", b"[" * 200000, b"[1]", b"null", b'{"suivant": 4}', b'{"stop": 12}',
+    b'{"stop": 1, "suivant": 1}', b'{"stop": 1, "armer": 2}', b'{"stop": "1"}'])
+def test_fichier_refuse_table_du_yaml_dite_au_journal(tmp_path, contenu):
+    memoire = tmp_path / "gant.json"
+    memoire.write_bytes(contenu)
+    gant = _gant(memoire)
+    assert gant.touches == YAML and gant.origine.startswith(f"gant : {memoire} refusé, table du YAML (")
+    assert _journal_du_noeud(gant) == [gant.origine]
+
+
+def test_memoire_illisible_un_dossier_table_du_yaml(tmp_path):
+    gant = _gant(tmp_path)
+    assert gant.touches == YAML and "refusé, table du YAML" in gant.origine
+
+
+def test_une_ecriture_coupee_laisse_l_ancien_fichier(monkeypatch, tmp_path):
+    """Coupure au milieu de l'écriture : le fichier en service garde l'ancienne table, entière."""
+    from telecommande_core.pilotes import table_gant
+    memoire = tmp_path / "gant.json"
+    memoire.write_text('{"stop": 5}')
+
+    def coupee(touches, f):
+        f.write('{"sto')
+        raise OSError(28, "No space left on device")
+    gant = _gant(memoire)
+    monkeypatch.setattr(table_gant.json, "dump", coupee)
+    assert gant.affecter({"stop": 2}) is False
+    assert memoire.read_text() == '{"stop": 5}' and gant.touches == {"stop": 2}
+
+
+@pytest.mark.parametrize("memoire", ["", "/dossier/absent/gant.json"])
+def test_pas_gardee_la_table_sert_quand_meme_et_l_ecran_le_dit(monkeypatch, memoire):
+    tc, _, port, gant = _tc(monkeypatch, memoire)
+    _attendre(tc, "suivant")
+    _appuyer(tc, port, 0x400, T + 50)
+    assert gant.touches["suivant"] == 10
+    assert tc.vue(T + 50)["flash"] == "changé, mais perdu au redémarrage (pas écrit)"
+
+
+# ---------------------------------------------------------------- sans gant, en sim, à l'écran
+def test_sans_gant_la_ligne_est_refusee():
+    tc, _, _ = arme()
+    tc.action("onglet", "ecran", "reglages", T)
+    assert tc.action("choisir", "ecran", 4, T) == "refusé : pas de gant sur cette machine"
+    assert tc.vue(T)["ecran"] == "reglages"
+
+
+def test_en_sim_le_sous_ecran_s_affiche_et_l_attente_se_ferme():
+    from vues import telecommande
+    tc = telecommande()
+    tc.action("onglet", "ecran", "reglages", T)
+    _attendre(tc, "haut")
+    for t in range(T, T + 10050, 50):
+        tc.tic(t)
+    assert tc.pilotes.ecran.derniere is not None and tc.vue(T + 10050)["ecran"] == "boutons"
+
+
+def test_les_bandeaux_les_plus_longs_tiennent():
+    """440 px, moins la marge de 10 de chaque côté du texte : rien de tronqué."""
+    police = ecran._police("sans", 15, 700)
+    for texte in ("Couper la réplique = bouton 10 · pris à Haut dans le fil", "STOP envoyé · ce bouton reste à STOP",
+                  "STOP non reçu · retente · ce bouton reste à STOP", "changé, mais perdu au redémarrage (pas écrit)",
+                  "Haut dans le fil = bouton 10 · pris à Couper la réplique"):
+        assert ecran._tronque(texte, police, 440) == texte

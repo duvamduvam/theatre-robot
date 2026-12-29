@@ -79,6 +79,12 @@ n'est acceptée que de l'écran ; elle passe TOUJOURS par le chemin du STOP, man
 (décision 73 : éteindre la télécommande, c'est perdre son STOP ; Didier est arrêté avant) — Twist nuls
 si armé, `animation` false, `jeu/console` stop —, puis appelle le pilote `hote`, même juste après un
 STOP (aucun anti-rebond ici). Une demande que l'hôte n'a pas pu poser est un refus dit au bandeau.
+
+« Boutons du gant » (décision 79) : 5e ligne de Réglages, la liste (`sous` = "boutons") puis l'attente
+d'un appui ("appui"), où le tic lit les touches BRUTES du gant : la première enfoncée va à l'action
+choisie et n'en exécute aucune (ni son rebond : le gant ne fait que STOP pendant REBOND_MS). Le bouton de STOP n'est jamais capturé : il fait STOP, et tout STOP
+ferme l'attente. STOP change de bouton, il n'en est jamais privé. Hors de l'onglet Conduire, donc
+manche désarmé (« onglet quitté ») ; une attente oubliée se ferme après 10 s sans contact.
 """
 import json
 import math
@@ -115,6 +121,11 @@ LIBELLES_ORDRES = {"va_la": "Va là", "joue_avec": "Joue avec lui", "ignore": "I
 # Les six tuiles de l'écran Ordres, dans l'ordre : (libellé, commande) ; la dernière est le BUG.
 TUILES = (("Va là", "va_la"), ("Joue avec lui", "joue_avec"), ("Ignore", "ignore"),
           ("Reviens", "reviens"), ("Plus lent", "plus_lent"), ("Bug", "bug"))
+# Décision 79 : ce qu'une touche du gant peut faire (reglages.ACTIONS_GANT_ADMISES), dans l'ordre de l'écran.
+LIBELLES_GANT = {"stop": "STOP", "suivant": "Suivant", "c_est_moi": "C'est moi", "regard_libre": "Regard libre",
+                 "stop_impro": "STOP impro", "coupe": "Couper la réplique", "haut": "Haut dans le fil",
+                 "bas": "Bas dans le fil", "bug": "Noter un bug"}
+DOIGTS, RANGS = ("index", "majeur", "annulaire", "auriculaire"), ("1er", "2e", "3e")   # touche = 3 × doigt + rang
 MENTION_PAS_DE_JEU = "pas de jeu sur ce robot"
 # T56 : le bouton STOP clignote par demi-période de CLIGNOTE_MS tant que son accusé n'est pas arrivé.
 CLIGNOTE_MS = 500
@@ -145,6 +156,11 @@ def _lisible(lecture):
     """Une position de manche : deux nombres (pas un booléen, pas None). Sinon, elle ne compte pas."""
     return (isinstance(lecture, tuple) and len(lecture) == 2
             and all(type(v) in (int, float) for v in lecture))
+
+
+def _bouton_gant(n):
+    """« bouton 4 · majeur 2e », le rang compté depuis la paume (T53) ; None : « aucun »."""
+    return "aucun" if n is None else f"bouton {n} · {DOIGTS[n // 3]} {RANGS[n % 3]}"
 
 
 def _axe(v):
@@ -199,6 +215,8 @@ class Telecommande:
         self._eteindre_ms = None                         # t_ms du rendu où la confirmation est apparue
         self._contact_ms = None                          # dernier contact (ou ouverture de la confirmation)
         self._extinction = False                         # extinction demandée : le nœud va mourir
+        self._appui = None                               # décision 79 : l'action qui attend son bouton
+        self._capture_ms = None                          # t_ms du dernier bouton retenu
 
     # --- ce que dit le robot ------------------------------------------------------------
     def _liaison(self, t_ms):
@@ -327,15 +345,22 @@ class Telecommande:
             self._lecture, self._lecture_ms = lectures[-1], t_ms
         for x, y in self.pilotes.toucher.lire():
             self._toucher(x, y, t_ms)
-        gant = self.pilotes.gant.lire()     # décision 78 : un STOP efface les autres touches du même tic
-        for nom in ["stop"] if "stop" in gant else gant:
-            self.action(nom, "gant", None, t_ms)
+        if self.sous == "appui":
+            self._capturer(self.pilotes.gant.lire_fronts(), t_ms)
+        else:
+            gant = self.pilotes.gant.lire()     # décision 78 : un STOP efface les autres touches du même tic
+            if self._capture_ms is not None and t_ms - self._capture_ms < REBOND_MS:
+                gant = [nom for nom in gant if nom == "stop"]
+            for nom in ["stop"] if "stop" in gant else gant:
+                self.action(nom, "gant", None, t_ms)
         if self._arme:
             self._surveiller(t_ms)
         if self._arme:
             self.publier(contrat.CMD_VEL_REMOTE, self._twist())
         if self.sous == "eteindre" and t_ms - self._contact_ms >= CONFIRMATION_MS:
             self.sous = None                # relecture adverse de c-3 : la confirmation se referme seule
+        if self.sous == "appui" and t_ms - self._contact_ms >= CONFIRMATION_MS:
+            self.sous = "boutons"
         if self._du("rendu", t_ms, self.rendu_ms):
             self._affichee = self.vue(t_ms)
             self.pilotes.ecran.afficher(self._affichee)
@@ -436,6 +461,8 @@ class Telecommande:
         self.publier(contrat.JEU_CONSOLE, {"cmd": "stop"})
         self.publier(contrat.AUDIO, "stop")
         self._arme, self._centre_ms, self._arret_ms = False, None, t_ms   # désarmé APRÈS les envois
+        if self.sous == "appui":
+            self.sous = "boutons"           # décision 79 : un STOP rend leurs actions aux touches du gant
         self._suivre_accuse(t_ms)
         return self._dire(STOP_NON_RECU if self._non_recu(t_ms) else "STOP envoyé", t_ms)
 
@@ -506,8 +533,46 @@ class Telecommande:
         return self._accepter()
 
     def _a_retour(self, origine, arg, t_ms):
-        self.sous = None
+        self.sous = "boutons" if self.sous == "appui" else None
         return self._accepter()
+
+    # --- les boutons du gant (décision 79) --------------------------------------------------
+    def _a_reassigner(self, origine, arg, t_ms):
+        """Une action touchée dans la liste : elle attend son bouton."""
+        if self.sous not in ("boutons", "appui") or arg not in LIBELLES_GANT:
+            return self._refuser("reassigner_hors_liste", "refusé : Réglages, Boutons du gant", t_ms)
+        self.sous, self._appui, self._contact_ms = "appui", arg, t_ms
+        return self._accepter()
+
+    def _capturer(self, fronts, t_ms):
+        """Les touches enfoncées pendant l'attente : le bouton de STOP fait STOP (et le dit s'il était
+        visé pour autre chose) ; sinon la première va à l'action choisie, aucune n'agit."""
+        touches = self.pilotes.gant.touches
+        if touches["stop"] in fronts:
+            self.action("stop", "gant", None, t_ms)
+            if self._appui != "stop":
+                self._flash += " · ce bouton reste à STOP"
+        elif fronts:
+            n, self._capture_ms = fronts[0], t_ms
+            prise = next((action for action, k in touches.items() if k == n and action != self._appui), None)
+            reste = {action: k for action, k in touches.items() if k != n}
+            self._affecter({**reste, self._appui: n}, f"{LIBELLES_GANT[self._appui]} = bouton {n}"
+                           + (f" · pris à {LIBELLES_GANT[prise]}" if prise else ""), t_ms)
+
+    def _a_liberer(self, origine, arg, t_ms):
+        """« Aucun » : l'action choisie n'a plus de bouton ; jamais STOP."""
+        if self.sous != "appui":
+            return self._refuser("liberer_hors_attente", "refusé : aucune action choisie", t_ms)
+        if self._appui == "stop":
+            return self._refuser("stop_sans_bouton", "refusé : STOP garde toujours un bouton", t_ms)
+        touches = {action: k for action, k in self.pilotes.gant.touches.items() if action != self._appui}
+        return self._affecter(touches, f"{LIBELLES_GANT[self._appui]} : aucun bouton", t_ms)
+
+    def _affecter(self, touches, texte, t_ms):
+        garde = self.pilotes.gant.affecter(touches)
+        self.sous = "boutons"
+        self.journal(f"gant : table changée à l'écran{'' if garde else ', PAS gardée'} : {touches}")
+        return self._dire(texte if garde else "changé, mais perdu au redémarrage (pas écrit)", t_ms)
 
     def _a_choisir(self, origine, arg, t_ms):
         if self.sous == "cibles":
@@ -564,6 +629,10 @@ class Telecommande:
             self.lumiere = self.lumiere + PAS_REGLAGE if self.lumiere < 100 else PAS_REGLAGE
             self.publier(contrat.ROBOT_LIGHTS, {"brightness": round(self.lumiere * LUMINOSITE_MAX / 100, 2)})
             self._lumiere_envoyee = True
+        elif i == 4:
+            if not self.pilotes.gant.touches:
+                return self._refuser("pas_de_gant", "refusé : pas de gant sur cette machine", t_ms)
+            self.sous = "boutons"
         else:
             return self._refuser("reglage_inconnu", i, t_ms)
         return self._accepter()
@@ -839,7 +908,20 @@ class Telecommande:
                            {"label": "Vitesse manuelle", "val": f"{self.vitesse} %"},
                            {"label": "Luminosité du visage",
                             "val": f"{self.lumiere} %" if self._lumiere_envoyee else "—"},
-                           {"label": "Éteindre la télécommande", "val": ">", "danger": True}]}
+                           {"label": "Éteindre la télécommande", "val": ">", "danger": True},
+                           {"label": "Boutons du gant", "val": ">"}]}
+
+    def _corps_boutons(self, t_ms):
+        touches = self.pilotes.gant.touches
+        return {"lignes": [{"action": action, "label": libelle, "val": _bouton_gant(touches.get(action)),
+                            "prise": action in touches} for action, libelle in LIBELLES_GANT.items()],
+                "aide": "Touche une action pour changer son bouton (1er : près de la paume)."}
+
+    def _corps_appui(self, t_ms):
+        stop = self._appui == "stop"
+        return {"action": LIBELLES_GANT[self._appui], "consigne": "Appuie sur le bouton du gant",
+                "aide": "maintenant : " + _bouton_gant(self.pilotes.gant.touches.get(self._appui)),
+                "retour": "Retour", "liberer": "" if stop else "Aucun"}
 
     def _corps_eteindre(self, t_ms):
         return {"question": "Éteindre la télécommande ?", "retour": "Retour", "eteindre": "Éteindre",
@@ -868,4 +950,5 @@ class Telecommande:
 
 # Les noms d'action que `action` accepte : chacun a sa methode `_a_<nom>`.
 ACTIONS = ("onglet", "stop", "go", "envoyer", "suivant", "coupe", "haut", "bas", "retour", "choisir",
-           "armer", "lacher", "bug", "stop_impro", "c_est_moi", "regard_libre", "eteindre")
+           "armer", "lacher", "bug", "stop_impro", "c_est_moi", "regard_libre", "eteindre",
+           "reassigner", "liberer")

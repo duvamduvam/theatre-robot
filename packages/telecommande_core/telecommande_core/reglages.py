@@ -26,9 +26,11 @@ les défauts sûrs : config/telecommande.yaml.
                monté dans le conteneur ("" = pas d'extinction) — spec L4 décisions 40 et 58
     gant:
       port: port série du gant du pilote MATÉRIEL ("" = gant absent) — spec L4 décision 57
-      touches: {action: numéro de touche} pour les cinq actions (suivant, stop, stop_impro, c_est_moi,
-               regard_libre), cinq numéros distincts de 0 à 11 — relevés par `calibrer.py gant`,
-               obligatoires avec un port
+      touches: {action: numéro de touche}, numéros distincts de 0 à 11, obligatoires avec un port —
+               relevés par `calibrer.py gant` ; `stop` toujours, les autres facultatives (décision 79) :
+               suivant, stop_impro, c_est_moi, regard_libre, coupe, haut, bas, bug
+      memoire: le fichier où l'écran garde la table qu'il a changée ; il prime sur `touches` ("" = le
+               changement ne survit pas au redémarrage) — spec L4 décision 79
 
 Les maxima du robot (`max_linear` 0,5 et `max_angular` 1,0 du pont web, spec L4 décision 17) bornent le
 plafond : aucune configuration ne les dépasse. Depuis D46 (décision 68), la rotation est DÉRIVÉE du
@@ -59,7 +61,9 @@ CLES_MANCHE = (*MANCHE_DEFAUT, "port", "centre", "zone_morte")
 CENTRE_MAX, ZONE_MORTE_MIN, ZONE_MORTE_MAX = 300, 100, 400       # spec L4 décisions 50 et 75 (E2 : 357 mesuré)
 COINS = ("haut_gauche", "haut_droite", "bas_droite", "bas_gauche")
 BRUT_MAX, ECART_COINS_MIN = 4095, 1000
-ACTIONS_GANT = ("suivant", "stop", "stop_impro", "c_est_moi", "regard_libre")    # spec L4 décision 57
+ACTIONS_GANT = ("suivant", "stop", "stop_impro", "c_est_moi", "regard_libre")    # spec L4 décision 57 : celles de calibrer.py
+# Décision 79 : tout ce qu'une touche peut faire. Jamais armer, lâcher, GO, éteindre ni changer d'onglet.
+ACTIONS_GANT_ADMISES = (*ACTIONS_GANT, "coupe", "haut", "bas", "bug")
 
 
 class ReglagesError(ValueError):
@@ -119,24 +123,29 @@ def _faders(manche, modele):
     return {"port": port, "centre": tuple(centre), "zone_morte": zone}
 
 
-def _gant(gant):
-    """{"port", "touches"} du pilote série du gant ; sans port, touches vaut None."""
-    port = _chemin(gant, "gant", "port")
-    if not port:
-        return {"port": "", "touches": None}
-    touches = gant.get("touches")
-    if not (isinstance(touches, dict) and set(touches) == set(ACTIONS_GANT)
+def table_gant(touches):
+    """La table action -> touche, validée : la SEULE règle, pour le YAML et pour `gant.memoire`
+    (décision 79). `stop` y est toujours : sans lui, le STOP du gant ne serait sur aucune touche."""
+    if not (isinstance(touches, dict) and "stop" in touches and set(touches) <= set(ACTIONS_GANT_ADMISES)
             and all(type(n) is int and 0 <= n < TOUCHES_GANT for n in touches.values())
-            and len(set(touches.values())) == len(ACTIONS_GANT)):
-        raise ReglagesError(f"réglages : gant.touches = {', '.join(ACTIONS_GANT)} : cinq numéros distincts de "
-                            f"0 à {TOUCHES_GANT - 1}, obligatoires avec un port (calibrer.py gant), reçu {touches!r}")
-    return {"port": port, "touches": dict(touches)}
+            and len(set(touches.values())) == len(touches)):
+        raise ReglagesError(f"réglages : gant.touches = stop, et au choix {', '.join(ACTIONS_GANT_ADMISES)} : numéros "
+                            f"distincts de 0 à {TOUCHES_GANT - 1}, obligatoires avec un port (calibrer.py gant), "
+                            f"reçu {touches!r}")
+    return dict(touches)
+
+
+def _gant(gant):
+    """{"port", "touches", "memoire"} du pilote série du gant ; sans port, touches vaut None."""
+    port = _chemin(gant, "gant", "port")
+    return {"port": port, "touches": table_gant(gant.get("touches")) if port else None,
+            "memoire": _chemin(gant, "gant", "memoire")}
 
 
 def valider(brut):
     """Réglages lus -> {"ecran": {"png", "fb"}, "toucher": {"peripherique", "coins"}, "rendu_ms": int,
     "manche": {"modele", "lineaire_max", "port", "centre", "zone_morte"}, "hote": {"demande"},
-    "gant": {"port", "touches"}}. Clé inconnue, type faux ou borne franchie : ReglagesError."""
+    "gant": {"port", "touches", "memoire"}}. Clé inconnue, type faux ou borne franchie : ReglagesError."""
     if brut is None:
         brut = {}
     if not isinstance(brut, dict) or set(brut) - {"ecran", "toucher", "rendu_ms", "manche", "hote", "gant"}:
@@ -160,7 +169,7 @@ def valider(brut):
             "manche": {"modele": modele, "lineaire_max": _plafond(manche, "lineaire_max", PLAFOND_LINEAIRE_MAX),
                        **_faders(manche, modele)},
             "hote": {"demande": _chemin(_section(brut, "hote", ("demande",)), "hote", "demande")},
-            "gant": _gant(_section(brut, "gant", ("port", "touches")))}
+            "gant": _gant(_section(brut, "gant", ("port", "touches", "memoire")))}
 
 
 def charger(chemin):

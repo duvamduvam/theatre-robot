@@ -1533,3 +1533,24 @@ relecture adverse.
     c-4, précise la décision 57) : si `stop` arrive avec d'autres fronts dans la même lecture, seul
     `stop` agit, les autres sont ignorés. Sans cela, STOP + SUIVANT au même tic faisait partir une
     réplique (son et animation 5 s) juste après le STOP, et le bandeau « STOP envoyé » était écrasé.
+79. **Les boutons du gant se réassignent à l'écran** (demande de David du 29/12, T219 ; amende les décisions
+    50 et 57) : des touches du gant manquent ou tremblent (T53), et refaire `calibrer.py gant` puis déployer
+    pour chacune est trop long.
+    - **Table incomplète admise** : `stop` obligatoire avec un port, les autres facultatives. S'ajoutent aux
+      cinq actions `coupe`, `haut`, `bas` et `bug`, qui ont un sens sans regarder l'écran. Jamais armer,
+      lâcher, GO, éteindre ni un onglet.
+    - **À l'écran** : Réglages, « Boutons du gant », une action, un appui. Le premier front est retenu et
+      n'exécute rien ; pendant 1 s ensuite le gant ne fait que STOP (un bouton qui tremble donnerait un second
+      front). Une touche déjà prise change d'action, l'ancienne passe à « aucun », dit au bandeau.
+      Abandon : « Retour », ou 10 s sans contact (comme la confirmation d'« Éteindre »).
+    - **STOP** : son bouton n'est jamais retenu, il fait STOP et ferme l'attente, comme le STOP de l'écran.
+      Il change de bouton, il n'en est jamais privé. Manche armé, l'écran n'est pas atteignable : passer sur
+      Réglages désarme (« onglet quitté »).
+    - **Gardé** dans `gant.memoire` (JSON, dossier des journaux déjà monté), qui prime d'un bloc sur
+      `gant.touches`. Même règle de validation que le YAML ; refusé : la table du YAML, dit au journal.
+      Écrit à côté puis renommé, sans `fsync` : il se ferait dans le fil du tic, qui porte le STOP. Une
+      coupure de courant dans les secondes qui suivent peut donc rendre l'ancienne table, jamais une moitié.
+    - **« Aucun »** n'est sous aucune action de la liste (second contact). La 5e ligne de Réglages descend à
+      y 218 : les boutons de la confirmation d'« Éteindre » passent de 62 à 36 px de haut, pour rester sous
+      toutes les lignes (décision 40).
+    - Tests : `test/test_boutons_gant.py`, 22 mutants, tous rouges.

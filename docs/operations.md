@@ -230,7 +230,23 @@ nœud (une touche tenue au lancement ne compte pas) ; cinq touches distinctes, s
 refaire). Le gant n'est pris pour prêt qu'après une trame valide : sans firmware neuf (l'ancien n'émet
 que `<n>` à l'appui), arrêt en 3 s (code 2). Il affiche `port` et `touches` à recopier ENSEMBLE dans `gant` de `telecommande.yaml` (commit,
 puis déploiement) et écrit `~/ros2_ws/log/calibrage-gant.json`. Le port vient de `gant.port`, sinon
-`/hote/dev/didier-gant`.
+`/hote/dev/didier-gant`. Un bouton en panne : ôter sa ligne de `touches` (seul `stop` est obligatoire).
+
+**Réassigner un bouton du gant** (spec L4 décision 79), sans rien arrêter ni redéployer :
+
+1. Réglages, « Boutons du gant » : chaque action avec son bouton (« bouton 4 · majeur 2e », compté depuis la
+   paume) ou « aucun ».
+2. Toucher l'action, puis appuyer sur le bouton voulu du gant. Il n'agit pas ; s'il servait déjà, l'autre
+   action passe à « aucun » et le bandeau le dit. « Aucun » libère l'action ; « Retour » ou 10 s sans contact
+   abandonnent.
+3. Le bouton de STOP fait toujours STOP, même là : pour l'utiliser ailleurs, donner d'abord un autre bouton à
+   STOP. **Après avoir changé STOP, appuyer dessus et voir « STOP envoyé »** avant de s'en servir.
+
+C'est gardé dans `~/ros2_ws/log/gant-touches.json` du Pi, qui PRIME sur `gant.touches` de
+`telecommande.yaml`, même après un déploiement ou un nouveau calibrage. Revenir à la table du dépôt :
+`sudo rm ~/ros2_ws/log/gant-touches.json` puis `sudo docker restart dadou-telecommande-container`. Le journal du
+nœud dit au démarrage si ce fichier est en service ou refusé. Bandeau « changé, mais perdu au redémarrage » :
+le fichier n'a pas pu être écrit (carte SD pleine ou en lecture seule).
 
 ### Essai E2 — les faders jusqu'à `cmd_vel` (L4d-1c c-2, spec L4 §13.7, T46)
 
@@ -324,7 +340,7 @@ chaque nuit par TC22, pas ce que mesure E3.
 Rallumer le Pi `c` : débrancher puis rebrancher son alimentation. Le résultat (lignes `OK`, `ps` vides, ou
 ce qui a manqué) se note dans `docs/tickets.md`, ligne T3.
 
-### Essai E4 — le gant (L4d-1c c-4, spec L4 décisions 57, 77 et 78)
+### Essai E4 — le gant (L4d-1c c-4, spec L4 décisions 57, 77, 78 et 79)
 
 Dix minutes, même banc que E2 (Pi `c` avec écran, faders et gant en USB ; **Pi robot allumé HORS du
 robot, aucun moteur relié**). Aucun agent ne publie ; le PC LIT (`ROS_DOMAIN_ID=42 ros2 topic echo
@@ -342,6 +358,7 @@ gant n'écrivent pas de ligne au journal du nœud (les contacts de l'écran, si)
 | 6 | **DIX STOP EN TAPES SÈCHES**, manche désarmé | décision 77 : le gant retient tout appui jusqu'à sa trame suivante, une tape même sèche part. Compté AU PC sur `/didier/jeu/console` : **dix `{"cmd": "stop"}`**, autant que de vibrations. Moins : **à rapporter** (une tape vibrée et jamais partie, c'est le défaut que la décision 77 ferme) |
 | 7 | **SUIVANT ET STOP ENSEMBLE**, d'une seule main | décision 78 : seul le STOP agit — « STOP envoyé » reste au bandeau, aucune réplique ne part (PC : rien sur `audio`) |
 | 8 | **DIX SUIVANT FRANCS**, en comptant | compté au PC sur `/didier/audio` : **dix répliques**. Une de plus est un REBOND de la touche (trames `001`, `000`, `001` : deux fronts, deux répliques ; il n'y a pas d'anti-rebond côté hôte) : **le noter** (combien sur dix), ne rien corriger pendant l'essai |
+| 9 | **CHANGE LE BOUTON DE SUIVANT, PUIS CELUI DE STOP** | « Réassigner un bouton du gant » ci-dessus. Le bouton retenu n'envoie rien (PC : rien sur `audio`) ; pendant l'attente de SUIVANT, le bouton de STOP fait « STOP envoyé » ; le nouveau STOP désarme comme au point 3, l'ancien ne fait plus rien ; après `docker restart`, la table est gardée |
 
 Le résultat se note dans `docs/tickets.md` (T26 pour le gant) et dans `chantiers.md` (porte de c-4).
 

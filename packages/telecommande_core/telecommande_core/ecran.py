@@ -14,7 +14,8 @@ l'image de référence des tests doit être la même sur le PC, en CI et sur le 
 BASIC (pas raqm), pour la même raison.
 
 Forme de la `vue` (clés lues ici ; la logique les construit, test_logique les grave) :
-  ecran    : "jeu" | "pret" | "ordres" | "cibles" | "reglages" | "fils" | "eteindre" | "armer" | "conduite"
+  ecran    : "jeu" | "pret" | "ordres" | "cibles" | "reglages" | "fils" | "eteindre" | "boutons" | "appui" |
+             "armer" | "conduite"
   onglet   : "jeu" | "ordres" | "conduire" | "reglages"   (l'onglet allumé)
   fil      : nom du fil choisi (en-tête, à droite)
   lien_ok  : bool (le point de l'en-tête)
@@ -119,12 +120,25 @@ def _lacher():
 
 
 def _confirmation():
-    """« Retour » et « Éteindre » (170 x 62, écart 12, centrés), EN BAS du corps : sous TOUTES les
-    lignes de Réglages (la dernière finit à y 182), sinon un second contact — ou une rafale sur
+    """« Retour » et « Éteindre » (170 x 36, écart 12, centrés), EN BAS du corps : sous TOUTES les
+    lignes de Réglages (la dernière, « Boutons du gant », finit à y 218), sinon un second contact — ou une rafale sur
     Vitesse ou Luminosité (relecture adverse de c-3) — éteindrait (spec L4 décision 40, leçon de
     Lâcher / Armer). La logique refuse en plus « Éteindre » pendant 1 s après son apparition."""
     y1 = CORPS_Y1 - 6
-    return {"retour": (64, y1 - 62, 234, y1), "eteindre": (246, y1 - 62, 416, y1)}
+    return {"retour": (64, y1 - 36, 234, y1), "eteindre": (246, y1 - 36, 416, y1)}
+
+
+def _cases():
+    """« Boutons du gant » (décision 79) : 2 x 5 cases de 226 x 36, les neuf actions puis « Retour » en bas
+    à droite ; la bande du bandeau (y 230 à 256) reste libre dessous."""
+    return [(x, CORPS_Y0 + 6 + r * 38, x + 226, CORPS_Y0 + 42 + r * 38) for r in range(5) for x in (10, 244)]
+
+
+def _appui():
+    """L'attente d'un bouton : « Aucun » n'est que sous la case « Retour » de la liste, jamais sous une
+    action — un second contact sur une action la laisserait sans bouton (leçon de Lâcher / Armer)."""
+    y0, y1 = CORPS_Y1 - 70, CORPS_Y1 - 6
+    return {"retour": (10, y0, 236, y1), "liberer": (244, y0, 470, y1)}
 
 
 def zones(vue):
@@ -159,6 +173,12 @@ def zones(vue):
             z.append((LISTE_X0, y0, LISTE_X1, y1, "choisir", i))
     elif ecran == "eteindre":
         z += [r + (action, None) for action, r in _confirmation().items()]
+    elif ecran == "boutons":
+        *cases, retour = _cases()
+        z += [r + ("reassigner", ligne["action"]) for r, ligne in zip(cases, corps["lignes"])]
+        z.append(retour + ("retour", None))
+    elif ecran == "appui":
+        z += [r + (action, None) for action, r in _appui().items() if corps[action]]
     elif ecran == "armer":
         z.append(_armer() + ("armer", None))
     elif ecran == "conduite":
@@ -439,6 +459,33 @@ def _corps_eteindre(img, d, vue):
     _flash(d, vue, LARGEUR - 10, CORPS_Y0 + 100)       # au-dessus des boutons, qu'il ne cache pas
 
 
+def _corps_boutons(img, d, vue):
+    """Chaque action, et dessous son bouton du gant ; l'aide laisse sa place au bandeau."""
+    *cases, retour = _cases()
+    for ligne, r in zip(vue["corps"]["lignes"], cases):
+        _bouton(d, r, BTN_FOND, BTN_BORD)
+        _texte(d, r[0] + 10, r[1] + 11, ligne["label"], _police("sans", 16, 700), TEXTE, largeur=206)
+        _texte(d, r[0] + 10, r[1] + 26, ligne["val"], _police("sans", 13, 500),
+               AMBRE if ligne["prise"] else DOUX, largeur=206)
+    _icone(d, "gauche", retour[0] + 18, (retour[1] + retour[3]) // 2, DOUX, 5)
+    _texte(d, retour[0] + 34, (retour[1] + retour[3]) // 2, "Retour", _police("sans", 19, 600), DOUX)
+    if not vue["flash"]:
+        _texte(d, LARGEUR // 2, CORPS_Y1 - 19, vue["corps"]["aide"], _police("sans", 13, 500), DOUX, "mm")
+    _flash(d, vue, LARGEUR - 10)
+
+
+def _corps_appui(img, d, vue):
+    c = vue["corps"]
+    _texte(d, LARGEUR // 2, CORPS_Y0 + 28, c["action"].upper(), _condensee(34), AMBRE, "mm")
+    _texte(d, LARGEUR // 2, CORPS_Y0 + 66, c["consigne"], _police("sans", 21, 700), TEXTE, "mm")
+    _texte(d, LARGEUR // 2, CORPS_Y0 + 96, c["aide"], _police("sans", 14, 500), DOUX, "mm")
+    for cle, r in _appui().items():
+        if c[cle]:
+            _bouton(d, r, BTN_FOND, BTN_BORD)
+            _texte(d, (r[0] + r[2]) // 2, (r[1] + r[3]) // 2, c[cle].upper(), _condensee(25), TEXTE, "mm")
+    _flash(d, vue, LARGEUR - 10, CORPS_Y0 + 146)       # au-dessus des boutons, qu'il ne cache pas
+
+
 def _corps_armer(img, d, vue):
     c = vue["corps"]
     r = _armer()
@@ -476,8 +523,8 @@ def _corps_conduite(img, d, vue):
 
 
 _CORPS = {"jeu": _corps_jeu, "pret": _corps_pret, "ordres": _corps_ordres, "cibles": _corps_liste,
-          "fils": _corps_liste, "reglages": _corps_reglages, "eteindre": _corps_eteindre, "armer": _corps_armer,
-          "conduite": _corps_conduite}
+          "fils": _corps_liste, "reglages": _corps_reglages, "eteindre": _corps_eteindre,
+          "boutons": _corps_boutons, "appui": _corps_appui, "armer": _corps_armer, "conduite": _corps_conduite}
 
 
 def rendre(vue):

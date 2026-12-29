@@ -287,7 +287,7 @@ def resultat_gant(numeros, port):
         gant = reglages.valider({"gant": {"port": port, "touches": dict(zip(reglages.ACTIONS_GANT, numeros))}})
     except reglages.ReglagesError as refus:
         return None, str(refus)
-    return gant["gant"], None
+    return {cle: gant["gant"][cle] for cle in ("port", "touches")}, None
 
 
 def attendre_trame(gant, fin):
@@ -351,6 +351,8 @@ def calibrer_gant(config, mesures, port):
     print("  touches:")
     for action, numero in resultat["touches"].items():
         print(f"    {action}: {numero}")
+    if config["gant"]["memoire"]:
+        print(f"\nUne table changée à l'écran prime : effacer {config['gant']['memoire']} s'il existe.")
     return 0
 
 
