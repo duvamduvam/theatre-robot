@@ -4162,12 +4162,35 @@ def test_impro_eteinte_pendant_la_synthese_la_phrase_commencee_finit(timeline, c
         return synthese(texte)
 
     engine._tts.synthesize = synthesize
+    lignes, engine._on_transcript = _transcript_recorder()
     try:
         engine.run_once()
     finally:
         _cleanup_beeps(engine)
     assert _dits(timeline) == dits and "player_interrupt" not in [e[0] for e in timeline]
     assert len(ranges) == (1 if dits else 0)    # ce qui a été dit reste dans la conversation
+    assert lignes == [("didier", "Dis-moi.")][:len(dits)]       # jamais dite, jamais écrite
+
+
+@pytest.mark.parametrize("due, panne, ordre", [
+    (False, None, ["synthese", "ligne", "son"]),
+    (True, None, ["ligne", "synthese", "son"]),         # la réponse promise garde l'ordre des réponses
+    (False, "mute", ["ligne"]),                         # texte sans voix : la ligne part quand même
+], ids=["initiative", "reponse_promise", "initiative_muette"])
+def test_la_ligne_d_une_initiative_attend_sa_synthese(timeline, clock, due, panne, ordre):
+    stage = StageState(impro_suivie=True)
+    stage.set_impro(True, clock.t + 3.0)
+    stage.push_prompt("Relance.", clock.t + 3.0, due)
+    if panne:
+        stage.set_fault(panne, {}, 60_000, clock.t)
+    engine, _brain = _spontane_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2", b"f3"])
+    engine._on_transcript = lambda role, text, **kw: timeline.append(("ligne", text))
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    noms = {"tts_synthesize": "synthese", "player_play": "son", "ligne": "ligne"}
+    assert [noms[e[0]] for e in timeline if e[0] in noms] == ordre
 
 
 @pytest.mark.parametrize("due, dits", [

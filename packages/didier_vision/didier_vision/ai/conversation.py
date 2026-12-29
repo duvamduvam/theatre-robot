@@ -843,7 +843,11 @@ class ConversationEngine:
             # Journalisée AVANT la synthèse : si le TTS plante, la trace dit
             # quand même ce que Didier ALLAIT dire (diagnostic en direct).
             logger.info("Didier : %s", event.text)
-            self._notify_transcript(ROLE_DIDIER, event.text)
+            # Une initiative peut encore être coupée pendant la synthèse : sa ligne attend (jamais dite, elle
+            # pourrait être « démentie » ensuite). Sans voix (`mute`), rien à attendre.
+            ligne_apres = self._turn_initiative and not mute
+            if not ligne_apres:
+                self._notify_transcript(ROLE_DIDIER, event.text)
             # "speaking" : dédup absorbe la répétition à CHAQUE Sentence d'un
             # même tour (une réponse a en général plusieurs phrases).
             self._set_state("speaking")
@@ -861,6 +865,8 @@ class ConversationEngine:
                 # Urgence tombée PENDANT la synthèse (bloquante) : cette phrase
                 # ne doit pas partir au haut-parleur.
                 return
+            if ligne_apres:
+                self._notify_transcript(ROLE_DIDIER, event.text)
             self._turn_bug = None       # la voix part : elle finira, même si le bug est coupé
             guard = self._guard
             if guard is not None:
