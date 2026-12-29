@@ -112,7 +112,7 @@ La bouche fait EXACTEMENT ce que fait le bouton : `route off` et `follow on`. Le
 le corps sûr ne changent pas ; ils gardent tous leurs refus et toutes leurs coupures.
 
 1. **Reconnu par des mots, avant le LLM**, comme l'arrêt d'urgence : l'énoncé ne contient QUE l'ordre et des mots de
-   remplissage (« Didier, suis-moi », « allez, suivez-moi s'il te plaît », « tu me suis »). Une question (« tu me suis ? »), une négation, ou un
+   remplissage (« Didier, suis-moi », « allez, suivez-moi s'il te plaît »). Une question (« tu me suis ? »), une négation, ou un
    autre mot (« je suis moi-même », « suis-moi du regard ») : pas d'ordre, la phrase va au LLM. Module pur, à côté d'`emergency.py`,
    même normalisation.
 2. **« Ne me suis plus », « arrête de me suivre »** : `follow off`, même règle stricte. Un doute entre les deux = pas de départ.
@@ -126,6 +126,23 @@ le corps sûr ne changent pas ; ils gardent tous leurs refus et toutes leurs cou
 6. **Sa réplique ne ment pas.** Tour de `dire` seul, sans geste (la route est coupée, un geste serait refusé), avec une
    direction : on vient de lui demander de suivre, son corps s'en occupe, une phrase courte, sans affirmer qu'il avance déjà. Demande
    annulée par la règle 4 : il répond sans cette direction.
+
+**Règles ajoutées après la relecture adverse du 29/12 (elles priment sur les précédentes) :**
+
+7. **Strict pour partir, large pour s'arrêter.** Départ : « suis-moi », « suivez-moi » seulement ; « tu me suis » n'en est plus un
+   (à l'oral, rien ne le distingue de la question). Arrêt : l'énoncé CONTIENT une négation de suivre (« ne me suis / suit / suivez
+   plus » ou « pas », avec ou sans « ne », « tu » devant) ou un verbe d'arrêt suivi de « me / nous suivre » (arrête, arrêtes, arrêter,
+   arrêtez, cesse, cessez), quels que soient les autres mots, et même avec un « ? ». Couper à tort ne coûte rien.
+8. **Même protection que tout ordre qui met en marche** (`_emit_start`) : attendre que l'écoute garde précédente ait fini de juger ce
+   qu'elle a entendu, puis vérifier et publier sous son verrou. Attente dépassée = pas de départ.
+9. **L'arrêt du suivi est entendu pendant que Didier parle**, avec ou sans casque : la garde publie `follow off`, sans couper la réplique.
+10. **Un ordre expire 30 s après sa réception**, et la mise en pause du chat l'oublie.
+11. **Annulent aussi un ordre en attente** : le corps sûr qui n'est pas armé (`corps_sur/etat`), et `route on` (David a choisi la route).
+12. **Heure d'un message = son arrivée**, pas l'exécution du callback (même lecture que `chat_move`, T191).
+13. **La réplique du départ ne reçoit pas l'état « ta route est coupée »**, qui contredit la direction ; le vérificateur de la réflexion non plus.
+
+Accepté : « stop » puis « suis-moi » tapés pendant la même réplique, le second est annulé (sens sûr, il faut le redire). Accepté en sim :
+un suivi lancé à la voix sans page ouverte ; il se coupe toujours après 10 s sans David. À reprendre avant le vrai robot.
 
 ## 4. Tout au clavier
 
