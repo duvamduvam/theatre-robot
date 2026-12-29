@@ -425,8 +425,8 @@ def _gant(memoire, touches=YAML):
     return gant
 
 
-def _journal_du_noeud(gant):
-    """Ce que `noeud.main` écrit au journal au démarrage, ROS et le gabarit remplacés par des faux."""
+def _demarrer_le_noeud(gant):
+    """`noeud.main`, ROS et le gabarit remplacés par des faux ; rend l'appareil factice."""
     from unittest import mock
 
     from telecommande_core import noeud
@@ -435,7 +435,20 @@ def _journal_du_noeud(gant):
     app.config = {"rendu_ms": 200, "manche": {"modele": "boitier", "lineaire_max": 0.25}}
     with mock.patch.object(noeud, "NoeudAppareil", return_value=app), mock.patch.object(noeud, "ros"):
         noeud.main()
-    return [appel.args[0] for appel in app.ros.get_logger().info.call_args_list]
+    return app
+
+
+def _journal_du_noeud(gant):
+    """Ce que `noeud.main` écrit au journal au démarrage."""
+    return [appel.args[0] for appel in _demarrer_le_noeud(gant).ros.get_logger().info.call_args_list]
+
+
+def test_le_noeud_passe_son_domaine_a_la_logique(monkeypatch, tmp_path):
+    """La pastille « SIM » (décision 80) lit le domaine du processus, celui où partent les Twist."""
+    for domaine, attendu in (("43", True), ("42", False)):
+        monkeypatch.setenv("ROS_DOMAIN_ID", domaine)
+        etat = _demarrer_le_noeud(_gant(tmp_path / "absent.json")).demarrer.call_args.args[0]
+        assert etat.__self__.sim is attendu
 
 
 def test_la_table_changee_survit_au_redemarrage(monkeypatch, tmp_path):

@@ -156,11 +156,6 @@ def test_aucune_regle_dans_le_noeud():
     assert tests == ["__name__ == '__main__'"]
 
 
-def test_le_noeud_passe_son_domaine_a_la_logique():
-    """La pastille « SIM » (T219) lit le domaine du processus, celui où partent les Twist."""
-    assert 'domaine=os.environ.get("ROS_DOMAIN_ID"))' in _src(NOEUD)
-
-
 def test_trois_abonnements_de_sim_et_cinq_lectures_du_robot():
     appels = [ast.unparse(n) for n in ast.walk(ast.parse(_src(NOEUD)))
               if isinstance(n, ast.Call) and ast.unparse(n.func) in ("app.abonner", "app.abonner_sim", "ros.lire")]

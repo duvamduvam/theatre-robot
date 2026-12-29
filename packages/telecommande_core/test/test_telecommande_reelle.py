@@ -14,10 +14,14 @@ import pytest
 from conftest import MONO
 
 SIM = MONO / "machines" / "sim"
-# Le domaine demandé se lit dans la commande distante ; un code par domaine, 0 par défaut.
+# Le domaine demandé se lit dans la commande distante ; un code par domaine, 0 par défaut. Refuse (99) un
+# accès sans borne de temps, sans le verrou qui fait passer le retour après l'aller, ou sans relecture.
 SSH = """#!/bin/bash
 [[ "$*" =~ env\\ ROS_DOMAIN_ID=([0-9]+)\\ docker\\ compose ]] && d=${BASH_REMATCH[1]}
 [[ "$*" == *"grep -qx ROS_DOMAIN_ID=$d" ]] || { echo "ssh sans relecture" >>"$TRACE"; exit 99; }
+[[ "$(tr '\\0' ' ' </proc/$PPID/cmdline)" == "timeout --foreground 60 ssh "* && "$*" == *" ConnectTimeout=5 "* ]] ||
+    { echo "ssh sans borne" >>"$TRACE"; exit 99; }
+[[ "$*" == *"sudo -n flock /run/telecommande-domaine.lock env "* ]] || { echo "ssh sans verrou" >>"$TRACE"; exit 99; }
 echo "ssh $d" >>"$TRACE"
 [ "$d" = 43 ] && exit "${SSH_43:-0}"
 exit "${SSH_42:-0}"
@@ -139,12 +143,6 @@ def test_rendre_ne_touche_pas_a_la_simulee(banc):
 def test_option_inconnue_l_aide_et_rien_d_autre(banc):
     code, sortie, trace = banc[0]("telecommande-reelle.sh", "--simulee")
     assert (code, trace) == (2, []) and "--fin --simulee" in sortie
-
-
-def test_l_acces_au_pi_est_borne_et_le_retour_passe_apres_l_aller():
-    texte = (SIM / "telecommande-reelle.sh").read_text(encoding="utf-8")
-    assert "timeout --foreground 60 ssh -n " in texte and "-o ConnectTimeout=5 " in texte
-    assert "sudo -n flock /run/telecommande-domaine.lock env ROS_DOMAIN_ID=$1 docker compose" in texte
 
 
 # ---------------------------------------------------------------- seance-chantiers.sh
