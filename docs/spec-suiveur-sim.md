@@ -106,6 +106,27 @@ Le nœud s'en sert pour savoir QUI suivre ; la caméra reste seule à commander 
 
 Clôt T234 en sim. Sur le vrai robot, sans position connue, la question reste entière.
 
+## 3 ter. « Suis-moi » dit ou tapé (T230)
+
+La bouche fait EXACTEMENT ce que fait le bouton : `route off` et `follow on`. Le suiveur, le sélecteur, le régisseur et
+le corps sûr ne changent pas ; ils gardent tous leurs refus et toutes leurs coupures.
+
+1. **Reconnu par des mots, avant le LLM**, comme l'arrêt d'urgence : l'énoncé ne contient QUE l'ordre et des mots de
+   remplissage (« Didier, suis-moi », « allez, suivez-moi s'il te plaît », « tu me suis »). Une question (« tu me suis ? »), une négation, ou un
+   autre mot (« je suis moi-même », « suis-moi du regard ») : pas d'ordre, la phrase va au LLM. Module pur, à côté d'`emergency.py`,
+   même normalisation.
+2. **« Ne me suis plus », « arrête de me suivre »** : `follow off`, même règle stricte. Un doute entre les deux = pas de départ.
+3. **Sim seulement, deux verrous** : `chat_node` ne crée les publishers que si `CHAT_SUIVI` est posé (compose de la sim, absent des
+   Pi) ET si le domaine est 43. Sinon la phrase va au LLM comme aujourd'hui.
+4. **Un ordre donné avant un STOP ne part jamais après lui.** Un texte tapé attend la fin de la réplique (T231), une parole attend
+   la transcription. La demande porte l'heure où elle a été reçue (texte) ou dite (parole) ; tout STOP vu depuis (`rehearsal/chat_move`
+   « stop », `jeu/console` stop, `rehearsal/cmd` stop ou abort, `follow` off) l'annule. Heure inconnue : pas de départ.
+5. **Jamais depuis l'écoute garde** (pendant que Didier parle, elle entend son écho), ni sous la panne simulée « sourd » (il n'a
+   rien entendu), ni depuis une réplique de Didier ou un tour spontané. « Ne me suis plus », lui, passe malgré la panne.
+6. **Sa réplique ne ment pas.** Tour de `dire` seul, sans geste (la route est coupée, un geste serait refusé), avec une
+   direction : on vient de lui demander de suivre, son corps s'en occupe, une phrase courte, sans affirmer qu'il avance déjà. Demande
+   annulée par la règle 4 : il répond sans cette direction.
+
 ## 4. Tout au clavier
 
 - **Entrée** hors d'un champ : le curseur va dans le champ de texte (onglet ouvert s'il le faut).
@@ -123,5 +144,5 @@ lancé hors 43 ni sur un Pi. Valeurs attendues écrites en dur ; chaque règle d
 
 ## 6. Hors lot
 
-« Suis-moi » dit à la voix ; occlusion partielle (étude du suivi, §4) ; choix de la personne parmi les
+Occlusion partielle (étude du suivi, §4) ; choix de la personne parmi les
 passants ; vrai robot (relecture adverse et protocole caméra d'abord).
