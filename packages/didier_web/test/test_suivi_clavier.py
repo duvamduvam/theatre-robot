@@ -4,6 +4,7 @@ contrôlé par mutation (rapportée dans la PR).
 """
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 
@@ -42,13 +43,17 @@ const document = { createElement: el, querySelector: (s) => $(s),
                    addEventListener(type, f) { clavier[type].push(f); }, visibilityState: "visible" };
 const window = { addEventListener() {} };
 const state = { isWriter: true, attenteAck: {}, rehearsal: true, route: null, arretDavid: false };
+const liaison = {};
+function afficherMission() {}
+function afficherCorpsSur() {}
+function afficherAppareils() {}
+function majVuePrincipale() {}
 function envoyer(m) { envois.push(m.type); }
 function envoyerSaisie(t, v) { envois.push([t, v]); }
 function envoyerCmd(t, v) { envois.push([t, v]); }
 function choisirOnglet(nom) { envois.push(["onglet", nom]); }
 function logErreur() {}
 function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
-function valeurTopic(topics, nom) { return nom in topics ? topics[nom] : null; }
 """
 
 JOUER = """
@@ -59,9 +64,12 @@ for (const [quoi, arg, plus] of ETAPES) {
   if (quoi === "t") { maintenant = arg; }
   else if (quoi === "poser") { Object.assign(state, arg); }
   else if (quoi === "clic") { $(arg).click(); }
-  else if (quoi === "state") {          // comme scene.js : route et arrêt lus d'abord, puis le panneau Jeu
-    state.route = arg.route; state.arretDavid = arg.arret === true;
-    afficherJeu({ topics: { follow_state: arg.suivi ?? null }, jeu_paire: null });
+  else if (quoi === "state") {          // un message du pont, par le crochet de la page
+    const topics = {};
+    for (const [nom, valeur] of Object.entries(arg)) {
+      if (valeur !== null) { topics[nom] = { msg: valeur, age_s: 0.1 }; }
+    }
+    liaison.surEtat({ topics: topics, jeu_paire: null });
     verts.push($("suis-moi").classList.has("en-cours"));
   }
   else if (quoi === "tic") { if (minuterie) { minuterie(); } }
@@ -78,7 +86,7 @@ console.log(JSON.stringify({ envois: envois, verts: verts }));
 
 
 def jouer(*etapes):
-    scripts = "".join((STATIC / nom).read_text(encoding="utf-8") for nom in ("scene_jeu.js", "scene_partenaire.js"))
+    scripts = "".join((STATIC / nom).read_text(encoding="utf-8") for nom in ("scene.js", "scene_jeu.js", "scene_partenaire.js"))
     script = HARNAIS + scripts.replace('"use strict";', "") + "\nconst ETAPES = " + json.dumps(etapes) + ";\n" + JOUER
     r = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
@@ -90,14 +98,17 @@ ROUTE_OFF, ON, OFF = ["route", "off"], ["follow", "on"], ["follow", "off"]
 
 
 def etat(route, suivi="off", arret=False):
-    return ["state", {"route": route, "suivi": suivi, "arret": arret}]
+    return ["state", {"route_state": route, "follow_state": suivi,
+                      "rehearsal/state": {"seance": "en_cours", "arret_david": arret}}]
 
 
 # ---------------------------------------------------------------- « Suis-moi » (§3)
 @node
 @pytest.mark.parametrize("coupee", ["off", "arrived"])
 def test_route_coupee_d_abord_puis_follow_on_seulement_une_fois_vue(coupee):
-    r = jouer(etat("on"), SUIS_MOI, etat("on"), etat("goto"), etat(None), etat(coupee), etat("off", "on"))
+    attente = [etat("on"), SUIS_MOI, etat("on"), etat("goto"), etat(None)]
+    assert jouer(*attente)["envois"] == [ROUTE_OFF]                      # pas encore vue coupée : il attend
+    r = jouer(*attente, etat(coupee), etat("off", "on"))
     assert r["envois"] == [ROUTE_OFF, ON]
     assert r["verts"] == [False, False, False, False, False, True]      # l'état publié, jamais le clic
 
@@ -106,6 +117,8 @@ def test_route_coupee_d_abord_puis_follow_on_seulement_une_fois_vue(coupee):
 def test_route_deja_coupee_on_attend_quand_meme_un_state_recu_apres_le_clic():
     assert jouer(etat("off"), SUIS_MOI)["envois"] == [ROUTE_OFF]
     assert jouer(etat("off"), SUIS_MOI, etat("off"))["envois"] == [ROUTE_OFF, ON]
+    # Route remise entre-temps : c'est l'état de CE message qui compte, pas celui du précédent.
+    assert jouer(etat("off"), SUIS_MOI, etat("on"))["envois"] == [ROUTE_OFF]
 
 
 @node
@@ -146,14 +159,6 @@ def test_un_arret_de_david_pose_pendant_l_attente_la_fait_tomber():
 @node
 def test_sans_la_main_rien_ne_part():
     assert jouer(["poser", {"isWriter": False}], etat("off"), SUIS_MOI, etat("off"))["envois"] == []
-
-
-def test_la_page_pose_route_et_arret_avant_le_panneau_jeu():
-    """suivreSuivi (scene_jeu.js) lit state.route et state.arretDavid, posés par scene.js avant lui."""
-    js = (STATIC / "scene.js").read_text(encoding="utf-8")
-    assert js.index("  afficherEtatScene(msg);") < js.index("  afficherJeu(msg);")
-    assert "  state.route = route;" in js
-    assert "etat.arret_david === true;" in js
 
 
 # ---------------------------------------------------------------- flèches (§2)
@@ -202,9 +207,10 @@ def test_le_clavier_ne_fait_rien_hors_repetition(touche):
 
 def test_le_bouton_dit_dire_et_les_touches_sont_rappelees():
     html = (STATIC / "scene.html").read_text(encoding="utf-8")
-    assert '<button type="submit">Dire</button>' in html
-    assert ('<p class="scene-touches scene-repetition" data-onglet="jouer" hidden>Entrée : écrire · Échap : sortir du '
-            'champ, puis STOP · Flèches : marcher (vu de Didier) · Maj : plus vite</p>') in html
+    assert re.findall(r'<form id="scene-form-texte".*?<button type="submit">(.*?)</button>', html, re.S) == ["Dire"]
+    assert re.findall(r'<p class="scene-touches([^>]*)>(.*?)</p>', html) == [
+        (' scene-repetition" data-onglet="jouer" hidden', "Entrée : écrire · Échap : sortir du champ, puis STOP · "
+         "Flèches : marcher (vu de Didier) · Maj : plus vite")]
     # « Suis-moi » : dans le bloc de la route, masqué hors répétition.
     bloc = html[html.index('<div class="jeu-route scene-repetition" hidden>'):html.index('<div class="jeu-commandes">')]
-    assert '<button id="suis-moi" type="button"' in bloc
+    assert re.findall(r'<button id="([^"]+)" type="button"', bloc) == ["suis-moi"]

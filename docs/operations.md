@@ -1118,13 +1118,12 @@ CHAT=true FACE=true docker compose -f docker-compose.yml -f docker-compose.banc.
   n'y sont pas modélisées). Exécute le vrai pipeline `Face`/`ImageMapping`.
 - Console de régie `http://localhost:8765` (fenêtre sur la sim en HEADLESS, boutons
   animations/face/gaze) : le pont web tourne toujours (vrai bringup du robot).
-- Suivi de personne et gaze, à lancer À LA MAIN dans le conteneur `robot` (prudence
-  habituelle : pas de mouvement automatique ; la chaîne roues tourne déjà) :
+- Gaze, à lancer À LA MAIN dans le conteneur `robot` (le suivi aux roues, `person_follower`, y tourne
+  déjà depuis le 29/12, désactivé : ne pas en lancer un second) :
 ```bash
-docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 run didier_core person_follower --ros-args -r __ns:=/didier'
 docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 run didier_core gaze_follower --ros-args -r __ns:=/didier'
 ```
-  (puis activer le suivi roues : topic `follow` « on » — il démarre OFF.)
+  (le suivi roues s'active par « Suis-moi » sur la page scène, voir plus bas.)
 
 **La perception + la parole (tête)** — le service `vision` avec la surcouche ci-dessus :
 - MÊME image que le Pi 5 (`machines/vision/docker/Dockerfile`, le Dockerfile unique de la
@@ -1432,15 +1431,32 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   choisie. S'abonner à la main à un autre topic (`ros2 topic hz`…) la fait rendre aussi.
   Ces vues exigent un REDÉMARRAGE de la sim entière (links et capteurs sont dans le robot
   spawné).
-- **Le partenaire (David) aux flèches** (lot T101, 15/12, SIM-ONLY) : le cylindre VERT des mondes
-  `chantiers` et `stage` (départ en (-3 ; -3), derrière Didier à droite) marche à 1,2 m/s tant
-  qu'une flèche du clavier est tenue sur la page scène — haut = +x du monde (le sens de la marche
-  sur le Mail), gauche = +y ; il s'arrête 0,3 s après la touche relâchée. Il faut la répétition
+- **Le partenaire (David) aux flèches** (lot T101, 15/12 ; repère et allures, 29/12 ; SIM-ONLY) : le
+  cylindre VERT des mondes `chantiers` et `stage`, un vrai bonhomme dans `nantes` (départ derrière
+  Didier, à sa droite), marche tant qu'une flèche du clavier est tenue sur la page scène — haut =
+  devant Didier, gauche = à sa gauche, selon son cap au moment où la direction change ; 0,5 m/s, ou
+  1,2 m/s avec **Maj** ; il regarde où il marche et s'arrête 0,3 s après la touche relâchée. Il faut la répétition
   (`REHEARSAL=true`) et la main (écriture) ; rien ne part quand le curseur est dans un champ de
   saisie (on y tape du texte). Didier connaît sa position (tableau des objets, nom
   `CHAT_PARTENAIRE`, « David » par défaut, alias « moi ») : « viens par ici », « rejoins-moi » =
   un « aller voir » de lui, arrêt à 1,65 m de son centre ; sa position est lue au départ et
   figée pour le trajet (s'il bouge pendant que Didier vient, Didier arrive où il était).
+- **Le robot suiveur** (29/12, SIM-ONLY, [`spec-suiveur-sim.md`](spec-suiveur-sim.md)) :
+  `machines/sim/seance-chantiers.sh --muet --monde nantes --depart anneaux`, puis la page scène,
+  « Prendre la main » si besoin.
+  1. Amener le personnage devant Didier, aux flèches : il le voit de 1,5 à 6 m environ.
+  2. **« Suis-moi »** (sous l'image, bloc Route) : la route est coupée, puis Didier suit la personne
+     qu'il voit, vers 4 m, à 0,25 m/s au plus. Le bouton est vert quand il suit VRAIMENT
+     (`follow_state`) : compter 2 à 4 s après le clic. Rappuyer l'arrête.
+  3. **Tout STOP l'arrête** (STOP de la page, de la régie, de la télécommande, « stop » dit ou tapé), et
+     seul un nouveau « Suis-moi » le relance. **GO ne remet pas la route** : « Suis-moi » l'a coupée, et le
+     régisseur ne la rallume jamais contre une coupure de David. Pour repartir sur la route : **Route
+     ON**, qui coupe le suivi.
+  4. Au clavier : **Entrée** met le curseur dans le champ de texte (« Dire » envoie) ; **Échap** en
+     sort, les flèches marchent de nouveau ; **Échap** hors du champ = **STOP**. Un « stop » tapé
+     pendant que Didier parle attend la fin de sa réplique : pour arrêter tout de suite, Échap hors du champ.
+  Bouton resté gris : la route conduit encore ou son état est inconnu (journal du conteneur `robot`,
+  « follow ON refusé »).
 
 **2. La tête** (`machines/sim/`, surcouche banc) :
 `CHAT=true docker compose -f docker-compose.yml -f docker-compose.banc.yml up -d vision` — puis,
@@ -1528,7 +1544,7 @@ dans l'écran (disposition du 27/12, `packages/didier_web/README.md`, « la disp
   l'adresse du flux visage ;
 - **sous l'image, la barre de jeu**, toujours visible : ce que Didier fait et pourquoi, les ordres,
   la **route** et sa vitesse, **GO** et le gros **STOP rouge**. Le corps sûr en alerte s'y affiche aussi ;
-- **à droite, cinq onglets** : **Jouer** (conversation, « Souffler », consigne de jeu), **Bugs**,
+- **à droite, cinq onglets** : **Jouer** (conversation, « Dire », consigne de jeu), **Bugs**,
   **Réglages** (personnalité, vision, corps sûr, appareils), **Coulisses**, **Technique** (audio,
   oreille de Didier, éditeur, liaison). Une pastille signale ce qui bouge dans un onglet fermé ;
 - chaque paire ON/OFF est un contrôle segmenté : le segment **vert est l'état réel** (il arrive
@@ -2288,8 +2304,8 @@ POI et arrivée sont vérifiés par V-R3 sur le monde `chantiers`.
   `demo` (chargé, en attente) ; `ros2 topic pub -1 /didier/rehearsal/cmd … "{msg: \"start\"}"`
   pour dérouler, `abort` pour tout révoquer ; journal JSONL dans
   `/home/ros2_ws/log/rehearsal/` (conteneur `monde`). Vérif : `validate-rehearsal-faults.sh`.
-- La route publie sur `cmd_vel_follow` (prio 20) : **le suivi de personne doit
-  rester OFF** pendant une route ; la télécommande (prio 100) écrase toujours.
+- La route publie sur `cmd_vel_follow` (prio 20), comme le suivi de personne : `person_follower` se
+  coupe dès que la route conduit et refuse de partir avant ; la télécommande (prio 100) écrase toujours.
 - La pose vient de la **vérité terrain** gz (`/ground_truth/odom`), pas de
   `/odom` : téléporter Didier au départ se fait par
   `gz service -s /world/stage/set_pose …` (voir `validate-rehearsal-faults.sh`, T1) — `/odom`,
