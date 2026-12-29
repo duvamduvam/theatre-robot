@@ -18,6 +18,10 @@ SÉCURITÉ (cf. CLAUDE.md — ce node commande les 50 kg du robot) :
  - CORPS SÛR : il doit se dire ARME (`corps_sur/etat`). Verrouillé, pas encore
    armé, illisible ou jamais reçu : `follow on` refusé, suivi coupé. Réarmer ne
    relance rien.
+ - IL SUIT DAVID, pas un passant (spec-suiveur-sim.md §3 bis) : sa position (`scene/partenaire`) et celle de
+   Didier (`ground_truth/odom`, sim seulement) disent où le chercher. Hors de l'axe : rotation sur place,
+   avance nulle. Dans l'axe : la caméra seule conduit, et seulement sur la boîte qui est à sa place. L'une
+   des deux absente ou périmée : il ne roule pas. Toute la décision vit dans didier_core.move.guide_suivi.
  - TOUT STOP le coupe, demande en attente comprise, d'où qu'il vienne, et il ne
    repart que sur un nouveau `follow on` : `follow off` (les deux STOP du pont
    web, le pilote perdu), le STOP de la console (`jeu/console`, page et
@@ -45,14 +49,16 @@ import time
 
 import rclpy
 from geometry_msgs.msg import PointStamped, Twist
+from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
-from theatre_contrats import console, qos, stringtime, topics
+from theatre_contrats import console, partenaire, qos, stringtime, topics
 from theatre_contrats.chat_move import CHAT_MOVE_STOP, lire_chat_move
 from theatre_contrats.corps_etat import lire_corps_sur
 from theatre_contrats.domaine import est_sim
 
 from didier_core.move.follow_control import FollowConfig, FollowControl
+from didier_core.move.guide_suivi import FACE, TOURNE, GuideSuivi, lacet_depuis_quaternion, texte_info
 
 # Contrats de topics (ne pas dévier — interfaces existantes).
 # PointStamped : x=azimut, y=HAUTEUR silhouette, z=confiance. Nom RELATIF depuis le
@@ -60,6 +66,7 @@ from didier_core.move.follow_control import FollowConfig, FollowControl
 VISION_BOX_TOPIC = topics.VISION_PERSON_BOX
 FOLLOW_CMD_TOPIC = topics.FOLLOW         # StringTime "on"/"off" : activation en direct
 CMD_VEL_TOPIC = "cmd_vel_follow"         # Twist -> twist_mux priorité 20
+ODOM_TOPIC = "ground_truth/odom"         # vérité terrain de gz : n'existe qu'en sim
 # Les états de la route où route_driver ne conduit pas (il est muet sur cmd_vel_follow).
 ROUTE_LIBRE = ("off", "arrived")
 # Un `follow on` attend au plus ce délai que la route soit coupée, puis il est oublié.
@@ -114,11 +121,14 @@ class PersonFollowerNode(Node):
         tick_hz = float(self.get_parameter("tick_hz").value)
 
         self.follow = FollowControl(config)   # désactivé
+        self.guide = GuideSuivi(self.follow.max_ang, config.ang_slew)
+        self.phase = FACE         # dernière décision du guide
 
         # --- Sortie : Twist vers le mux (sim et réel : même topic, c'est le
         # twist_mux qui arbitre partout) ---
         self.pub = self.create_publisher(Twist, CMD_VEL_TOPIC, 10)
         self.state_pub = self.create_publisher(StringTime, topics.FOLLOW_STATE, qos.latched())
+        self.info_pub = self.create_publisher(StringTime, topics.FOLLOW_INFO, qos.latched())
         # Le suivi verrouille la vision sur la personne d'en face (comme « c'est moi » du gant) : sans lui, elle
         # prend la plus sûre et la plus grosse boîte, donc parfois un passant (vu en sim, 29/12, à 4 m).
         self.designate_pub = self.create_publisher(StringTime, topics.DESIGNATE, 10)
@@ -126,9 +136,12 @@ class PersonFollowerNode(Node):
         self.corps_arme = False   # corps_sur/etat dit ARME ; faux tant qu'il n'a rien dit
         self.demande_ms = None    # heure d'un `follow on` qui attend la route coupée ; None = aucun
         self.vue_ms = 0           # dernière détection retenue, ou départ du suivi
+        self.info = None          # dernier follow_info publié
 
         # --- Entrées ---
         self.create_subscription(PointStamped, VISION_BOX_TOPIC, self._on_person_box, 10)
+        self.create_subscription(StringTime, topics.SCENE_PARTENAIRE, self._on_partenaire, 10)
+        self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
         self.create_subscription(StringTime, FOLLOW_CMD_TOPIC, self._on_follow_cmd, 10)
         self.create_subscription(StringTime, topics.ROUTE_STATE, self._on_route_state, qos.latched())
         self.create_subscription(StringTime, topics.JEU_CONSOLE, self._on_console, 10)
@@ -137,6 +150,7 @@ class PersonFollowerNode(Node):
         self.create_subscription(StringTime, topics.CORPS_SUR_ETAT, self._on_corps_sur, qos.latched())
 
         self._publish_state()
+        self._publish_info("")
         self.create_timer(1.0 / tick_hz, self._on_tick)
 
         self.get_logger().info(
@@ -148,9 +162,25 @@ class PersonFollowerNode(Node):
     def _on_person_box(self, msg):
         # x=azimut [-1..1], y=hauteur de silhouette [0..1], z=confiance [0..1]
         # (contrat /vision/person_box, cf. dadou_vision_ros target_picker.py).
-        self.follow.update(msg.point.x, msg.point.y, msg.point.z, _now_ms())
+        now = _now_ms()
+        if not self.follow.enabled or not self.guide.accepter(msg.point.x, now):
+            return   # un autre que David : ni avance, ni rotation, ni suivi prolongé
+        self.follow.update(msg.point.x, msg.point.y, msg.point.z, now)
         if self.follow.last_update_ms is not None:   # une détection douteuse n'y touche pas
             self.vue_ms = self.follow.last_update_ms
+
+    def _on_partenaire(self, ros_msg):
+        try:
+            x, y = partenaire.lire_position(ros_msg.msg)
+        except ValueError as exc:   # l'ancienne position se périme seule
+            self.get_logger().warning(f"position de David refusée : {exc}", throttle_duration_sec=5.0)
+            return
+        self.guide.position_david(x, y, _now_ms())
+
+    def _on_odom(self, msg):
+        pose = msg.pose.pose
+        self.guide.pose_didier(pose.position.x, pose.position.y,
+                               lacet_depuis_quaternion(pose.orientation.z, pose.orientation.w), _now_ms())
 
     def _on_follow_cmd(self, ros_msg):
         # Même contrat que gaze/chat : "on"/"off", json ou brut tolérés.
@@ -159,6 +189,7 @@ class PersonFollowerNode(Node):
         if value in ("on", True, 1, "1"):
             if not self.corps_arme:
                 self.get_logger().warning("follow ON refusé : le corps sûr n'est pas armé (ou son état est inconnu)")
+                self._publish_info("refusé : le corps sûr n'est pas armé")
                 return
             if self.follow.enabled or self.demande_ms is not None:
                 return   # déjà en route : une demande répétée ne prolonge pas l'attente
@@ -166,9 +197,10 @@ class PersonFollowerNode(Node):
             self._servir_demande()
             if self.demande_ms is not None:
                 self._publish_state()
+                self._publish_info("")
                 self.get_logger().info(f"follow ON en attente : route_state={self.route_state!r}, pas encore coupée")
         elif value in ("off", False, 0, "0"):
-            self._couper("follow OFF")
+            self._couper("arrêt demandé")
         else:
             self.get_logger().warning(f"commande follow inconnue : {raw!r}")
 
@@ -178,12 +210,13 @@ class PersonFollowerNode(Node):
             return
         now = _now_ms()
         if now - self.demande_ms > ATTENTE_ROUTE_MS:
-            self._couper(f"route pas coupée à temps, route_state={self.route_state!r}")
+            self._couper("la route n'a pas été coupée à temps")
         elif self.route_state in ROUTE_LIBRE:
             self.demande_ms = None
             self.vue_ms = now
+            self.guide.demarrer()
+            self.phase = FACE
             self.follow.set_enabled(True)
-            self._designer("on")
             self._publish_state()
             self.get_logger().info("follow ON : suivi aux roues activé")
 
@@ -193,11 +226,12 @@ class PersonFollowerNode(Node):
         if not self.follow.enabled and self.demande_ms is None:
             return
         self.demande_ms = None
-        suivait = self.follow.enabled
         self.follow.set_enabled(False)   # d'abord les roues, ensuite les messages
         self._publish_state()
-        if suivait:
+        if self.guide.designe:
+            self.guide.demarrer()
             self._designer("off")
+        self._publish_info(f"suivi coupé : {cause}")
         self.get_logger().info(f"suivi coupé : {cause}")
 
     def _designer(self, valeur):
@@ -207,18 +241,23 @@ class PersonFollowerNode(Node):
         etat = "on" if self.follow.enabled else "off" if self.demande_ms is None else "attente"
         self.state_pub.publish(StringTime(msg=etat, time=0, anim=False))
 
+    def _publish_info(self, texte):
+        if texte != self.info:
+            self.info = texte
+            self.info_pub.publish(StringTime(msg=texte, time=0, anim=False))
+
     def _on_route_state(self, ros_msg):
         self.route_state = ros_msg.msg   # brut, comme le régisseur et la page le lisent
         if self.route_state in ROUTE_LIBRE:
             self._servir_demande()
         elif self.follow.enabled:   # une demande en attente, elle, attend justement la fin de la route
-            self._couper(f"route {self.route_state}")
+            self._couper(f"la route conduit ({self.route_state})")
 
     def _on_corps_sur(self, ros_msg):
         corps = lire_corps_sur(stringtime.decode_or_raw(ros_msg.msg, topics.CORPS_SUR_ETAT))
         self.corps_arme = corps is not None and not corps.verrouille   # illisible = pas armé
         if not self.corps_arme:
-            self._couper("corps sûr pas armé")
+            self._couper("le corps sûr n'est pas armé")
 
     def _on_console(self, ros_msg):
         ordre = stringtime.decode_or_raw(ros_msg.msg, topics.JEU_CONSOLE)
@@ -239,8 +278,9 @@ class PersonFollowerNode(Node):
         now = _now_ms()
         self._servir_demande()
         if self.follow.enabled and now - self.vue_ms >= PERSONNE_PERDUE_MS:
-            self._couper(f"personne perdue depuis {PERSONNE_PERDUE_MS // 1000} s")
-        command = self.follow.tick(now)
+            self._couper("position de David ou cap de Didier inconnu" if self.guide.ecart(now) is None
+                         else f"personne perdue depuis {PERSONNE_PERDUE_MS // 1000} s")
+        command = self._suivre(now) if self.follow.enabled else self.follow.tick(now)
         if command is None:
             return  # IDLE/désactivé : silence total (le mux retombe ailleurs)
         lin, ang = command
@@ -248,6 +288,21 @@ class PersonFollowerNode(Node):
         twist.linear.x = lin
         twist.angular.z = ang
         self.pub.publish(twist)
+
+    def _suivre(self, now):
+        """Un tick du suivi actif -> (lin, ang), ou None pour se taire."""
+        phase, rotation, ordres = self.guide.avancer(now)
+        if phase not in (FACE, self.phase):
+            # La caméra ne conduit plus : l'avance et le lissage repartent de zéro, et un zéro franc attend
+            # la fin de la rotation (tout de suite si la position manque).
+            self.follow.set_enabled(False)
+            self.follow.set_enabled(True)
+        self.phase = phase
+        for ordre in ordres:
+            self._designer(ordre)
+        command = (0.0, rotation) if phase == TOURNE else self.follow.tick(now)
+        self._publish_info(texte_info(phase, self.follow.ema_height, self.follow.config))
+        return command
 
 
 def main(args=None):

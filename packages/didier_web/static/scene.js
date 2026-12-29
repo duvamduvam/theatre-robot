@@ -13,7 +13,7 @@
  * pannes et lubies comprises. Repliable, état mémorisé : le replier = s'entraîner
  * à l'aveugle. Conséquences de code, à ne pas « améliorer » :
  *  - de `state` (toutes les 2 s) on ne lit que chat_state, persona_state,
- *    route_state, follow_state, chat_audio_chain (branchement du son, 31/10), rehearsal/state
+ *    route_state, follow_state, follow_info, chat_audio_chain (branchement du son, 31/10), rehearsal/state
  *    (séance + arrêt vocal, 31/10 : le régisseur n'y met AUCUNE panne),
  *    camera_state, camera_source_state, camera_sources et mission_state ; JAMAIS
  *    chat_instruction ni route_speed (masqués par le pont, TOPICS_MASQUES : les

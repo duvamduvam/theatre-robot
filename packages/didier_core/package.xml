@@ -8,6 +8,7 @@
   <license>MIT</license>
 
   <depend>rclpy</depend>
+  <depend>nav_msgs</depend>
   <depend>std_msgs</depend>
   <depend>theatre_interfaces</depend>
   <!-- Contrat commun (lot L1a, packages/theatre_contrats) : codec StringTime et noms

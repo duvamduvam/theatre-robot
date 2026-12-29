@@ -69,7 +69,8 @@ TOPICS_TELECOMMANDE = {"TICKET": "ticket", "CMD_VEL_REMOTE": "cmd_vel_remote"}
 # Lot L4d-1a : le signal de vie de la chaîne roues (twist_deadman), lu par la télécommande.
 TOPICS_ROUES = {"ROUES_BATTEMENT": "roues/battement"}
 # Robot suiveur en sim (spec-suiveur-sim.md §3).
-TOPICS_SUIVI = {"FOLLOW": "follow", "FOLLOW_STATE": "follow_state", "ROUTE_STATE": "route_state"}
+TOPICS_SUIVI = {"FOLLOW": "follow", "FOLLOW_STATE": "follow_state",
+                "FOLLOW_INFO": "follow_info", "ROUTE_STATE": "route_state"}
 CLES = {
     "A": "A", "ANGLO": "anglo", "AUDIOS": "audios", "B": "B", "BACKWARD": "backward",
     "BRIGHTNESS": "brightness", "COLOR": "color", "DEFAULT": "default", "DEVICES": "devices",

@@ -139,13 +139,14 @@ def effective_whitelist(rehearsal_enabled: bool) -> frozenset:
 # que « va là » propose les objets connus. Lecture seule, comme les autres.
 # deploy_sha (04/11, lot L1c) : version déployée, latchée par catalogue_node -> badge
 # version des deux pages. `catalogue` n'y est PAS : la page garde /api/catalog.
-# follow_state (29/12) : le suivi aux roues, "on"/"off"/"attente", latché par person_follower (sim).
+# follow_state (29/12) : le suivi aux roues, "on"/"off"/"attente", latché par person_follower (sim) ;
+# follow_info, latché aussi : ce qu'il fait ou pourquoi il s'est arrêté, texte à montrer tel quel.
 # mission_state (18/11, panneau « Coulisses ») : la mission du metteur en scène
 # (destination, critères, guides, indication), LATCHÉE par reflection_node.
 # ⚠️ Seuls les topics LATCHÉS vont ici : un abonnement TRANSIENT_LOCAL est
 # incompatible avec un publieur VOLATILE (les topics volatils vont en FLUX).
 TOPICS_LECTURE = {"chat_state", "persona_state", "route_state", "chat_audio_chain", contrats_topics.FOLLOW_STATE,
-                  contrats_topics.REHEARSAL_STATE, "camera_state", "camera_source_state",
+                  contrats_topics.FOLLOW_INFO, contrats_topics.REHEARSAL_STATE, "camera_state", "camera_source_state",
                   "camera_sources", "jeu/intention", "rehearsal/objects",
                   "deploy_sha", "mission_state",
                   # Lot A0-5 (24/11) : l'état du corps sûr (latché, JSON du nœud corps_sur :

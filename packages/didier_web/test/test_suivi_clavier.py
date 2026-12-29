@@ -60,6 +60,7 @@ JOUER = """
 installerPartenaire();
 installerRaccourcis();
 const boutons = [];
+const infos = [];
 for (const [quoi, arg, plus] of ETAPES) {
   if (quoi === "t") { maintenant = arg; }
   else if (quoi === "poser") { Object.assign(state, arg); }
@@ -71,6 +72,7 @@ for (const [quoi, arg, plus] of ETAPES) {
     }
     liaison.surEtat({ topics: topics, jeu_paire: null });
     boutons.push([$("suis-moi").classList.has("en-cours"), $("suis-moi").textContent]);
+    infos.push($("suivi-info").textContent);
   }
   else if (quoi === "tic") { if (minuterie) { minuterie(); } }
   else {                                // keydown / keyup
@@ -82,7 +84,7 @@ for (const [quoi, arg, plus] of ETAPES) {
     clavier[quoi].forEach((f) => f(ev));
   }
 }
-console.log(JSON.stringify({ envois: envois, boutons: boutons }));
+console.log(JSON.stringify({ envois: envois, boutons: boutons, infos: infos }));
 """
 
 
@@ -125,6 +127,16 @@ def test_le_bouton_montre_l_etat_publie_jamais_le_clic():
     r = jouer(etat("off"), SUIS_MOI, etat("off"), etat("attente"), etat("on"), etat("off"), etat(None))
     assert r["boutons"] == [[False, "Suis-moi"], [False, "Suis-moi"], [False, "Suis-moi (attente)"],
                             [True, "Suis-moi"], [False, "Suis-moi"], [False, "Suis-moi"]]
+
+
+@node
+def test_le_texte_a_cote_du_bouton_est_celui_de_person_follower():
+    def avec(texte):
+        return ["state", {"follow_state": "on", "follow_info": texte}]
+    r = jouer(avec("il se tourne vers toi"), avec("suivi coupé : STOP de la console"), avec(""), avec(None))
+    assert r["infos"] == ["il se tourne vers toi", "suivi coupé : STOP de la console", "", ""]
+    html = (STATIC / "scene.html").read_text(encoding="utf-8")
+    assert re.search(r'Suis-moi</button>\s*<span id="suivi-info"', html)
 
 
 @node

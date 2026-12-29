@@ -83,6 +83,7 @@ function afficherJeu(msg) {
   afficherPaire(msg.jeu_paire);
   suivreStopJeu(brutIntention);
   suivreSuivi(valeurTopic(msg.topics, "follow_state"));
+  $("suivi-info").textContent = valeurTopic(msg.topics, "follow_info") || "";   // le texte de person_follower, tel quel
   const brutObjets = valeurTopic(msg.topics, "rehearsal/objects");
   if (brutObjets !== null && brutObjets !== jeu.objets) {
     jeu.objets = brutObjets;

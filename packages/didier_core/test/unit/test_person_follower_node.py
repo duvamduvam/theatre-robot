@@ -3,9 +3,11 @@ tout ce qui le coupe, l'état qu'il publie. La conduite elle-même est gravée p
 
 Le suiveur et route_driver publient sur le MÊME topic roues (cmd_vel_follow) : ces tests gravent
 qu'ils n'y sont jamais ensemble, et qu'un STOP ne se défait que par un nouveau `follow on`.
-Contrôlé par mutation (une par règle du §3, rapportées dans la PR).
+Contrôlé par mutation (une par règle du §3 et du §3 bis, rapportées dans la PR).
+La première boîte retenue est celle d'APRÈS la désignation, faite au premier tick : il roule au deuxième.
 """
 import json
+import math
 import types
 
 import pytest
@@ -41,9 +43,19 @@ def _personne_loin(noeud):
         types.SimpleNamespace(point=types.SimpleNamespace(x=0.0, y=0.35, z=0.9)))
 
 
-def _tick(noeud, n=1):
+def _placer(noeud, degres=0.0):
+    """Didier en (0, 0), cap 0 ; David à 10 m, `degres` à sa gauche. Les deux positions sont fraîches."""
+    pose = types.SimpleNamespace(position=types.SimpleNamespace(x=0.0, y=0.0),
+                                 orientation=types.SimpleNamespace(z=0.0, w=1.0))
+    noeud.abonnements["ground_truth/odom"].rappel(types.SimpleNamespace(pose=types.SimpleNamespace(pose=pose)))
+    x, y = 10 * math.cos(math.radians(degres)), 10 * math.sin(math.radians(degres))
+    _recevoir(noeud, "scene/partenaire", json.dumps({"x": x, "y": y, "repere": "monde", "t_ms": 0}))
+
+
+def _tick(noeud, n=1, degres=0.0):
     for _ in range(n):
         noeud.horloge["ms"] += 100
+        _placer(noeud, degres)
         _personne_loin(noeud)
         noeud._on_tick()
 
@@ -60,9 +72,10 @@ ARME = '{"etat": "ARME", "cause": "", "zone": "LIBRE"}'
 
 
 def _attendre(noeud, ms):
-    """Le temps passe, personne en vue."""
+    """Le temps passe, David dans l'axe, personne en vue."""
     for _ in range(ms // 100):
         noeud.horloge["ms"] += 100
+        _placer(noeud)
         noeud._on_tick()
 
 
@@ -70,7 +83,7 @@ def _en_suivi(noeud, route="off"):
     _recevoir(noeud, "corps_sur/etat", ARME)
     _recevoir(noeud, "route_state", route)
     _recevoir(noeud, "follow", '"on"')
-    _tick(noeud, 2)
+    _tick(noeud, 3)
     assert _roues(noeud) == [(0.05, 0.0), (0.1, 0.0)]      # témoin : il roule
     assert _etats(noeud) == ["off", "on"]
     noeud.publies.clear()
@@ -90,7 +103,8 @@ def test_demarre_desactive_etat_off_latche_et_roues_muettes(suiveur):
         assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")
 
 
-@pytest.mark.parametrize("topic", ["follow", "jeu/console", "rehearsal/chat_move", "rehearsal/cmd", "vision/person_box"])
+@pytest.mark.parametrize("topic", ["follow", "jeu/console", "rehearsal/chat_move", "rehearsal/cmd", "vision/person_box",
+                                   "scene/partenaire", "ground_truth/odom"])
 def test_les_ordres_sont_volatils(suiveur, topic):
     """Publieurs volatils : un abonné latché ne recevrait AUCUN de leurs messages, STOP compris. L'entier
     10 est le profil volatile de rclpy, profondeur 10."""
@@ -132,7 +146,7 @@ def test_follow_on_attend_que_la_route_soit_coupee(suiveur, route, libre):
     _recevoir(suiveur, "route_state", "goto")               # toujours pas coupée : l'attente tient
     assert suiveur.publies == []
     _recevoir(suiveur, "route_state", libre)
-    _tick(suiveur, 2)
+    _tick(suiveur, 3)
     assert _roues(suiveur) == [(0.05, 0.0), (0.1, 0.0)]
     assert _etats(suiveur) == ["on"]
 
@@ -197,6 +211,7 @@ def test_personne_jamais_vue_ou_douteuse_coupe_aussi(suiveur):
     _recevoir(suiveur, "follow", '"on"')
     for _ in range(99):
         suiveur.horloge["ms"] += 100
+        _placer(suiveur)
         suiveur.abonnements["vision/person_box"].rappel(    # confiance 0,3 : sous le seuil de 0,4
             types.SimpleNamespace(point=types.SimpleNamespace(x=0.0, y=0.35, z=0.3)))
         suiveur._on_tick()
@@ -261,7 +276,7 @@ def test_coupure_un_zero_franc_puis_silence_et_rien_ne_repart_seul(suiveur, topi
     assert _roues(suiveur) == [(0.0, 0.0)]
     assert _etats(suiveur) == ["off"]
     _recevoir(suiveur, "follow", '"on"')
-    _tick(suiveur)
+    _tick(suiveur, 2)
     assert _roues(suiveur) == [(0.0, 0.0), (0.05, 0.0)]     # reparti de zéro, rampe comprise
     assert _etats(suiveur) == ["off", "on"]
 
@@ -290,8 +305,8 @@ def test_un_stop_a_l_arret_ne_publie_rien(suiveur):
     assert _etats(suiveur) == ["off"]
 
 
-def test_n_ecrit_que_sa_demande_de_roues_son_etat_et_la_designation(suiveur):
-    assert sorted(suiveur.publishers) == ["cmd_vel_follow", "designate", "follow_state"]
+def test_n_ecrit_que_sa_demande_de_roues_son_etat_son_texte_et_la_designation(suiveur):
+    assert sorted(suiveur.publishers) == ["cmd_vel_follow", "designate", "follow_info", "follow_state"]
 
 
 def test_le_stop_de_la_console_est_celui_du_pont_et_de_la_telecommande():
@@ -315,10 +330,168 @@ def test_le_suivi_verrouille_la_personne_d_en_face_et_la_rend_a_la_coupure(suive
     assert _designations(suiveur) == []                     # annulé en attente : rien à rendre
     _recevoir(suiveur, "follow", '"on"')
     _recevoir(suiveur, "route_state", "off")
+    _tick(suiveur)
     assert _designations(suiveur) == ["on"]
     _recevoir(suiveur, "follow", '"on"')
+    _tick(suiveur, 5)
     assert _designations(suiveur) == ["on"]                 # répété : jamais une autre personne en route
     _recevoir(suiveur, "jeu/console", '{"cmd": "stop"}')
     assert _designations(suiveur) == ["on", "off"]
     _recevoir(suiveur, "follow", '"off"')
     assert _designations(suiveur) == ["on", "off"]          # déjà coupé : « c'est moi » du gant reste en place
+
+
+# ---------------------------------------------------------------- suivre David, pas un passant (§3 bis)
+def _infos(noeud):
+    return [p for t, p in noeud.publies if t == "follow_info"]
+
+
+def _boite(noeud, azimut, hauteur=0.35):
+    noeud.abonnements["vision/person_box"].rappel(
+        types.SimpleNamespace(point=types.SimpleNamespace(x=azimut, y=hauteur, z=0.9)))
+
+
+def _demander(noeud):
+    _recevoir(noeud, "corps_sur/etat", ARME)
+    _recevoir(noeud, "route_state", "off")
+    _recevoir(noeud, "follow", '"on"')
+
+
+def _en_rotation(noeud, degres=164.0):
+    """Suivi demandé, David derrière lui, un passant en face (à qui il ne doit rien)."""
+    _demander(noeud)
+    _tick(noeud, 2, degres)
+    assert _roues(noeud) == [(0.0, 0.15), (0.0, 0.3)]      # témoin : il tourne à gauche, sans avancer
+    assert _designations(noeud) == []
+    noeud.publies.clear()
+
+
+def test_david_derriere_il_se_tourne_sans_avancer_puis_le_designe_et_le_suit(suiveur):
+    _demander(suiveur)
+    _tick(suiveur, 5, 164.0)
+    assert _roues(suiveur) == [(0.0, 0.15), (0.0, 0.3), (0.0, 0.45), (0.0, 0.6), (0.0, 0.6)]
+    assert _designations(suiveur) == []
+    _tick(suiveur, 3, 0.0)
+    assert _roues(suiveur)[5:] == [(0.0, 0.0), (0.05, 0.0), (0.1, 0.0)]   # zéro franc, puis la caméra conduit
+    assert _designations(suiveur) == ["on"]
+
+
+def test_david_a_droite_il_tourne_a_droite(suiveur):
+    _demander(suiveur)
+    _tick(suiveur, 2, -90.0)
+    assert _roues(suiveur) == [(0.0, -0.15), (0.0, -0.3)]
+
+
+def test_david_sort_de_l_axe_pendant_le_suivi_l_avance_tombe_a_zero(suiveur):
+    _en_suivi(suiveur)
+    _tick(suiveur, 2, 30.0)
+    _tick(suiveur, 2, 0.0)
+    assert _roues(suiveur) == [(0.0, 0.15), (0.0, 0.3), (0.0, 0.0), (0.05, 0.0)]
+
+
+@pytest.mark.parametrize("topic, texte", COUPURES)
+def test_tout_ce_qui_coupe_coupe_aussi_la_rotation(suiveur, topic, texte):
+    """Tout STOP, une route on/goto, un corps sûr pas armé : un zéro franc, puis plus rien."""
+    _en_rotation(suiveur)
+    _recevoir(suiveur, topic, texte)
+    assert _etats(suiveur) == ["off"]
+    _recevoir(suiveur, "route_state", "off")
+    _recevoir(suiveur, "corps_sur/etat", ARME)
+    _tick(suiveur, 5, 164.0)                                # David est toujours derrière lui
+    assert _roues(suiveur) == [(0.0, 0.0)]
+    assert _etats(suiveur) == ["off"]
+    assert _designations(suiveur) == []                     # rien désigné : rien à rendre
+    # Relancé, il tourne de nouveau, et finit encore par un zéro franc.
+    suiveur.publies.clear()
+    _recevoir(suiveur, "follow", '"on"')
+    _tick(suiveur, 1, 164.0)
+    _tick(suiveur, 1, 0.0)
+    assert _roues(suiveur) == [(0.0, 0.15), (0.0, 0.0)]
+
+
+def test_une_rotation_sans_fin_est_coupee_a_10_s(suiveur):
+    """§3 bis, règle 5 : la règle 7 du §3 prime aussi sur la rotation."""
+    _demander(suiveur)
+    _tick(suiveur, 99, 164.0)
+    assert _etats(suiveur) == ["off", "on"]
+    assert _roues(suiveur)[-1] == (0.0, 0.6)
+    _tick(suiveur, 3, 164.0)
+    assert _etats(suiveur) == ["off", "on", "off"]
+    assert _roues(suiveur)[99:] == [(0.0, 0.0)]
+
+
+def test_un_passant_ne_fait_ni_avancer_ni_tourner_ni_durer_le_suivi(suiveur):
+    """Le couple de la séance : boîte sûre et proche, mais pas là où est David."""
+    _demander(suiveur)
+    for _ in range(100):
+        suiveur.horloge["ms"] += 100
+        _placer(suiveur)
+        _boite(suiveur, 0.6)
+        suiveur._on_tick()
+    assert _roues(suiveur) == [(0.0, 0.0)]                  # le zéro de la coupure
+    assert _etats(suiveur) == ["off", "on", "off"]
+    # Désigné, puis redésigné chaque fois que le passant est tenu 1 s, rendu à la coupure.
+    assert _designations(suiveur) == ["on"] + ["off", "on"] * 8 + ["off"]
+    assert _infos(suiveur) == ["", "il ne te voit pas", "suivi coupé : personne perdue depuis 10 s"]
+
+
+@pytest.mark.parametrize("muet", ["scene/partenaire", "ground_truth/odom"])
+def test_position_perimee_il_s_arrete_ignore_tout_le_monde_puis_se_coupe(suiveur, muet):
+    _en_suivi(suiveur)
+    suiveur.abonnements[muet].rappel = lambda msg: None     # la source se tait
+    _tick(suiveur, 20)
+    assert _roues(suiveur)[-1] == (0.25, 0.0)               # 2,0 s : encore bonne
+    suiveur.publies.clear()
+    _tick(suiveur, 99)                                      # 2,1 s et au-delà, quelqu'un en face
+    assert _roues(suiveur) == [(0.0, 0.0)]
+    assert _etats(suiveur) == []
+    _tick(suiveur)
+    assert _etats(suiveur) == ["off"]
+    assert _infos(suiveur) == ["il ne te voit pas", "suivi coupé : position de David ou cap de Didier inconnu"]
+
+
+def test_position_perimee_pendant_la_rotation_zero_franc_et_la_reprise_finit_par_un_zero(suiveur):
+    _en_rotation(suiveur)
+    suiveur.horloge["ms"] += 2001
+    suiveur._on_tick()
+    suiveur._on_tick()
+    assert _roues(suiveur) == [(0.0, 0.0)]
+    _tick(suiveur, 1, 164.0)
+    _tick(suiveur, 1, 0.0)
+    assert _roues(suiveur) == [(0.0, 0.0), (0.0, 0.15), (0.0, 0.0)]
+
+
+@pytest.mark.parametrize("texte", ["pas du json", '{"x": 1, "y": 2}', '{"x": NaN, "y": 0, "repere": "monde"}'])
+def test_une_position_illisible_est_refusee_et_ne_rajeunit_rien(suiveur, texte):
+    _placer(suiveur)                                        # à 0 ms
+    suiveur.horloge["ms"] = 1500
+    _recevoir(suiveur, "scene/partenaire", texte)
+    assert suiveur.journal.lignes[-1][0] == "warning"
+    assert suiveur.guide.ecart(2000) == 0.0                 # celle de 0 ms tient encore
+    suiveur.horloge["ms"] = 2001
+    suiveur.abonnements["ground_truth/odom"].rappel(types.SimpleNamespace(pose=types.SimpleNamespace(
+        pose=types.SimpleNamespace(position=types.SimpleNamespace(x=0.0, y=0.0),
+                                   orientation=types.SimpleNamespace(z=0.0, w=1.0)))))
+    assert suiveur.guide.ecart(2001) is None
+
+
+def test_follow_info_latche_dit_ce_qui_se_passe(suiveur):
+    qos = suiveur.publishers["follow_info"].qos
+    assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")
+    _demander(suiveur)
+    _tick(suiveur, 2, 90.0)
+    _tick(suiveur, 3, 0.0)
+    for _ in range(10):                                     # hauteur 0,55, la cible par défaut
+        suiveur.horloge["ms"] += 100
+        _placer(suiveur)
+        _boite(suiveur, 0.0, 0.55)
+        suiveur._on_tick()
+    _recevoir(suiveur, "jeu/console", '{"cmd": "stop"}')
+    _recevoir(suiveur, "corps_sur/etat", VERROU)
+    _recevoir(suiveur, "follow", '"on"')
+    _recevoir(suiveur, "corps_sur/etat", ARME)
+    _recevoir(suiveur, "route_state", "on")
+    _recevoir(suiveur, "follow", '"on"')
+    assert _infos(suiveur) == [
+        "", "il se tourne vers toi", "il ne te voit pas", "il te suit", "il est assez près",
+        "suivi coupé : STOP de la console", "refusé : le corps sûr n'est pas armé", ""]

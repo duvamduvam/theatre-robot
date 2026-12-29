@@ -66,6 +66,9 @@ def generate_launch_description():
                 package="didier_core",
                 executable="person_follower",
                 output="screen",
+                # Réglages de la SIM seule (spec-suiveur-sim.md §3 bis, règle 6) : il s'arrête vers 3 m au lieu
+                # de 4, et suit à l'allure des flèches. Les défauts du code et les plafonds absolus ne bougent pas.
+                parameters=[{"target_height": 0.75, "max_lin": 0.5}],
             ),
         ]),
     ])

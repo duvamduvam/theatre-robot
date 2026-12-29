@@ -424,6 +424,7 @@ body:not(.config-ouverte) .bug-carte { padding: 0; border: 0; }
 .jeu-route .bouton-catalogue { min-height: 34px; padding: 0.3rem 0.5rem; font-size: 0.85rem; }
 #suis-moi { min-height: 34px; padding: 0.3rem 0.5rem; font-size: 0.85rem; }
 #suis-moi.en-cours { border-color: var(--ok); background: #133a24; color: #d7ffe0; }
+.suivi-info { font-size: 0.75rem; color: var(--texte-doux); }
 .jeu-intention { grid-area: intention; min-width: 0; }
 .jeu-ligne {
   display: flex;

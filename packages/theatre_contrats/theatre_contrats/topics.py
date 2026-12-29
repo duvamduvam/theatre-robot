@@ -56,6 +56,10 @@ FOLLOW = 'follow'
 # `route_state` : "on" | "off" | "attente" (demande gardée 5 s au plus, le temps que la route soit coupée),
 # l'état réel du suivi — la page montre cet état, jamais le dernier clic.
 FOLLOW_STATE = 'follow_state'
+# StringTime LATCHÉ (qos.latched() des DEUX côtés), écrit par person_follower SEUL, brut : ce que Didier fait
+# pendant le suivi, ou la cause de la dernière coupure ou du dernier refus (spec §3 bis, règle 7). Un texte
+# à montrer tel quel, jamais à interpréter : l'état se lit sur follow_state.
+FOLLOW_INFO = 'follow_info'
 # StringTime LATCHÉ, écrit par route_driver (didier_rehearsal.contracts.ROUTE_STATE_TOPIC, même chaîne
 # gravée par test) : "on" | "off" | "goto" | "arrived". person_follower le lit : il partage
 # `cmd_vel_follow` avec la route, jamais les deux à la fois.

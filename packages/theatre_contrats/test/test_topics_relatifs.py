@@ -108,4 +108,5 @@ def test_nombre_de_topics_grave():
     # + 2 (lot T101, 15/12 : scene/partenaire, sim/partenaire_cmd — le partenaire de scène en sim).
     # + 1 bouche (T198, 26/12 : la bouche suit la voix, à part des animations).
     # + 3 (robot suiveur, 29/12 : follow, follow_state, route_state ; seul follow_state est nouveau sur le fil).
-    assert len(_noms_de_topics()) == 65
+    # + 1 (29/12, spec-suiveur-sim.md §3 bis : follow_info, ce que fait le suivi, pour la page).
+    assert len(_noms_de_topics()) == 66

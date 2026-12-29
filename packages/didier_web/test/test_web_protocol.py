@@ -123,8 +123,8 @@ def test_topics_lecture_jamais_publiables():
                               "sono/etat",
                               # telecommande/etat (29/11, lot L4a) : idem, sans aucun ordre au registre.
                               "telecommande/etat",
-                              # follow_state (29/12) : le suivi aux roues, LATCHÉ par person_follower.
-                              "follow_state"}
+                              # follow_state, follow_info (29/12) : le suivi aux roues, LATCHÉS par person_follower.
+                              "follow_state", "follow_info"}
     # Les topics VOLATILS du panneau « Coulisses » n'y sont PAS : un abonnement
     # TRANSIENT_LOCAL est incompatible avec un publieur volatile (ils sont en flux).
     assert TOPICS_LECTURE.isdisjoint({"chat_situation", "chat_prompt", "rehearsal/journal"})
@@ -975,10 +975,11 @@ def test_scene_ne_lit_que_les_topics_d_etat_publics():
     corps/etat (27/11, lot S2a) : l'état du corps écrit par le SÉLECTEUR (verrou de David,
     reprise de Didier, corps sûr, séance) — de même nature que jeu/intention, déjà public ; le
     jeu tourne sans lubie du scénario (spec-S1 §3 : fault_skip), aucun tirage n'y passe.
-    follow_state (29/12) : le suivi aux roues, « on » ou « off », pour le bouton « Suis-moi »."""
+    follow_state (29/12) : le suivi aux roues, « on » ou « off », pour le bouton « Suis-moi » ;
+    follow_info : ce qu'il fait ou pourquoi il s'est arrêté, aucun tirage n'y passe."""
     lus = re.findall(r'valeurTopic\(msg\.topics, "([^"]+)"\)', _lire_scene())
     assert sorted(lus) == ["camera_source_state", "camera_sources", "camera_state",
-                           "chat_audio_chain", "chat_state", "corps/etat", "corps_sur/etat", "follow_state",
+                           "chat_audio_chain", "chat_state", "corps/etat", "corps_sur/etat", "follow_info", "follow_state",
                            "jeu/intention",
                            "mission_state",
                            "persona_state", "rehearsal/objects", "rehearsal/state", "route_state"]

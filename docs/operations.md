@@ -1444,24 +1444,26 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
 - **Le robot suiveur** (29/12, SIM-ONLY, [`spec-suiveur-sim.md`](spec-suiveur-sim.md)) :
   `machines/sim/seance-chantiers.sh --muet --monde nantes --depart anneaux`, puis la page scène,
   « Prendre la main » si besoin.
-  1. À `nantes`, le personnage part à 3 m devant Didier (sur sa route : s'écarter avant un GO). Sinon, l'y
-     amener aux flèches. Didier se verrouille sur la personne la plus CENTRÉE de son image au moment du
-     clic : si ce n'est pas le personnage, il suit un passant.
-  2. **« Suis-moi »** (sous l'image, bloc Route) : la route est coupée, puis Didier suit la personne
-     qu'il voit, vers 4 m, à 0,25 m/s au plus. Le bouton est vert quand il suit VRAIMENT
+  1. Le personnage peut être n'importe où, derrière Didier compris : Didier connaît sa position, se tourne
+     vers lui sur place, puis ne suit que la boîte vue à cet endroit. Un passant juste devant ou tout à côté
+     du personnage peut encore être pris pour lui. À `nantes`, le personnage part sur la route : s'écarter
+     avant un GO.
+  2. **« Suis-moi »** (sous l'image, bloc Route) : la route est coupée, puis Didier suit le
+     personnage : il s'arrête vers 3 m et roule à 0,5 m/s au plus, l'allure des flèches (avec **Maj**, on le sème). Le bouton est vert quand il suit VRAIMENT
      (`follow_state`) : compter 2 à 4 s après le clic ; « Suis-moi (attente) » = la route n'est pas encore
      coupée, la demande tombe après 5 s. Rappuyer l'arrête, ou annule l'attente.
   3. **Tout STOP l'arrête** (STOP de la page, de la régie, de la télécommande, « stop » dit ou tapé), et
      seul un nouveau « Suis-moi » le relance. **GO ne remet pas la route** : « Suis-moi » l'a coupée, et le
      régisseur ne la rallume jamais contre une coupure de David. Pour repartir sur la route : **Route
      ON**, qui coupe le suivi. « Finir », la page fermée ou la main prise ailleurs, le corps sûr
-     verrouillé et 10 s sans voir personne le coupent aussi : recliquer « Suis-moi ».
+     verrouillé et 10 s sans voir le personnage (temps de rotation compris) le coupent aussi : recliquer « Suis-moi ».
   4. Au clavier : **Entrée** met le curseur dans le champ de texte (« Dire » envoie) ; **Échap** en
      sort, les flèches marchent de nouveau ; **Échap** partout ailleurs = **STOP**. Un « stop » tapé
      pendant que Didier parle attend la fin de sa réplique : pour arrêter tout de suite, Échap hors du champ.
-  Bouton resté gris : le journal du conteneur `robot` dit pourquoi. « follow ON refusé » : le corps sûr
-  n'est pas armé (« Réarmer »). « route pas coupée à temps » : la route conduit encore. « personne
-  perdue depuis 10 s » : ramener le personnage devant lui.
+  À côté du bouton, un texte (`follow_info`) dit ce qu'il fait, ou pourquoi il s'est arrêté. « refusé : le
+  corps sûr n'est pas armé » : « Réarmer ». « la route n'a pas été coupée à temps » : elle conduit encore.
+  « personne perdue depuis 10 s » : se montrer, puis recliquer. « position de David ou cap de Didier
+  inconnu » : `scene/partenaire` ou `ground_truth/odom` est muet.
 
 **2. La tête** (`machines/sim/`, surcouche banc) :
 `CHAT=true docker compose -f docker-compose.yml -f docker-compose.banc.yml up -d vision` — puis,
