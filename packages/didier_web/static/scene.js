@@ -13,7 +13,7 @@
  * pannes et lubies comprises. Repliable, état mémorisé : le replier = s'entraîner
  * à l'aveugle. Conséquences de code, à ne pas « améliorer » :
  *  - de `state` (toutes les 2 s) on ne lit que chat_state, persona_state,
- *    route_state, chat_audio_chain (branchement du son, 31/10), rehearsal/state
+ *    route_state, follow_state, follow_info, chat_audio_chain (branchement du son, 31/10), rehearsal/state
  *    (séance + arrêt vocal, 31/10 : le régisseur n'y met AUCUNE panne),
  *    camera_state, camera_source_state, camera_sources et mission_state ; JAMAIS
  *    chat_instruction ni route_speed (masqués par le pont, TOPICS_MASQUES : les
@@ -39,10 +39,10 @@
  *   scene_corps.js         corps sûr (« Réarmer ») et vitesse de la route
  *   scene_vues.js          flux visage / perception / extérieur, vue principale
  *   scene_coulisses.js     coulisses (lecture seule)
- *   scene_jeu.js           panneau « Jeu », gros STOP, battement
+ *   scene_jeu.js           panneau « Jeu », gros STOP, « Suis-moi », battement
  *   scene_editeur.js       éditeur des données
  *   scene_appareils.js     tuile « Appareils »
- *   scene_partenaire.js    partenaire de scène aux flèches du clavier (T101, sim)
+ *   scene_partenaire.js    le clavier : partenaire de scène aux flèches (T101, sim), Entrée, Échap
  *   scene_onglets.js       onglets du panneau de droite, pastilles d'alerte
  *   scene_demarrage.js     EN DERNIER : installation des panneaux, puis connexion
  */
@@ -130,7 +130,7 @@ liaison.surLiaison = () => {
   // visage et le ⟳ restent actifs : regarder ne demande pas l'écriture.
   // Éditeur : « Charger » reste actif (lire ne demande pas l'écriture), pas les envois.
   document.querySelectorAll(".bouton-catalogue, #scene-form-texte button, "
-      + "#scene-form-consigne button, #scene-vitesse, .jeu-bouton, #jeu-cible-va-la, "
+      + "#scene-form-consigne button, #scene-vitesse, .jeu-bouton, #jeu-cible-va-la, #suis-moi, "
       + "#editeur-envoyer, #editeur-rejouer, #editeur-valider-roues, #editeur-image-envoyer, #bugs-couper, #danses-couper, #impro, "
       + "#audio-tester, #audio-redetecter, .appareil-bouton")
     .forEach((el) => { el.disabled = !state.isWriter; });

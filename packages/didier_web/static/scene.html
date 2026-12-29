@@ -334,6 +334,10 @@
           <button class="bouton-catalogue" type="button" data-topic="route" data-value="off">OFF</button>
           <button class="bouton-catalogue" type="button" data-topic="route" data-value="restart" title="Recommencer la route depuis le départ">↺</button>
         </span>
+        <!-- « Suis-moi » (29/12, spec-suiveur-sim.md §3) : à bascule, vert = follow_state (l'état RÉEL).
+             Il coupe la route d'abord : pas un .bouton-catalogue, qui n'envoie qu'un ordre. -->
+        <button id="suis-moi" type="button" title="Didier se tourne vers toi et te suit ; la route est coupée. Tout STOP l'arrête.">Suis-moi</button>
+        <span id="suivi-info" class="suivi-info"></span>
         <!-- Arrêt vocal (rehearsal/state) : Didier est RETENU par un « stop » dit à voix
              haute alors que la route est « en marche » -- sans ce badge il restait figé
              sans explication (vécu le 31/10). Masqué tant que le régisseur ne l'annonce pas. -->
@@ -394,8 +398,9 @@
       <form id="scene-form-texte" class="scene-saisie" data-onglet="jouer">
         <input id="scene-texte" type="text" placeholder="Souffler un texte à Didier…"
                autocomplete="off" aria-label="Texte entendu par Didier">
-        <button type="submit">Souffler</button>
+        <button type="submit">Dire</button>
       </form>
+      <p class="scene-touches scene-repetition" data-onglet="jouer" hidden>Entrée : écrire · Échap : sortir du champ, puis STOP · Flèches : marcher (vu de Didier) · Maj : plus vite</p>
 
       <!-- Consigne de jeu courante (jamais prononcée) ; « Lever » envoie "".
            Péremption locale côté Didier si on l'oublie. Le champ garde le texte

@@ -432,6 +432,14 @@ class WebBridgeNode(Node):
             self._drive_active = False
             self.get_logger().info("pilotage web : fin de mouvement")
 
+    def couper_pilote(self) -> None:
+        """Le pilote est perdu ou passe la main (onglet fermé, réseau, prise de main) : zéro des roues
+        web et, en répétition, suivi aux roues coupé (spec-suiveur-sim.md §3) : sans personne à la
+        page, Didier ne suit plus."""
+        self.publish_drive_zero()
+        if self.rehearsal_enabled:
+            self.publish_cmd(contrats_topics.FOLLOW, "off")
+
     def snapshot_topics(self) -> dict:
         """Copie protégée de last_topics, âge recalculé à l'instant présent."""
         now = time.monotonic()
@@ -600,7 +608,7 @@ async def websocket_handler(request: web.Request) -> web.WebSocketResponse:
         # Déconnexion du writer -> arrêt franc immédiat du mouvement web (ne pas
         # attendre le zéro par timeout DriveFlow : le lien est déjà rompu).
         if released:
-            node.publish_drive_zero()
+            node.couper_pilote()
         node.get_logger().info("client web déconnecté id={} (écriture libérée: {})".format(
             client_id, released))
 
@@ -623,7 +631,7 @@ async def _state_loop(app: web.Application) -> None:
                 "écriture libérée par timeout heartbeat (> {:.1f}s) id={}".format(
                     WRITE_TIMEOUT_S, released_id))
             # Perte d'écriture (heartbeat mort) -> arrêt franc du mouvement web.
-            node.publish_drive_zero()
+            node.couper_pilote()
             if released_id in app["clients"]:
                 await _send_json_safe(app["clients"][released_id], node.hello_readonly())
 

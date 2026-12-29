@@ -5,7 +5,7 @@ Package ROS 2 du robot Didier, autonome (aucun import `robot.*` ni `dadou_utils_
 | Exécutable | Nœud | Rôle |
 |---|---|---|
 | `web_bridge` | `web_bridge_node` | pont HTTP + WebSocket (console `/`, page scène `/scene`) — voir `docs/interfaces.md` §API web |
-| — | `static/` | pages servies telles quelles, sans build : console `index.html` + `app.js`, scène `scene.html` + `scene.css` + `scene.js` et douze `scene_*.js` (L5-7c : scripts classiques ; `scene_partenaire.js`, les flèches du partenaire en sim, T101 ; carte et ordre de chargement en tête de `scene.js`, `scene_demarrage.js` en dernier), communs `commun.js` + `style.css` (ne pas y mettre de style propre à la scène) |
+| — | `static/` | pages servies telles quelles, sans build : console `index.html` + `app.js`, scène `scene.html` + `scene.css` + `scene.js` et douze `scene_*.js` (L5-7c : scripts classiques ; `scene_partenaire.js`, le clavier en sim : flèches du partenaire (T101), Entrée, Échap ; carte et ordre de chargement en tête de `scene.js`, `scene_demarrage.js` en dernier), communs `commun.js` + `style.css` (ne pas y mettre de style propre à la scène) |
 | `catalogue` | `catalogue_node` | **lot L1c** : publie le catalogue du robot et sa version |
 | `data_edit` | `data_edit_node` | **lot L1d** : le SEUL écrivain des données du robot (désactivé par défaut) |
 | `validation_sim` | `validation_sim_node` | **lot L1d-2**, SIM SEULEMENT : l'observateur de la porte sim, qui tamponne `json/validations-sim.json` |
@@ -119,7 +119,7 @@ ne fait que relayer, `data_edit_node` juge et écrit.
 - **À gauche, la scène** : l'image au format des caméras (4/3), aussi grande que l'écran le permet, les
   autres vues en vignettes. Dessous, la barre de jeu : ce que Didier fait, la route et sa vitesse, GO et STOP.
   Elle reste visible quel que soit l'onglet (test `test_scene_onglets_ne_cachent_jamais_stop_go_ni_la_route`).
-- **À droite, six onglets** (`scene_onglets.js`, choix mémorisé) : **Jouer** (conversation, souffler, consigne),
+- **À droite, six onglets** (`scene_onglets.js`, choix mémorisé) : **Jouer** (conversation, dire, consigne),
   **Bugs**, **Chorégraphies** (les danses, sim seulement), **Réglages** (personnalité, vision, corps sûr, appareils), **Coulisses** (envies, journaux, metteur
   en scène, régisseur), **Technique** (audio, oreille, éditeur, liaison).
 - **⚙** (28/12, demande de David) : fermé, il ne reste que **Jouer**, **Bugs** et **Chorégraphies**, et sous ces

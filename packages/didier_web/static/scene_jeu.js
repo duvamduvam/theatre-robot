@@ -43,6 +43,14 @@ const corps = { brut: null, vuA: 0 };
 // relancé ni fermé. Accusé : GRIS jusqu'à une intention à `verrou` faux (Didier repart : rouge) ;
 // corps/etat muet, rouge. L'accusé, un GO envoyé d'ici ou un nouveau STOP avec un jeu vivant
 // ferment le cycle.
+// « Suis-moi » (spec-suiveur-sim.md §3) : le clic coupe la route et demande le suivi, ensemble. C'est
+// person_follower qui attend la route coupée (`attente`) : la page ne retient aucune demande, un STOP
+// d'où qu'il vienne n'a donc rien à annuler ici. `suivi` : le dernier follow_state lu.
+let suivi = null;
+// Un `state` parti juste AVANT l'effet du clic dit encore `off` : pendant ce délai (un state toutes les 2 s),
+// il ne compte pas, et recliquer arrête Didier au lieu de redemander un suivi déjà en route.
+const DEMANDE_FRAICHE_MS = 3000;
+let suiviDemandeA = -Infinity;
 const STOP_NON_RECU = "STOP non reçu · retente";
 const stopJeu = { etat: null, depuis: 0, brut: null, intentionVue: null, paireTexte: "" };
 
@@ -77,6 +85,8 @@ function afficherJeu(msg) {
   afficherImpro(lireJson(valeurTopic(msg.topics, "jeu/impro_state")));
   afficherPaire(msg.jeu_paire);
   suivreStopJeu(brutIntention);
+  suivreSuivi(valeurTopic(msg.topics, "follow_state"));
+  $("suivi-info").textContent = valeurTopic(msg.topics, "follow_info") || "";   // le texte de person_follower, tel quel
   const brutObjets = valeurTopic(msg.topics, "rehearsal/objects");
   if (brutObjets !== null && brutObjets !== jeu.objets) {
     jeu.objets = brutObjets;
@@ -95,6 +105,29 @@ function afficherImpro(etat) {
   const cause = jeu.impro === "off" && Object.hasOwn(CAUSES_IMPRO, etat.cause) ? " · " + CAUSES_IMPRO[etat.cause] : "";
   $("impro").textContent = "IMPRO " + (jeu.impro === null ? "?" : jeu.impro === "on" ? "ALLUMÉE" : "ÉTEINTE") + cause;
   $("impro").classList.toggle("impro-allumee", jeu.impro === "on");
+}
+
+function basculerSuivi() {
+  $("suis-moi").blur();   // sinon Espace, plus tard, le rebasculerait
+  if (!state.isWriter) {
+    return;
+  }
+  if (suivi === "on" || suivi === "attente") {
+    suiviDemandeA = -Infinity;
+    envoyerSaisie("follow", "off", $("suis-moi"));
+    return;
+  }
+  envoyerSaisie("route", "off", $("suis-moi"));
+  envoyerSaisie("follow", "on", $("suis-moi"));
+  suivi = "attente";   // un second clic arrête, jamais un second départ
+  suiviDemandeA = Date.now();
+}
+
+function suivreSuivi(etat) {
+  // Appelé à chaque state. Le bouton montre l'état publié par person_follower, jamais le clic.
+  suivi = etat === "off" && Date.now() - suiviDemandeA < DEMANDE_FRAICHE_MS ? "attente" : etat;
+  $("suis-moi").classList.toggle("en-cours", etat === "on");
+  $("suis-moi").textContent = etat === "attente" ? "Suis-moi (attente)" : "Suis-moi";
 }
 
 function afficherPaire(paire) {
@@ -298,6 +331,7 @@ document.querySelector(".jeu-go").addEventListener("click", () => {
     fermerStopJeu();
   }
 });
+$("suis-moi").addEventListener("click", basculerSuivi);
 
 // Battement : seulement si on a la main, si la répétition est annoncée et si
 // l'onglet est VISIBLE (un onglet caché ne surveille rien — spec A1 §5).

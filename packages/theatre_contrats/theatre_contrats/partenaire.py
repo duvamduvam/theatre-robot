@@ -5,8 +5,10 @@ représente, déplacé aux flèches du clavier (page scène), dont la position e
 
 Deux topics (theatre_contrats.topics) :
   - `sim/partenaire_cmd` (SIM SEULEMENT, pont web -> didier_sim/partenaire_sim_node), StringTime JSON
-    {"dx", "dy"} : la direction TENUE, repère du monde, chacun -1, 0 ou 1. Renvoyée à 10 Hz tant
+    {"dx", "dy"} : la direction TENUE, chacun -1, 0 ou 1. Renvoyée à 10 Hz tant
     qu'une flèche est tenue ; s'en taire = il s'arrête (partenaire_logic.SILENCE_ARRET_S).
+    FACULTATIFS (spec-suiveur-sim.md §2) : "repere", "monde" (défaut) ou "didier" (dx = devant lui,
+    dy = à sa gauche), et "allure", "normale" (défaut) ou "lente".
   - `scene/partenaire`, StringTime JSON {"x", "y", "repere": "monde", "t_ms"} : la position du
     partenaire, d'où qu'elle vienne (en sim, la vérité terrain : ce que le nœud vient de poser).
     Aucun éditeur hors sim dans ce lot. Lue par l'écrivain du tableau des objets SEUL
@@ -36,6 +38,11 @@ DEMI_TAILLE_M = 0.25
 FRAICHEUR_S = 2.0
 REPERE = "monde"
 DIRECTIONS = (-1, 0, 1)
+# `sim/partenaire_cmd` : repère de la direction et allure de marche (vitesses : partenaire_logic).
+REPERE_DIDIER = "didier"
+REPERES = (REPERE, REPERE_DIDIER)
+ALLURE_LENTE, ALLURE_NORMALE = "lente", "normale"
+ALLURES = (ALLURE_LENTE, ALLURE_NORMALE)
 
 
 def encoder_position(x: float, y: float, t_ms: int) -> str:
@@ -87,3 +94,14 @@ def lire_commande(texte):
             raise ValueError(f"{k} : -1, 0 ou 1 attendu, reçu {v!r:.20}")
         sortie.append(v)
     return tuple(sortie)
+
+
+def lire_options(texte):
+    """Payload de `sim/partenaire_cmd` -> (repere, allure) ; absents = ("monde", "normale"), ValueError sinon."""
+    brut = _objet_json(texte)
+    repere, allure = brut.get("repere", REPERE), brut.get("allure", ALLURE_NORMALE)
+    if repere not in REPERES:
+        raise ValueError(f"repere : un de {REPERES} attendu, reçu {repere!r:.20}")
+    if allure not in ALLURES:
+        raise ValueError(f"allure : une de {ALLURES} attendue, reçu {allure!r:.20}")
+    return repere, allure
