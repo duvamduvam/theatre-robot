@@ -243,6 +243,24 @@ def test_le_complement_sim_refuse_hors_43_avant_toute_action():
                and [a.name for a in n.names] == ["est_sim"] for n in module.body)
 
 
+def test_le_suivi_aux_roues_n_est_lance_qu_en_sim_et_desactive():
+    """spec-suiveur-sim.md §3.1 : person_follower conduit les ROUES. Lancé par le complément sim SEUL
+    (garde 43 ci-dessus) ; ses deux réglages (§3 bis, règle 6) ne l'activent pas : il démarre toujours désactivé ; ni un autre launch, ni un fichier d'un Pi ne le cite."""
+    noeuds = [c for c in ast.walk(ast.parse(COMPLEMENT.read_text(encoding="utf-8"))) if isinstance(c, ast.Call)
+              and getattr(c.func, "id", None) == "Node"]
+    suiveurs = [n for n in noeuds if any(k.arg == "executable" and ast.unparse(k.value) == "'person_follower'"
+                                         for k in n.keywords)]
+    assert [{k.arg: ast.unparse(k.value) for k in n.keywords} for n in suiveurs] == [
+        {"package": "'didier_core'", "executable": "'person_follower'", "output": "'screen'",
+         "parameters": "[{'target_height': 0.75, 'max_lin': 0.5}]"}]
+    launchs = [f for f in sorted((MONO / "packages").glob("*/launch/*.py")) if f != COMPLEMENT]
+    assert len(launchs) >= 5
+    for f in launchs:
+        assert "'person_follower'" not in ast.unparse(ast.parse(f.read_text(encoding="utf-8"))), f
+    for f in _fichiers_des_pi():
+        assert "person_follower" not in f.read_text(encoding="utf-8"), f
+
+
 def test_les_epreuves_attendent_le_nom_du_vrai_bringup():
     """Le vrai robot fait foi (15/11) : `animations_node` (name= de robot_app.launch.py), plus
     l'« animation_node » de l'ancienne sim — dans l'épreuve d'édition et le rejeu par lot."""

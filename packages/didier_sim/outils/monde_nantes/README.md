@@ -35,7 +35,7 @@ python3 ../../../didier_rehearsal/tools/compute_tours.py ../../worlds/nantes.sdf
 | `formes.py` | leur dessin (`models/nantes/objets/`, 1 s) ; `rails` garde ses formes simples |
 | `didier.py` | Didier d'après ses photos (`models/didier/`, 1 s), option `maillages:=true` de l'URDF, mise par le launch pour `nantes` seul |
 | `matieres.py` | leurs matières : bois, tôle larmée, affiches |
-| `gens.py` | le partenaire et huit passants inventés (`models/nantes/gens/`) ; `objets.py` les place : 36, immobiles, à plus de 4,2 m du tracé |
+| `gens.py` | le partenaire (le comédien en tenue de scène, d'après ses photos, restées hors du dépôt) et huit passants inventés (`models/nantes/gens/`) ; `objets.py` les place : 36, immobiles, à plus de 4,2 m du tracé |
 | `reflets.py` | ce que la Loire reflète : le ciel et les rives photographiés depuis le fleuve |
 | `photos.py`, `planche.py` | photos du monde sans Didier, pour juger le rendu |
 

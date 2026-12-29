@@ -7,16 +7,19 @@ h 1,7 m ; nom interne du monde : `stage` pour tous) par le service gz /world/sta
 appelé à 20 Hz pendant qu'il marche, via les liaisons Python de gz-transport.
 
     sim/partenaire_cmd (entrée, StringTime) : JSON {"dx", "dy"}, la direction TENUE aux flèches de
-                       la page scène (pont web), repère du monde, -1/0/1 — theatre_contrats.partenaire
+                       la page scène (pont web), -1/0/1, plus "repere" et "allure" facultatifs —
+                       theatre_contrats.partenaire
+    ground_truth/odom  (entrée, Odometry) : le cap vrai de Didier, pour le repère "didier"
     scene/partenaire   (sortie, StringTime, 5 Hz) : JSON {"x", "y", "repere": "monde", "t_ms"}, la
                        position qu'il vient de POSER (set_pose réussi) ; rien tant qu'aucune pose
                        n'a réussi (monde sans partenaire : `rue`) — jamais une position inventée.
 
-Toute la règle (vitesse, arrêt après 0,3 s sans commande) vit dans didier_sim_lib/partenaire_logic
+Toute la règle (vitesses, lacet, repère, arrêt après 0,3 s sans commande) vit dans didier_sim_lib/partenaire_logic
 (testée) ; ce nœud ne fait que relier. Horloge = celle du nœud (use_sim_time). Au lancement, il pose
 le modèle à (depart_x, depart_y), défaut partenaire_logic.DEPART (une fois par seconde jusqu'à ce que gz réponde). REFUS hors
 domaine 43 : il ne doit exister qu'en simulation (spec §3 : la cible « personne » n'existe qu'en sim).
 """
+import math
 import os
 import sys
 
@@ -28,8 +31,10 @@ if os.environ.get("ROS_DOMAIN_ID", "").strip() != "43":
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from didier_sim_lib.partenaire_logic import DEPART, Marche  # noqa: E402
+from didier_sim_lib.passant_logic import lacet_depuis_quaternion  # noqa: E402
 
 import rclpy  # noqa: E402
+from nav_msgs.msg import Odometry  # noqa: E402
 from rclpy.node import Node  # noqa: E402
 from theatre_contrats import partenaire, topics  # noqa: E402
 from theatre_interfaces.msg import StringTime  # noqa: E402
@@ -56,8 +61,10 @@ class PartenaireSim(Node):
         self._marche = Marche(depart, self._maintenant())
         self._pose = None            # dernière position POSÉE avec succès (x, y)
         self._dernier_essai = None   # pose de départ : instant du dernier essai
+        self._cap_didier = None      # lacet de Didier (rad), None tant qu'aucune odométrie n'est reçue
         self._pub = self.create_publisher(StringTime, topics.SCENE_PARTENAIRE, 10)
         self.create_subscription(StringTime, topics.SIM_PARTENAIRE_CMD, self._sur_commande, 10)
+        self.create_subscription(Odometry, "ground_truth/odom", self._sur_odom, 10)
         self.create_timer(PERIODE_S, self._sur_tic)
         self.create_timer(PERIODE_PUBLICATION_S, self._publier)
 
@@ -67,10 +74,17 @@ class PartenaireSim(Node):
     def _sur_commande(self, m: StringTime) -> None:
         try:
             dx, dy = partenaire.lire_commande(m.msg)
+            repere, allure = partenaire.lire_options(m.msg)
         except ValueError as exc:
             self.get_logger().warning("commande refusée : %s" % exc)
             return
-        self._marche.commander(dx, dy, self._maintenant())
+        if not self._marche.commander(dx, dy, self._maintenant(), repere, allure, self._cap_didier):
+            # Commande renvoyée à 10 Hz tant que la flèche est tenue : dit une fois toutes les 5 s.
+            self.get_logger().warning("cap de Didier inconnu (ground_truth/odom muet) : le partenaire ne bouge pas",
+                                      throttle_duration_sec=5.0)
+
+    def _sur_odom(self, m: Odometry) -> None:
+        self._cap_didier = lacet_depuis_quaternion(m.pose.pose.orientation.z, m.pose.pose.orientation.w)
 
     def _sur_tic(self) -> None:
         t = self._maintenant()
@@ -97,7 +111,7 @@ class PartenaireSim(Node):
         req = Pose()
         req.name = MODELE
         req.position.x, req.position.y, req.position.z = point[0], point[1], HAUTEUR_CENTRE_M
-        req.orientation.w = 1.0
+        req.orientation.z, req.orientation.w = math.sin(self._marche.lacet / 2), math.cos(self._marche.lacet / 2)
         ok, rep = self._gz.request(SERVICE_SET_POSE, req, Pose, Boolean, DELAI_SERVICE_MS)
         return bool(ok and rep.data)
 

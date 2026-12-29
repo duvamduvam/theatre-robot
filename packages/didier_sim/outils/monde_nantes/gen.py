@@ -639,6 +639,7 @@ matieres["gris"] = dict(couleur=(.46, .50, .53), rug=.5)
 
 # ---- Les Anneaux (Buren, Bouchain) : 18, au ras de l'eau, face au fleuve ----------------------
 an = np.linspace(0, 2 * pi, 49)
+solides = []                                         # un mur mince par anneau : on ne passe ni dedans ni au travers
 for k in range(18):
     s = 14 + k * (quai.length - 105) / 17
     p, p2 = (np.asarray(quai.interpolate(q).coords[0]) for q in (s, s + .5))
@@ -649,6 +650,7 @@ for k in range(18):
         r += .1
     b = np.array((*(p + drt * (r - .55)), 2.15))
     M("anneau").tube([b + 2.0 * (np.array((*drt, 0)) * cos(q) + Z * sin(q)) for q in an], .2, 10, False, ref=(-drt[1], drt[0], 0))
+    solides.append((b[0], b[1], 1, atan2(drt[1], drt[0]), 4.4, .4, 2))
 matieres["anneau"] = dict(couleur=(.80, .81, .82), rug=.3, metal=.3)
 
 # ---- mobilier (OSM + rythme vu sur les photos au sol) ------------------------------------------
@@ -820,6 +822,12 @@ for k, (a, b) in enumerate(zip(c, c[1:])):
     m_ = (a + b) / 2 + g * (larg[0] - larg[1]) / 2
     sol.append((*m_, -.25, atan2(d[1], d[0]), L + 6, sum(larg), .5))
 sol.append((*(gg + (-8, 18)), -.25, 0, 40, 40, .5))
+# Les boîtes du tracé sont droites, la rive ne l'est pas : jusqu'à 2 m de pavés sans rien dessous (T242).
+# Une dalle de 6 m sous chaque bordure, vers la terre, ferme ce vide.
+for x, y, _, cap, L, l, _ in bordure:
+    n = np.array((-sin(cap), cos(cap)))
+    n = n if terre.contains(Point(np.array((x, y)) + n)) else -n
+    sol.append((*(np.array((x, y)) + n * (3 - l / 2)), -.25, cap, L, 6, .5))
 FROT = "<surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>"
 col = lambda n, q, s="": (f'<collision name="{n}"><pose>{f3(*q[:3])} 0 0 {q[3]:.5f}</pose><geometry><box><size>{f3(*q[4:])}</size></box>'
                           f"</geometry>{s}</collision>")
@@ -855,6 +863,7 @@ corps = "\n".join(visuels)
 cx_ = "\n".join(col(f"c_{i}", q) for i, q in enumerate(collisions))
 sol_ = "\n".join(col(f"sol_{i}", q, FROT) for i, q in enumerate(sol))
 bord_ = "\n".join(col(f"b_{i}", q) for i, q in enumerate(bordure))
+ann_ = "\n".join(col(f"a_{i}", q) for i, q in enumerate(solides))
 SDF = f"""<?xml version="1.0"?>
 <!-- GÉNÉRÉ par outils/monde_nantes/gen.py : ne pas éditer à la main.
      Le parcours Nefs -> Titan grise à l'échelle 1. Le monde s'appelle `stage` (contrat du pont LED).
@@ -880,6 +889,9 @@ SDF = f"""<?xml version="1.0"?>
 </link></model>
 <model name="bordure_quai"><static>true</static><link name="bordure">
 {bord_}
+</link></model>
+<model name="anneaux_solides"><static>true</static><link name="anneaux">
+{ann_}
 </link></model>
 <model name="arbres"><static>true</static><link name="arbres">
 {chr(10).join(arb)}

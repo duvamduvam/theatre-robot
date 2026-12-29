@@ -253,7 +253,9 @@ def test_stop_les_messages_du_stop_de_la_page_scene():
     tc, sorties, _ = faire()
     assert tc.action("stop", "gant", None, 1500) == ""
     assert sorties == [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0), ("audio", "stop", 0)]
-    assert [(t, v) for t, v, _ in sorties] == scene_stop_commands(True)
+    # Robot suiveur (29/12) : la page ajoute `follow off`, en sim. La télécommande ne l'envoie pas : son
+    # `jeu/console` stop coupe déjà le suivi (test_person_follower_node.py, cœur).
+    assert [("follow", "off")] + [(t, v) for t, v, _ in sorties] == scene_stop_commands(True)
 
 
 def test_stop_part_meme_sans_jeu_ni_liaison():

@@ -68,6 +68,9 @@ TOPICS_REGISSEUR = {"REHEARSAL_CHAT_MOVE": "rehearsal/chat_move",
 TOPICS_TELECOMMANDE = {"TICKET": "ticket", "CMD_VEL_REMOTE": "cmd_vel_remote"}
 # Lot L4d-1a : le signal de vie de la chaîne roues (twist_deadman), lu par la télécommande.
 TOPICS_ROUES = {"ROUES_BATTEMENT": "roues/battement"}
+# Robot suiveur en sim (spec-suiveur-sim.md §3).
+TOPICS_SUIVI = {"FOLLOW": "follow", "FOLLOW_STATE": "follow_state",
+                "FOLLOW_INFO": "follow_info", "ROUTE_STATE": "route_state"}
 CLES = {
     "A": "A", "ANGLO": "anglo", "AUDIOS": "audios", "B": "B", "BACKWARD": "backward",
     "BRIGHTNESS": "brightness", "COLOR": "color", "DEFAULT": "default", "DEVICES": "devices",
@@ -94,7 +97,7 @@ def test_topics():
                                          **TOPICS_CATALOGUE, **TOPICS_EDITION, **TOPICS_PORTE_SIM,
                                          **TOPICS_OBJETS, **TOPICS_CORPS_SUR, **TOPICS_CORPS_ETAT,
                                          **TOPICS_APPAREILS, **TOPICS_SEANCE, **TOPICS_REGISSEUR, **TOPICS_TELECOMMANDE,
-                                         **TOPICS_ROUES, **TOPICS_PARTENAIRE, **TOPICS_BOUCHE}
+                                         **TOPICS_ROUES, **TOPICS_PARTENAIRE, **TOPICS_BOUCHE, **TOPICS_SUIVI}
 
 
 def test_cles():

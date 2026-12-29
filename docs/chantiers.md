@@ -785,7 +785,8 @@ stop du sélecteur et fin de séance (répétition), `animation=false`, les autr
 appareils ; le gros STOP du panneau « Jeu » (`scene_stop`) : Twist nul, `animation=false`, stop du
 sélecteur, GO relance ; chaque envoi isolé, l'ack dit les ratés (détail : `docs/interfaces.md`). **Deux trous connus, pas corrigés** :
 sur le vrai robot le Twist web est inerte (`drive_enabled` faux), le STOP de la page n'y arrête donc
-pas les roues ; le suivi de personne (`cmd_vel_follow`) n'est arrêté par aucun STOP de la page.
+pas les roues ; le suivi de personne (`cmd_vel_follow`) n'est arrêté par aucun STOP de la page
+(**corrigé en sim le 29/12** : `follow off` est dans les deux STOP ; sur le vrai robot il n'est pas lancé).
 
 FAIT : **W0** vérifiée en sim le 11/07 (package `didier_web` autonome — node
 rclpy+aiohttp, whitelist sans roues/e_stop, session exclusive + heartbeat, UI
@@ -1153,6 +1154,8 @@ David le 06/11**).
 
 ## Suivi de personne aux roues
 
+**29/12, branche `robot-suiveur` ([`spec-suiveur-sim.md`](spec-suiveur-sim.md), sim seulement)** : « Suis-moi » sur la page scène, personnage au clavier vu de Didier, jamais suivi et route ensemble, tout STOP coupe ; il se tourne vers David et ne suit que lui (§3 bis, par sa position, connue en sim seulement). Essais en sim réussis et première séance avec David le 29/12 (T241, T242 ouverts). Vrai robot : relecture adverse et protocole caméra d'abord.
+
 CODE COMPLET, VALIDÉ EN SIM 5/5 (11/07 soir) : chaîne `/vision/person_box`
 (Pi vision : azimut + HAUTEUR de silhouette = proxy de distance monoculaire,
 cf. dadou_vision_ros) → `person_follower` (logique pure
@@ -1161,7 +1164,7 @@ bornant même les paramètres, slew, zéro franc sur perte de cible < 600 ms et
 sur OFF, marche arrière interdite par défaut) → `cmd_vel_follow` → twist_mux
 **prio 20** (remote 100 > web 50 > follow 20 > anim 10, contrat gelé
 re-testé). Toggle topic `follow` "on"/"off", **OFF par défaut**, lancé À LA
-MAIN, PAS dans le bringup. Validé sim : T1 désactivé=zéro mouvement,
+MAIN (par `complement_sim.launch.py` en sim depuis le 29/12), PAS dans le bringup. Validé sim : T1 désactivé=zéro mouvement,
 T2 avance+rotation vers la personne (odom confirme le déplacement gz), T3 la
 télécommande écrase et le suivi reprend, T4 perte=zéro franc puis silence,
 T5 OFF=zéro unique. Code DÉPLOYÉ sur les Pi au déploiement complet du 12/07

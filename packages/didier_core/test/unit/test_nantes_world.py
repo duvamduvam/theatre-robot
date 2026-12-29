@@ -66,3 +66,38 @@ def test_les_passants_restent_hors_du_chemin(route):
     assert len(ou) == 36
     # 4,2 m du tracé : le ralentissement du corps sûr n'y voit personne quand Didier suit la route.
     assert min(_ecart_trace(route, float(x), float(y)) for x, y in ou) > 4.2
+
+
+def _boites(modele):
+    """[(x, y, cap, longueur, largeur, dessus)] des boîtes solides d'un modèle du monde."""
+    corps = re.search(rf'<model name="{modele}">.*?</model>', SDF.read_text(encoding="utf-8"), re.S).group(0)
+    return [(x, y, cap, lg, la, z + h / 2) for x, y, z, cap, lg, la, h in (
+        map(float, m) for m in re.findall(r"<pose>(\S+) (\S+) (\S+) 0 0 (\S+)</pose><geometry><box><size>(\S+) (\S+) (\S+)</size>", corps))]
+
+
+def test_du_sol_solide_jusque_sous_la_bordure_du_quai():
+    """T242 : Didier a basculé dans 2 m de pavés sans rien dessous, au pied des Anneaux."""
+    sols = _boites("esplanade")
+    assert {round(s[5], 3) for s in sols} == {0.0}            # toutes les dalles au même niveau : aucune marche
+
+    def porte(x, y):
+        return any(abs((x - sx) * math.cos(c) + (y - sy) * math.sin(c)) <= lg / 2
+                   and abs((y - sy) * math.cos(c) - (x - sx) * math.sin(c)) <= la / 2 for sx, sy, c, lg, la, _ in sols)
+
+    assert porte(-523.52, -257.71) and porte(-524.4, -256.1)  # où il a basculé, et plus près de la bordure
+    vides = []
+    for bx, by, cap, lg, _, _ in _boites("bordure_quai"):
+        # Côté terre : celui des deux où une dalle porte à 3 m.
+        cotes = [s for s in (1, -1) if porte(bx - math.sin(cap) * 3 * s, by + math.cos(cap) * 3 * s)]
+        for s in cotes[:1] or [0]:
+            for d in (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0):
+                for k in range(int(lg) + 1):
+                    u = -lg / 2 + lg * (k + 0.5) / (int(lg) + 1)
+                    x, y = bx + math.cos(cap) * u - math.sin(cap) * d * s, by + math.sin(cap) * u + math.cos(cap) * d * s
+                    if s == 0 or not porte(x, y):
+                        vides.append((round(x, 1), round(y, 1)))
+    assert vides == []
+
+
+def test_les_dix_huit_anneaux_sont_solides():
+    assert [(lg, la, z) for *_, lg, la, z in _boites("anneaux_solides")] == [(4.4, 0.4, 2.0)] * 18
