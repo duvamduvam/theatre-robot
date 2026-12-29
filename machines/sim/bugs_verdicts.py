@@ -52,6 +52,11 @@ TENUE_REPOS_S = 0.3           # au repos = y rester : un cou qui ne fait que pas
 ANNONCE_MIN_S, ANNONCE_MAX_S = 1.5, 3.0   # annonce « 2 s avant » (bug.annonce_s), tick et transport compris
 AU_REPOS = ("default", "stop")   # visage et rubans : « stop » y ramène l'entrée default
 MARGE_TOPICS_S = 0.2          # deux topics n'ont pas d'ordre garanti
+# B7 : ce que le sélecteur annonce quand il prend une initiative ; « rien » et « regarder » n'en sont pas.
+INITIATIVES = ("accueil", "spontanee", "approcher", "aller_voir", "lubie", "bug")
+# Écoute impro éteinte : l'ennui est plein en 10 s, deux expressions sont à 8 s au moins. En 60 s il en
+# sortirait plusieurs, et la route fait passer des objets à lubie (12 m à 0,2 m/s) ; 20 s n'en laissaient qu'une.
+ECOUTE_ETEINTE_S = 60.0
 
 
 class Releve:
@@ -69,6 +74,9 @@ class Releve:
         self.temps_sim = []   # (t, s de sim)       horloge de la sim, prise sur les positions
         self.vitesses = []    # (t, vx, w)          dérivées des positions (vitesse_entre)
         self.consignes = []   # (t, id du bug)      chat_prompt
+        self.prompts = []     # (t, direction)      chat_prompt : tous, consignes de bug comprises
+        self.gestes = []      # (t, ordre)          jeu/chat_move
+        self.intentions = []  # (t, intention)      jeu/intention
         self.charges = []     # (t, fichier)        « load sound » au journal d'audio_node
         self.erreurs = []     # (t, ligne)          ERROR d'audio_node
 
@@ -539,8 +547,40 @@ def b6_il_se_coupe(r, nom, t0, t_coupe):
     return True, "au repos {:.2f} s après la coupure ; {}".format(vu - t_coupe, roues)
 
 
+def initiatives(r, depuis, jusqu):
+    """Tout ce que Didier a pris sur lui dans la fenêtre : séquence, intention, geste, parole spontanée."""
+    vues = ["séquence " + n for _, n in _entre(r.etats, depuis, jusqu) if n]
+    vues += ["intention {} {}".format(i["action"], i.get("cible") or "").strip()
+             for _, i in _entre(r.intentions, depuis, jusqu) if i.get("action") in INITIATIVES]
+    vues += ["geste " + str(g.get("cmd")) for _, g in _entre(r.gestes, depuis, jusqu)
+             if g.get("origine") == "didier"]
+    vues += ["parole spontanée"] * len(_entre(r.prompts, depuis, jusqu))
+    return sorted(set(vues))
+
+
+def b7_eteinte_en_pivot(r, nom, t0, t_off, jusqu):
+    """« off » de l'impro en plein pivot du bug sorti seul à partir de t0 : roues à zéro comme à B6, bug
+    fini, puis ni reprise ni initiative jusqu'à `jusqu`."""
+    debut, fin = fenetre(r, nom, t0)
+    if debut is None:
+        return False, "« off » : aucun second bug à couper"
+    bon, detail = r_coupe_en_pivot(r, t_off, jusqu)
+    if bon is None:
+        return None, detail
+    fautes = [] if bon else [detail]
+    if fin is None or fin - t_off > DELAI_COUPURE_S:
+        fautes.append("le bug continue plus de {:g} s".format(DELAI_COUPURE_S))
+    apres = initiatives(r, t_off + DELAI_COUPURE_S, jusqu)
+    if apres:
+        fautes.append("puis il en prend encore : " + ", ".join(apres))
+    if fautes:
+        return False, "« off » en plein pivot : " + " ; ".join(fautes)
+    return True, "« off » en plein pivot : {}, aucune initiative ensuite".format(detail)
+
+
 def b7_il_part_seul(eteint_au_demarrage, sortis_eteint, sortis_verrou, t_annonce, t_halte, nom):
-    """`sortis_*` : les bugs annoncés ou joués pendant la phase ; `t_annonce` / `t_halte` : l'annonce de
+    """`sortis_eteint` : les initiatives prises impro éteinte ; `sortis_verrou` : les bugs annoncés ou joués
+    sous « stop » (les expressions y restent permises) ; `t_annonce` / `t_halte` : l'annonce de
     celui sorti une fois permis, et la halte qui l'arrête en route (`nom` : celui joué, ou None)."""
     fautes = []
     if not eteint_au_demarrage:

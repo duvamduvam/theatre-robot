@@ -8,8 +8,11 @@
 # bugs_verdicts.py (Python pur, testé sans ROS). Les durées et les pivots sont LUS dans les fichiers.
 #
 #   B7 D'ABORD, une fois (les bugs joués ensuite compteraient dans sa fréquence : 3 par 15 min),
-#      Didier SUR SA ROUTE : rien ne sort impro éteinte (20 s), ni allumée sous le « stop » de
-#      David (20 s) ; après « go », un bug sort seul (200 s au plus), annoncé 2 s avant sa halte.
+#      Didier SUR SA ROUTE : aucune initiative impro éteinte (60 s : séquence, lubie, approche, bug,
+#      geste, parole spontanée), aucun bug allumée sous le « stop » de David (20 s) ; après « go », un
+#      bug sort seul (200 s au plus), annoncé 2 s avant sa halte. Puis le bug seul suivant (180 s au
+#      moins après le premier) est coupé en plein pivot par « off » : roues à zéro en 0,5 s, et 60 s
+#      sans reprise ni initiative ; David le relance par un « go ».
 #      B8 (seul) : il s'arrête avant le premier pivot, pivote, repart seul.
 #   B8 (page) : la même chose avec le bug le plus court lancé de la page ; R1 (route on) s'y mesure.
 #   Route éteinte, pour chacun des fichiers de json/sequences/bugs-joues/, lancé par `animation` :
@@ -30,7 +33,7 @@
 #   retiré) dans le cercle de pivot : la piste demande, les moteurs ne reçoivent rien.
 # Une séquence de repos lancée par le sélecteur par-dessus une mesure la rend non jugeable : le bug
 # est rejoué (3 essais). Une mesure absente est non jugeable aussi ; puis banc faux (sortie 1 si un
-# rouge a déjà été constaté). Durée attendue : environ 14 min (7 bugs, 2 danses).
+# rouge a déjà été constaté). Durée attendue : environ 16 min (7 bugs, 2 danses).
 # Ligne finale : « === BUGS : N OK, K KO ». Sortie 0 = OK ; 1 = KO ; 2 = banc faux. Domaine 43.
 source /opt/ros/${ROS_DISTRO}/setup.sh
 source /home/ros2_ws/install/setup.bash
@@ -87,7 +90,6 @@ haltes = []              # t des haltes demandées par le sélecteur (jeu/chat_m
 traces = []              # (t de sim, x, y, cap) pour dériver la vitesse
 t_ordre = [0.0]          # dernier ordre envoyé : un bug lancé dans la seconde qui suit serait coupé
 dit = {}                 # dernière valeur des états latchés
-intentions = []          # (t, intention du sélecteur)
 journal = open(JOURNAL, encoding="utf-8", errors="replace")
 journal.seek(0, os.SEEK_END)
 reste = ""
@@ -129,17 +131,21 @@ def sur_twist(liste):
     return lambda m: liste.append((time.monotonic(), m.linear.x, m.angular.z))
 
 def sur_consigne(m):
-    dit_bug = (lire(m) or {}).get("bug")
+    direction = lire(m) or {}
+    releve.prompts.append((time.monotonic(), direction))
+    dit_bug = direction.get("bug")
     if dit_bug:
         releve.consignes.append((time.monotonic(), dit_bug))
 
 def sur_jeu_move(m):
-    if (lire(m) or {}).get("cmd") == "halte":
+    geste = lire(m) or {}
+    releve.gestes.append((time.monotonic(), geste))
+    if geste.get("cmd") == "halte":
         haltes.append(time.monotonic())
 
 def sur_intention(m):
-    dit["intention"] = lire(m)
-    intentions.append((time.monotonic(), dit["intention"]))
+    dit["intention"] = lire(m) or {}
+    releve.intentions.append((time.monotonic(), dit["intention"]))
 
 node.create_subscription(StringTime, "animation_state", noter(releve.etats), LATCHE)
 node.create_subscription(StringTime, "face", noter(releve.faces), 50)
@@ -305,7 +311,7 @@ def rouler():
 def sortis(depuis):
     """Les bugs annoncés ou joués depuis `depuis`."""
     joues = [n for t, n in releve.etats if t >= depuis and n in ids]
-    annonces = [i.get("cible") for t, i in intentions if t >= depuis and i and i.get("action") == "bug"]
+    annonces = [i.get("cible") for t, i in releve.intentions if t >= depuis and i.get("action") == "bug"]
     return sorted(set(joues + annonces))
 
 def jouer_route(nom, t0):
@@ -314,6 +320,18 @@ def jouer_route(nom, t0):
     fin = v.fenetre(releve, nom, t0)[1]
     if fin is not None:
         tourner(v.REPRISE_MAX_S, lambda: any(t > fin and a >= v.ROULE_MS for t, a, _ in releve.vitesses), presence)
+
+def attendre_pivot(nom, t0):
+    """Jusqu'au milieu d'un pivot écrit dans le fichier, puis jusqu'à le mesurer. -> début du bug."""
+    tourner(3.0, lambda: v.fenetre(releve, nom, t0)[0] is not None)
+    debut = v.fenetre(releve, nom, t0)[0]
+    if debut is None:
+        return None
+    instant, fin_pivot = v.instant_pivot(sequences[nom])
+    tourner(debut + instant - time.monotonic(), chaque=presence)
+    tourner(max(0.0, debut + fin_pivot + 1.0 - time.monotonic()),
+            lambda: bool(releve.vitesses) and abs(releve.vitesses[-1][2]) >= v.W_PIVOT_RADS)
+    return debut
 
 def juge(titre, paire):
     """Un verdict non jugeable hors de la boucle des bugs : banc faux."""
@@ -331,10 +349,10 @@ corps = corps_etat.lire_corps_sur(dit["corps_sur"])
 if corps is None or corps.verrouille:
     banc_faux("corps sûr verrouillé ou illisible : %r" % dit["corps_sur"])
 rouler()
-print("  %s B7 impro éteinte : 20 s d'écoute" % time.strftime("%T"), flush=True)
+print("  %s B7 impro éteinte : %g s d'écoute" % (time.strftime("%T"), v.ECOUTE_ETEINTE_S), flush=True)
 t = time.monotonic()
-tourner(20.0, chaque=presence)
-sortis_eteint = sortis(t)
+tourner(v.ECOUTE_ETEINTE_S, chaque=presence)
+sortis_eteint = v.initiatives(releve, t, time.monotonic())
 
 stop_console()
 # Le sélecteur refuse un « on » sans battement de présence : stop_console vient d'en envoyer.
@@ -352,19 +370,30 @@ attendre_qu_il_roule()
 print("  %s B7 permis, sur sa route : un bug attendu en 200 s au plus" % time.strftime("%T"), flush=True)
 tourner(200.0, lambda: any(n in ids for q, n in releve.etats if q >= t), presence)
 t_jeu, nom = next(((q, n) for q, n in releve.etats if q >= t and n in ids), (None, None))
-t_annonce = next((q for q, i in intentions if q >= t and i and i.get("action") == "bug"
+t_annonce = next((q for q, i in releve.intentions if q >= t and i.get("action") == "bug"
                   and i.get("cible") == nom), None)
 t_halte = next((q for q in haltes if t <= q <= t_jeu), None) if t_jeu else None
-bon, detail = v.b7_il_part_seul(eteint, sortis_eteint, sortis_verrou, t_annonce, t_halte, nom)
-verdict(bon, "B7 il part seul : " + detail)
+paires = [v.b7_il_part_seul(eteint, sortis_eteint, sortis_verrou, t_annonce, t_halte, nom)]
+if t_halte is not None:
+    jouer_route(nom, t_halte)
+    print("  %s B7 le bug seul suivant, à couper par « off » : 300 s au plus" % time.strftime("%T"), flush=True)
+    t = time.monotonic()
+    tourner(300.0, lambda: any(q >= t and n in ids for q, n in releve.etats[-5:]), presence)
+    coupe = next((n for q, n in releve.etats if q >= t and n in ids), None)
+    if coupe is not None:
+        attendre_pivot(coupe, t)
+t_off = ordre("jeu/impro", "off")
+if not tourner(5.0, lambda: impro() == "off", presence):
+    paires.append((False, "« off » jamais confirmé (jeu/impro_state %r)" % dit.get("impro")))
+if t_halte is not None:
+    tourner(t_off + v.ECOUTE_ETEINTE_S + 0.3 - time.monotonic(), chaque=presence)
+    paires.append(v.b7_eteinte_en_pivot(releve, coupe, t, t_off, t_off + v.ECOUTE_ETEINTE_S))
+bons = [bon for bon, _ in paires]
+juge("B7 il part seul", (False if False in bons else None if None in bons else True, " ; ".join(d for _, d in paires)))
 if t_halte is None:
     verdict(False, "B8 il pile (seul) : aucun bug parti seul de sa route")
 else:
-    jouer_route(nom, t_halte)
     juge("B8 il pile (seul, %s)" % nom, v.b8_il_pile(releve, nom, t_halte, v.pivots(sequences[nom])[0][0]))
-ordre("jeu/impro", "off")
-if not tourner(5.0, lambda: impro() == "off", presence):
-    banc_faux("l'impro ne s'éteint pas (jeu/impro_state %r)" % dit.get("impro"))
 go_console()   # éteinte, un arrêt qu'il avait décidé seul n'a plus de reprise : c'est à David de le relancer
 print("  l'épreuve suit : %s tours par seconde (médiane), %s au pire" % (
     sorted(n for _, n, _, _ in tours)[len(tours) // 2], min(n for _, n, _, _ in tours[1:-1])), flush=True)
@@ -426,18 +455,6 @@ def juger(nom, t0, duree_s, attendus, durees):
                                   danse="danse" in sequences[nom]["types"]),
             v.b3_il_s_eclaire(releve, debut, fin), v.b4_les_roues_jouent(releve, debut, fin, v.rotation_nette(sequences[nom])), b5,
             v.b9_il_en_parle(releve, nom, t0, sequences[nom].get("direction_ms"), AVANCE_PAROLE_S, duree_s)]
-
-def attendre_pivot(nom, t0):
-    """Jusqu'au milieu d'un pivot écrit dans le fichier, puis jusqu'à le mesurer. -> début du bug."""
-    tourner(3.0, lambda: v.fenetre(releve, nom, t0)[0] is not None)
-    debut = v.fenetre(releve, nom, t0)[0]
-    if debut is None:
-        return None
-    instant, fin_pivot = v.instant_pivot(sequences[nom])
-    tourner(debut + instant - time.monotonic(), chaque=presence)
-    tourner(max(0.0, debut + fin_pivot + 1.0 - time.monotonic()),
-            lambda: bool(releve.vitesses) and abs(releve.vitesses[-1][2]) >= v.W_PIVOT_RADS)
-    return debut
 
 def couper(nom):
     """Rejoué puis coupé en plein pivot par le « stop » de David : le verdict B6 (None = à rejouer)."""

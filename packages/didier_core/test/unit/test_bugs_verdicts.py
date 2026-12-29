@@ -482,3 +482,63 @@ def test_b7_vert():
 def test_b7_rouge(args, motif):
     bon, detail = v.b7_il_part_seul(*args)
     assert bon is False and motif in detail
+
+
+# --- B7, impro éteinte : toutes les initiatives, et « off » en plein pivot ---------------------
+
+@pytest.mark.parametrize("liste, evenement, vu", [
+    ("etats", "eye-left", "séquence eye-left"),
+    ("intentions", {"action": "lubie", "cible": "titan"}, "intention lubie titan"),
+    ("intentions", {"action": "approcher", "cible": "p1"}, "intention approcher p1"),
+    ("intentions", {"action": "spontanee", "cible": None}, "intention spontanee"),
+    ("gestes", {"cmd": "go", "origine": "didier"}, "geste go"),
+    ("prompts", {"direction": "parle"}, "parole spontanée"),
+])
+def test_initiatives_chacune_compte(liste, evenement, vu):
+    r = v.Releve()
+    getattr(r, liste).append((20.0, evenement))
+    assert v.initiatives(r, 19.0, 21.0) == [vu]
+    assert v.initiatives(r, 20.1, 21.0) == [] == v.initiatives(r, 18.0, 19.9)
+
+
+def test_initiatives_ni_regard_ni_repos_ni_ordre_de_david():
+    r = v.Releve()
+    r.etats = [(20.0, "")]
+    r.intentions = [(20.0, {"action": "regarder", "cible": "p1"}), (20.1, {"action": "rien"})]
+    r.gestes = [(20.0, {"cmd": "stop", "origine": "david"})]
+    assert v.initiatives(r, 19.0, 21.0) == []
+
+
+def eteinte(zero=11.4, fin=11.5, repart=99.0, etats=()):
+    """« off » à t = 11,2 en plein pivot ; écoute jusqu'à 16."""
+    r = releve(fin=fin, profil=lambda t: (0.0, 1.0) if 10.8 <= t < zero else (0.2, 0.0) if t >= repart else (0.0, 0.0))
+    r.etats.extend(etats)
+    return r
+
+
+def test_b7_eteinte_en_pivot_vert():
+    bon, detail = v.b7_eteinte_en_pivot(eteinte(), "essai", 9.9, 11.2, 16.0)
+    assert bon is True, detail
+
+
+@pytest.mark.parametrize("r, t_off, motif", [
+    (eteinte(zero=11.9), 11.2, "bouge encore"),                           # 0,7 s : trop lent
+    (eteinte(repart=15.0), 11.2, "bouge encore"),                         # une reprise
+    (eteinte(fin=12.4), 11.2, "le bug continue plus de 1 s"),
+    (eteinte(etats=[(14.0, "eye-left")]), 11.2, "encore : séquence eye-left"),
+    (eteinte(), 10.5, "ne pivotait pas"),
+    (v.Releve(), 11.2, "aucun second bug"),
+])
+def test_b7_eteinte_en_pivot_rouge(r, t_off, motif):
+    bon, detail = v.b7_eteinte_en_pivot(r, "essai", 9.9, t_off, 16.0)
+    assert bon is False and motif in detail
+
+
+def test_b7_eteinte_en_pivot_sans_mesure():
+    r = eteinte()
+    r.poses = [p for p in r.poses if p[0] < 13.0]                          # positions arrêtées trop tôt
+    assert v.b7_eteinte_en_pivot(r, "essai", 9.9, 11.2, 16.0)[0] is None
+
+
+def test_ecoute_impro_eteinte_dure_une_minute():
+    assert v.ECOUTE_ETEINTE_S == 60.0
