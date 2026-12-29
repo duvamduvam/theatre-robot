@@ -43,6 +43,10 @@ POSE_LIDAR_DEFAUT = ("0.19", "0.0", "0.02", "0.0")
 # Mondes qui ont le modèle `partenaire` (lot T101) : partenaire_sim_node n'est lancé que là (`rue` ne
 # l'a pas). Gravé contre les fichiers worlds/*.sdf par didier_core/test/unit/test_partenaire_logic.py.
 MONDES_AVEC_PARTENAIRE = ("chantiers", "stage", "nantes")
+# Sa place au départ, dans le repère du robot (m : devant, à gauche). À `nantes`, le monde des séances, il est
+# DEVANT : parti dans son dos, « Suis-moi » verrouillait Didier sur des passants au fond (vu en sim, 29/12).
+PLACE_PARTENAIRE = {"nantes": (3.0, 0.0)}
+PLACE_PARTENAIRE_DEFAUT = (-3.0, -3.0)
 
 
 def _pose_depart(monde, depart):
@@ -75,12 +79,14 @@ def _spawn(context):
     if monde in MONDES_AVEC_PARTENAIRE:
         # Partenaire de scène simulé (lot T101) : déplace le modèle `partenaire` à la direction tenue aux
         # flèches de la page scène (sim/partenaire_cmd), publie sa position sur scene/partenaire. Refus hors
-        # domaine 43 dans le nœud. Il part à la même place PAR RAPPORT au robot (3 m derrière, 3 m à sa droite).
+        # domaine 43 dans le nœud. Il part à la même place PAR RAPPORT au robot (PLACE_PARTENAIRE).
         c, s = math.cos(lacet), math.sin(lacet)
+        devant, gauche = PLACE_PARTENAIRE.get(monde, PLACE_PARTENAIRE_DEFAUT)
         noeuds.append(Node(
             package="didier_sim",
             executable="partenaire_sim_node",
-            parameters=[{"use_sim_time": True, "depart_x": x - 3.0 * c + 3.0 * s, "depart_y": y - 3.0 * s - 3.0 * c}],
+            parameters=[{"use_sim_time": True, "depart_x": x + devant * c - gauche * s,
+                         "depart_y": y + devant * s + gauche * c}],
             output="screen",
         ))
     return noeuds

@@ -3,6 +3,7 @@
 Valeurs attendues GRAVÉES, calculées à la main (1,2 m/s ; diagonale : 1,2 / √2 = 0,848528 par axe) :
 aucune n'est recalculée par la fonction testée.
 """
+import ast
 import pathlib
 import re
 
@@ -140,10 +141,18 @@ def test_le_noeud_refuse_hors_du_domaine_43(domaine):
 def test_le_noeud_n_est_lance_que_dans_les_mondes_qui_ont_le_modele():
     """Monde `rue` : pas de modèle, pas de nœud (il retenterait set_pose sans fin). La liste du lancement
     est confrontée aux fichiers : un monde qui gagne ou perd le modèle sans elle rougit."""
-    import ast
     launch = MONDES.parent / "launch" / "monde.launch.py"
     arbre = ast.parse(launch.read_text(encoding="utf-8"))
     liste = next(ast.literal_eval(n.value) for n in arbre.body if isinstance(n, ast.Assign)
                  and getattr(n.targets[0], "id", None) == "MONDES_AVEC_PARTENAIRE")
     avec = sorted(f.stem for f in MONDES.glob("*.sdf") if re.search(r'<model name="partenaire">', f.read_text(encoding="utf-8")))
     assert sorted(liste) == avec == ["chantiers", "nantes", "stage"]
+
+
+def test_a_nantes_il_part_devant_didier_ailleurs_a_sa_place_d_avant():
+    """Dans le repère du robot (devant, à gauche). Parti dans son dos, « Suis-moi » suivait un passant."""
+    arbre = ast.parse((MONDES.parent / "launch" / "monde.launch.py").read_text(encoding="utf-8"))
+    valeurs = {n.targets[0].id: n.value for n in arbre.body
+               if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
+    assert ast.literal_eval(valeurs["PLACE_PARTENAIRE"]) == {"nantes": (3.0, 0.0)}
+    assert ast.literal_eval(valeurs["PLACE_PARTENAIRE_DEFAUT"]) == (-3.0, -3.0) == DEPART

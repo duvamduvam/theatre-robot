@@ -1444,7 +1444,9 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
 - **Le robot suiveur** (29/12, SIM-ONLY, [`spec-suiveur-sim.md`](spec-suiveur-sim.md)) :
   `machines/sim/seance-chantiers.sh --muet --monde nantes --depart anneaux`, puis la page scène,
   « Prendre la main » si besoin.
-  1. Amener le personnage devant Didier, aux flèches : il le voit de 1,5 à 6 m environ.
+  1. À `nantes`, le personnage part à 3 m devant Didier (sur sa route : s'écarter avant un GO). Sinon, l'y
+     amener aux flèches. Didier se verrouille sur la personne la plus CENTRÉE de son image au moment du
+     clic : si ce n'est pas le personnage, il suit un passant.
   2. **« Suis-moi »** (sous l'image, bloc Route) : la route est coupée, puis Didier suit la personne
      qu'il voit, vers 4 m, à 0,25 m/s au plus. Le bouton est vert quand il suit VRAIMENT
      (`follow_state`) : compter 2 à 4 s après le clic ; « Suis-moi (attente) » = la route n'est pas encore
