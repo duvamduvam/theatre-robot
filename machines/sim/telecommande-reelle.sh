@@ -1,32 +1,88 @@
 #!/bin/bash
 # La VRAIE télécommande (Pi `c` : écran, faders, gant) pilote la sim, à la place de la simulée (T219).
-#   ./telecommande-reelle.sh        sim lancée : le Pi passe en domaine 43, la télécommande simulée s'arrête
-#   ./telecommande-reelle.sh --fin  le Pi revient au vrai robot (domaine 42), la simulée repart
-# Rien n'est écrit sur le Pi : son conteneur est seulement recréé avec ROS_DOMAIN_ID=43. Son service le
-# recrée en 42 à chaque redémarrage du Pi et à chaque déploiement : il ne reste jamais sur la sim par oubli.
-# Les deux télécommandes portent le même nom de nœud et écrivent cmd_vel_remote : jamais ensemble.
+#   ./telecommande-reelle.sh                  sim lancée : le Pi passe en domaine 43, la télécommande simulée s'arrête
+#   ./telecommande-reelle.sh --fin            le Pi revient au vrai robot (domaine 42), la simulée repart
+#   ./telecommande-reelle.sh --fin --simulee  Pi ÉTEINT, vérifié de tes yeux : la simulée repart quand même
+#   ./telecommande-reelle.sh --rendre         le Pi revient en 42, rien d'autre (seance-chantiers.sh l'appelle)
+# ATTENTION, UN REDÉMARRAGE DU PI LE REND AU VRAI ROBOT, même en pleine séance de sim : son service recrée
+# le conteneur en 42 à chaque démarrage et à chaque déploiement. La pastille « SIM » de son écran dit où il
+# est : sans elle, il conduit le vrai robot.
+# Les deux télécommandes portent le même nom de nœud et écrivent cmd_vel_remote : jamais ensemble. Tant que
+# le retour en 42 n'est pas CONFIRMÉ, la simulée reste arrêtée et le témoin reste posé.
 set -euo pipefail
 SIMULEE=didier-sim-telecommande
 HOTES="$(dirname "$0")/../../deploy/hosts"
 PI="${TELECOMMANDE_PI:-pi@$(sed -n '/^control:/,/^$/s/.*ansible_host: *\([0-9.]*\).*/\1/p' "$HOTES")}"
 COMPOSE=ros2_ws/src/telecommande/conf/docker/arm/docker-compose-arm.yml
+# Le témoin « le Pi est peut-être en 43 », lu par seance-chantiers.sh.
+JOURNAUX="${DIDIER_SIM_JOURNAUX:-$HOME/tmp/didier/sim}"
+TEMOIN="$JOURNAUX/telecommande-reelle"
 
-sur_domaine() {   # sudo -n : jamais de question de mot de passe ; la variable passe par `env`
-    ssh -i "$HOME/.ssh/keys/didier" -o BatchMode=yes -o ConnectTimeout=8 "$PI" \
-        "sudo -n env ROS_DOMAIN_ID=$1 docker compose -f $COMPOSE up -d --no-build &&
+# Vrai si le conteneur du Pi est en domaine $1, relu après coup. Borné : un Pi éteint ou figé ne bloque pas.
+# sudo -n : jamais de question de mot de passe ; la variable passe par `env`. flock : une liaison coupée
+# laisse le premier `up` finir seul sur le Pi, le retour en 42 passe APRÈS lui, jamais avant.
+sur_domaine() {
+    timeout --foreground 60 ssh -n -i "$HOME/.ssh/keys/didier" -o BatchMode=yes -o ConnectTimeout=5 "$PI" \
+        "sudo -n flock /run/telecommande-domaine.lock env ROS_DOMAIN_ID=$1 docker compose -f $COMPOSE up -d --no-build &&
          sudo -n docker inspect dadou-telecommande-container --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -qx ROS_DOMAIN_ID=$1"
 }
 
-case "${1:-}" in
+# Vrai si la VRAIE télécommande parle dans la sim : son état porte le pilote `materiel`, la simulée `sim`.
+# Le type est donné : sans lui, `ros2 topic echo` sort aussitôt quand le nœud n'est pas encore là.
+noeud_repond() {
+    # shellcheck disable=SC2016  # $ROS_DISTRO est celui du conteneur
+    docker exec didier-sim-monde timeout 90 bash -c '
+        source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash
+        until ros2 topic echo --once --full-length --qos-reliability reliable --field msg \
+              /didier/telecommande/etat theatre_interfaces/msg/StringTime 2>/dev/null | grep -q materiel
+        do sleep 1; done'
+}
+
+rendre() {
+    if sur_domaine 42; then
+        rm -f "$TEMOIN"
+        echo "La télécommande est revenue au vrai robot (domaine 42)."
+    else
+        echo "ATTENTION : retour au vrai robot NON CONFIRMÉ (Pi éteint ou injoignable ?), la télécommande est" \
+             "peut-être encore sur la sim. Allumer ou redémarrer le Pi la rend au vrai robot."
+        return 1
+    fi
+}
+
+relancer_simulee() {
+    if [ -n "$(docker ps -aq --filter name="^$SIMULEE\$")" ]; then
+        docker start "$SIMULEE" >/dev/null
+        echo "La télécommande simulée est relancée."
+    else
+        echo "Pas de télécommande simulée à relancer : elle repart avec seance-chantiers.sh."
+    fi
+}
+
+case "$*" in
 "")
     [ -n "$(docker ps -q --filter name='^didier-sim-monde$')" ] || { echo "La sim ne tourne pas."; exit 1; }
-    docker stop "$SIMULEE" >/dev/null
-    sur_domaine 43 || { docker start "$SIMULEE" >/dev/null; echo "ÉCHEC : la télécommande simulée est relancée."; exit 1; }
-    echo "La vraie télécommande pilote la sim." ;;
+    mkdir -p "$JOURNAUX"
+    touch "$TEMOIN"         # AVANT le passage en 43 : coupé en route, le doute reste écrit
+    if [ -n "$(docker ps -q --filter name="^$SIMULEE\$")" ]; then docker stop "$SIMULEE" >/dev/null; fi
+    if sur_domaine 43 && noeud_repond; then
+        echo "La vraie télécommande pilote la sim (pastille « SIM » sur son écran)."
+        exit 0
+    fi
+    echo "ÉCHEC : la vraie télécommande ne répond pas dans la sim."
+    if rendre; then relancer_simulee; else
+        echo "La télécommande simulée reste ARRÊTÉE (jamais deux ensemble). Ensuite : $0 --fin"
+    fi
+    exit 1 ;;
 --fin)
-    sur_domaine 42 || { echo "ÉCHEC : le Pi n'est PAS revenu en domaine 42 (redémarre-le)."; exit 1; }
-    if [ -n "$(docker ps -aq --filter name="^$SIMULEE\$")" ]; then docker start "$SIMULEE" >/dev/null; fi
-    echo "La télécommande est revenue au vrai robot." ;;
+    if rendre; then relancer_simulee; else
+        echo "La télécommande simulée reste ARRÊTÉE. Le Pi est éteint, tu l'as vu : $0 --fin --simulee"
+        exit 1
+    fi ;;
+"--fin --simulee")
+    rendre || { rm -f "$TEMOIN"; echo "Relance demandée quand même : le Pi doit être ÉTEINT."; }
+    relancer_simulee ;;
+--rendre)
+    rendre ;;
 *)
-    sed -n '2,4p' "$0"; exit 2 ;;
+    sed -n '2,6p' "$0"; exit 2 ;;
 esac
