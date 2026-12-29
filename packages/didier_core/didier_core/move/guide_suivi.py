@@ -11,7 +11,8 @@ import math
 
 from theatre_contrats.partenaire import FRAICHEUR_S
 
-# Hors de l'axe au-delà de DEBUT : rotation sur place ; elle finit sous FIN (hystérésis).
+# David tenu, hors de l'axe au-delà de DEBUT : rotation sur place. Elle finit sous FIN (hystérésis), et tant
+# qu'il n'est pas tenu (départ, avant chaque désignation) FIN est le seul seuil.
 DEBUT_ROTATION_RAD = math.radians(20.0)
 FIN_ROTATION_RAD = math.radians(10.0)
 # Caméra de Didier : <horizontal_fov> du capteur `camera`, didier_description/urdf/dadou_robot_gz.urdf.xacro
@@ -21,8 +22,10 @@ CHAMP_CAMERA_RAD = 1.047
 # Écart d'azimut admis entre la boîte et David : celui où la vision elle-même tient deux boîtes pour la même
 # personne (target_picker, designated_radius) ; 0,5 m de côté à 2,9 m. Il absorbe le retard de l'image et du lissage.
 TOLERANCE_AZIMUT = 0.3
-# Une autre personne tenue ce temps alors que David est dans l'axe : on désigne de nouveau.
-MAUVAISE_PERSONNE_MS = 1000
+# David dans l'axe et aucune boîte de lui depuis ce temps (un autre tenu, ou personne) : on désigne de nouveau.
+SANS_DAVID_MS = 1000
+# Tourner plus que cela sans une seule boîte de David, d'affilée ou en plusieurs fois : le suivi se coupe.
+ROTATION_MAX_MS = 20000
 
 TOURNE, FACE, INCONNU = "tourne", "face", "inconnu"
 
@@ -71,10 +74,11 @@ class GuideSuivi:
     def demarrer(self):
         """Nouveau suivi : personne n'est désigné. Les positions reçues restent."""
         self.designe = False
-        self._tourne = False
+        self.rotation_ms = 0       # temps passé à tourner depuis la dernière boîte de David (ou le départ)
+        self._tenu = False         # une boîte de David acceptée depuis la dernière désignation
+        self._vu_ms = None         # dernière boîte de David ou désignation ; None = à désigner, face à lui
+        self._tourne_ms = None     # dernier tick, s'il tournait
         self._ang = 0.0
-        self._mauvaise_ms = None   # première boîte refusée d'affilée
-        self._redesigner = False
 
     def position_david(self, x, y, now_ms):
         self._david = (x, y, now_ms)
@@ -95,38 +99,36 @@ class GuideSuivi:
         """La boîte est-elle celle de David ? Jamais avant de l'avoir désigné, ni pendant une rotation."""
         ecart = self.ecart(now_ms)
         # Au-delà de DEBUT la rotation part au prochain tick ; et derrière lui, la tangente mentirait.
-        if ecart is None or not self.designe or self._tourne or abs(ecart) > DEBUT_ROTATION_RAD:
+        if ecart is None or self._vu_ms is None or abs(ecart) > DEBUT_ROTATION_RAD:
             return False
-        if abs(azimut - azimut_attendu(ecart)) <= TOLERANCE_AZIMUT:
-            self._oublier_mauvaise()
-            return True
-        if self._mauvaise_ms is None:
-            self._mauvaise_ms = now_ms
-        self._redesigner = now_ms - self._mauvaise_ms >= MAUVAISE_PERSONNE_MS
-        return False
+        if abs(azimut - azimut_attendu(ecart)) > TOLERANCE_AZIMUT:
+            return False
+        self._tenu, self._vu_ms, self.rotation_ms = True, now_ms, 0
+        return True
 
     def avancer(self, now_ms):
         """-> (phase, rotation en rad/s, ordres `designate` à publier dans l'ordre)."""
+        if self._tourne_ms is not None:
+            self.rotation_ms += now_ms - self._tourne_ms
+            self._tourne_ms = None
         ecart = self.ecart(now_ms)
         if ecart is None:
             self._ang = 0.0
-            self._oublier_mauvaise()
             return INCONNU, 0.0, ()
-        tournait = self._tourne
-        self._tourne = abs(ecart) >= FIN_ROTATION_RAD if tournait else abs(ecart) > DEBUT_ROTATION_RAD
-        if self._tourne:
-            self._oublier_mauvaise()
+        if self._vu_ms is not None and now_ms - self._vu_ms >= SANS_DAVID_MS:
+            self._tenu = False
+        # Pas tenu, il va jusque sous FIN : la vision désigne la personne la plus centrée, ce doit être lui.
+        if abs(ecart) > DEBUT_ROTATION_RAD if self._tenu else abs(ecart) >= FIN_ROTATION_RAD:
+            self._tenu, self._vu_ms, self._tourne_ms = False, None, now_ms
             cible = math.copysign(self.max_ang, ecart)
             self._ang += max(-self.pas_ang, min(self.pas_ang, cible - self._ang))
             return TOURNE, self._ang, ()
         self._ang = 0.0
-        if tournait or not self.designe:
-            self.designe = True
-            return FACE, 0.0, ("on",)
-        if self._redesigner:
-            self._oublier_mauvaise()
-            return FACE, 0.0, ("off", "on")
-        return FACE, 0.0, ()
-
-    def _oublier_mauvaise(self):
-        self._mauvaise_ms, self._redesigner = None, False
+        if self._vu_ms is None:
+            ordres = ("on",)
+        elif now_ms - self._vu_ms >= SANS_DAVID_MS:
+            ordres = ("off", "on")
+        else:
+            return FACE, 0.0, ()
+        self.designe, self._vu_ms = True, now_ms
+        return FACE, 0.0, ordres

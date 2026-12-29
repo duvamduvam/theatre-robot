@@ -409,15 +409,87 @@ def test_tout_ce_qui_coupe_coupe_aussi_la_rotation(suiveur, topic, texte):
     assert _roues(suiveur) == [(0.0, 0.15), (0.0, 0.0)]
 
 
-def test_une_rotation_sans_fin_est_coupee_a_10_s(suiveur):
-    """§3 bis, règle 5 : la règle 7 du §3 prime aussi sur la rotation."""
+def test_une_rotation_de_plus_de_20_s_est_coupee(suiveur):
+    """§3 bis, règle 8 b. Elle commence au premier tick : 20,0 s de rotation au 201e."""
     _demander(suiveur)
-    _tick(suiveur, 99, 164.0)
+    _tick(suiveur, 201, 164.0)
     assert _etats(suiveur) == ["off", "on"]
     assert _roues(suiveur)[-1] == (0.0, 0.6)
     _tick(suiveur, 3, 164.0)
     assert _etats(suiveur) == ["off", "on", "off"]
-    assert _roues(suiveur)[99:] == [(0.0, 0.0)]
+    assert _roues(suiveur)[201:] == [(0.0, 0.0)]            # au tick même de la coupure, puis silence
+    assert _infos(suiveur)[-1] == "suivi coupé : il n'arrive pas à se tourner vers toi"
+    suiveur.publies.clear()
+    _recevoir(suiveur, "follow", '"on"')
+    _tick(suiveur, 2, 164.0)
+    assert _roues(suiveur) == [(0.0, 0.15), (0.0, 0.3)]     # relancé : le cumul repart de zéro
+
+
+def test_les_10_s_sans_le_voir_repartent_de_zero_a_la_fin_de_la_rotation(suiveur):
+    """15 s de rotation ne coupent rien ; puis David dans l'axe, jamais vu : coupé 10,0 s après, pas avant."""
+    _demander(suiveur)
+    _tick(suiveur, 150, 164.0)
+    _attendre(suiveur, 100)                                 # la rotation finit ici
+    _attendre(suiveur, 9900)
+    assert _etats(suiveur) == ["off", "on"]
+    _attendre(suiveur, 100)
+    assert _etats(suiveur) == ["off", "on", "off"]
+    assert _infos(suiveur)[-1] == "suivi coupé : personne perdue depuis 10 s"
+
+
+def _jusqu_a_la_coupure(noeud, cycle, boite):
+    """Répète `cycle` (un écart de cap par tick de 0,1 s, None = David muet et sa position périmée) -> durée en ms."""
+    _demander(noeud)
+    while noeud.follow.enabled:
+        assert noeud.horloge["ms"] < 2_100_000, "toujours en route au bout de 35 min"
+        degres = cycle[noeud.horloge["ms"] // 100 % len(cycle)]
+        noeud.horloge["ms"] += 100
+        if degres is None:
+            noeud.guide._david = None
+        else:
+            _placer(noeud, degres)
+        boite(noeud)
+        noeud._on_tick()
+    return noeud.horloge["ms"]
+
+
+def _douteuse(noeud):
+    """À la place exacte de David, mais sous le seuil de confiance (0,3 pour 0,4)."""
+    noeud.abonnements["vision/person_box"].rappel(
+        types.SimpleNamespace(point=types.SimpleNamespace(x=0.0, y=0.35, z=0.3)))
+
+
+@pytest.mark.parametrize("boite", [lambda n: _boite(n, 0.6), lambda n: None, _douteuse], ids=["passant", "personne", "douteuse"])
+@pytest.mark.parametrize("cycle, duree_ms", [
+    ([90.0] * 20 + [0.0] * 20, 40_200),                     # rotation 2 s, désignation, 2 s sans lui, rotation…
+    ([90.0] * 20 + [0.0] * 5, 25_200),                      # il repart avant même la seconde du remède
+    ([90.0] * 20 + [None] * 19 + [0.0], 40_200),            # sa position se perd entre deux rotations
+    ([15.0, 5.0], 40_200),                                  # il oscille autour de 10°, jamais tenu
+    ([15.0] + [0.0] * 99, 2_000_200),                       # le PIRE : 0,1 s de rotation toutes les 10 s, 33 min
+], ids=["designe", "bref", "position-perdue", "oscille", "pire"])
+def test_aucun_enchainement_ne_dure_sans_une_boite_de_david(suiveur, cycle, duree_ms, boite):
+    """§3 bis, règle 8 b : rotation, désignation, mauvaise boîte, rotation… Chaque rotation remet les 10 s à
+    zéro ; leur cumul, lui, ne s'efface que sur une boîte de David. Durée : autant de cycles qu'il en faut pour
+    20,0 s de rotation (10 ou 200), puis 0,2 s, les deux premiers ticks du suivant, qui font passer AU-DELÀ."""
+    assert _jusqu_a_la_coupure(suiveur, cycle, boite) == duree_ms
+    assert _etats(suiveur) == ["off", "on", "off"]
+    assert _infos(suiveur)[-1] == "suivi coupé : il n'arrive pas à se tourner vers toi"
+    assert _roues(suiveur)[-1] == (0.0, 0.0)
+    assert all(lin == 0.0 for lin, _ in _roues(suiveur))    # et il n'a jamais avancé
+    assert _designations(suiveur)[-1] == "off"              # la vision est rendue
+    fait = len(_roues(suiveur))
+    _tick(suiveur, 5)
+    assert len(_roues(suiveur)) == fait                     # coupé : David revu, il ne repart pas
+
+
+def test_une_boite_de_david_efface_le_cumul_des_rotations(suiveur):
+    """Trois fois 15 s de rotation, David vu entre deux : le suivi tient."""
+    _demander(suiveur)
+    for _ in range(3):
+        _tick(suiveur, 150, 164.0)
+        _tick(suiveur, 3, 0.0)
+        assert _roues(suiveur)[-2:] == [(0.05, 0.0), (0.1, 0.0)]
+    assert _etats(suiveur) == ["off", "on"]
 
 
 def test_un_passant_ne_fait_ni_avancer_ni_tourner_ni_durer_le_suivi(suiveur):
@@ -431,7 +503,7 @@ def test_un_passant_ne_fait_ni_avancer_ni_tourner_ni_durer_le_suivi(suiveur):
     assert _roues(suiveur) == [(0.0, 0.0)]                  # le zéro de la coupure
     assert _etats(suiveur) == ["off", "on", "off"]
     # Désigné, puis redésigné chaque fois que le passant est tenu 1 s, rendu à la coupure.
-    assert _designations(suiveur) == ["on"] + ["off", "on"] * 8 + ["off"]
+    assert _designations(suiveur) == ["on"] + ["off", "on"] * 9 + ["off"]
     assert _infos(suiveur) == ["", "il ne te voit pas", "suivi coupé : personne perdue depuis 10 s"]
 
 

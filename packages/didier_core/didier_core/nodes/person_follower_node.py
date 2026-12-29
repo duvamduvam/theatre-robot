@@ -21,7 +21,8 @@ SÉCURITÉ (cf. CLAUDE.md — ce node commande les 50 kg du robot) :
  - IL SUIT DAVID, pas un passant (spec-suiveur-sim.md §3 bis) : sa position (`scene/partenaire`) et celle de
    Didier (`ground_truth/odom`, sim seulement) disent où le chercher. Hors de l'axe : rotation sur place,
    avance nulle. Dans l'axe : la caméra seule conduit, et seulement sur la boîte qui est à sa place. L'une
-   des deux absente ou périmée : il ne roule pas. Toute la décision vit dans didier_core.move.guide_suivi.
+   des deux absente ou périmée : il ne roule pas. Plus de 20 s de rotation, cumulées, sans une seule boîte de
+   David : suivi coupé. Toute la décision vit dans didier_core.move.guide_suivi.
  - TOUT STOP le coupe, demande en attente comprise, d'où qu'il vienne, et il ne
    repart que sur un nouveau `follow on` : `follow off` (les deux STOP du pont
    web, le pilote perdu), le STOP de la console (`jeu/console`, page et
@@ -30,7 +31,8 @@ SÉCURITÉ (cf. CLAUDE.md — ce node commande les 50 kg du robot) :
    jamais refusé).
  - Personne perdue / désactivation -> zéro franc puis silence (le twist_mux
    retombe sur les autres entrées ; le twist_deadman aval reste l'ultime
-   rempart). Perdue PERSONNE_PERDUE_MS d'affilée (ou jamais vue) : suivi coupé,
+   rempart). Perdue PERSONNE_PERDUE_MS d'affilée (ou jamais vue), compte
+   suspendu pendant la rotation et repris de zéro à sa fin : suivi coupé,
    il ne repart pas sur le prochain passant. Toute la logique de décision (deadzones, plafonds durs, slew,
    timeout) vit dans didier_core.move.follow_control.FollowControl (pure, testée).
 
@@ -58,7 +60,8 @@ from theatre_contrats.corps_etat import lire_corps_sur
 from theatre_contrats.domaine import est_sim
 
 from didier_core.move.follow_control import FollowConfig, FollowControl
-from didier_core.move.guide_suivi import FACE, TOURNE, GuideSuivi, lacet_depuis_quaternion, texte_info
+from didier_core.move.guide_suivi import (
+    FACE, ROTATION_MAX_MS, TOURNE, GuideSuivi, lacet_depuis_quaternion, texte_info)
 
 # Contrats de topics (ne pas dévier — interfaces existantes).
 # PointStamped : x=azimut, y=HAUTEUR silhouette, z=confiance. Nom RELATIF depuis le
@@ -135,7 +138,7 @@ class PersonFollowerNode(Node):
         self.route_state = None   # dernier route_state reçu ; None = jamais reçu
         self.corps_arme = False   # corps_sur/etat dit ARME ; faux tant qu'il n'a rien dit
         self.demande_ms = None    # heure d'un `follow on` qui attend la route coupée ; None = aucun
-        self.vue_ms = 0           # dernière détection retenue, ou départ du suivi
+        self.vue_ms = 0           # dernière détection retenue, fin de rotation ou départ du suivi
         self.info = None          # dernier follow_info publié
 
         # --- Entrées ---
@@ -163,11 +166,13 @@ class PersonFollowerNode(Node):
         # x=azimut [-1..1], y=hauteur de silhouette [0..1], z=confiance [0..1]
         # (contrat /vision/person_box, cf. dadou_vision_ros target_picker.py).
         now = _now_ms()
-        if not self.follow.enabled or not self.guide.accepter(msg.point.x, now):
+        # Une détection douteuse n'est pas une boîte de David : elle ne doit remettre aucun compte à zéro.
+        if not self.follow.enabled or msg.point.z < self.follow.config.confidence_min:
+            return
+        if not self.guide.accepter(msg.point.x, now):
             return   # un autre que David : ni avance, ni rotation, ni suivi prolongé
         self.follow.update(msg.point.x, msg.point.y, msg.point.z, now)
-        if self.follow.last_update_ms is not None:   # une détection douteuse n'y touche pas
-            self.vue_ms = self.follow.last_update_ms
+        self.vue_ms = now
 
     def _on_partenaire(self, ros_msg):
         try:
@@ -292,6 +297,11 @@ class PersonFollowerNode(Node):
     def _suivre(self, now):
         """Un tick du suivi actif -> (lin, ang), ou None pour se taire."""
         phase, rotation, ordres = self.guide.avancer(now)
+        if self.guide.rotation_ms > ROTATION_MAX_MS:
+            self._couper("il n'arrive pas à se tourner vers toi")
+            return self.follow.tick(now)   # le zéro franc, tout de suite
+        if TOURNE in (phase, self.phase):
+            self.vue_ms = now   # les 10 s sans le voir ne courent pas pendant la rotation, sa fin comprise
         if phase not in (FACE, self.phase):
             # La caméra ne conduit plus : l'avance et le lissage repartent de zéro, et un zéro franc attend
             # la fin de la rotation (tout de suite si la position manque).

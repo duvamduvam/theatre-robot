@@ -48,14 +48,60 @@ def test_lacet(z, w, degres):
     assert math.degrees(g.lacet_depuis_quaternion(z, w)) == pytest.approx(degres, abs=1e-4)
 
 
-def test_rotation_au_dela_de_20_degres_finie_sous_10():
-    guide = _guide(19.0)
-    assert guide.avancer(0) == ("face", 0.0, ("on",))         # 19° : dans l'axe
+def _tenu(ms=0):
+    """David désigné et tenu : une boîte de lui acceptée à `ms`."""
+    guide = _guide(0.0, ms)
+    assert guide.avancer(ms) == ("face", 0.0, ("on",))
+    assert guide.accepter(0.0, ms) is True
+    return guide
+
+
+def test_david_tenu_rotation_au_dela_de_20_degres_finie_sous_10():
+    guide = _tenu()
+    _placer(guide, 19.0, 0)
+    assert guide.avancer(0) == ("face", 0.0, ())              # 19° : dans l'axe
     phases = []
     for degres in (21.0, 19.0, 11.0, 9.0, 11.0, 19.0, 21.0):
         _placer(guide, degres, 0)
         phases.append(guide.avancer(0)[0])
-    assert phases == ["tourne", "tourne", "tourne", "face", "face", "face", "tourne"]
+    assert phases == ["tourne", "tourne", "tourne", "face", "tourne", "tourne", "tourne"]   # désigné, pas encore tenu
+
+
+@pytest.mark.parametrize("degres, phase, ordres", [
+    (9.9, "face", ("on",)), (-9.9, "face", ("on",)), (10.1, "tourne", ()), (-10.1, "tourne", ()), (19.0, "tourne", ())])
+def test_au_depart_il_va_jusque_sous_10_degres_avant_de_designer(degres, phase, ordres):
+    """§3 bis, règle 8 a : à 15°, un passant plus centré serait désigné à la place de David."""
+    guide = _guide(degres)
+    assert guide.avancer(0)[::2] == (phase, ordres)
+
+
+def test_avant_de_designer_de_nouveau_il_revient_sous_10_degres():
+    """Tenu, à 15° : rien. Plus vu depuis 1 s : il tourne d'abord, et ne désigne que face à lui."""
+    guide = _tenu()
+    _placer(guide, 15.0, 999)
+    assert guide.avancer(999) == ("face", 0.0, ())
+    _placer(guide, 15.0, 1000)
+    assert guide.avancer(1000) == ("tourne", pytest.approx(0.15), ())
+    _placer(guide, 9.0, 1100)
+    assert guide.avancer(1100) == ("face", 0.0, ("on",))
+
+
+def test_le_temps_de_rotation_se_cumule_jusqu_a_une_boite_de_david():
+    guide = _guide(90.0)
+    cumuls = []
+    # deux rotations, une désignation, la position perdue (à l'arrêt : pas compté), une troisième rotation
+    for ms, degres in ((0, 90), (300, 90), (500, 0), (900, 0), (1000, 50), (1200, None), (3300, None), (3400, 50), (3500, 0)):
+        if degres is None:
+            guide._david = None
+        else:
+            _placer(guide, degres, ms)
+        guide.avancer(ms)
+        cumuls.append(guide.rotation_ms)
+    assert cumuls == [0, 300, 500, 500, 500, 700, 700, 700, 800]
+    assert guide.accepter(0.9, 3500) is False
+    assert guide.rotation_ms == 800                            # un passant n'efface rien
+    assert guide.accepter(0.0, 3500) is True
+    assert guide.rotation_ms == 0
 
 
 @pytest.mark.parametrize("degres, signe", [(90.0, 1), (-90.0, -1)])
@@ -91,8 +137,9 @@ def test_azimut_attendu_en_tangente_et_a_gauche_negatif(degres, azimut):
     (-0.31, True), (-0.60, True), (-0.61, False), (-0.01, True), (0.0, False), (0.31, False)])
 def test_une_boite_n_est_admise_qu_a_l_azimut_de_david(azimut, acceptee):
     """David à 10° à gauche : attendu -0,3055, à 0,3 près."""
-    guide = _guide(10.0)
+    guide = _guide(0.0)
     guide.avancer(0)
+    _placer(guide, 10.0, 0)
     assert guide.accepter(azimut, 0) is acceptee
 
 
@@ -126,13 +173,23 @@ def _passant(guide, debut, fin, pas=100):
 def test_mauvaise_personne_tenue_une_seconde_on_designe_de_nouveau_une_fois_par_seconde():
     guide = _guide(0.0)
     guide.avancer(0)
-    assert _passant(guide, 100, 3400) == [(1100, ("off", "on")), (2200, ("off", "on")), (3300, ("off", "on"))]
+    assert _passant(guide, 100, 3400) == [(1000, ("off", "on")), (2000, ("off", "on")), (3000, ("off", "on"))]
+
+
+def test_personne_a_l_image_meme_remede_une_fois_par_seconde():
+    """§3 bis, règle 8 c : la vision muette, David dans l'axe."""
+    guide = _tenu()
+    ordres = []
+    for ms in range(100, 3401, 100):
+        _placer(guide, 0.0, ms)
+        ordres.append((ms, guide.avancer(ms)[2]))
+    assert [o for o in ordres if o[1]] == [(1000, ("off", "on")), (2000, ("off", "on")), (3000, ("off", "on"))]
 
 
 def test_david_revu_remet_le_compte_de_la_mauvaise_personne_a_zero():
     guide = _guide(0.0)
     guide.avancer(0)
-    assert _passant(guide, 100, 1000) == []
+    assert _passant(guide, 100, 900) == []
     assert guide.accepter(0.0, 1050) is True
     assert _passant(guide, 1100, 2000) == []
     assert _passant(guide, 2100, 2100) == [(2100, ("off", "on"))]

@@ -1456,14 +1456,16 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
      seul un nouveau « Suis-moi » le relance. **GO ne remet pas la route** : « Suis-moi » l'a coupée, et le
      régisseur ne la rallume jamais contre une coupure de David. Pour repartir sur la route : **Route
      ON**, qui coupe le suivi. « Finir », la page fermée ou la main prise ailleurs, le corps sûr
-     verrouillé et 10 s sans voir le personnage (temps de rotation compris) le coupent aussi : recliquer « Suis-moi ».
+     verrouillé, 10 s sans voir le personnage (hors rotation : le compte repart de zéro quand elle finit) et
+     plus de 20 s de rotation, cumulées, sans l'avoir vu une fois le coupent aussi : recliquer « Suis-moi ».
   4. Au clavier : **Entrée** met le curseur dans le champ de texte (« Dire » envoie) ; **Échap** en
      sort, les flèches marchent de nouveau ; **Échap** partout ailleurs = **STOP**. Un « stop » tapé
      pendant que Didier parle attend la fin de sa réplique : pour arrêter tout de suite, Échap hors du champ.
   À côté du bouton, un texte (`follow_info`) dit ce qu'il fait, ou pourquoi il s'est arrêté. « refusé : le
   corps sûr n'est pas armé » : « Réarmer ». « la route n'a pas été coupée à temps » : elle conduit encore.
-  « personne perdue depuis 10 s » : se montrer, puis recliquer. « position de David ou cap de Didier
-  inconnu » : `scene/partenaire` ou `ground_truth/odom` est muet.
+  « personne perdue depuis 10 s » : se montrer, puis recliquer. « il n'arrive pas à se tourner vers toi » :
+  20 s de rotation sans l'avoir vu ; cesser de tourner autour de lui, ou chercher ce qui retient les roues.
+  « position de David ou cap de Didier inconnu » : `scene/partenaire` ou `ground_truth/odom` est muet.
 
 **2. La tête** (`machines/sim/`, surcouche banc) :
 `CHAT=true docker compose -f docker-compose.yml -f docker-compose.banc.yml up -d vision` — puis,
