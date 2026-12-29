@@ -7,7 +7,9 @@ bringup (robot_app.launch.py) ET ce fichier, à côté, dans le même conteneur
   - face_sim (didier_core) : aperçu web du visage LED, les matrices n'ont aucun rendu dans
     Gazebo — si face:=true, http://localhost:<face_port> ;
   - validation_sim_node (didier_web, L1d-2) : l'observateur qui tamponne le registre des
-    validations (json/validations-sim.json) ; il refuse lui-même de démarrer hors domaine 43.
+    validations (json/validations-sim.json) ; il refuse lui-même de démarrer hors domaine 43 ;
+  - person_follower (didier_core) : le suivi aux roues (« Suis-moi » de la page scène), DÉSACTIVÉ au
+    démarrage. Sim seulement : sur le vrai robot, relecture adverse et protocole caméra d'abord.
 
     ros2 launch didier_bringup complement_sim.launch.py face:=true face_port:=8766
 
@@ -59,6 +61,12 @@ def generate_launch_description():
                 executable="validation_sim",
                 name="validation_sim_node",
                 output="screen",
+            ),
+            Node(
+                package="didier_core",
+                executable="person_follower",
+                output="screen",
+                parameters=[{"enabled": False}],
             ),
         ]),
     ])

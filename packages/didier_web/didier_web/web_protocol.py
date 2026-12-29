@@ -76,8 +76,11 @@ WHITELIST = WHITELIST_SPECTACLE | WHITELIST_TECHNIQUE
 # {"cmd": "bugs_seuls", "actif": bool} et battement {"presence": true} à 2 Hz. Même prudence que la route : sim seulement par construction.
 # sim/partenaire_cmd (15/12, lot T101) : flèches tenues de la page scène, {"dx", "dy"} à 10 Hz,
 # vers partenaire_sim_node (refus hors domaine 43) ; le partenaire de scène n'existe qu'en sim.
+# follow (29/12, spec-suiveur-sim.md §3) : « Suis-moi », "on"/"off" vers person_follower — il conduit les
+# ROUES : jamais dans WHITELIST, celle du vrai robot.
 WHITELIST_REPETITION = {"route", "route_speed", contrats_topics.REHEARSAL_CMD, "camera_enable",
-                        "camera_source", contrats_topics.JEU_CONSOLE, contrats_topics.SIM_PARTENAIRE_CMD}
+                        "camera_source", contrats_topics.JEU_CONSOLE, contrats_topics.SIM_PARTENAIRE_CMD,
+                        contrats_topics.FOLLOW}
 # Commandes SILENCIEUSES : publiées sans ligne de journal ni accusé (pas de clignotement du badge) — un flot
 # à 10 Hz tant qu'une flèche est tenue noierait le journal du pont et ferait clignoter la page en séance.
 TOPICS_SILENCIEUX = frozenset({contrats_topics.SIM_PARTENAIRE_CMD})
@@ -136,11 +139,12 @@ def effective_whitelist(rehearsal_enabled: bool) -> frozenset:
 # que « va là » propose les objets connus. Lecture seule, comme les autres.
 # deploy_sha (04/11, lot L1c) : version déployée, latchée par catalogue_node -> badge
 # version des deux pages. `catalogue` n'y est PAS : la page garde /api/catalog.
+# follow_state (29/12) : le suivi aux roues, "on"/"off", latché par person_follower (sim).
 # mission_state (18/11, panneau « Coulisses ») : la mission du metteur en scène
 # (destination, critères, guides, indication), LATCHÉE par reflection_node.
 # ⚠️ Seuls les topics LATCHÉS vont ici : un abonnement TRANSIENT_LOCAL est
 # incompatible avec un publieur VOLATILE (les topics volatils vont en FLUX).
-TOPICS_LECTURE = {"chat_state", "persona_state", "route_state", "chat_audio_chain",
+TOPICS_LECTURE = {"chat_state", "persona_state", "route_state", "chat_audio_chain", contrats_topics.FOLLOW_STATE,
                   contrats_topics.REHEARSAL_STATE, "camera_state", "camera_source_state",
                   "camera_sources", "jeu/intention", "rehearsal/objects",
                   "deploy_sha", "mission_state",
@@ -460,7 +464,7 @@ def parse_client_message(raw: str, whitelist=WHITELIST) -> dict:
 # Deux boutons, deux listes, même règle : le pont publie le Twist nul (publish_drive_zero, hors
 # liste : ce n'est pas un StringTime) en TOUT PREMIER, puis la liste dans l'ordre, chaque envoi
 # isolé (un envoi qui lève est journalisé et n'empêche ni les suivants ni l'ack, qui dit les
-# envois ratés). Topics de répétition (route, jeu/console, rehearsal/cmd) seulement si elle est
+# envois ratés). Topics de répétition (route, follow, jeu/console, rehearsal/cmd) seulement si elle est
 # activée : SIM-ONLY, absents de la whitelist sinon (pas de publisher, KeyError).
 
 def stop_all_commands(rehearsal_enabled: bool = False, whitelist=None) -> list:
@@ -469,7 +473,8 @@ def stop_all_commands(rehearsal_enabled: bool = False, whitelist=None) -> list:
       1. ce qui empêche les roues de REPARTIR. Répétition activée : `route off` (route_driver
          met un zéro franc, abandonne la manœuvre et refuse tout `route_goto` jusqu'au `on` de
          David ; la cause latchée `cmd` interdit au régisseur toute relance vocale ou après
-         kill), `jeu/console stop` (verrou console de David, règle S1 R3, levé seulement par GO
+         kill), `follow off` (person_follower, l'autre conducteur de cmd_vel_follow : zéro franc,
+         il ne repart que sur un nouveau « Suis-moi »), `jeu/console stop` (verrou console de David, règle S1 R3, levé seulement par GO
          console : le sélecteur ne relance pas), puis `rehearsal/cmd stop` (l'abort du
          régisseur révoque ses pannes et vide la file de la panne `retard`, qui relâcherait
          sinon des Twists après `route off`). Puis, toujours, `animation=false` : seule
@@ -483,7 +488,8 @@ def stop_all_commands(rehearsal_enabled: bool = False, whitelist=None) -> list:
         whitelist = effective_whitelist(rehearsal_enabled)
     commands = []
     if rehearsal_enabled:
-        commands += [("route", "off"), (contrats_topics.JEU_CONSOLE, {"cmd": console.STOP}),
+        commands += [("route", "off"), (contrats_topics.FOLLOW, "off"),
+                     (contrats_topics.JEU_CONSOLE, {"cmd": console.STOP}),
                      (contrats_topics.REHEARSAL_CMD, "stop")]
     commands += [
         ("animation", False),
@@ -501,13 +507,15 @@ def stop_all_commands(rehearsal_enabled: bool = False, whitelist=None) -> list:
 
 def scene_stop_commands(rehearsal_enabled: bool = False) -> list:
     """Gros STOP rouge du panneau « Jeu » de la page scène (`scene_stop`, 28/11) : celui que
-    David utilise. Roues d'abord, mais PAS un arrêt général : `animation=false` (coupe les
+    David utilise. Roues d'abord, mais PAS un arrêt général : `follow off` (répétition activée : le
+    suivi aux roues, prioritaire sur les séquences), `animation=false` (coupe les
     pistes roues des séquences), puis `jeu/console stop` (répétition activée : verrou S1 R3), et
     `audio stop` en dernier (B2a : `animation=false` ne tait plus un son qui déborde de sa séquence).
     Ni `route off` ni le reste : la règle S1 validée par David en séance, « seul un GO console
     le relance », doit continuer à faire repartir Didier."""
     commands = [("animation", False)]
     if rehearsal_enabled:
+        commands.insert(0, (contrats_topics.FOLLOW, "off"))
         commands.append((contrats_topics.JEU_CONSOLE, {"cmd": console.STOP}))
     commands.append(("audio", "stop"))
     return commands

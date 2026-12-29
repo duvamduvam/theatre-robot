@@ -48,6 +48,18 @@ VISION_STATUS = 'vision/status'
 # par la télécommande (touches C'EST MOI / REGARD LIBRE du gant, lot L4a-2). Topic ancien, nommé ici.
 DESIGNATE = 'designate'
 
+# ---------------------------------------------------------------- suivi aux roues (spec-suiveur-sim.md §3)
+# `follow` : StringTime COMMANDE volatile, "on" | "off" (JSON ou brut), lue par person_follower. Écrite
+# par la page scène en SIM SEULEMENT (whitelist de répétition du pont web).
+FOLLOW = 'follow'
+# StringTime LATCHÉ (qos.latched() des DEUX côtés), écrit par person_follower SEUL, brut comme
+# `route_state` : "on" | "off", l'état réel du suivi — la page montre cet état, jamais le dernier clic.
+FOLLOW_STATE = 'follow_state'
+# StringTime LATCHÉ, écrit par route_driver (didier_rehearsal.contracts.ROUTE_STATE_TOPIC, même chaîne
+# gravée par test) : "on" | "off" | "goto" | "arrived". person_follower le lit : il partage
+# `cmd_vel_follow` avec la route, jamais les deux à la fois.
+ROUTE_STATE = 'route_state'
+
 # ---------------------------------------------------------------- sélecteur de jeu (lot A1, SIM-ONLY)
 # Contrat : docs/spec-A1-selecteur-de-jeu.md §4 (mono-dépôt). Producteur ou
 # consommateur côté robot : packages/didier_jeu (refus hors domaine 43).

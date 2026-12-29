@@ -8,16 +8,25 @@ SÉCURITÉ (cf. CLAUDE.md — ce node commande les 50 kg du robot) :
    e_stop/wheels/neck — aucun de ces topics n'apparaît ici.
  - Démarre DÉSACTIVÉ (enabled=False) : télécommande > autonome, toujours.
    Activation en direct via le topic `follow` ("on"/"off" — même contrat que
-   `gaze` et `chat`).
+   `gaze` et `chat`) ; état réel publié, latché, sur `follow_state`.
+ - JAMAIS DEUX CONDUCTEURS sur `cmd_vel_follow` : route_driver y publie aussi.
+   Le suivi n'est permis que si `route_state` dit "off" ou "arrived" ; "on" ou
+   "goto" le coupe, et un état jamais reçu le refuse (même règle que la cause
+   de la route côté régisseur : inconnu = refus).
+ - TOUT STOP le coupe, d'où qu'il vienne, et il ne repart que sur un nouveau
+   `follow on` : `follow off` (les deux STOP du pont web), le STOP de la
+   console (`jeu/console`, page et télécommande), un « stop » dit ou tapé
+   (`rehearsal/chat_move`, quelle qu'en soit l'origine : un arrêt n'est
+   jamais refusé).
  - Personne perdue / désactivation -> zéro franc puis silence (le twist_mux
    retombe sur les autres entrées ; le twist_deadman aval reste l'ultime
    rempart). Toute la logique de décision (deadzones, plafonds durs, slew,
    timeout) vit dans didier_core.move.follow_control.FollowControl (pure, testée).
 
-NON AJOUTÉ au launch de prod (didier_bringup) : usage au sol conditionné au
-test scénique (feuille de route priorité 1) PUIS à un protocole caméra roues
-hors sol (direction_sign azimut->rotation inconnu, comme le gaze). D'ici là :
-validation en SIMULATION uniquement, node lancé À LA MAIN.
+SIMULATION SEULEMENT : lancé, désactivé, par complement_sim.launch.py (garde
+domaine 43), jamais par le launch de prod (robot_app.launch.py). Le sens
+(direction_sign=+1) est vu en sim le 29/12/2026 ; sur le vrai robot, relecture
+adverse et protocole caméra roues hors sol d'abord.
 
 Node volontairement FIN (I/O seulement), même pattern que gaze_follower_node :
 pas d'import robot_config ni didier_core.actions.* — il tourne tel quel dans le
@@ -30,7 +39,8 @@ import rclpy
 from geometry_msgs.msg import PointStamped, Twist
 from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
-from theatre_contrats import stringtime, topics
+from theatre_contrats import console, qos, stringtime, topics
+from theatre_contrats.chat_move import CHAT_MOVE_STOP, lire_chat_move
 
 from didier_core.move.follow_control import FollowConfig, FollowControl
 
@@ -38,8 +48,10 @@ from didier_core.move.follow_control import FollowConfig, FollowControl
 # PointStamped : x=azimut, y=HAUTEUR silhouette, z=confiance. Nom RELATIF depuis le
 # lot L1a (theatre_contrats.topics) : sans namespace il se résout en /vision/person_box.
 VISION_BOX_TOPIC = topics.VISION_PERSON_BOX
-FOLLOW_CMD_TOPIC = "follow"              # StringTime "on"/"off" : activation en direct
+FOLLOW_CMD_TOPIC = topics.FOLLOW         # StringTime "on"/"off" : activation en direct
 CMD_VEL_TOPIC = "cmd_vel_follow"         # Twist -> twist_mux priorité 20
+# Les états de la route où route_driver ne conduit pas (il est muet sur cmd_vel_follow).
+ROUTE_LIBRE = ("off", "arrived")
 
 
 def _now_ms():
@@ -91,11 +103,17 @@ class PersonFollowerNode(Node):
         # --- Sortie : Twist vers le mux (sim et réel : même topic, c'est le
         # twist_mux qui arbitre partout) ---
         self.pub = self.create_publisher(Twist, CMD_VEL_TOPIC, 10)
+        self.state_pub = self.create_publisher(StringTime, topics.FOLLOW_STATE, qos.latched())
+        self.route_state = None   # dernier route_state reçu ; None = jamais reçu
 
         # --- Entrées ---
         self.create_subscription(PointStamped, VISION_BOX_TOPIC, self._on_person_box, 10)
         self.create_subscription(StringTime, FOLLOW_CMD_TOPIC, self._on_follow_cmd, 10)
+        self.create_subscription(StringTime, topics.ROUTE_STATE, self._on_route_state, qos.latched())
+        self.create_subscription(StringTime, topics.JEU_CONSOLE, self._on_console, 10)
+        self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE, self._on_chat_move, 10)
 
+        self._publish_state()
         self.create_timer(1.0 / tick_hz, self._on_tick)
 
         self.get_logger().info(
@@ -114,13 +132,43 @@ class PersonFollowerNode(Node):
         raw = ros_msg.msg
         value = stringtime.decode_or_raw(raw, FOLLOW_CMD_TOPIC)
         if value in ("on", True, 1, "1"):
+            if self.route_state not in ROUTE_LIBRE:
+                self.get_logger().warning(f"follow ON refusé : route_state={self.route_state!r}, la route conduit"
+                                          " (ou son état est inconnu)")
+                return
             self.follow.set_enabled(True)
+            self._publish_state()
             self.get_logger().info("follow ON : suivi aux roues activé")
         elif value in ("off", False, 0, "0"):
-            self.follow.set_enabled(False)  # zéro franc au prochain tick
-            self.get_logger().info("follow OFF : suivi désactivé (zéro publié)")
+            self._couper("follow OFF")
         else:
             self.get_logger().warning(f"commande follow inconnue : {raw!r}")
+
+    def _couper(self, cause):
+        """Coupe le suivi : zéro franc au prochain tick, puis silence, jusqu'au prochain `follow on`."""
+        if not self.follow.enabled:
+            return
+        self.follow.set_enabled(False)
+        self._publish_state()
+        self.get_logger().info(f"suivi coupé ({cause}) : zéro publié")
+
+    def _publish_state(self):
+        self.state_pub.publish(StringTime(msg="on" if self.follow.enabled else "off", time=0, anim=False))
+
+    def _on_route_state(self, ros_msg):
+        self.route_state = ros_msg.msg   # brut, comme le régisseur et la page le lisent
+        if self.route_state not in ROUTE_LIBRE:
+            self._couper(f"route {self.route_state}")
+
+    def _on_console(self, ros_msg):
+        ordre = stringtime.decode_or_raw(ros_msg.msg, topics.JEU_CONSOLE)
+        if isinstance(ordre, dict) and ordre.get("cmd") == console.STOP:
+            self._couper("STOP de la console")
+
+    def _on_chat_move(self, ros_msg):
+        cmd, origine = lire_chat_move(stringtime.decode_or_raw(ros_msg.msg.strip(), topics.REHEARSAL_CHAT_MOVE))
+        if cmd == CHAT_MOVE_STOP:
+            self._couper(f"« stop », origine {origine}")
 
     def _on_tick(self):
         command = self.follow.tick(_now_ms())

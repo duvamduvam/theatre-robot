@@ -122,7 +122,9 @@ def test_topics_lecture_jamais_publiables():
                               # sono/etat (28/11, lot L3a) : état d'appareil du registre, LATCHÉ.
                               "sono/etat",
                               # telecommande/etat (29/11, lot L4a) : idem, sans aucun ordre au registre.
-                              "telecommande/etat"}
+                              "telecommande/etat",
+                              # follow_state (29/12) : le suivi aux roues, LATCHÉ par person_follower.
+                              "follow_state"}
     # Les topics VOLATILS du panneau « Coulisses » n'y sont PAS : un abonnement
     # TRANSIENT_LOCAL est incompatible avec un publieur volatile (ils sont en flux).
     assert TOPICS_LECTURE.isdisjoint({"chat_situation", "chat_prompt", "rehearsal/journal"})
@@ -266,15 +268,16 @@ def test_stop_all_commands_repetition_route_console_seance_avant_animation():
     (l'abort vide la file de la panne `retard`) AVANT `animation=false` : tout ce qui empêche
     les roues de repartir passe avant le reste."""
     assert stop_all_commands(True) == (
-        [("route", "off"), ("jeu/console", {"cmd": "stop"}), ("rehearsal/cmd", "stop")]
+        [("route", "off"), ("follow", "off"), ("jeu/console", {"cmd": "stop"}), ("rehearsal/cmd", "stop")]
         + ORGANES_AVANT_L3A
         + [("sono/audio", "stop"), ("sono/relais", "stop")])
-    assert {"jeu/console", "route", "rehearsal/cmd"} <= WHITELIST_REPETITION
+    assert {"jeu/console", "route", "follow", "rehearsal/cmd"} <= WHITELIST_REPETITION
 
 
 def test_scene_stop_commands_animation_console_puis_son_rien_d_autre():
     # Gros STOP du panneau « Jeu » : ni route ni séance (un GO console relance, règle S1).
-    assert scene_stop_commands(True) == [("animation", False), ("jeu/console", {"cmd": "stop"}), ("audio", "stop")]
+    assert scene_stop_commands(True) == [("follow", "off"), ("animation", False), ("jeu/console", {"cmd": "stop"}),
+                                         ("audio", "stop")]
     assert scene_stop_commands(False) == [("animation", False), ("audio", "stop")]
     assert scene_stop_commands() == scene_stop_commands(False)
 
@@ -630,6 +633,7 @@ WHITELIST_BASE_GRAVEE = {
 }
 TOPICS_REPETITION_GRAVES = {"route", "route_speed", "rehearsal/cmd", "camera_enable",
                             "camera_source", "jeu/console",
+                            "follow",   # 29/12 : « Suis-moi », le suivi aux roues, sim seulement
                             "sim/partenaire_cmd"}   # lot T101 : les flèches de la page scène
 
 
@@ -704,7 +708,7 @@ def test_whitelist_effective_immuable():
 
 @pytest.mark.parametrize("rehearsal", [False, True])
 @pytest.mark.parametrize("topic", TOPICS_INTERDITS + ["chat_state", "persona_state",
-                                                       "route_state", "chat_transcript",
+                                                       "route_state", "follow_state", "chat_transcript",
                                                        "rehearsal/state", "camera_state",
                                                        "camera_source_state", "camera_sources"])
 def test_topics_interdits_et_en_lecture_seule_jamais_publiables(topic, rehearsal):
@@ -719,6 +723,7 @@ def test_topics_interdits_et_en_lecture_seule_jamais_publiables(topic, rehearsal
 @pytest.mark.parametrize("topic,valeur", [
     ("route", '"on"'), ("route", '"restart"'), ("route_speed", "0.5"),
     ("rehearsal/cmd", '"start"'), ("sim/partenaire_cmd", '{"dx": 1, "dy": 0}'),
+    ("follow", '"on"'), ("follow", '"off"'),
 ])
 def test_cmd_repetition_refusee_par_defaut_et_quand_desactivee(topic, valeur):
     raw = '{{"type":"cmd","topic":"{}","value":{}}}'.format(topic, valeur)
@@ -741,6 +746,7 @@ def test_cmd_repetition_refusee_par_defaut_et_quand_desactivee(topic, valeur):
     ("route_speed", "0", 0),
     ("rehearsal/cmd", '"start"', "start"),
     ("rehearsal/cmd", '"stop"', "stop"),
+    ("follow", '"on"', "on"), ("follow", '"off"', "off"),
     ("sim/partenaire_cmd", '{"dx": -1, "dy": 1}', {"dx": -1, "dy": 1}),
 ])
 def test_cmd_repetition_acceptee_quand_activee(topic, valeur, attendu):
@@ -2334,15 +2340,15 @@ def _stop(pont, monkeypatch, **params):
 # décision de David du 28/11, « on stop tout mais on commence bien par les roues ».
 STOP_REPETITION = [
     ("cmd_vel_web", (0.0, 0.0)),
-    ("route", '"off"'), ("jeu/console", '{"cmd": "stop"}'), ("rehearsal/cmd", '"stop"'),
+    ("route", '"off"'), ("follow", '"off"'), ("jeu/console", '{"cmd": "stop"}'), ("rehearsal/cmd", '"stop"'),
     ("animation", "false"), ("audio", '"stop"'), ("face", '"stop"'), ("neck", '"stop"'),
     ("left_eye", '"stop"'), ("right_eye", '"stop"'), ("left_arm", '"stop"'), ("right_arm", '"stop"'),
     ("sono/audio", '"stop"'), ("sono/relais", '"stop"'),
 ]
-STOP_SANS_REPETITION = [e for e in STOP_REPETITION if e[0] not in ("route", "jeu/console", "rehearsal/cmd")]
-SCENE_STOP_REPETITION = [("cmd_vel_web", (0.0, 0.0)), ("animation", "false"),
+STOP_SANS_REPETITION = [e for e in STOP_REPETITION if e[0] not in ("route", "follow", "jeu/console", "rehearsal/cmd")]
+SCENE_STOP_REPETITION = [("cmd_vel_web", (0.0, 0.0)), ("follow", '"off"'), ("animation", "false"),
                          ("jeu/console", '{"cmd": "stop"}'), ("audio", '"stop"')]
-SCENE_STOP_SANS_REPETITION = [e for e in SCENE_STOP_REPETITION if e[0] != "jeu/console"]
+SCENE_STOP_SANS_REPETITION = [e for e in SCENE_STOP_REPETITION if e[0] not in ("follow", "jeu/console")]
 BOUTONS_STOP = [("stop_all", STOP_REPETITION), ("scene_stop", SCENE_STOP_REPETITION)]
 
 
