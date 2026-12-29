@@ -53,7 +53,8 @@ DESIGNATE = 'designate'
 # par la page scène en SIM SEULEMENT (whitelist de répétition du pont web).
 FOLLOW = 'follow'
 # StringTime LATCHÉ (qos.latched() des DEUX côtés), écrit par person_follower SEUL, brut comme
-# `route_state` : "on" | "off", l'état réel du suivi — la page montre cet état, jamais le dernier clic.
+# `route_state` : "on" | "off" | "attente" (demande gardée 5 s au plus, le temps que la route soit coupée),
+# l'état réel du suivi — la page montre cet état, jamais le dernier clic.
 FOLLOW_STATE = 'follow_state'
 # StringTime LATCHÉ, écrit par route_driver (didier_rehearsal.contracts.ROUTE_STATE_TOPIC, même chaîne
 # gravée par test) : "on" | "off" | "goto" | "arrived". person_follower le lit : il partage
