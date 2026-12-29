@@ -36,7 +36,7 @@ class TableGant:
 
     def affecter(self, touches):
         """Met la table en service tout de suite ; vrai si elle est aussi gardée au redémarrage."""
-        self.touches = dict(touches)
+        self.touches, self.refusee = dict(touches), False       # même pas gardée : plus celle du YAML
         if not self.memoire:
             return False
         provisoire = self.memoire + ".tmp"
@@ -46,5 +46,4 @@ class TableGant:
             os.replace(provisoire, self.memoire)
         except OSError:
             return False
-        self.refusee = False
         return True

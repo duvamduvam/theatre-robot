@@ -82,11 +82,9 @@ STOP (aucun anti-rebond ici). Une demande que l'hôte n'a pas pu poser est un re
 
 « Boutons du gant » (décision 79) : 5e ligne de Réglages, la liste (`sous` = "boutons") puis l'attente
 d'un appui ("appui"), où le tic lit les touches BRUTES du gant : la première enfoncée va à l'action
-choisie et n'en exécute aucune (ni son rebond : le gant ne fait que STOP pendant REBOND_MS après le
-relâchement, comme après tout STOP, décision 78). Le bouton de STOP n'est jamais capturé : il fait STOP,
-et tout STOP ferme l'attente. STOP change de bouton en DEUX appuis du même, il n'en est jamais privé.
-Hors de l'onglet Conduire, donc manche désarmé (« onglet quitté ») ; l'attente se ferme 10 s après son
-ouverture.
+choisie et n'en exécute aucune (ni son rebond : filtre_gant.py, décision 78). Le bouton de STOP n'est
+jamais capturé : il fait STOP, et tout STOP ferme l'attente. STOP change de bouton en DEUX appuis du même,
+il n'en est jamais privé. Hors de l'onglet Conduire, donc manche désarmé ; fermée 10 s après l'ouverture.
 """
 import json
 import math
@@ -98,6 +96,7 @@ from theatre_contrats.corps_etat import CAUSES_VERROU
 from theatre_contrats.domaine import est_sim
 
 from telecommande_core import contrat, ecran
+from telecommande_core.filtre_gant import FiltreGant
 
 FLASH_MS = 2500
 CIBLES_MAX = 5              # ce qui tient à l'écran avec « Retour »
@@ -223,8 +222,8 @@ class Telecommande:
         self._contact_ms = None                          # dernier contact (ou ouverture de la confirmation)
         self._extinction = False                         # extinction demandée : le nœud va mourir
         self._appui = self._appui_ms = None              # décision 79 : l'action qui attend son bouton, et depuis quand
-        self._retenu = self._candidat = None             # dernier bouton retenu ; 1er des deux appuis de STOP
-        self._silence_ms = None                          # le gant ne fait que STOP pendant REBOND_MS depuis t_ms
+        self._candidat = None                            # le 1er des deux appuis de STOP
+        self._filtre = FiltreGant(REBOND_MS)             # silence, touches suspectes et collées du gant
 
     # --- ce que dit le robot ------------------------------------------------------------
     def _liaison(self, t_ms):
@@ -353,17 +352,12 @@ class Telecommande:
             self._lecture, self._lecture_ms = lectures[-1], t_ms
         for x, y in self.pilotes.toucher.lire():
             self._toucher(x, y, t_ms)
-        attente = self.sous == "appui"
-        gant = self.pilotes.gant.lire_fronts() if attente else self.pilotes.gant.lire()
-        if self._silence(t_ms) and self._retenu in self.pilotes.gant.tenues():
-            self._silence_ms = t_ms             # encore tenu : le délai court depuis le relâchement
-        if attente:
-            self._capturer(gant, t_ms)
-        else:                                   # décision 78 : un STOP efface les autres touches du même tic
-            if self._silence(t_ms):
-                gant = [nom for nom in gant if nom == "stop"]
-            for nom in ["stop"] if "stop" in gant else gant:
+        if self.sous == "appui":
+            self._capturer(self._filtre.fronts(self.pilotes.gant, t_ms), t_ms)
+        else:
+            for nom in self._filtre.actions(self.pilotes.gant, t_ms):
                 self.action(nom, "gant", None, t_ms)
+        self._filtre.observer(self.pilotes.gant, t_ms)
         if self._arme:
             self._surveiller(t_ms)
         if self._arme:
@@ -371,7 +365,9 @@ class Telecommande:
         if self.sous == "eteindre" and t_ms - self._contact_ms >= CONFIRMATION_MS:
             self.sous = None                # relecture adverse de c-3 : la confirmation se referme seule
         if self.sous == "appui" and t_ms - self._appui_ms >= CONFIRMATION_MS:
-            self.sous, self._silence_ms = "boutons", t_ms       # un appui arrivé trop tard n'agit pas non plus
+            self.sous = "boutons"
+            self._filtre.taire(t_ms)        # un appui arrivé trop tard n'agit pas non plus
+            self._dire("abandonné, rien de changé", t_ms)
         if self._du("rendu", t_ms, self.rendu_ms):
             self._affichee = self.vue(t_ms)
             self.pilotes.ecran.afficher(self._affichee)
@@ -472,7 +468,7 @@ class Telecommande:
         self.publier(contrat.JEU_CONSOLE, {"cmd": "stop"})
         self.publier(contrat.AUDIO, "stop")
         self._arme, self._centre_ms, self._arret_ms = False, None, t_ms   # désarmé APRÈS les envois
-        self._silence_ms = t_ms             # décision 78 : la réplique d'une main sur deux touches ne part pas
+        self._filtre.taire(t_ms)            # décision 78 : la réplique d'une main sur deux touches ne part pas
         if self.sous == "appui":
             self.sous = "boutons"           # décision 79 : un STOP rend leurs actions aux touches du gant
         self._suivre_accuse(t_ms)
@@ -563,22 +559,19 @@ class Telecommande:
     def _capturer(self, fronts, t_ms):
         """Les touches enfoncées pendant l'attente : le bouton de STOP fait STOP (et le dit s'il était
         visé pour autre chose) ; sinon la première va à l'action choisie, aucune n'agit. STOP ne change de
-        bouton qu'au SECOND appui du même : jusque-là, l'ancien reste le sien. Un bouton retenu qui
-        tremble n'est pas un appui."""
+        bouton qu'au SECOND appui du même : jusque-là, l'ancien reste le sien."""
         touches = self.pilotes.gant.touches
         if touches["stop"] in fronts:
             self.action("stop", "gant", None, t_ms)
             if self._appui != "stop":
                 self._flash += " · ce bouton reste à STOP"
             return
-        if self._silence(t_ms):
-            fronts = [n for n in fronts if n != self._retenu]
         if fronts:
-            n = self._retenu = fronts[0]
-            self._silence_ms = t_ms
+            n = fronts[0]
             if self._appui == "stop" and n != self._candidat:
                 self._candidat = n
-                return
+                return self._filtre.taire(t_ms)
+            self._filtre.taire(t_ms, ecriture=True)
             prise = next((action for action, k in touches.items() if k == n and action != self._appui), None)
             reste = {action: k for action, k in touches.items() if k != n}
             self._affecter({**reste, self._appui: n}, f"{LIBELLES_GANT[self._appui]} = bouton {n}"
@@ -707,10 +700,6 @@ class Telecommande:
                           else f"extinction : STOP non confirmé, liaison {liaison}", t_ms)
 
     # --- le chemin roues ----------------------------------------------------------------
-    def _silence(self, t_ms):
-        """Le gant ne fait que STOP : après un STOP, un bouton retenu ou une attente expirée."""
-        return self._silence_ms is not None and t_ms - self._silence_ms < REBOND_MS
-
     def _garde(self, t_ms):
         """L'écran vient d'apparaître : le doigt visait ce qui était là (« Retour », puis « Noter un bug »)."""
         return self._garde_ms is not None and t_ms - self._garde_ms < REBOND_MS
@@ -859,6 +848,7 @@ class Telecommande:
         flash = self._flash if self._flash_ms is not None and t_ms - self._flash_ms < FLASH_MS else ""
         if not flash and self._non_recu(t_ms):
             flash = STOP_NON_RECU           # T56 : un bandeau plus récent passe devant, 2,5 s
+        flash = flash or self._filtre.bandeau(self.pilotes.gant, t_ms)
         if not flash and self.pilotes.gant.refusee and self._contact_ms is None:
             flash = TABLE_REFUSEE           # dès le démarrage, jusqu'au premier contact ; la liste le redit
         return {"ecran": nom_ecran, "onglet": self.onglet, "fil": fil["nom"] if fil else "aucun fil",
@@ -960,7 +950,8 @@ class Telecommande:
         if sante in GANT_MUET:
             consigne = GANT_MUET[sante]
         elif self._candidat is not None:
-            consigne = f"Bouton {self._candidat} : " + ("relâche, attends" if self._silence(t_ms) else "appuie ENCORE")
+            consigne = f"Bouton {self._candidat} : " + (
+                "relâche, attends" if self._filtre.suspecte(self._candidat, t_ms) else "appuie ENCORE")
         else:
             consigne = "Appuie DEUX FOIS sur le même bouton" if stop else "Appuie sur le bouton du gant"
         return {"action": LIBELLES_GANT[self._appui], "consigne": consigne,
@@ -988,6 +979,7 @@ class Telecommande:
         if self._centre_ms is not None:
             reste = max(0, DESARME_CENTRE_MS // 1000 - (t_ms - self._centre_ms) // 1000)   # la maquette
             compte = f"au centre : désarmé dans {reste} s"
+        compte = compte or self._filtre.bandeau(self.pilotes.gant, t_ms)    # cet écran n'a pas de bandeau
         return {"avance": round(avance * 100), "droite": round(droite * 100), "compte": compte,
                 "bouton": "Lâcher", "aide": "désarme le manche"}
 

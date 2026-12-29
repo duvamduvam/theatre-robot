@@ -21,6 +21,15 @@ Relecture adverse du 29/12 :
   - délai compté depuis le dernier contact           -> test_aucun_contact_ne_prolonge_l_attente
   - « Retour » touché deux fois ouvre une attente    -> test_retour_touche_deux_fois_n_ouvre_pas_une_attente
   - fichier provisoire ailleurs                      -> test_le_fichier_provisoire_est_dans_le_meme_dossier
+Seconde relecture adverse du 29/12 (filtre_gant.py) :
+  - touche du silence pas suspecte, ou pas tant que tenue -> test_une_touche_tenue_a_travers_le_silence_…
+  - silence de tout le gant prolongé par une touche  -> test_un_bouton_retenu_puis_colle_ne_rend_muet_que_lui
+  - touche tenue hors silence suspecte               -> test_hors_silence_l_anti_rebond_ne_change_pas
+  - attente muette pendant le silence                -> test_un_autre_bouton_est_accepte_pendant_le_silence_…
+  - silence pas redaté après l'écriture              -> test_une_ecriture_lente_ne_mange_pas_le_silence
+  - collé jamais dit, ou qui masque un bandeau       -> test_un_bouton_colle_…, test_le_stop_colle_…
+  - garde datée d'un écran en panne                  -> test_la_garde_ne_se_date_que_d_une_image_affichee
+  - gant lu avant le contact                         -> test_contact_et_appui_au_meme_tic
 """
 import json
 import sys
@@ -72,6 +81,12 @@ def _appuyer(tc, port, masque, t):
     tc.tic(t)
 
 
+def _tenir(tc, port, masque, debut, fin):
+    """Le même masque à chaque tic de 50 ms, de `debut` à `fin` compris."""
+    for t in range(debut, fin + 1, 50):
+        _appuyer(tc, port, masque, t)
+
+
 # ---------------------------------------------------------------- la liste
 def test_la_liste_dit_chaque_action_et_son_bouton(monkeypatch):
     tc, sorties, _, _ = _tc(monkeypatch)
@@ -99,7 +114,7 @@ def test_la_premiere_touche_est_retenue_et_n_agit_pas(monkeypatch):
     _appuyer(tc, port, 0x200, T + 50)
     assert sorties == [] and tc.vue(T + 50)["ecran"] == "boutons"
     assert gant.touches == {"suivant": 4, "stop": 1, "stop_impro": 6, "c_est_moi": 7, "bug": 9}
-    port.emettre(trame(0x000))
+    _appuyer(tc, port, 0x000, T + 100)
     _appuyer(tc, port, 0x200, T + 2000)
     assert [t for t, _, _ in sorties] == ["ticket"]
 
@@ -113,15 +128,18 @@ def test_une_touche_deja_prise_change_d_action(monkeypatch, tmp_path):
 
 
 def test_le_rebond_de_la_touche_retenue_n_agit_pas(monkeypatch):
-    """Un bouton qui tremble (T53) : un second front juste après. STOP, lui, passe toujours."""
+    """Un bouton qui tremble (T53) : un second front pendant le silence. Il en repousse la fin pour LUI."""
     tc, sorties, port, _ = _tc(monkeypatch)
     _attendre(tc, "coupe")
     port.emettre(trame(0x020))
     _appuyer(tc, port, 0x000, T + 50)
+    tc.tic(T + 50)                                                     # le silence court depuis ce tic
     port.emettre(trame(0x020))
     _appuyer(tc, port, 0x000, T + 1049)
+    port.emettre(trame(0x020))
+    _appuyer(tc, port, 0x000, T + 2048)
     assert sorties == []
-    _appuyer(tc, port, 0x020, T + 1050)                                # 1,000 s après : l'action
+    _appuyer(tc, port, 0x020, T + 2049)                                # 1,000 s après ce second front : l'action
     assert sorties == [("audio", "stop", 0), ("animation", False, 0)]
 
 
@@ -198,6 +216,7 @@ def test_retour_et_dix_secondes_abandonnent(monkeypatch):
     assert tc.vue(T + 9999)["ecran"] == "appui"
     tc.tic(T + 10000)
     assert tc.vue(T + 10000)["ecran"] == "boutons" and gant.touches == YAML
+    assert tc.vue(T + 10000)["flash"] == "abandonné, rien de changé"
     port.emettre(RIEN)
     tc.action("retour", "ecran", None, T + 10000)
     assert tc.vue(T + 10000)["ecran"] == "reglages"
@@ -255,7 +274,8 @@ def test_le_bouton_de_stop_fait_stop_pendant_l_attente(monkeypatch):
 
 @pytest.mark.parametrize("origine", ["gant", "ecran"])
 def test_apres_un_stop_le_gant_ne_fait_que_stop_pendant_une_seconde(monkeypatch, origine):
-    """Décision 78 complétée : la réplique ne part plus 50 ms après le STOP ; un second STOP, si."""
+    """Décision 78 complétée : la réplique ne part plus 50 ms après le STOP. À 1,000 s, une touche pas vue
+    pendant le silence agit ; la 7, vue à T + 999, attend 1 s de plus."""
     tc, sorties, port, _ = _tc(monkeypatch)
     tc.action("stop", origine, None, T)
     sorties.clear()
@@ -264,8 +284,11 @@ def test_apres_un_stop_le_gant_ne_fait_que_stop_pendant_une_seconde(monkeypatch,
     port.emettre(trame(0x080))
     _appuyer(tc, port, 0x000, T + 999)
     assert sorties == []
-    _appuyer(tc, port, 0x080, T + 1000)
-    assert sorties == [("designate", "on", 0)]
+    _appuyer(tc, port, 0x280, T + 1000)
+    assert sorties == [("designate", "off", 0)]
+    _appuyer(tc, port, 0x000, T + 1050)
+    _appuyer(tc, port, 0x080, T + 2000)
+    assert sorties == [("designate", "off", 0), ("designate", "on", 0)]
 
 
 def test_apres_un_stop_un_second_stop_part_aussitot(monkeypatch):
@@ -352,6 +375,179 @@ def test_le_stop_de_l_ecran_reste_au_pied_et_ferme_l_attente(monkeypatch):
     assert sorties == STOP_PAGE and tc.vue(T + 300)["ecran"] == "boutons" and gant.touches == YAML
 
 
+# ---------------------------------------------------------------- touches suspectes (seconde relecture)
+@pytest.mark.parametrize("origine", ["gant", "ecran"])
+def test_une_touche_tenue_a_travers_le_silence_ne_part_pas_en_tremblant(monkeypatch, origine):
+    """STOP à T, la 7 effleurée à T + 50, tenue, relâchée à T + 1300 en tremblant : rien ne part. Les autres
+    touches, elles, agissent dès la fin du silence, et la 7 une seconde après son relâchement."""
+    tc, sorties, port, _ = _tc(monkeypatch)
+    tc.action("stop", origine, None, T)
+    sorties.clear()
+    _tenir(tc, port, 0x080, T + 50, T + 1250)
+    port.emettre(trame(0x000) + trame(0x080))
+    _appuyer(tc, port, 0x000, T + 1300)
+    port.emettre(trame(0x080))
+    _appuyer(tc, port, 0x000, T + 1350)
+    assert sorties == []
+    _appuyer(tc, port, 0x200, T + 1400)
+    assert sorties == [("designate", "off", 0)]
+    _appuyer(tc, port, 0x080, T + 2249)
+    _appuyer(tc, port, 0x000, T + 2299)
+    assert sorties == [("designate", "off", 0)]                        # renfoncée 1 ms trop tôt, relâchée
+    _appuyer(tc, port, 0x080, T + 3249)
+    assert sorties == [("designate", "off", 0), ("designate", "on", 0)]
+
+
+def test_une_touche_deja_tenue_au_stop_est_suspecte_aussi(monkeypatch):
+    tc, sorties, port, _ = _tc(monkeypatch)
+    _tenir(tc, port, 0x080, T, T + 500)
+    sorties.clear()
+    _tenir(tc, port, 0x082, T + 550, T + 1700)
+    port.emettre(trame(0x000))
+    _appuyer(tc, port, 0x080, T + 1750)
+    assert sorties == STOP_PAGE
+
+
+def test_hors_silence_l_anti_rebond_ne_change_pas(monkeypatch):
+    """Sans STOP avant : chaque front agit, un tremblement compris, comme avant la décision 78."""
+    tc, sorties, port, _ = _tc(monkeypatch)
+    _tenir(tc, port, 0x080, T, T + 1500)
+    port.emettre(trame(0x000))
+    _appuyer(tc, port, 0x080, T + 1550)
+    assert sorties == [("designate", "on", 0)] * 2
+
+
+def test_un_bouton_retenu_puis_colle_ne_rend_muet_que_lui(monkeypatch):
+    """T220 (3) : la 5 retenue pour « Couper » reste enfoncée ; la 7 agit 1 s après, et STOP toujours."""
+    tc, sorties, port, _ = _tc(monkeypatch)
+    _attendre(tc, "coupe")
+    _tenir(tc, port, 0x020, T + 50, T + 1050)
+    _appuyer(tc, port, 0x0A0, T + 1099)
+    _appuyer(tc, port, 0x020, T + 1100)
+    assert sorties == []
+    _appuyer(tc, port, 0x220, T + 1150)
+    assert sorties == [("designate", "off", 0)]
+    sorties.clear()
+    _appuyer(tc, port, 0x022, T + 1200)
+    assert sorties == STOP_PAGE
+
+
+def test_un_appui_apres_l_expiration_tenu_puis_tremblant_n_agit_pas(monkeypatch):
+    """T220 (4) : la 7 enfoncée 50 ms trop tard, tenue 2 s, tremble au relâchement."""
+    tc, sorties, port, _ = _tc(monkeypatch)
+    _attendre(tc, "coupe")
+    tc.tic(T + 10000)
+    _tenir(tc, port, 0x080, T + 10050, T + 12050)
+    port.emettre(trame(0x000))
+    _appuyer(tc, port, 0x080, T + 12100)
+    assert sorties == []
+
+
+def test_la_touche_de_stop_n_est_jamais_suspecte(monkeypatch):
+    """La 4 devient STOP et reste tenue, relâchée après le silence : STOP au premier front, et à chacun."""
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "stop")
+    _tenir(tc, port, 0x010, T + 50, T + 100)
+    _appuyer(tc, port, 0x000, T + 150)
+    _tenir(tc, port, 0x010, T + 1200, T + 2500)
+    assert gant.touches["stop"] == 4 and sorties == []
+    port.emettre(trame(0x000))
+    _appuyer(tc, port, 0x010, T + 2550)
+    assert sorties == STOP_PAGE
+    port.emettre(trame(0x000))
+    _appuyer(tc, port, 0x010, T + 2600)
+    assert sorties == STOP_PAGE * 2
+
+
+def test_un_autre_bouton_est_accepte_pendant_le_silence_de_l_attente(monkeypatch):
+    """Le premier appui de STOP ouvre un silence : la 7, enfoncée 50 ms après la 4, compte quand même."""
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "stop")
+    _appuyer(tc, port, 0x010, T + 50)
+    _appuyer(tc, port, 0x090, T + 100)
+    assert tc.vue(T + 100)["corps"]["consigne"] == "Bouton 7 : relâche, attends"
+    tc.action("stop", "ecran", None, T + 150)                          # et dans le silence d'un STOP
+    sorties.clear()
+    tc._garde_ms = None                                                 # la garde de l'écran n'est pas le sujet
+    tc.action("reassigner", "ecran", "coupe", T + 200)
+    _appuyer(tc, port, 0x0B0, T + 250)
+    assert gant.touches == {**YAML, "coupe": 5} and sorties == []
+
+
+def test_une_ecriture_lente_ne_mange_pas_le_silence(monkeypatch):
+    """L'affectation à T + 50 bloque le tic 1,5 s : le silence court du tic SUIVANT, pas d'avant l'écriture."""
+    tc, sorties, port, _ = _tc(monkeypatch)
+    _attendre(tc, "coupe")
+    _appuyer(tc, port, 0x020, T + 50)
+    port.emettre(trame(0x000) + trame(0x020) + trame(0x080))
+    _appuyer(tc, port, 0x000, T + 1550)
+    _appuyer(tc, port, 0x080, T + 2549)
+    assert sorties == []
+    _appuyer(tc, port, 0x200, T + 2550)
+    assert sorties == [("designate", "off", 0)]
+
+
+# ---------------------------------------------------------------- touches collées
+def test_un_bouton_colle_se_dit_a_l_ecran_tant_que_ca_dure(monkeypatch):
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _tenir(tc, port, 0x100, T, T + 4950)                               # la 8, sans action
+    assert tc.vue(T + 4999)["flash"] == ""
+    tc.tic(T + 5000)
+    assert tc.vue(T + 5000)["flash"] == "bouton 8 collé" and sorties == []
+    assert tc.vue(T + 60000)["flash"] == "bouton 8 collé"
+    tc._dire("problème noté", T + 60000)
+    assert tc.vue(T + 60000)["flash"] == "problème noté"               # un bandeau plus récent passe devant
+    tc._stop, tc._stop_ms = "attente", T + 60000
+    assert tc.vue(T + 63001)["flash"] == "STOP non reçu · retente"    # l'alarme du STOP aussi
+    tc._stop = None
+    gant.horloge = lambda: 101.1
+    assert tc.vue(T + 63001)["flash"] == ""                             # gant muet : on n'en sait plus rien
+    gant.horloge = lambda: 100.0
+    _appuyer(tc, port, 0x000, T + 63050)
+    assert tc.vue(T + 63050)["flash"] == ""
+
+
+def test_un_bouton_relache_puis_renfonce_n_est_pas_colle(monkeypatch):
+    tc, _, port, _ = _tc(monkeypatch)
+    _tenir(tc, port, 0x080, T, T + 3000)
+    port.emettre(trame(0x000))
+    _tenir(tc, port, 0x080, T + 3050, T + 8000)                        # relâché entre deux tics
+    assert tc.vue(T + 8049)["flash"] == "" and tc.vue(T + 8050)["flash"] == "bouton 7 collé"
+
+
+def test_le_stop_colle_se_dit_meme_arme_et_ne_retient_aucun_stop(monkeypatch):
+    """Avec un autre bouton collé, c'est STOP qui se dit ; celui de l'écran part, celui du gant aussi dès
+    qu'il se décolle. Conduire n'a pas de bandeau : la ligne du compte à rebours le dit, quand elle est libre."""
+    tc, sorties, port, _ = _tc(monkeypatch)
+    _tenir(tc, port, 0x003, T, T + 5000)
+    assert sorties == STOP_PAGE
+    assert tc.vue(T + 5000)["flash"] == "STOP du gant collé : STOP à l'écran"
+    tc._arme, tc._centre_ms = True, None
+    assert tc.vue(T + 5000)["corps"]["compte"] == "STOP du gant collé : STOP à l'écran"
+    tc._centre_ms = T + 5000
+    assert tc.vue(T + 5000)["corps"]["compte"] == "au centre : désarmé dans 10 s"
+    tc._arme = False
+    sorties.clear()
+    tc.action("stop", "ecran", None, T + 5050)
+    port.emettre(trame(0x001))
+    _appuyer(tc, port, 0x003, T + 5100)
+    assert sorties == STOP_PAGE * 2
+
+
+# ---------------------------------------------------------------- contact et appui au même tic
+def test_contact_et_appui_au_meme_tic(monkeypatch):
+    """Le contact passe d'abord : l'action touchée retient l'appui, un STOP touché l'efface."""
+    tc, sorties, port, gant = _tc(monkeypatch)
+    tc.action("choisir", "ecran", 4, T)
+    tc.tic(T)
+    port.emettre(trame(0x080))
+    _toucher(tc, 100, 210, T + 1000)                                    # « Noter un bug », la 7 en même temps
+    assert gant.touches == {"suivant": 4, "stop": 1, "stop_impro": 6, "regard_libre": 9, "bug": 7} and sorties == []
+    port.emettre(trame(0x200))
+    _toucher(tc, 418, 290, T + 3000)
+    assert sorties == STOP_PAGE
+
+
 # ---------------------------------------------------------------- la garde d'apparition
 def _toucher(tc, x, y, t):
     tc.pilotes.toucher.injecter(x, y)
@@ -382,6 +578,20 @@ def test_aucun_refuse_juste_apres_l_apparition_de_l_attente(monkeypatch):
     assert gant.touches == YAML and tc.vue(T + 1199)["flash"] == "refusé : trop tôt, retouche dans 1 s"
     _toucher(tc, 350, 220, T + 1200)
     assert gant.touches == {"stop": 1, "stop_impro": 6, "c_est_moi": 7, "regard_libre": 9}
+
+
+def test_la_garde_ne_se_date_que_d_une_image_affichee(monkeypatch):
+    """Écran en panne à T + 200 : personne n'a vu la liste. La seconde court de l'image qui s'affiche."""
+    tc, _, _, _ = _tc(monkeypatch)
+    tc.action("choisir", "ecran", 4, T)
+    tc.pilotes.ecran.sante = lambda: "erreur"
+    tc.tic(T + 200)
+    tc.pilotes.ecran.sante = lambda: "ok"
+    tc.tic(T + 1400)
+    _toucher(tc, 100, 210, T + 2399)
+    assert tc.vue(T + 2399)["ecran"] == "boutons" and tc._refus["code"] == "boutons_trop_tot"
+    _toucher(tc, 100, 210, T + 2400)
+    assert tc.vue(T + 2400)["ecran"] == "appui"
 
 
 def test_la_garde_ne_retient_ni_stop_ni_retour_ni_le_gant(monkeypatch):
@@ -548,6 +758,19 @@ def test_pas_gardee_la_table_sert_quand_meme_et_l_ecran_le_dit(monkeypatch, memo
     assert tc.vue(T + 50)["flash"] == "changé, mais perdu au redémarrage (pas écrit)"
 
 
+def test_pas_gardee_la_table_neuve_n_est_plus_celle_du_yaml(monkeypatch, tmp_path):
+    """Fichier refusé, puis table neuve impossible à écrire : « boutons d'origine » serait faux."""
+    memoire = tmp_path / "gant.json"
+    memoire.write_text('{"suivant": 4}')
+    tc, _, port, gant = _tc(monkeypatch, memoire)
+    gant.memoire = "/dossier/absent/gant.json"
+    assert gant.refusee is True
+    _attendre(tc, "suivant")
+    _appuyer(tc, port, 0x400, T + 50)
+    assert gant.refusee is False and gant.touches["suivant"] == 10
+    assert tc.vue(T + 50)["corps"]["aide"] == "Touche une action pour changer son bouton (1er : près de la paume)."
+
+
 # ---------------------------------------------------------------- sans gant, en sim, à l'écran
 def test_sans_gant_la_ligne_est_refusee():
     tc, _, _ = arme()
@@ -571,5 +794,7 @@ def test_les_bandeaux_les_plus_longs_tiennent():
     police = ecran._police("sans", 15, 700)
     for texte in ("Couper la réplique = bouton 10 · pris à Haut dans le fil", "STOP envoyé · ce bouton reste à STOP",
                   "STOP non reçu · retente · ce bouton reste à STOP", "changé, mais perdu au redémarrage (pas écrit)",
-                  "Haut dans le fil = bouton 10 · pris à Couper la réplique"):
+                  "Haut dans le fil = bouton 10 · pris à Couper la réplique", "abandonné, rien de changé"):
         assert ecran._tronque(texte, police, 440) == texte
+    # Le bandeau d'un STOP collé reste sur l'écran Jeu, où la colonne des boutons le raccourcit.
+    assert ecran._tronque("STOP du gant collé : STOP à l'écran", police, ecran.JEU_COL_X - 40) == "STOP du gant collé : STOP à l'écran"
