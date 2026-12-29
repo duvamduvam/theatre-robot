@@ -4,6 +4,8 @@ Le nouveau robot (concept « triangle-3roues » du dépôt des plans) entre dans
 que Didier. Il a son conteneur, ses deux paquets et ses noms `/triangle/…` ; rien ne le relie au code
 de Didier, et rien n'a changé chez Didier. On l'ajoute et on le retire pendant que la sim tourne.
 
+![Le robot triangle à côté de Didier, monde stage](a-cote-de-didier.png)
+
 ```bash
 cd machines/triangle/sim
 TRIANGLE_PRES_DE=dadou_robot docker compose up -d --build   # posé à 2 m à gauche de Didier
@@ -32,3 +34,4 @@ animées, ni corps sûr : **il ne voit pas les obstacles**.
 
 **Épreuve** (3 m libres devant et à gauche, une demi-minute de temps simulé) :
 `docker exec triangle-sim bash -c '. install/setup.sh && python3 epreuve.py'`
+Réussie le 29/12 (7 sur 7, monde `stage`, à côté de Didier) ; `docker compose down` retire bien le robot seul.

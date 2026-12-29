@@ -79,8 +79,9 @@ def main():
     m = e.jouer(6.0, (0.0, 0.4, 0.0))
     e.verifier("va de côté sans tourner", 1.2 < m[1] < 2.2 and abs(m[0]) < 0.25 and abs(m[2]) < 0.1, dit(m))
     e.jouer(1.5)
-    m = e.jouer(5.0, (0.0, 0.0, 0.6))
-    e.verifier("tourne sur place", 1.2 < m[2] < 2.9 and math.hypot(m[0], m[1]) < 0.15, dit(m))
+    e.jouer(3.0, (0.0, 0.0, 0.6))                # le temps d'orienter les roues et d'atteindre la vitesse
+    m = e.jouer(2.0, (0.0, 0.0, 0.6))
+    e.verifier("tourne sur place à la vitesse demandée (69° en 2 s)", abs(m[2] - 1.2) < 0.06 and math.hypot(m[0], m[1]) < 0.05, dit(m))
     e.jouer(1.5)
     m = e.jouer(3.0, corps={"tangage": 0.2, "roulis": 0.2})
     atteint = e.angles["tangage"], e.angles["roulis"]
