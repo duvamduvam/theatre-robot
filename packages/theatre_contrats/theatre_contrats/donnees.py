@@ -69,6 +69,8 @@ PISTES_SERVOS = ("neck", "left_arm", "right_arm", "left_eye", "right_eye")
 # animations_node : PISTES_DU_REGARD), puis le dodelinement reprend ; parle.json n'est pas modifié.
 SEQUENCE_PAROLE = "parle"
 PISTES_DU_REGARD = ("neck", "left_eye", "right_eye")
+# Nom RÉSERVÉ du geste composé (L2a, theatre_contrats.geste_libre) : il n'a pas de fichier, aucun ne le porte.
+SEQUENCE_GESTE_LIBRE = "geste-libre"
 # T107 (S4-c) : seul le regard DEMANDÉ (la pause de la bouche, que le sélecteur traduit en `look`)
 # passe au-dessus de « parle ». Il porte {LOOK_DEMANDE: true} dans son payload `look` ; les autres
 # `look` (pistes du sélecteur, coups d'œil de la réflexion) restent sous la séquence, comme avant S4-b.
@@ -117,7 +119,10 @@ def est_nombre(v: object) -> bool:
 
 
 def est_nombre_fini(v: object) -> bool:
-    return est_nombre(v) and math.isfinite(v)
+    try:
+        return est_nombre(v) and math.isfinite(v)
+    except OverflowError:      # entier JSON trop grand pour un flottant
+        return False
 
 
 def json_canonique(valeur):
@@ -161,6 +166,8 @@ def nom_valide(kind, name):
             return False
         tete, nom = morceaux
         if kind == "image" and tete not in ZONES_IMAGE:
+            return False
+        if kind == "sequence" and nom == SEQUENCE_GESTE_LIBRE:
             return False
         return all(re.fullmatch(MOTIF_NOM_FICHIER, m) is not None for m in (tete, nom))
     return False
