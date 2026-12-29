@@ -69,6 +69,8 @@ PISTES_SERVOS = ("neck", "left_arm", "right_arm", "left_eye", "right_eye")
 # animations_node : PISTES_DU_REGARD), puis le dodelinement reprend ; parle.json n'est pas modifié.
 SEQUENCE_PAROLE = "parle"
 PISTES_DU_REGARD = ("neck", "left_eye", "right_eye")
+# Nom RÉSERVÉ du geste composé (L2a, theatre_contrats.geste_libre) : il n'a pas de fichier, aucun ne le porte.
+SEQUENCE_GESTE_LIBRE = "geste-libre"
 # T107 (S4-c) : seul le regard DEMANDÉ (la pause de la bouche, que le sélecteur traduit en `look`)
 # passe au-dessus de « parle ». Il porte {LOOK_DEMANDE: true} dans son payload `look` ; les autres
 # `look` (pistes du sélecteur, coups d'œil de la réflexion) restent sous la séquence, comme avant S4-b.
@@ -117,7 +119,10 @@ def est_nombre(v: object) -> bool:
 
 
 def est_nombre_fini(v: object) -> bool:
-    return est_nombre(v) and math.isfinite(v)
+    try:
+        return est_nombre(v) and math.isfinite(v)
+    except OverflowError:      # entier JSON trop grand pour un flottant
+        return False
 
 
 def json_canonique(valeur):
@@ -162,6 +167,8 @@ def nom_valide(kind, name):
         tete, nom = morceaux
         if kind == "image" and tete not in ZONES_IMAGE:
             return False
+        if kind == "sequence" and nom == SEQUENCE_GESTE_LIBRE:
+            return False
         return all(re.fullmatch(MOTIF_NOM_FICHIER, m) is not None for m in (tete, nom))
     return False
 
@@ -203,7 +210,7 @@ def _verifier_temps(ou, keyframe, precedent, erreurs):
     """Règle commune des pistes : [t, valeur], t nombre dans [0, 1], croissant au sens large.
     Rend le nouveau t précédent (inchangé si le keyframe est inexploitable)."""
     t = keyframe[0]
-    if not (est_nombre(t) and 0 <= t <= 1):
+    if not (est_nombre_fini(t) and 0 <= t <= 1):
         erreurs.append("{} : temps hors [0,1] : {!r}".format(ou, t))
         return precedent
     if t < precedent:
@@ -320,7 +327,7 @@ def _consigne_nulle(valeur):
 def _verifier_bornes_roues(piste, duree, erreurs):
     """Bornes de la décision 7 qui portent sur la piste ENTIÈRE (la consigne de chaque
     image est vérifiée image par image). Une piste vide ne porte aucune borne."""
-    images = [k for k in piste if _est_keyframe(k) and est_nombre(k[0])]
+    images = [k for k in piste if _est_keyframe(k) and est_nombre_fini(k[0])]
     if not piste:
         return
     if duree is not None and duree > DUREE_ROUES_MAX_MS:
