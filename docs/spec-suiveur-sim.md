@@ -118,7 +118,7 @@ le corps sûr ne changent pas ; ils gardent tous leurs refus et toutes leurs cou
 2. **« Ne me suis plus », « arrête de me suivre »** : `follow off`, même règle stricte. Un doute entre les deux = pas de départ.
 3. **Sim seulement, deux verrous** : `chat_node` ne crée les publishers que si `CHAT_SUIVI` est posé (compose de la sim, absent des
    Pi) ET si le domaine est 43. Sinon la phrase va au LLM comme aujourd'hui.
-4. **Un ordre donné avant un STOP ne part jamais après lui.** Un texte tapé attend la fin de la réplique (T231), une parole attend
+4. **Un ordre donné avant un STOP ne part jamais après lui.** Un « suis-moi » tapé attend la fin de la réplique (un arrêt tapé, lui, part dès sa réception, T231), une parole attend
    la transcription. La demande porte l'heure où elle a été reçue (texte) ou dite (parole) ; tout STOP vu depuis (`rehearsal/chat_move`
    « stop », `jeu/console` stop, `rehearsal/cmd` stop ou abort, `follow` off) l'annule. Heure inconnue : pas de départ.
 5. **Jamais depuis l'écoute garde** (pendant que Didier parle, elle entend son écho), ni sous la panne simulée « sourd » (il n'a

@@ -249,6 +249,7 @@ class Banc:
                 timeline, self._stage, on_move=self._publish_move,
                 on_transcript=lambda role, texte, rattrapage=False: self.lignes.append((role, texte)), **moteur)
         self.moteur._suivi = self._suivi
+        self._engine = self.moteur          # le nom que lui donne chat_node
         self.brain = self.moteur._brain
         _MOTEURS.append(self.moteur)
 

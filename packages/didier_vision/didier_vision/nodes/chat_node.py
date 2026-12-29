@@ -1180,18 +1180,18 @@ class ChatNode(Node):
         self._publish_chain()   # le branchement porte la persona active
 
     def _on_chat_text(self, ros_msg, info):
-        """Texte tapé par la régie (cf. CHAT_TEXT_TOPIC) : SEULEMENT enfilé.
+        """Texte tapé par la régie (cf. CHAT_TEXT_TOPIC) : enfilé ; s'il arrête, l'arrêt part d'abord, d'ici (T231).
 
         PAS de mic.stop() ici (14/10) : MicCapture n'est pas sûr entre threads,
         un stop() depuis CE thread (rclpy.spin) peut tuer celui de la conversation
-        (Didier sourd en silence) ou rclpy.spin. Inutile de toute façon : le moteur
-        sonde la file à CHAQUE trame micro (30 ms) et interrompt l'écoute lui-même.
-        Didier parle : le texte attend le tour suivant ; chat OFF, la reprise."""
+        (Didier sourd en silence) ou rclpy.spin. Inutile : le moteur sonde la file à CHAQUE trame (30 ms).
+        Didier parle : le texte attend le tour suivant ; chat OFF, la reprise. Un « stop » n'attend ni l'un ni l'autre."""
         recu, texte = heure_d_arrivee(info), stage.decode_text_payload(ros_msg.msg)
         if self._suivi is not None:
             self._suivi.texte_recu(texte, recu or time.monotonic())
         try:
-            self._stage.push_text(texte, recu)
+            self._engine.arret_tape(texte)      # avant push_text : servi, il ne doit plus rien couper
+            self._stage.push_text(texte, recu, traite=True)
         except ValueError as exc:
             self.get_logger().warning(f"chat_text refusé : {exc} ({ros_msg.msg!r})")
             return

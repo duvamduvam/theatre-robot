@@ -139,12 +139,12 @@ class Suivi:
 
     def texte_recu(self, texte: str, now_s: float) -> None:
         """Un texte tapé entre en file : s'il arrête, il compte dès maintenant, sinon un « suis-moi »
-        tapé avant lui partirait encore, le temps qu'il soit servi."""
-        if is_emergency_stop(texte) or ordre_de_suivi(texte) == OFF:
+        tapé avant lui partirait encore, le temps qu'il soit servi. « Ne me suis plus » part ici (T231)."""
+        if not self.arreter(texte, now_s) and is_emergency_stop(texte):
             self.stop_vu(now_s)
 
     def arreter(self, texte: Optional[str], now_s: float) -> bool:
-        """Énoncé entendu : « ne me suis plus » coupe tout suivi, celui du bouton compris. True si c'en est un."""
+        """Énoncé entendu ou reçu : « ne me suis plus » coupe tout suivi, celui du bouton compris. True si c'en est un."""
         if ordre_de_suivi(texte) != OFF:
             return False
         with self._lock:
