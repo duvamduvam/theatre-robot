@@ -724,3 +724,9 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   Yaoundé et quatre de la partie Libreville (pays exact non noté dans le corpus),
   autant de gars que de filles. Genre deviné à la hauteur de la voix, âge non
   renseigné : la jeunesse se juge à l'écoute. Restent le clonage et la mesure.
+- **2026-12-29 (soir) — David choisit `vrai-cameroun-gars-4`** : locuteur
+  `ctell1-05` de Yaoundé (OpenSLR 57, Apache 2.0), 100 phrases, 6 min 42 s, texte
+  exact fourni, 16 kHz. Les voix inventées n'ont « aucun accent » (David) :
+  script supprimé. Suite : le cloner sur le texte de Didier avec Kyutai et avec
+  Qwen3-TTS Base (`clone_qwen.py`), juger si l'accent reste, puis entraîner Piper
+  avec ses vraies phrases, complétées par le meilleur clone.
