@@ -10,6 +10,7 @@
 # Les deux télécommandes portent le même nom de nœud et écrivent cmd_vel_remote : jamais ensemble. Tant que
 # le retour en 42 n'est pas CONFIRMÉ, la simulée reste arrêtée et le témoin reste posé.
 set -euo pipefail
+NS="/${ROBOT_NAME:-didier}"
 SIMULEE=didier-sim-telecommande
 HOTES="$(dirname "$0")/../../deploy/hosts"
 PI="${TELECOMMANDE_PI:-pi@$(sed -n '/^control:/,/^$/s/.*ansible_host: *\([0-9.]*\).*/\1/p' "$HOTES")}"
@@ -36,10 +37,10 @@ sur_domaine() {
 noeud_repond() {
     echo "J'attends la vraie télécommande dans la sim : jusqu'à 90 s…"
     # shellcheck disable=SC2016  # $ROS_DISTRO est celui du conteneur
-    docker exec didier-sim-monde timeout 90 bash -c '
+    docker exec didier-sim-monde timeout 90 bash -c 'NS='"$NS"'
         source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash
-        until ros2 topic echo --once --full-length --qos-reliability reliable --field msg \
-              /didier/telecommande/etat theatre_interfaces/msg/StringTime 2>/dev/null | grep -q materiel
+        until ros2 topic echo $NS/telecommande/etat theatre_interfaces/msg/StringTime --once --full-length \
+              --qos-reliability reliable --field msg 2>/dev/null | grep -q materiel
         do sleep 1; done'
 }
 

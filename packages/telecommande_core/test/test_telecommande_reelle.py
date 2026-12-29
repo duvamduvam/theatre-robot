@@ -67,7 +67,7 @@ info) ;;
 "ps -aq --filter name=^didier-sim-telecommande$") [ -n "$etat" ] && echo t ;;
 "stop didier-sim-telecommande") echo "simulée arrêtée" >>"$TRACE"; echo arret >"$FAUX_ETAT" ;;
 "start didier-sim-telecommande") echo "simulée relancée" >>"$TRACE"; echo marche >"$FAUX_ETAT" ;;
-"exec didier-sim-monde timeout 90 bash -c"*"/didier/telecommande/etat"*"grep -q materiel"*) echo "noeud ?" >>"$TRACE"; exit "${NOEUD:-0}" ;;
+"exec didier-sim-monde timeout 90 bash -c NS=/didier"*"\$NS/telecommande/etat"*"grep -q materiel"*) echo "noeud ?" >>"$TRACE"; exit "${NOEUD:-0}" ;;
 compose*" up "*) tout="$*"; echo "up${tout##* up}" >>"$TRACE" ;;
 compose*" down") echo "down" >>"$TRACE" ;;
 exec*"ros2 node list"*) echo /didier/x ;;
