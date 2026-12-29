@@ -18,17 +18,25 @@ import torch
 from voix_marrantes import TEXTE
 
 SORTIE = Path("sorties/inventees")
-CLAIR = (" Native French speaker from France, no foreign accent. Extremely clear diction, every"
-         " consonant crisp, projected like a street-theatre actor, clean dry recording.")
+CLAIR = (" Extremely clear diction, every consonant crisp, projected like a street-theatre actor,"
+         " clean dry recording.")
+FRANCE = " Native French speaker from France, no foreign accent."
+# Demande de David (29/12) : « une voix canadienne, un peu rustique, jeune ».
+QUEBEC = " Native Québécois speaker, strong Quebec French accent (Canadian French, accent québécois)."
 VOIX = {
-    "vieux-savant": "An eccentric old inventor, cracked reedy male voice, sudden jumps in pitch, delighted by everything.",
-    "robot-precieux": "A pompous, fussy, over-polite butler robot, nasal tenor male voice, precise and slightly offended.",
-    "petite-creature": "A small mischievous creature, high raspy gravelly voice, playful, wide-eyed and curious.",
-    "grosse-voix-naive": "A huge gentle giant, very deep resonant male voice, naive and childlike, slow and amazed.",
-    "vieille-dame-malicieuse": "A mischievous very old lady, creaky husky voice, cheeky, amused, theatrical.",
-    "bonimenteur": "A flamboyant 1930s fairground barker, bright brassy male voice, exaggerated rolling intonation.",
-    "nasillard-anxieux": "A nervous, neurotic character, pinched nasal voice, comic, hesitant, easily startled.",
-    "diva-dramatique": "An over-dramatic theatre diva, rich husky contralto female voice, grandiose swooping intonation.",
+    "quebec-gars-rustique": "A young man in his twenties, rustic country lad, slightly rough grainy voice, warm, frank and cheerful." + QUEBEC,
+    "quebec-fille-rustique": "A young woman in her twenties, rustic country girl, slightly husky voice, warm, frank and cheeky." + QUEBEC,
+    "quebec-bucheron": "A young lumberjack from the deep woods, robust chesty male voice, a bit gruff, good-natured and naive." + QUEBEC,
+    "quebec-ado-campagne": "A teenage farm boy, bright slightly cracking voice, enthusiastic, clumsy and funny." + QUEBEC,
+    "quebec-conteuse": "A young female folk storyteller, earthy textured voice, lively sing-song intonation, mischievous." + QUEBEC,
+    "vieux-savant": "An eccentric old inventor, cracked reedy male voice, sudden jumps in pitch, delighted by everything." + FRANCE,
+    "robot-precieux": "A pompous, fussy, over-polite butler robot, nasal tenor male voice, precise and slightly offended." + FRANCE,
+    "petite-creature": "A small mischievous creature, high raspy gravelly voice, playful, wide-eyed and curious." + FRANCE,
+    "grosse-voix-naive": "A huge gentle giant, very deep resonant male voice, naive and childlike, slow and amazed." + FRANCE,
+    "vieille-dame-malicieuse": "A mischievous very old lady, creaky husky voice, cheeky, amused, theatrical." + FRANCE,
+    "bonimenteur": "A flamboyant 1930s fairground barker, bright brassy male voice, exaggerated rolling intonation." + FRANCE,
+    "nasillard-anxieux": "A nervous, neurotic character, pinched nasal voice, comic, hesitant, easily startled." + FRANCE,
+    "diva-dramatique": "An over-dramatic theatre diva, rich husky contralto female voice, grandiose swooping intonation." + FRANCE,
 }
 
 if __name__ == "__main__":
