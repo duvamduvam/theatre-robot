@@ -86,7 +86,8 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    là », la cible de `jeu/intention` pour « Ignore »). Refusés, dans cet ordre : pas de jeu, jeu perdu,
    séance pas lancée, STOP actif (la liaison n'y est plus, décision 63).
 5. **STOP** (écran ou gant) : `animation` `false`, puis `jeu/console` `{"cmd": "stop"}` — celui de la page
-   scène ; toujours possible. **Accusé** (T56, décision 76) : le bouton STOP du pied est rouge au repos ;
+   scène ; toujours possible. Pendant 1 s ensuite, le gant ne fait que STOP, et une touche vue enfoncée pendant ce temps est
+   ignorée jusqu'à 1 s après son relâchement (décision 78, `filtre_gant.py`). **Accusé** (T56, décision 76) : le bouton STOP du pied est rouge au repos ;
    touché avec un jeu `ok`, il clignote tant qu'aucune `jeu/intention` reçue après ne dit `verrou` (le
    verrou de David), sans limite (au-delà de 3 s, bandeau « STOP non reçu · retente ») ; accusé, il passe
    gris jusqu'à ce que Didier reparte. Jeu pas `ok` : aucun cycle, il reste rouge, et un cycle en cours
@@ -99,7 +100,17 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    exception dans le tic (D27).
 7. **Gant** (L4a-2, décidé le 29/11) : **C'EST MOI** publie `designate` `"on"` (le suivi se verrouille sur la
    personne centrée), **REGARD LIBRE** `designate` `"off"` ; ils partent sans liaison ni jeu (décision 63 ;
-   le suivi n'en dépend pas) ; le bandeau les dit.
+   le suivi n'en dépend pas) ; le bandeau les dit. **Boutons du gant** (décision 79, 5e ligne de Réglages) :
+   la liste des neuf actions et de leur bouton ; toucher une action, puis appuyer sur le bouton du gant (ou
+   « Aucun »). La première touche enfoncée est retenue sans agir (ni son rebond, jusqu'à 1 s après le
+   relâchement) ; déjà prise, elle change
+   d'action et le bandeau le dit. Le bouton de STOP n'est jamais retenu : il fait STOP ; STOP change de
+   bouton en DEUX appuis du même (l'ancien sert jusque-là), jamais il n'en est privé. Tout STOP, « Retour » ou
+   10 s après l'ouverture (« abandonné, rien de changé ») ferment l'attente ; elle dit un gant débranché. Changer ou libérer un bouton est
+   refusé 1 s après l'apparition de la liste ou de l'attente (second contact sur « Retour »). Manche armé,
+   l'écran n'est pas atteignable : passer sur Réglages désarme. **Touche collée** (enfoncée depuis 5 s) : dite au
+   bandeau tant que ça dure, « bouton N collé » ou « STOP du gant collé : STOP à l'écran » ; en conduite, sur
+   la ligne du compte à rebours quand elle est libre.
 8. **Réplique en cours** : l'écran Jeu la montre sur **2 lignes** (retour à la ligne au mot) ; au-delà, « … »
    en fin de 2e ligne (un mot plus large qu'une ligne est coupé de même).
 9. **Refus** : dits à l'écran (bandeau 2,5 s) et dans l'enveloppe (`refus`, remis à `null` par la
@@ -155,8 +166,7 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    (« extinction impossible », au bandeau). Sur le Pi, l'unité `didier-extinction.path` de l'hôte voit la
    demande et éteint ; Docker arrête le conteneur par SIGINT (le nœud se met au repos). La rallumer :
    débrancher puis rebrancher son alimentation.
-13. **Pas encore** : l'impro (STOP IMPRO sans effet), les pilotes série du boîtier à manche (L4d-2) et du
-   gant (L4d-1c c-4).
+13. **Pas encore** : l'impro (STOP IMPRO sans effet), le pilote série du boîtier à manche (L4d-2).
 
 Réglages (`config/telecommande.yaml`, bornes dures, refus = sortie code 2) : `ecran.png` (le PNG courant,
 écrit par le pilote sim), `ecran.fb` (le framebuffer du pilote matériel), `toucher.peripherique` (son
@@ -170,9 +180,17 @@ fader au centre laisse sa roue à 0 ; d'où la borne de 0,29 m/s, qui la garde s
 (`max_angular` 1,0 du pont web). Faders (L4d-1c
 c-2, T4) : `manche.port` (le port série, vide = manche `absent` ; modèle `faders` seulement),
 `manche.centre` ([gauche, droite], millièmes de la demi-course, -300 à 300) et `manche.zone_morte`
-(100 à 300), obligatoires avec un port, mesurés par `calibrer.py faders`. `hote.demande` (L4d-1c c-3) : le
+(100 à 400, décision 75), obligatoires avec un port, mesurés par `calibrer.py faders`. `hote.demande` (L4d-1c c-3) : le
 fichier que « Éteindre » écrit, dans le dossier de l'hôte monté dans le conteneur (vide par défaut :
-`absent`, l'extinction est refusée).
+`absent`, l'extinction est refusée). Gant (L4d-1c c-4, décision 57) : `gant.port` (vide = gant `absent`)
+et `gant.touches` (action -> touche, numéros distincts de 0 à 11), obligatoires ensemble ; `stop` toujours,
+`suivant`, `stop_impro`, `c_est_moi`, `regard_libre` (les cinq que relève `calibrer.py gant`), `coupe`,
+`haut`, `bas`, `bug` au choix. `gant.memoire` (décision 79 ; vide = rien n'est gardé) : le fichier JSON où
+l'écran garde la table qu'il a changée ; il prime d'un bloc sur `gant.touches`. Absent : la table du YAML ;
+illisible ou refusé (même règle, `reglages.table_gant`) : la table du YAML aussi, dit au journal et à l'écran (bandeau jusqu'au
+premier contact, puis dans la liste).
+
+`ROS_DOMAIN_ID` (environnement) : en 43, la pastille « SIM » est en tête de tous les écrans (décision 80).
 
 ## Pilotes
 
@@ -213,7 +231,19 @@ par seconde, sans redémarrer le nœud.
 - **`hote_fichier.py`** (L4d-1c c-3) : « Éteindre » écrit `hote.demande` (`/hote/extinction/demande`,
   soit `/run/didier-extinction/demande` de l'hôte, un tmpfs) ; rend vrai si c'est posé. Santé `absent`
   (pas de chemin), `erreur` (dossier pas monté), `ok`. Aucun autre droit sur l'hôte.
-- le gant : `absent` (pilote série en L4d-1c c-4).
+- **`serie.py`, `Gant`** (L4d-1c c-4, décision 57) : même lecteur de port, même module de trames.
+  Chaque trame valide (`G;seq;masque;crc8`, 20 Hz, les douze touches BRUTES en trois chiffres
+  hexadécimaux) donne l'état des touches ; une action de `gant.touches` par **front montant**, `stop` en
+  tête de ce qui arrive au même tic ; la première trame après une ouverture du port ne fait aucun front
+  (une touche tenue au branchement n'envoie rien) ; une touche hors table est ignorée. Santé comme le
+  manche. Hors du chemin roues : un gant muet ou absent ne désarme pas et n'empêche pas d'armer ; son
+  STOP n'est jamais refusé et désarme le manche d'abord ; armer depuis le gant reste refusé. Un STOP lu
+  avec d'autres touches au même tic agit SEUL, les autres sont ignorées (décision 78, dans `filtre_gant.py`).
+  Le firmware retient tout appui jusqu'à sa trame suivante (décision 77) : une tape sèche part. Firmware :
+  `atelier/firmware/gant/` (posé par `poser.sh`).
+- **`table_gant.py`** (décision 79) : la table action -> touche, commune au gant série et à celui de sim :
+  lue de `gant.memoire` ou du YAML, changée par l'écran (`affecter`), écrite à côté puis renommée. Une
+  écriture impossible ne lève pas : la table sert jusqu'au redémarrage, le bandeau le dit.
 
 **Aucun pilote
 matériel n'obéit à une entrée d'essai** (D42, spec L4 décision 49) : `test/test_pilotes.py` parcourt
@@ -235,7 +265,7 @@ au pied de l'écran :
 manche tenu au centre sur `telecommande/sim/manche` (à 20 Hz : il est muet au bout de 200 ms), ARMER
 (165, 120), puis pousser (`{"x": 0, "y": 1}`), LÂCHER (400, 150). L'épreuve de fumée `telecommande`
 (`machines/sim/validate-telecommande.sh`, TC1-TC24, roues en TC8-TC12, page scène en TC15 et TC17, BUG en TC18, liaison perdue et retour du lien en TC19-TC20 (le deadman du robot gelé), un seul écrivain de `cmd_vel_remote` en TC21, la route en TC23-TC24 (T6 : zéro après `route off`, la télécommande écrase la route), arrêt du service en TC22, joué en dernier) fait de même. Sans ROS :
-`python3 test/vues.py` regénère les onze images de référence (à relire à l'œil).
+`python3 test/vues.py` regénère les treize images de référence (à relire à l'œil).
 
 ## Tester
 
@@ -245,7 +275,7 @@ cd packages/telecommande_core && ../../.venv/bin/python -m pytest -q -o addopts=
 
 Gravé : chaque règle de `logique.py` (valeurs en dur, horloge injectée ; le chemin roues dans
 `test/test_roues.py`, chaque règle contrôlée par mutation), les formes exactes des messages comparées à
-celles de la page scène, du corps sûr et de l'entrée `remote` du mux, les onze écrans au pixel près et la table
+celles de la page scène, du corps sûr et de l'entrée `remote` du mux, les treize écrans au pixel près et la table
 des zones touchables (testée contre ces images), `ros.py` avec un faux rclpy, les pilotes, les réglages,
 et la liste EXACTE des gestes du gabarit qui restent (L4d). « Éteindre » (`test/test_eteindre.py`) : la
 confirmation, le désarmement AVANT la demande, le pilote `hote`, le même chemin dans `telecommande.yaml`,
@@ -257,7 +287,8 @@ Pi `c`, entrée `machines/telecommande/` (L4d-1b) : `cd deploy && ansible-playbo
 -e target_group=control`, puis `./ecart-pi.sh control` (`docs/operations.md` § « Déployer la
 télécommande »). Le pilote `materiel` y dessine dans `/dev/fb0` et lit le toucher depuis L4d-1c c-1 ; le
 manche (faders) depuis c-2, dès que `manche.port` et son calibrage sont dans `telecommande.yaml` ; le
-gant y est encore `absent` (c-4). Calibrer : `machines/telecommande/scripts/calibrer.py toucher|faders`
+gant depuis c-4, dès que `gant.port` et `gant.touches` y sont. Calibrer :
+`machines/telecommande/scripts/calibrer.py toucher|faders|gant`
 (`docs/operations.md`). L'ancienne télécommande est supprimée depuis L4d-1c c-3 (spec L4 décision 66) ; le repli est la page
 scène.
 Sur un Pi, le `ros2 launch` est le PID 1 du

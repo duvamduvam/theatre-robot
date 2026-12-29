@@ -63,7 +63,11 @@ garder_journaux() {
   echo "journaux de la séance gardés dans $d"
 }
 
-if [ "${1:-}" = "--stop" ]; then arreter_veille; garder_journaux; "${COMPOSE[@]}" down; exit 0; fi
+# T219 : la vraie télécommande laissée sur la sim (témoin de telecommande-reelle.sh) revient d'abord au vrai
+# robot. Sans témoin, aucun accès au Pi ; Pi éteint, c'est dit et --stop va au bout.
+rendre_telecommande() { [ ! -e "$DIDIER_SIM_JOURNAUX/telecommande-reelle" ] || ./telecommande-reelle.sh --rendre; }
+
+if [ "${1:-}" = "--stop" ]; then rendre_telecommande || true; arreter_veille; garder_journaux; "${COMPOSE[@]}" down; exit 0; fi
 
 # Micro + sortie de la tête choisis d'après ce qui est RÉELLEMENT branché (18/11 : le M50 codé
 # en dur était éteint, PipeWire retombait en silence sur le micro du PC qui entendait Didier).
@@ -78,7 +82,13 @@ if [ "$MUET" = false ]; then
   echo $! > "$VEILLE_PID"
 fi
 
-"${COMPOSE[@]}" up -d
+# Jamais deux télécommandes dans la sim : au doute, la simulée n'est pas créée.
+SANS_SIMULEE=()
+rendre_telecommande || {
+  SANS_SIMULEE=(--scale telecommande=0)
+  echo "⚠️ séance SANS télécommande simulée. Pi éteint, vérifié : machines/sim/telecommande-reelle.sh --fin --simulee, puis relancer la séance."
+}
+"${COMPOSE[@]}" up -d "${SANS_SIMULEE[@]}"
 ros() { docker exec "$1" bash -c "source /opt/ros/\$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && $2"; }
 
 # Attendre que colcon ait fini dans chaque conteneur (install/setup.bash présent) et que le

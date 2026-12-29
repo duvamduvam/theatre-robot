@@ -5,7 +5,7 @@ par ecran.rendre). Domaine 43 seulement (theatre_gabarit.pilotes.choisir refuse 
   navigateur ou la page scène ne lit jamais un fichier à moitié écrit) ; sans chemin, ne garde que la
   dernière image en mémoire ;
 - toucher : une file de touchers d'essai, alimentée par le topic de sim (`injecter`) ;
-- gant : MUET (aucune touche ne vient jamais) ;
+- gant : MUET (aucune touche ne vient jamais) ; sa table se lit et se change comme la vraie (décision 79) ;
 - manche : une file de positions d'essai, alimentée par le topic de sim (`injecter`) ; l'épreuve qui
   se tait rend le manche muet ;
 - hote : NOTE la demande d'extinction (`demandes`, leur nombre), n'éteint rien (spec L4 décision 40) ;
@@ -18,6 +18,7 @@ from theatre_gabarit.pilotes import OK
 
 from telecommande_core import ecran
 from telecommande_core.pilotes.base import Pilotes
+from telecommande_core.pilotes.table_gant import TableGant
 
 
 class EcranSim:
@@ -64,12 +65,14 @@ class ToucherSim:
         return OK
 
 
-class GantSim:
+class GantSim(TableGant):
     def preparer(self, config):
-        pass
+        self.charger(config.get("gant", {}))
 
     def lire(self):
         return []
+
+    lire_fronts = tenues = lire
 
     def sante(self):
         return OK

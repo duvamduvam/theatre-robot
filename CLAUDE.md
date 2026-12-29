@@ -32,7 +32,7 @@ ouvert (dette, retour, défaut, avec son lot) `docs/tickets.md`, l'historique `d
   Didier. Jamais de publication sur les topics de mouvement du robot depuis un agent.
 - Instantané commité avant tout refactoring.
 - Roues, arrêt d'urgence, carte Sécurité : Opus minimum, conception comprise ; relecture
-  adverse avant le terrain : Fable (le choix de modèle général est dans le CLAUDE.md global).
+  adverse avant le terrain : un Opus 5.6 neuf (le choix de modèle général est dans le CLAUDE.md global).
 - Câblage LED du visage gravé dans `didier_core/visual/image_mapping.py` et ses tests : ne jamais
   les « corriger » sans repasser les mires (`docs/operations.md`).
 
