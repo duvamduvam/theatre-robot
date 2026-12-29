@@ -917,7 +917,7 @@ class ChatNode(Node):
 
         # --- Régie du chat (cf. docstring de module POURQUOI les topics de
         # RÉGIE) : créé AVANT ConversationEngine, qui le reçoit en kwarg.
-        self._stage = stage.StageState()
+        self._stage = stage.StageState(impro_suivie=True)
         # Tâche en cours (lot M4, cf. _on_corps_etat) : même condition
         # que le mouvement à la voix — None = aucune continuation possible.
         self._move_task = MoveTask() if self._move_pub is not None else None
@@ -1340,11 +1340,10 @@ class ChatNode(Node):
         self._stage.set_situation(text, time.monotonic())
 
     def _on_prompt(self, ros_msg):
-        """Direction de tour spontané (reflection_contract.PROMPT_TOPIC) :
-        SEULEMENT rangée (un seul emplacement, cf. StageState.push_prompt).
-        Même règle que _on_chat_text : jamais de mic.stop() depuis ce thread,
-        c'est le moteur qui la sert pendant une écoute silencieuse. Champ
-        `bug` (lot B5d) : la consigne d'un bug joué, rangée à part."""
+        """Direction de tour spontané (reflection_contract.PROMPT_TOPIC) : SEULEMENT rangée, ou jetée si
+        c'est une initiative et l'impro éteinte (cf. StageState.push_prompt). Même règle que
+        _on_chat_text : jamais de mic.stop() depuis ce thread, le moteur la sert pendant une écoute
+        silencieuse. Champ `bug` (lot B5d) : la consigne d'un bug joué, rangée à part."""
         direction = reflection_contract.decode_prompt(ros_msg.msg)
         if direction is None:
             self.get_logger().warning(f"tour spontané refusé : {ros_msg.msg!r}")
@@ -1354,7 +1353,9 @@ class ChatNode(Node):
             self._stage.push_consigne_bug(direction, bug, time.monotonic())
             self.get_logger().info(f"consigne du bug joué {bug} en attente : {direction!r}")
             return
-        self._stage.push_prompt(direction, time.monotonic())
+        if not self._stage.push_prompt(direction, time.monotonic(), reflection_contract.decode_prompt_due(ros_msg.msg)):
+            self.get_logger().info(f"tour spontané jeté, impro éteinte : {direction!r}")
+            return
         self.get_logger().info(f"tour spontané en attente : {direction!r}")
         # La réponse est là : fin du jeu de réflexion (le tour posera son visage).
         with self._thinking_lock:
@@ -1362,10 +1363,8 @@ class ChatNode(Node):
             self._thinking.stop()
 
     def _on_impro_state(self, ros_msg):
-        """STOP IMPRO : la direction spontanée en attente est jetée. `pop_prompt`, pas `clear_prompt` :
-        celui-ci jetterait aussi la consigne d'un bug que David a lancé."""
-        if not impro.impro_allumee(impro.decoder_etat(ros_msg.msg)):
-            self._stage.pop_prompt(time.monotonic())
+        """STOP IMPRO : illisible = éteinte ; heure de réception locale (sa péremption se compte ici)."""
+        self._stage.set_impro(impro.impro_allumee(impro.decoder_etat(ros_msg.msg)), time.monotonic())
 
     def _on_dementi(self, ros_msg):
         """Démenti de la dernière réplique (theatre_contrats.dementi, lot S4-g) : SEULEMENT rangé

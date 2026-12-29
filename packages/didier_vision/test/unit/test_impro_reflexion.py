@@ -13,7 +13,7 @@ import types
 
 import pytest
 
-from didier_vision.ai import reflection
+from didier_vision.ai import reflection, reflection_contract
 from didier_vision.ai.reflection import ReflectionResult
 from didier_vision.ai.reflection_policy import (Flights, Job, MemoireDirections, ReflectionScheduler,
                                                 SpontaneousPolicy)
@@ -191,3 +191,65 @@ def test_la_reflexion_est_abonnee_a_l_etat_latche(reflection_node):  # noqa: F81
 def test_la_bouche_est_abonnee_a_l_etat():
     init = _chat_node_method(_chat_node_tree(), "__init__")
     assert ("StringTime", "topics.JEU_IMPRO_STATE", "self._on_impro_state") in _subscriptions(init)
+    # LATCHÉ (les quatre arguments) ; et elle suit l'interrupteur, éteint tant que rien n'est reçu.
+    appels = [(ast.unparse(n.func), [ast.unparse(a) for a in n.args], [ast.unparse(k) for k in n.keywords])
+              for n in ast.walk(init) if isinstance(n, ast.Call)]
+    assert ("self.create_subscription",
+            ["StringTime", "topics.JEU_IMPRO_STATE", "self._on_impro_state", "qos.latched()"], []) in appels
+    assert [k for f, _, k in appels if f == "stage.StageState"] == [["impro_suivie=True"]]
+
+
+def _recevoir_prompt(regie, brut):
+    """`_on_prompt` du vrai chat_node. -> arrêts du jeu de réflexion (« la réponse est là »)."""
+    methode = _chat_node_method(_chat_node_tree(), "_on_prompt")
+    espace = {"reflection_contract": reflection_contract, "time": time}
+    exec(compile(ast.Module([methode], []), "chat_node", "exec"), espace)
+    arrets = []
+    espace["_on_prompt"](types.SimpleNamespace(
+        _stage=regie, _thinking_lock=threading.Lock(), _thinking_armed_s=1.0,
+        _thinking=types.SimpleNamespace(stop=lambda: arrets.append(1)),
+        get_logger=lambda: types.SimpleNamespace(info=lambda *a: None, warning=lambda *a: None)),
+        types.SimpleNamespace(msg=brut))
+    return len(arrets)
+
+
+@pytest.mark.parametrize("allumee, brut, arrets, attendus", [
+    (True, '{"direction": "Relance.", "raison": "x"}', 1, (None, "Relance.")),
+    (False, '{"direction": "Relance.", "raison": "x"}', 0, (None, None)),
+    (None, '{"direction": "Relance.", "raison": "x"}', 0, (None, None)),
+    (False, '{"direction": "Il s\'appelle Titan.", "raison": "x", "due": true}', 1, ("Il s'appelle Titan.", None)),
+], ids=["allumee", "eteinte", "jamais_recue", "eteinte_reponse_promise"])
+def test_un_chat_prompt_arrive_apres_l_extinction(allumee, brut, arrets, attendus):
+    regie, t = StageState(impro_suivie=True), time.monotonic()
+    if allumee is not None:
+        regie.set_impro(allumee, t)
+    assert _recevoir_prompt(regie, brut) == arrets
+    regie.set_impro(True, time.monotonic())             # jetée à l'arrivée : rallumer ne la ramène pas
+    assert (regie.pop_prompt(time.monotonic(), due=True), regie.pop_prompt(time.monotonic())) == attendus
+
+
+def test_l_emplacement_distingue_la_reponse_promise():
+    regie = StageState(impro_suivie=True)
+    regie.set_impro(True, 0.0)
+    regie.push_prompt("Il s'appelle Titan.", 0.0, due=True)
+    regie.push_prompt("Relance.", 1.0)                  # n'écrase pas la promesse
+    regie.set_impro(False, 2.0)                         # un « on » refusé republie « off » aussi
+    regie.set_impro(True, 2.5)
+    assert regie.pop_prompt(3.0) is None
+    assert regie.pop_prompt(3.0, due=True) == "Il s'appelle Titan."
+    regie.push_prompt("Relance.", 4.0)
+    regie.push_prompt("Elle s'appelle Iris.", 4.0, due=True)    # la plus récente remplace l'initiative
+    assert regie.pop_prompt(4.0) is None
+    regie.clear_prompt()                                # David a parlé : tout tombe
+    assert regie.pop_prompt(4.0, due=True) is None
+
+
+def test_la_bouche_perime_l_etat():
+    """Le sélecteur republie toutes les 2 s ; muet depuis plus de 3 s, l'impro est éteinte."""
+    regie = StageState(impro_suivie=True)
+    assert regie.impro_eteinte(0.0) is True
+    regie.set_impro(True, 0.0)
+    regie.push_prompt("Relance.", 0.0)
+    assert regie.impro_eteinte(3.0) is False and regie.impro_eteinte(3.1) is True
+    assert regie.pop_prompt(3.1) is None
+    assert regie.push_prompt("Relance.", 3.1) is False
