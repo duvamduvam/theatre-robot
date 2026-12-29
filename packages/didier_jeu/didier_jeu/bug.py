@@ -89,7 +89,7 @@ CHAT_OCCUPE = ("thinking", "speaking")       # chat_state (chat_node) ; listenin
 FIN_TOLERANCE_S = 0.5
 # animations_node mort en plein bug : sa fin ne viendra pas, on ne dit plus que Didier le joue.
 FIN_ATTENDUE_S = 2.0
-ROUES_RETENUES = "sa route retient ses roues : dire GO ou attendre qu'il reparte"
+ROUES_RETENUES = "sa route retient ses roues : dire GO (impro allumée, il peut repartir seul)"
 RETENUS = "bugs retenus : dire GO"             # page : aucun bug, alors que « arrêté jusqu'au go » n'y est plus
 STOP_AVANT_S = 1.0                           # stop reçu juste avant que le bug paraisse : il le coupe aussi
 EPS = 1e-6
@@ -277,8 +277,11 @@ class Bugs:
             return False
         return self._freine is None or now - self._freine >= self.r.get("bug.arret_max_s") - EPS
 
-    def coupe(self) -> None:
-        """Le `false` du bug en scène est parti : ne pas le redire, et ne plus rien en dire."""
+    def coupe(self, now: Optional[float] = None) -> None:
+        """Le `false` du bug en scène est parti : ne pas le redire, et ne plus rien en dire. `now` : bug de la
+        page ; coupé à l'instant où il paraît, il n'a pas joué, il ne compte pas dans la fréquence."""
+        if now is not None and self._en_scene is not None and now <= self._en_scene[1]:
+            self._joues.pop()
         self._a_la_main, self._consigne = False, None
 
     def consigne_due(self, now: float) -> Optional[BugJoue]:

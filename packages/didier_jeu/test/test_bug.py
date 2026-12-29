@@ -460,6 +460,19 @@ def test_relance_a_la_main_sous_le_meme_nom_repart_de_zero():
     assert [t for t, _ in b._joues] == [0.0, 3.0]
 
 
+def test_un_bug_de_la_page_refuse_ne_compte_pas_dans_la_frequence_coupe_plus_tard_oui():
+    """T245 : trois clics refusés privaient Didier de tout bug spontané pendant 15 min."""
+    sel = repos()
+    sel.bugs.curseur(0.0, 1.0)
+    sel.sur_animation_state("tic", 5.0)
+    assert ("animation", False) in sel.vider_sorties() and sel.bugs._joues == []
+    sel = repos()
+    sel.sur_animation_state("tic", 5.0)
+    sel.bugs.curseur(0.0, 6.0)
+    sel.tick(6.0)
+    assert ("animation", False) in sel.vider_sorties() and sel.bugs._joues == [(5.0, "tic")]
+
+
 # ================================================================ la reprise automatique
 def test_la_reprise_part_a_son_heure_et_le_bug_finit_avant():
     """Reprise à 17,1 s (graine 3). À 4,0 s il reste 13,1 s : begaiement (2 + 5 + 2 s) tient."""
@@ -1704,7 +1717,7 @@ def test_pose_sur_sa_route_pendant_l_annonce_le_bug_est_annule():
     out = jouer(repos(), 9.0, [(5.0, pose_sur_sa_route)])
     assert decisions(out)[0] == (4.0, "bug", "begaiement") and animations(out) == [] and moves(out) == []
     assert [(t, p["pourquoi"].split(" → ")[0]) for t, p in journal(out, "annulation")] == [
-        (5.0, "BUG JOUÉ annulé : sa route retient ses roues : dire GO ou attendre qu'il reparte")]
+        (5.0, "BUG JOUÉ annulé : sa route retient ses roues : dire GO (impro allumée, il peut repartir seul)")]
 
 
 @pytest.mark.parametrize("etat", ["off", "arrived"])
@@ -1726,7 +1739,7 @@ def test_pose_sur_sa_route_un_bug_de_la_page_est_refuse_et_le_dit(nom):
     sel.sur_animation_state(nom, 10.0)
     sorties = sel.vider_sorties()
     assert [s for s in sorties if s[0] in ("chat_move", "animation")] == [("animation", False)]
-    assert coupures(sorties) == ["BUG JOUÉ coupé : sa route retient ses roues : dire GO ou attendre qu'il reparte"]
+    assert coupures(sorties) == ["BUG JOUÉ coupé : sa route retient ses roues : dire GO (impro allumée, il peut repartir seul)"]
     assert suivre(sel, 10.1, 12.0) == []
     sel.sur_animation_state("", 12.1)
     sur_sa_route(sel, 20.0)

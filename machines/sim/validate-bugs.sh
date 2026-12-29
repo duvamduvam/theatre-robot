@@ -371,7 +371,8 @@ t_jeu, nom = next(((q, n) for q, n in releve.etats if q >= t and n in ids), (Non
 t_annonce = next((q for q, i in releve.intentions if q >= t and i.get("action") == "bug"
                   and i.get("cible") == nom), None)
 t_halte = next((q for q in haltes if t <= q <= t_jeu), None) if t_jeu else None
-paires = [v.b7_il_part_seul(eteint, sortis_eteint, sortis_verrou, t_annonce, t_halte, nom)]
+paires = [v.b7_il_part_seul(eteint, sortis_eteint, sortis_verrou, t_annonce, t_halte, nom,
+                              arrivee=dit.get("route") == "arrived")]
 if t_halte is not None:
     jouer_route(nom, t_halte)
     print("  %s B7 le bug seul suivant, à couper par « off » : 300 s au plus" % time.strftime("%T"), flush=True)
