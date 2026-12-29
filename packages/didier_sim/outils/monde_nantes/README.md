@@ -6,12 +6,14 @@ reste celui des épreuves automatiques.
 ## S'en servir
 
 ```
-machines/sim/seance-chantiers.sh --monde nantes --depart anneaux      # séance
+machines/sim/seance-chantiers.sh                                     # séance (nantes, départ anneaux)
 cd machines/sim && HEADLESS=true WORLD=nantes DEPART=anneaux docker compose up -d
 ```
 
-Départs (`worlds/nantes.departs.yaml`) : `nefs` (défaut), `elephant`, `mail`, `grue_jaune`, `anneaux`,
+Départs (`worlds/nantes.departs.yaml`, `--monde nantes --depart NOM`) : `nefs` (défaut du compose), `elephant`, `mail`, `grue_jaune`, `anneaux`,
 `hangar_bananes`, `titan_grise`. Un nom inconnu est refusé, avec la liste. La route reprend devant Didier.
+
+Vue « Public » de la page scène : caméra fixe `camera_public`, posée par `gen.py` 5 m devant le départ `anneaux`. Aux autres départs, elle filme le quai vide.
 
 ## Le régénérer
 

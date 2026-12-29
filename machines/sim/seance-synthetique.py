@@ -682,7 +682,7 @@ def main(argv=None) -> int:
             raise Refus("des conteneurs didier-sim-* tournent déjà : jamais touchés")
         lancee = True
         with (sortie / "seance-chantiers.log").open("w") as log:
-            r = subprocess.run([str(ICI / "seance-chantiers.sh"), *(() if a.son else ("--muet",)), "--scenario", scenario_regie(scenario)], stdout=log, stderr=subprocess.STDOUT)
+            r = subprocess.run([str(ICI / "seance-chantiers.sh"), *(() if a.son else ("--muet",)), "--scenario", scenario_regie(scenario), "--monde", "chantiers"], stdout=log, stderr=subprocess.STDOUT)
         if r.returncode:
             raise Refus(f"seance-chantiers.sh a échoué (code {r.returncode}, voir seance-chantiers.log)")
         seance = Seance(scenario, pois, sortie, muet=not a.son)

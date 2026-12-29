@@ -189,6 +189,17 @@ def test_balayage_fige_ne_nourrit_pas_le_capteur():
     assert c.etat(1.35)["cause"] == "capteur_perdu"
 
 
+def test_un_stamp_d_une_heure_d_avance_ne_bloque_que_son_balayage():
+    """T89 : refusé « futur », il n'est pas retenu ; les balayages justes qui suivent nourrissent."""
+    c = corps()
+    armer(c)                                   # sain jusqu'à 1,0
+    c.balayage(1.1, 3601.1, 0.0, INC, [math.inf] * N, heure_s=1.1)
+    for t in (1.2, 1.3, 1.4, 1.5):
+        balayage(c, t)
+        assert c.tic(t) == []
+    assert c.etat(1.5)["etat"] == "ARME"
+
+
 def test_balayage_trop_vieux_ne_nourrit_pas_mais_arrete():
     """Invalide (âge 0,30 s > 0,25) : ne nourrit pas le chien de garde, mais l'obstacle qu'il
     montre fait ENTRER en ARRET (zéro anticipé)."""

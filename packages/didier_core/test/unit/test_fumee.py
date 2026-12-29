@@ -435,7 +435,7 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     # validate-corps-sur.sh (CS, A0-4) : 25 verdict() étiquetés CS1a … CS13, dans l'ordre de la spec §8.5 ;
     # T90-a (07/12) : + CS14a-c (cercle de pivot) et CS15 (impasse de la table basse rejouée) = 29, dans
     # corps_sur_pivot.py, appelé par le script après CS13 (cliquet de taille).
-    cs = (SCRIPTS / "validate-corps-sur.sh").read_text(encoding="utf-8")
+    cs = (SCRIPTS / "corps_sur_banc.py").read_text(encoding="utf-8")   # lancé par validate-corps-sur.sh (D32)
     assert "import corps_sur_pivot" in cs.split('if faire("CS13")')[1]
     cs += (SCRIPTS / "corps_sur_pivot.py").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?f"(CS\d+[a-d]?) ', cs, re.M | re.S) == [
@@ -464,7 +464,7 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     assert re.findall(r'"(B\d) ', bugs.split("NOMS = (")[1].split(")\n")[0]) == ["B1", "B2", "B3", "B4", "B5", "B9"]
     joues = list((SCRIPTS.parents[1] / "data/json/sequences/bugs-joues").glob("*.json"))
     # Le « B8 (seul) » a deux écritures (jugé, ou rouge sans bug sorti) pour un seul verdict compté.
-    assert len(joues) * 7 + len([x for x in une_fois if x != "B6"]) - 1 == 59
+    assert len(joues) * 7 + len([x for x in une_fois if x != "B6"]) - 1 == 73
     # validate-conversation.sh (CONV, 16/11) : 14 verdict() étiquetés, dans cet ordre (B6 : 29/11).
     conv = (SCRIPTS / "validate-conversation.sh").read_text(encoding="utf-8")
     assert re.findall(r'^verdict\(.*?\n?\s*f?"([PTABC]\d) ', conv, re.M | re.S) == [

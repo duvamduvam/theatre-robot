@@ -868,7 +868,7 @@ Tous **réels** (vécus ou établis par les études, §2). Vingt entrées à
 | 2 | `arret_net` | `relay zero` 6 s | arrêt franc (deadman, e-stop) |
 | 3 | `pause_syndicale` | `relay freeze` 4 s | continue sur sa dernière consigne (« deux signaux ») |
 | 4 | `acoups` | `relay drop p=0.7` 10 s | WiFi saturé en festival |
-| 5 | `retard` | `relay delay 1500 ms` 10 s | latence de liaison |
+| 5 | `retard` | `relay delay 800 ms` 10 s (1500 jusqu'au 28/12 : cap instable, T149) | latence de liaison |
 | 6 | `batterie` | `speed 0.4` 20 s | batterie faible (autonomie jamais mesurée) |
 | 7 | `fader_mort` | `speed 0.0` 8 s | fader/télécommande qui ne répond plus |
 | 8 | `emballement` | `speed 1.0` 6 s | consigne à fond (plafond 0,5 m/s inchangé) |

@@ -20,6 +20,7 @@ from PIL import Image as PILImage
 VIDEO_STALE_S = 2.0
 # Vues de la tuile « Extérieur » (liste fermée de GET /exterior?vue=) -> topic de la caméra
 # (dadou_robot_gz.urdf.xacro). « dos » suit le paramètre exterior_topic, qui active le tout.
+# « public » est fixe et appartient au monde `nantes` (outils/monde_nantes/gen.py) : ailleurs, aucune image.
 VUES_EXTERIEURES = {
     "dos": None,
     "face": "camera_face/image_raw",
@@ -28,6 +29,7 @@ VUES_EXTERIEURES = {
     "droite": "camera_droite/image_raw",
     "large": "camera_large/image_raw",
     "dessus": "camera_dessus/image_raw",
+    "public": "camera_public/image_raw",
 }
 # De trois quarts avant, dans son décor : de dos, on ne voit ni sa tête ni son jeu (David, 27/12).
 VUE_PAR_DEFAUT = "large"

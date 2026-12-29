@@ -199,11 +199,12 @@ def test_bugs_joues_pour_la_page():
     page = lecture_donnees.bugs_joues(MONO / "data", dossier_audios_prives())
     assert page["refuses"] == []
     assert [b["id"] for b in page["acceptes"]] == ["begaiement", "coupure", "court_circuit",
-                                                    "faux_redemarrage", "mise_a_jour", "tete_figee", "tic"]
+                                                    "danse_reality", "danse_staying_alive", "faux_redemarrage", "mise_a_jour", "tete_figee", "tic"]
+    assert [b["id"] for b in page["acceptes"] if b["danse"]] == ["danse_reality", "danse_staying_alive"]
     # Sans `avis` : il change à chaque séance de David (test_avis_bugs.py).
     assert {cle: v for cle, v in page["acceptes"][1].items() if cle != "avis"} == {
         "id": "coupure", "desc": "noir, bras tombés, tête pendante ; il sursaute et se cherche en tournant",
-        "apres_protocole_camera": True, "duree_s": 16.0, "direction": "Tu as eu un trou noir. Tu ne sais plus où tu es, ni "
+        "danse": False, "apres_protocole_camera": True, "duree_s": 16.0, "direction": "Tu as eu un trou noir. Tu ne sais plus où tu es, ni "
         "depuis quand. Tu soupçonnes quelqu'un du public de t'avoir débranché exprès.",
         "pistes": ["audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights",
                    "wheels"]}

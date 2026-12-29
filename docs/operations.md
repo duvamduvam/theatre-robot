@@ -796,7 +796,7 @@ Décision de David du 13/11 : aucun fichier sonore dans ce dépôt public (des c
 - **Où ils sont** : `~/Nextcloud/dev/didier/medias-prives/audios/` (variable
   `DIDIER_MEDIAS_PRIVES` pour une autre racine), hors git, synchronisé par Nextcloud, même
   arborescence que l'ancien `data/medias/audios/` (254 audios au 14/11, 257 au 22/11, **238 au
-  29/11, 265 au 26/12**). Le dépôt n'en garde que le manifeste `data/json/audios-prives.json` (chemin, sha256,
+  29/11, 265 au 26/12, 267 au 27/12**). Le dépôt n'en garde que le manifeste `data/json/audios-prives.json` (chemin, sha256,
   taille, durée des wav) ; `data/medias/audios/` est ignoré par git, sauf son README.
 - **Archives** : un audio retiré est DÉPLACÉ (jamais effacé) sous
   `~/Nextcloud/dev/didier/medias-prives/archives/audios-retires-<date>/`, même arborescence. Le
@@ -825,7 +825,7 @@ Décision de David du 13/11 : aucun fichier sonore dans ce dépôt public (des c
 cp mon-son.mp3 ~/Nextcloud/dev/didier/medias-prives/audios/speak/   # jamais dans le dépôt
 PYTHONPATH=packages/theatre_contrats python3 -m theatre_contrats.donnees manifeste-audios data
 PYTHONPATH=packages/theatre_contrats python3 -m theatre_contrats.donnees verifier-audios data   # 0 faute
-# puis regraver le nombre de test_le_manifeste_porte_les_265_audios (test_audios_prives.py)
+# puis regraver le nombre de test_le_manifeste_porte_les_267_audios (test_audios_prives.py)
 # et celui de test_manifeste_du_depot_lu (sono_core/test/test_reglages.py),
 # citer l'audio (speak/mon-son.mp3) dans la séquence, commiter le manifeste ; déployer le robot.
 ```
@@ -1393,6 +1393,8 @@ Didier ne joue plus de lui-même un bug « à refaire », tout de suite ; son bo
 rejouer le bug en sim (porte sim) et recliquer « Garder » **après** ce changement, puis déployer.
 
 Sans `--scenario`, `seance-chantiers.sh` joue donc `jeu-a1` : aucune panne technique (T163).
+Sans `--monde`, elle ouvre **Nantes**, quai des Antilles (`--depart anneaux`), depuis le 28/12 ; `--monde chantiers`
+rend l'ancien décor, que gardent la fumée et la séance synthétique.
 
 **1. Le corps + la régie** (`machines/sim/`, HEADLESS recommandé ; la chaîne roues tourne dans le
 conteneur `robot`, la répétition se lance dans `monde`, le regard dans `robot`) :
@@ -1411,7 +1413,7 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   `perception_topic`) n'apparaît que si le pont l'annonce ; en sim l'entrée du conteneur
   `robot` (`machines/sim/robot/entree.sh`) le passe d'office.
 - Page scène, quelle vue montre quoi : « Extérieur » = Didier vu par une caméra Gazebo qui
-  tourne avec lui (`/exterior`, SIM-ONLY, lecture seule) pour juger comment il bouge ;
+  tourne avec lui, sauf « Public » (`/exterior`, SIM-ONLY, lecture seule) pour juger comment il bouge ;
   « Caméra de Didier » = ce que voit son buste (`/video`) ; « Ce qu'il voit » = l'image
   analysée par la perception (`/perception`). Les boutons de la tuile « Extérieur » (en grand) choisissent :
   - **Dos** : poursuite, 3 m derrière et 2 m au-dessus (`camera_ext/image_raw`,
@@ -1422,7 +1424,10 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   - **Visage** (gros plan), **Gauche** et **Droite** (profils), **Large** (défaut : trois quarts avant,
     Didier dans son décor),
     **Dessus** (sa trajectoire) : `camera_<vue>/image_raw`, 27/12. Un mur ou un arbre peut passer
-    devant : elles suivent Didier sans contourner le décor.
+    devant : elles suivent Didier sans contourner le décor ;
+  - **Public** (T218) : caméra FIXE du monde `nantes`, à 1,6 m du sol et 5 m devant Didier à son départ
+    `anneaux` (`camera_public/image_raw`). Un demi-tour ou un « dos au public » s'y voit ; elle ne le
+    suit pas s'il s'en va. Dans un autre monde, la page affiche « pas de vue Public dans ce décor ».
 
   Le choix est gardé dans le navigateur. Il vaut pour le pont, donc pour tous les onglets : le
   dernier clic gagne ; l'autre onglet reste sur son image figée (⟳ reprend sa vue). Après un
@@ -1488,8 +1493,8 @@ La surcouche banc donne au conteneur `robot` le socket PipeWire, `asound-pc.conf
 est suivi au son suivant, sans redémarrer `robot`. Séance muette (`--muet`) : `robot/mpg123-muet`,
 rien ne sort. Sans surcouche banc (fumée) : inchangé, aucun son.
 Limites :
-- le « stop » dit à voix haute ne coupe pas un son qui déborde de sa séquence déjà finie (T175) ;
-  les autres « stop » coupent le son en moins d'une demi-seconde (mesuré en sim le 25/12) ;
+- un « stop », dit ou cliqué, coupe le son en moins d'une demi-seconde (mesuré en sim le 25/12 pour la
+  page) ; dit à voix haute, il coupe aussi la séquence en scène, même lancée depuis la page (T175) ;
 - avec le micro de confiance (défaut du banc, `CHAT_MICRO_CONFIANCE=true`), un son de séquence ne
   ferme PAS le micro : sur haut-parleurs, Didier peut s'entendre ; au casque, sans effet ;
 - ce n'est pas le son du robot réel : le Pi garde `mpg123` et sa carte.
@@ -1800,7 +1805,7 @@ du 28/11 au matin jusqu'à F2. Étude : `docs/etudes/etude-fumee.md` §8 bis.
 Un programme (`python3 -m fumee`, `machines/sim/fumee/`, zéro token) rejoue sur `origin/main` toutes
 les épreuves de la sim et compare chaque compteur à une valeur **gravée dans son plan**
 (`machines/sim/fumee/plan.toml`) : namespace 5, catalogue 4, `parle` 3 états, édition 13, machines 6,
-sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, bugs 59, objets 13, conversation 20. Il
+sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, bugs 73, objets 13, conversation 20. Il
 **mesure, il ne juge pas** ; un agent n'intervient que pour lire une page rouge. Pourquoi :
 l'environnement bouge sans commit (paquets Gazebo, Docker, charge du PC — V-R3 est tombé de 21/21 à
 18/21 le 06/11 sans régression du code) et chaque lot payait ≈ 1 h d'épreuves. L'ancien script
@@ -2014,7 +2019,7 @@ aucun casque ; une vraie veille qui tourne rend l'épreuve « banc faux ») → 
 — relance retenue, Didier immobile — puis GO, couverture des pannes ; épreuve `pannes`)**
 → sim relancée sur `chantiers`, régisseur (`monde`) + regard (`robot`) puis
 `validate-rehearsal-chantiers.sh` (V-R3) → sim relancée, `validate-jeu-a1.sh` (A1) → sim relancée,
-`validate-bugs.sh` (BUGS, 59 verdicts ≈ 9 min, épreuve `bugs`, ci-dessous) → sim relancée
+`validate-bugs.sh` (BUGS, 73 verdicts ≈ 14 min, épreuve `bugs`, ci-dessous) → sim relancée
 AVEC LA TÊTE, `validate-conversation.sh` (CONV, 16/11, ci-dessous). La chaîne roues n'est plus
 lancée par la fumée : elle fait partie du bringup du robot (corps sûr compris). ≈ 80-85 min.
 
@@ -2031,7 +2036,7 @@ dérivée des positions de `ground_truth/odom` ; « à zéro » = 0,03 m/s et 0,
 - **B8**, deux fois (le bug parti seul, puis le plus court lancé de la page) : à zéro en moins de 1 s et
   avant le premier pivot, pivote vraiment (≥ 20°), repart seul en 45 s au plus.
 - Route éteinte, chaque fichier de `bugs-joues/` lancé par `animation` : **B1** cou ou bras ≥ 10° ; **B2**
-  chaque son ordonné et lancé sans erreur, 4 s d'affilée au plus ; **B3** visage et rubans hors
+  chaque son ordonné et lancé sans erreur, 4 s d'affilée au plus (43 s pour une danse) ; **B3** visage et rubans hors
   `default` ; **B4** tourne d'au moins 20°, essieu (10 cm devant `base_link`) à 0,15 m au plus, finit à
   20° au plus de son cap (modulo 360° ; 10 % de la rotation nette pour `mise_a_jour`), à l'arrêt ; **B5** durée à 1 s près, puis cou et bras au repos,
   visage et rubans rendus ; **B9** sa consigne sur `chat_prompt`, une fois, à l'heure ± 0,5 s (aucune

@@ -93,7 +93,7 @@ def bugs_joues(dossier: "str | os.PathLike[str]",
                dossier_audios: "str | os.PathLike[str] | None" = None) -> contrat_bugs.Inventaire:
     """Inventaire des BUGS JOUÉS (lot I0) : acceptés et refusés, jugés par le contrat commun
     (theatre_contrats.bugs_joues : pivots sur place bornés, aucun relais, 30 s,
-    sons de 4 s d'affilée, jamais un bras seul tenu levé, repos rétabli).
+    sons de 4 s d'affilée, 45 s et 43 s pour une danse, jamais un bras seul tenu levé, repos rétabli).
     `dossier` = le dossier des séquences (json/sequences) ; les références (expressions,
     lumières, manifeste des audios) se lisent deux niveaux au-dessus, à la racine des données.
     Un fichier refusé ne fait jamais tomber les autres : le refus se journalise.

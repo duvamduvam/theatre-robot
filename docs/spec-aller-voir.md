@@ -40,7 +40,7 @@ objet de carte est son CENTRE, pas l'ancre) et `emprise` (rayon d'emprise au sol
 centre = orbite − TOUR_CLEARANCE_M, majorant de la collision ; revue O1 du 19/11 — avant :
 `rayon`, le rayon de l'ORBITE, pris à tort pour la taille de l'objet). chat_node (mouvement à la voix branché) en
 tire la section « ce qui t'entoure » (`personas.entourage_prompt` : ce qu'il voit, ce qui est
-autour, un résumé du lointain, ≤ 900 caractères), qui remplace les deux listes (30 objets,
+autour, un résumé du lointain, ≤ 1 200 caractères), qui remplace les deux listes (30 objets,
 tours) et la ligne des objets proches du 15/11. La session LLM n'est PAS réinitialisée.
 
 **Lot S4-f (14/12, T118) — l'objet a une EMPRISE, l'ancre ne sert qu'au déclenchement.** Chaque POI

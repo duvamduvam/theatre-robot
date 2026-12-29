@@ -36,7 +36,8 @@ _suivre_bug, _suivre_bug_a_la_main).
   Ni l'interrupteur, ni la parole, ni la fin de séance ne le coupent.
 - APRÈS UN STOP DE DAVID (`sous_stop`), aucun bug avant son go, celui de la page compris : coupé tout de suite, sans
   halte, quel que soit l'état de la route. Une Route OFF seule coupe le bug en cours, elle n'interdit pas le
-  suivant : route éteinte = repos, c'est David qui clique. Tout bug, d'où qu'il vienne, compte dans la fréquence et
+  suivant : route éteinte = repos, c'est David qui clique. Son verrou peut tomber avant ce go (Route ON) : la
+  page le lit alors dans le `pourquoi` de jeu/intention (`pourquoi`, T192). Tout bug, d'où qu'il vienne, compte dans la fréquence et
   corps/etat le dit pareil.
 - PAROLE (B5d, `consigne_due`) : la consigne de jeu du bug (`direction`) part à la bouche bug.avance_parole_s avant
   `direction_ms`, comptés depuis que le bug est VU en scène ; au plus tôt tout de suite ; une fois par bug, le
@@ -57,6 +58,7 @@ _suivre_bug, _suivre_bug_a_la_main).
   STOP de la régie, ou le sien redit par le régisseur) : la halte et l'abandon d'un geste passent par `route_goto`.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique déjà armée (il ne la retarde pas).
+- DANSE (27/12) : surveillée et coupée comme un bug, jamais choisie ici : David la lance de la page.
 - AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,
   posé par le node), jamais mis en mémoire. Registre illisible = aucun bug seul : on ne sait plus lesquels
   il a écartés. Un lancement à la main n'est pas concerné.
@@ -71,7 +73,7 @@ from dataclasses import dataclass
 from typing import Callable, FrozenSet, List, Optional, Tuple
 
 from theatre_contrats import corps_etat
-from theatre_contrats.bugs_joues import DUREE_MAX_MS, BugJoue
+from theatre_contrats.bugs_joues import DANSE_DUREE_MAX_MS, BugJoue
 from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_HALTE_CMD, CHAT_MOVE_ORIGINE_DAVID,
                                         CHAT_MOVE_ORIGINE_DIDIER)
 
@@ -85,6 +87,7 @@ CHAT_OCCUPE = ("thinking", "speaking")       # chat_state (chat_node) ; listenin
 FIN_TOLERANCE_S = 0.5
 # animations_node mort en plein bug : sa fin ne viendra pas, on ne dit plus que Didier le joue.
 FIN_ATTENDUE_S = 2.0
+RETENUS = "bugs retenus : dire GO"             # page : aucun bug, alors que « arrêté jusqu'au go » n'y est plus
 STOP_AVANT_S = 1.0                           # stop reçu juste avant que le bug paraisse : il le coupe aussi
 EPS = 1e-6
 
@@ -122,6 +125,7 @@ class Bugs:
         self._t_stop: Optional[float] = None        # dernier « stop » de David, ou levée du corps sûr
         self._t_parole: Optional[float] = None
         self._t_coupe: Optional[float] = None       # dernier stop (toute origine) ou ordre de David
+        self.cause_coupe = ""                       # et ce que c'était, pour le journal
         self._lance: Optional[Tuple[str, float]] = None    # lancé par le sélecteur, pas encore vu en scène : (id, t)
         self._en_vol: Optional[Tuple[str, float]] = None   # annulé sans avoir été vu : (id, t)
         self._en_scene: Optional[Tuple[BugJoue, float]] = None
@@ -145,6 +149,10 @@ class Bugs:
     @property
     def arrete_par_david(self) -> bool:
         return self.sous_stop or self._arret_david
+
+    def pourquoi(self, texte: str, verrou: bool) -> str:
+        """Le `pourquoi` de jeu/intention ; `verrou` : la page dit déjà « arrêté jusqu'au go »."""
+        return f"{RETENUS} — {texte}" if self.arrete_par_david and not verrou else texte
 
     def etat_regisseur(self, arret_pose: bool, curseur_a_zero: bool, arret_david: bool = False) -> None:
         """rehearsal/state lisible : `arret_david` vaut à chaque état, le reste au premier seulement (en-tête,
@@ -170,15 +178,15 @@ class Bugs:
         etait, self.allume = self.allume, False
         return etait
 
-    def ordre(self, now: float) -> None:
+    def ordre(self, now: float, cause: str = "un stop ou un ordre est arrivé") -> None:
         """Coupe le bug ; ce qui suit (état, refus) n'est plus l'affaire d'une halte demandée avant."""
-        self._t_coupe, self._halte = now, None
+        self._t_coupe, self.cause_coupe, self._halte = now, cause, None
 
     def curseur(self, valeur: Optional[float], now: float) -> None:
         """David a bougé le curseur de vitesse : un ordre, et sa position."""
         if valeur is not None:
             self._curseur = valeur
-        self.ordre(now)
+        self.ordre(now, "David a bougé le curseur de vitesse")
 
     @property
     def curseur_a_zero(self) -> bool:
@@ -227,7 +235,7 @@ class Bugs:
             self._en_scene = self._consigne = None
         bug = next((b for b in self.inventaire if b.id == nom), None)
         if bug is None and nom in self.surveilles:     # durée inconnue : la plus longue qu'animations_node accepte
-            bug = BugJoue(id=nom, chemin="", desc=nom, apres_protocole_camera=True, duree_s=DUREE_MAX_MS / 1000.0,
+            bug = BugJoue(id=nom, chemin="", desc=nom, apres_protocole_camera=True, duree_s=DANSE_DUREE_MAX_MS / 1000.0,
                           direction=None, direction_ms=None, pistes=())
         if bug is None:
             return
@@ -318,7 +326,7 @@ class Bugs:
         if f.sans_superviseur:
             return "personne ne surveille (page fermée)"
         if depuis is not None and self._t_coupe is not None and self._t_coupe >= depuis:
-            return "un stop ou un ordre est arrivé"
+            return self.cause_coupe
         if self._moins_de(self._t_parole, "bug.silence_parole_s", now):
             return "on lui parle"
         return None
@@ -377,7 +385,7 @@ class Bugs:
             return None
         dernier = self._joues[-1][1] if self._joues else None
         joue_a = {id_: t for t, id_ in self._joues}
-        jouables = [b for b in self.inventaire if b.id != dernier and self.duree_s(b) <= libre_s + EPS]
+        jouables = [b for b in self.inventaire if not b.danse and b.id != dernier and self.duree_s(b) <= libre_s + EPS]
         a_refaire = self.a_refaire() if jouables else ()
         if a_refaire is None:
             return None

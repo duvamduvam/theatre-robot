@@ -245,11 +245,27 @@ def test_entourage_plafonne_sans_couper_un_nom():
     loin = tuple(Objet(id=f"l{i}", nom=f"lointain_{i:02d}", distance_m=30.0 + i, azimut_deg=0.0, cote="devant")
                  for i in range(20))
     texte = personas.entourage_prompt(Tableau(vus + loin))
-    assert len(texte) <= personas.ENTOURAGE_MAX_CHARS == 900
+    assert len(texte) <= personas.ENTOURAGE_MAX_CHARS == 1200
     cites = re.findall(r"objet_au_nom_tres_long_numero_\d*", texte) + re.findall(r"lointain_\d*", texte)
     assert len(cites) >= 4 and all(re.fullmatch(r"\D+_\d\d", c) for c in cites)
     assert texte.endswith(".")
     assert (personas.ENTOURAGE_VUE_MAX, personas.ENTOURAGE_AUTOUR_MAX, personas.ENTOURAGE_LOIN_MAX) == (6, 4, 6)
+
+
+def test_le_banc_lointain_reste_cite_dans_une_scene_chargee():
+    # Scène de la conversation ratée du 28/12 (T214) : « il y a une lettre sur le banc », banc à 17 m.
+    def o(nom, desc, d, a, cote, en_vue=False, tour=False):
+        return Objet(id="carte/" + nom, nom=nom, desc=desc, distance_m=d, azimut_deg=a, cote=cote, en_vue=en_vue,
+                     tour=tour, atteignable=d <= 10.0, par_etapes=d > 10.0)
+    texte = personas.entourage_prompt(Tableau((
+        o("table_basse", "table très basse", 2.0, 90.0, "gauche", tour=True),
+        o("poster_bizarre", "panneau violet et vert", 3.0, -90.0, "droite", tour=True),
+        o("carrousel", "manège rayé au toit pointu", 6.0, 180.0, "derriere"),
+        o("poubelle_tri", "trois bacs jaune, vert, gris", 6.0, 15.0, "devant", en_vue=True, tour=True),
+        o("nefs", "long hangar au toit bleu", 7.0, 90.0, "gauche"),
+        o("pigeon", "petite boule grise sur pied", 12.0, -15.0, "devant", en_vue=True),
+        o("banc", "banc en bois", 17.0, 5.0, "devant"))))
+    assert texte.endswith(" Plus loin, tu ne les vois pas d'ici : banc (à 17 m devant toi).")
 
 
 # --- Gestes chiffrés (lot M2, 31/10, spec-aller-voir.md §7) ---

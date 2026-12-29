@@ -36,7 +36,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from didier_corps_sur.balayage import Lecture, lire_balayage
+from didier_corps_sur.balayage import STAMP_FUTUR, Lecture, lire_balayage
 from didier_corps_sur.couverture import RegionCouverte, calculer_couverture, vue_de
 from didier_corps_sur.filtre import CANAUX, EtatFiltre, filtrer, pivot_lent_apres
 from didier_corps_sur.garde import ARME, DELAI_MUX_S, PAUSE_DUREE, VERROU, DEMARRAGE, Garde
@@ -155,7 +155,10 @@ class CorpsSur:
         r = self.reglages
         lecture = lire_balayage(r.balayage, r.caisse, r.lidar, stamp_s, self._stamp_precedent, heure_s,
                                 angle_min, increment, list(distances))
-        if self._stamp_precedent is None or stamp_s > self._stamp_precedent:
+        # T89 : un `stamp` refusé « futur » n'est pas retenu, sinon un seul, une heure en avance,
+        # ferait refuser tous les suivants (stamp_non_croissant) jusqu'à ce que l'heure le rattrape.
+        if STAMP_FUTUR not in lecture.motifs and (
+                self._stamp_precedent is None or stamp_s > self._stamp_precedent):
             self._stamp_precedent = stamp_s
         self._lecture = lecture
         self._balayage_recu_t = t

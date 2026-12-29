@@ -1,0 +1,4 @@
+# Paquets apt de l'HÔTE (install-pios-lite.yml, rôle linux-package) : sans ce fichier,
+# l'installation d'un Pi vierge s'arrêtait là (T28). aplay et amixer pour l'essai du son à la main ;
+# tout le reste tourne dans le conteneur.
+alsa-utils

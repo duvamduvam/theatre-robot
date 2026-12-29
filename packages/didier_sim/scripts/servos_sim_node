@@ -17,6 +17,8 @@ animations_node/servo_node : ce sont les valeurs de theatre_contrats.organs
 plutôt qu'importées -- didier_sim reste un paquet autonome) :
   neck, left_arm, right_arm, left_eye, right_eye : payload JSON = valeur 0-99,
   "stop", {"default": x} ou {"mode": "random", ...} -- cf. servos_logic.py.
+  e_stop (Bool, T177) : à vrai, chaque servo se fige et tout ordre est ignoré jusqu'à la levée,
+  comme servo_node.
 
 Timer 10 Hz (même cadence que le servo_node.py réel, robot/nodes/servo_node.py) :
 tick chaque ServoSim, publie Float64 UNIQUEMENT si la cible a changé (l'anti-
@@ -39,7 +41,7 @@ from didier_sim_lib.servos_logic import (  # noqa: E402
 import rclpy  # noqa: E402
 from rclpy.node import Node  # noqa: E402
 from theatre_interfaces.msg import StringTime  # noqa: E402
-from std_msgs.msg import Float64  # noqa: E402
+from std_msgs.msg import Bool, Float64  # noqa: E402
 
 # Noms de topic StringTime == theatre_contrats.organs.{NECK,LEFT_ARM,
 # RIGHT_ARM,LEFT_EYE,RIGHT_EYE} (valeurs recopiées, pas importées : cf. docstring).
@@ -75,6 +77,9 @@ class ServosSimNode(Node):
             # boucle en Python, où une lambda partagerait la dernière valeur).
             self.create_subscription(StringTime, name, self._make_subscription_callback(name), 10)
 
+        self._e_stop = False  # jamais reçu = faux, comme servo_node
+        self.create_subscription(Bool, "e_stop", self._on_e_stop, 10)
+
         self.create_timer(TICK_PERIOD_S, self._on_timer)
 
         self.get_logger().info(
@@ -86,8 +91,20 @@ class ServosSimNode(Node):
         # d'animation dérive de l'horloge de simulation.
         return self.get_clock().now().nanoseconds // 1_000_000
 
+    def _on_e_stop(self, msg):
+        arret = bool(msg.data)
+        if arret != self._e_stop:
+            self.get_logger().warning("arrêt d'urgence {}".format(
+                "REÇU, servos figés, ordres ignorés" if arret else "levé, attend un ordre neuf"))
+        self._e_stop = arret
+        if arret:
+            for servo in self._servos.values():
+                servo.figer()
+
     def _make_subscription_callback(self, name):
         def _callback(msg):
+            if self._e_stop:
+                return
             try:
                 payload = json.loads(msg.msg)
             except json.JSONDecodeError:

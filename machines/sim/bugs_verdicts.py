@@ -24,6 +24,7 @@ REPOS_DEG = 0.9
 TOL_REPOS_DEG = 3.0
 MOUVEMENT_MIN_DEG = 10.0
 SON_MAX_S = 4.0
+DANSE_SON_MAX_S = 43.0         # une danse (type "danse") se joue sur une chanson
 TOL_DUREE_S = 1.0
 # Roues (§11.6). L'essieu est 10 cm devant base_link (URDF, corps_sur x_essieu) : un pivot fait
 # décrire à base_link un cercle de 20 cm de diamètre, « il ne s'éloigne pas » se mesure à l'essieu.
@@ -165,7 +166,7 @@ def plus_long_son(intervalles):
     return plus_long
 
 
-def b2_il_fait_du_bruit(r, attendus, durees, debut, fin):
+def b2_il_fait_du_bruit(r, attendus, durees, debut, fin, danse=False):
     """`attendus` : les fichiers de la piste audios (avec leurs répétitions) ; `durees` : {fichier: s}
     lues dans les wav."""
     t0, t1 = debut - MARGE_TOPICS_S, fin + 0.5
@@ -188,7 +189,7 @@ def b2_il_fait_du_bruit(r, attendus, durees, debut, fin):
     if inconnus:
         fautes.append("durée illisible : " + ", ".join(inconnus))
     affilee = plus_long_son([(t, t + durees[f]) for t, f in ordres if f in durees])
-    if affilee > SON_MAX_S:
+    if affilee > (DANSE_SON_MAX_S if danse else SON_MAX_S):
         fautes.append("{:.1f} s de son d'affilée".format(affilee))
     if fautes:
         return False, " ; ".join(fautes)

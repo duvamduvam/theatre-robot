@@ -161,9 +161,9 @@
 
   <!-- ======== Caméra de FACE (SIM-ONLY, seconde vue « Extérieur », 25/12) ========
        La caméra de poursuite montre les bras, mais PAS la tête : une rotation du cou de près
-       de 150° y est invisible (tête cylindrique, colonne devant ; essai du 25/12). De trois
-       quarts avant : 2,2 m devant, 0,8 m à gauche, 1,23 m du sol, orientée vers le haut du
-       torse (lacet -2,79 = vers l'arrière et la droite, plongée 0,27). Champ 0,8 rad : tête,
+       de 150° y est invisible (tête cylindrique, colonne devant ; essai du 25/12). Pile de
+       face : 2,34 m devant, 1,23 m du sol, orientée vers le haut du torse (plongée 0,27). De trois
+       quarts jusqu'au 28/12, le torse cachait le bras du fond : « il a disparu » (T217). Champ 0,8 rad : tête,
        yeux, arche, bouts de bras (pendants et à l'horizontale) et dessus de la base tiennent
        dans l'image (projection gravée dans test_urdf.py). Même méthode que chase_camera. -->
   <link name="face_camera_link">
@@ -172,7 +172,7 @@
   <joint name="face_camera_joint" type="fixed">
     <parent link="base_link"/>
     <child link="face_camera_link"/>
-    <origin xyz="2.2 0.8 1.0" rpy="0 0.27 -2.79"/>
+    <origin xyz="2.34 0 1.0" rpy="0 0.27 3.14159"/>
   </joint>
   <gazebo reference="face_camera_joint">
     <preserveFixedJoint>true</preserveFixedJoint>
@@ -230,7 +230,7 @@
   <xacro:vue_exterieure nom="visage" pose="1.1 0.25 0.85 0 0.05 -2.93" champ="0.6"/>
   <xacro:vue_exterieure nom="gauche" pose="-0.05 2.6 0.55 0 0.08 -1.5708" champ="0.8"/>
   <xacro:vue_exterieure nom="droite" pose="-0.05 -2.6 0.55 0 0.08 1.5708" champ="0.8"/>
-  <xacro:vue_exterieure nom="large" pose="4.0 2.5 1.4 0 0.12 -2.583" champ="1.1"/>
+  <xacro:vue_exterieure nom="large" pose="4.6 1.0 1.4 0 0.12 -2.9275" champ="1.1"/>
   <xacro:vue_exterieure nom="dessus" pose="0 0 5.0 0 1.5708 0" champ="1.0"/>
 
   <!-- ======== Lidar 2D SLAMTEC RPLIDAR C1 (SIM-ONLY ici, spec A0 §8.1) ========
@@ -351,10 +351,13 @@
       <child_frame_id>base_link</child_frame_id>
       <odom_publish_frequency>30</odom_publish_frequency>
       <!-- Un robot de 50 kg au milieu d'acteurs n'accélère pas comme un jouet. -->
+      <min_linear_acceleration>-1.0</min_linear_acceleration>
       <max_linear_acceleration>1.0</max_linear_acceleration>
       <!-- Les DEUX bornes : sans min_, gz ne limite que l'accélération positive, et chaque pivot
            perdait 14° du même côté (84° sur « coupure », mesuré le 26/12). 4 rad/s² : arrêt d'un
-           pivot de 1 rad/s en 0,25 s. PROVISOIRE, jamais mesuré sur le robot. Linéaire : T193. -->
+           pivot de 1 rad/s en 0,25 s. PROVISOIRE, jamais mesuré sur le robot. Avance
+           de même (T193) : sans min_, Didier freinait d'un coup et ses distances d'arrêt en sim
+           étaient trop belles. 1 m/s² : 3 cm pour s'arrêter de 0,25 m/s. -->
       <min_angular_acceleration>-4.0</min_angular_acceleration>
       <max_angular_acceleration>4.0</max_angular_acceleration>
     </plugin>

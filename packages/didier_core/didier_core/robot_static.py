@@ -57,7 +57,7 @@ SERVOS = "servos"
 SERVO_MIN = 'servo_min'
 LEFT_ARM_NB = 'left arm nb'
 RIGHT_ARM_NB = 'right arm nb'
-HEAD_PWM_NB = 'head pwm nb'
+HEAD_PWM_NB = 'head_pwm_nb'
 STRAIGHT = 'straight'
 
 ############### Roues : commandes legacy StringTime ###############
@@ -118,7 +118,7 @@ SEQUENCES_DB = 'sequences db'
 
 DIGITAL_CHANNELS_ENABLED = "digitail channels enabled"
 I2C_ENABLED = 'i2c_enabled'
-PWM_CHANNELS_ENABLED = 'pmw channels enabled'
+PWM_CHANNELS_ENABLED = 'pwm_channels_enabled'
 SINGLE_THREAD = 'single_thread'
 
 ############### Bornes d'entrée génériques ###############

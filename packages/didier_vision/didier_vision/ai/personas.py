@@ -180,7 +180,10 @@ TOURS_REFUS = " (eau, mur ou obstacle tout près) : si on te le demande, dis en 
 ENTOURAGE_VUE_MAX = 6
 ENTOURAGE_AUTOUR_MAX = 4
 ENTOURAGE_LOIN_MAX = 6
-ENTOURAGE_MAX_CHARS = 900
+# 900 jusqu'au 28/12 : depuis les précisions « PAS vu de tes yeux », une scène chargée n'y laissait plus
+# de place à la ligne « plus loin », et Didier ignorait le banc dont David lui parlait (T214). Mesuré
+# sur la carte du port, 320 poses : 1 101 caractères au plus, ligne perdue 17 fois à 900, 0 à 1 200.
+ENTOURAGE_MAX_CHARS = 1200
 # Dans le champ (±30°), « droit devant » sous 5° d'azimut.
 DROIT_DEVANT_DEG = 5.0
 

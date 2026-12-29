@@ -107,4 +107,5 @@ def test_nombre_de_topics_grave():
     # + 3 (lot L5-2b, 05/12 : rehearsal/chat_move, rehearsal/chat_move_reply, rehearsal/poi_event).
     # + 2 (lot T101, 15/12 : scene/partenaire, sim/partenaire_cmd — le partenaire de scène en sim).
     # + 1 bouche (T198, 26/12 : la bouche suit la voix, à part des animations).
-    assert len(_noms_de_topics()) == 62
+    # + 1 e_stop (T177, 28/12 : l'arrêt d'urgence, lu aussi par animations_node et servo_node).
+    assert len(_noms_de_topics()) == 63

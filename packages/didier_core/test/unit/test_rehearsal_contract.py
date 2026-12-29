@@ -203,7 +203,7 @@ CHANTIERS_BUGS = {
     "arret_net": ("relay", 6.0, {"relay": "cmd_vel_follow", "op": "zero"}),
     "pause_syndicale": ("relay", 4.0, {"relay": "cmd_vel_follow", "op": "freeze"}),
     "acoups": ("relay", 10.0, {"relay": "cmd_vel_follow", "op": "drop", "p": 0.7}),
-    "retard": ("relay", 10.0, {"relay": "cmd_vel_follow", "op": "delay", "delay_ms": 1500}),
+    "retard": ("relay", 10.0, {"relay": "cmd_vel_follow", "op": "delay", "delay_ms": 800}),  # T149 : à 1500, cap instable (±42°)
     "batterie": ("speed", 20.0, {"value": 0.4, "restore": 1.0}),
     "fader_mort": ("speed", 8.0, {"value": 0.0, "restore": 1.0}),
     "emballement": ("speed", 6.0, {"value": 1.0, "restore": 1.0}),

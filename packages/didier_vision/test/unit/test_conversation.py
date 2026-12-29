@@ -4435,3 +4435,16 @@ def test_coupe_parole_oubliee_si_le_chat_est_coupe(timeline):
     finally:
         arret.set()
         fil.join(WAIT_S)
+
+
+@pytest.mark.parametrize("spectacle,bips", [(False, True), (True, False)])
+def test_pas_de_bips_de_reflexion_sur_une_chanson(spectacle, bips):
+    """T216 (David, 28/12 : « plein de bips pendant la chanson »)."""
+    timeline, stage = [], StageState()
+    engine, _brain = _make_stage_engine(timeline, stage, brain_deltas=['Salut. {"emotion": "happy"}'])
+    engine._show_audio_active = lambda: spectacle
+    try:
+        engine._biper()
+    finally:
+        _cleanup_beeps(engine)
+    assert ("player_play_async_raw" in _tags(timeline)) is bips

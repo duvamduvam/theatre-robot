@@ -27,7 +27,8 @@ par des demandes au régisseur (`jeu/chat_move`), qui les arbitre, puis par
 | `rehearsal/chat_move_reply` | sélecteur → chat_node (et régisseur → tous) | `{"demande", "effect", "reason", "source": "jeu"}` : depuis le lot S2a, une réponse à **TOUTE** demande d'origine `david` de la bouche — go, stop, pause, gestes : `accepted` (relayée ; un geste : transmis, réponse partie AVANT lui, donc avant le verdict du régisseur) ou `dropped` + code (`arrete` avec `"verrou"`: `console`\|`route`\|`voix`, `sans_superviseur`, `pas_ici`, `hors_atteinte`, `corps_sur`) ; un stop n'est jamais refusé et sa réponse part APRÈS lui. Aussi : `pas_retenu` (proposition de geste d'origine `didier`, seule demande `didier` qui a une réponse), `degrade` (mode dégradé, gestes seulement), `no_reply` (régisseur muet 3 s). Le sélecteur écoute aussi les réponses `source: "director"` : `accepted` accuse l'étape, un refus finit l'engagement tout de suite (15/11) |
 | `corps/etat` | sélecteur → page scène (S2b : bouche, réflexion) | **latché**, profondeur 1 : l'état du corps (`theatre_contrats.corps_etat`, spec-S2 §2) — `marche`, UNE `cause`, `qui_relance`, `repart_dans_s`, `geste`, `ici`, `jeu` (facultatif : le bug joué en cours, ou fini / coupé depuis moins de 20 s), `phrase` (≤ 300 car.). Republié à chaque changement et au plus tard toutes les 2 s (`Selecteur.rafraichir_corps`, appelé par le node avant chaque vidage) ; rien en mode dégradé |
 | `jeu/journal` | sélecteur → page (+ fichier) | une ligne JSONL (format boîte noire `theatre_contrats.journal`) par message |
-| `animation` | sélecteur → animations_node | nom de séquence (JSON chaîne) ; `false` : sa séquence coupée |
+| `animation` | sélecteur → animations_node | nom de séquence (JSON chaîne) ; `false` : sa séquence coupée, ou celle d'un autre (danse, spectacle) sur un « stop » dit par David |
+| `audio` | sélecteur → audio_node | « stop » seulement, derrière le « stop » que David DIT (jamais celui de la console, qui envoie le sien) : un son déborde parfois de sa séquence déjà finie (T175) |
 | `look` | sélecteur → gaze_follower | `{"angle_deg", "hold_ms"}` (« regarder », spec-aller-voir §7.1) |
 | entrées | | `vision/person_box`, `rehearsal/poi_event`, `rehearsal/chat_move` (la bouche, lue par `theatre_contrats.chat_move.lire_chat_move` : anciennes formes = `david`), `chat_transcript` (rôle `david` = parole entendue), `chat_state` (latché, lot I1b), `route` (l'ordre de David : seul « off » compte, il coupe un bug, T195), `route_state`, `route_state_cause`, `route_goto_result`, `rehearsal/chat_move_reply`, `animation_state`, `scene/objets` (le tableau des objets, latché, lot O1 — remplace `rehearsal/objects` et la pose vérité terrain), `rehearsal/state` (latché : séance et arrêt vocal), `corps_sur/etat` (latché, lot S2a) |
 
@@ -101,10 +102,12 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     avance ou un recul mesuré (0,08 m/s), sauf pendant ce freinage (3 s au plus). Ni l'interrupteur, ni une
     parole, ni la fin de séance. Sans odométrie (vrai robot), l'avance n'est pas vue.
   - *Après un « stop » de David* (console ou voix), aucun bug avant son go, celui de la page compris : coupé tout
-    de suite, sans halte. Une Route OFF seule coupe le bug en cours, pas le suivant ; elle est lue sur
+    de suite, sans halte. Si son verrou est tombé avant ce go (Route OFF, « stop » dit, Route ON), le `pourquoi` de
+    `jeu/intention` le dit sur la page : « bugs retenus : dire GO — … » (T192). Une Route OFF seule coupe le bug en cours, pas le suivant ; elle est lue sur
     l'ordre `route` lui-même en plus de sa cause, que `route_driver` mort ne publie pas (T195).
   - *Curseur de vitesse* : le régisseur, seul à distinguer le geste de David de ses propres vitesses, le dit
-    (`{"cmd": "curseur", "origine": "david"}` sur `rehearsal/chat_move_reply`, avec sa `valeur`) ; vers 0 ou ailleurs, il coupe. **À 0**, aucun
+    (`{"cmd": "curseur", "origine": "david"}` sur `rehearsal/chat_move_reply`, avec sa `valeur`) ; vers 0 ou ailleurs, il coupe, et le journal
+    le dit (« David a bougé le curseur de vitesse »). **À 0**, aucun
     bug, quel que soit l'état de la route : il n'en choisit pas, celui de la page est coupé dès qu'il est vu. Jamais dit
     (ni par un geste, ni par l'état du régisseur) : ne bloque pas.
   - *Sélecteur relancé* (T194) : il a tout oublié, `rehearsal/state` (latché) le lui redit. Au premier état lu, un
@@ -152,6 +155,9 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   Mêmes octets à chaque fabrication, sauf `begaiement.wav` (bruit de Piper). `bips-mise-a-jour.wav`
   et `demarrage.wav` (I0) restent au manifeste, plus cités par aucun bug. En sim, aucun son n'est
   audible (`audio_node` sans carte son) : les écouter directement.
+- **Danses** (`danse_reality`, `danse_staying_alive`) : même dossier et mêmes garanties, type `danse` en plus.
+  `tools/danses.py` écrit les séquences et découpe les chansons ; une danse se corrige dans l'outil, jamais
+  dans le JSON. Étude : `docs/etudes/etude-choregraphies-musicales.md`.
 - Tests : `test/test_repertoire.py` (exclusion, inventaire réel, séquence piégée refusée) ;
   garanties gravées une par une dans `packages/theatre_contrats/test/test_bugs_joues.py`.
 

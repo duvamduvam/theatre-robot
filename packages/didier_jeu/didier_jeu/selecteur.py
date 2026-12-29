@@ -142,7 +142,7 @@ from didier_jeu.offres import Offre, Offres
 from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
 from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE,
-                               VERROU_VOIX, dater, lire, marche, reponse_bouche)
+                               VERROU_VOIX, dater, lire, marche, reponse_bouche, suites_du_stop)
 from theatre_contrats.chat_move import (
     CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DERNIERE,
     CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M, CHAT_MOVE_REPLY_VALEUR, Dates)
@@ -308,7 +308,7 @@ class Selecteur:
         """État courant pour jeu/intention (republié par le node toutes les 0,5 s)."""
         action, cible = self.courante
         fin = self.en_cours.fin_prevue if self.en_cours else None
-        out = {"action": action, "cible": cible, "pourquoi": self.pourquoi_courant,
+        out = {"action": action, "cible": cible, "pourquoi": self.bugs.pourquoi(self.pourquoi_courant, self.verrou_david),
                "t_ms": int(now * 1000), "fin_prevue_ms": int(fin * 1000) if fin else None,
                "reste_ms": int(max(0.0, fin - now) * 1000) if fin else None,
                "verrou": self.verrou_david, "jauges": self.pulsions.jauges(),
@@ -933,10 +933,10 @@ class Selecteur:
         quelle que soit son origine — un arrêt n'est jamais refusé. Le déplacement engagé et
         l'ordre en attente tombent (sens sûr : rien ne repart derrière un arrêt). Origine
         « david » : verrou jusqu'à SON go, reprise désarmée (jamais de « go » automatique
-        après un stop de David, 31/10). Origine « didier » (proposition, §8.1 réponse 1) :
-        aucun verrou, la reprise s'arme (sauf sous le verrou de David). `emis` : stop de la bouche, son heure
-        d'émission, à laquelle le régisseur le reconnaît (T207)."""
+        après un stop de David, 31/10). « didier » (§8.1) : la reprise s'arme, hors ce verrou. `emis` : son heure (T207)."""
         self.sorties.append(("chat_move", marche(STOP, origine, emis if origine == DAVID else None)))
+        coupee_plus_bas = self.bugs.a_la_main(now) or (self.en_cours and self.en_cours.lance and self._sa_sequence)
+        self.sorties += suites_du_stop(origine, source, bool(self.animation_state) and not coupee_plus_bas)
         if source != bug.ACTION:        # l'arrêt demandé POUR un bug ne le coupe pas
             self.bugs.stop(now, origine == DAVID)
         qui = phrases.qui(origine)
@@ -1491,7 +1491,7 @@ class Selecteur:
             return
         raison = "David l'a arrêté : son go d'abord" if self.bugs.arrete_par_david else (
             "le curseur de vitesse est à 0" if self.bugs.curseur_a_zero else
-            "un stop ou un ordre est arrivé" if self.bugs.interrompu() else None)
+            self.bugs.cause_coupe if self.bugs.interrompu() else None)
         if raison is None:
             depart = self.bugs.depart(self.route_state == "goto" or self._faits_bug().en_route, now)
             if depart == bug.ARRETER:

@@ -107,6 +107,7 @@ class ServoSim:
         # Position modifiée depuis le dernier tick() non consommé -- anti-spam :
         # tick() ne renvoie une valeur que sur un VRAI changement.
         self._dirty = False
+        self._publiee = self.default_pos  # dernière cible rendue par tick()
 
         # État random -- mêmes noms que robot/actions/servo.py (audit croisé facile).
         self.random_move_min = 0
@@ -160,6 +161,13 @@ class ServoSim:
         # par les séquences JSON d'animation (seulement par la télécommande
         # manuelle en direct), hors scope du rejeu d'animation en sim.
 
+    def figer(self):
+        """Arrêt d'urgence (T177), comme Servo.figer : garde la dernière cible publiée, oublie celle qui
+        attendait le prochain tick (elle partirait à la levée) et sort du mode aléatoire."""
+        self.position = self._publiee
+        self._dirty = False
+        self.mode = NORMAL
+
     def _arm_random(self, payload, now_ms):
         """Traite une keyframe {"mode": "random", ...} : arme le tirage
         périodique (ou ignore, cf. règles ci-dessous). Extrait de update()
@@ -208,5 +216,6 @@ class ServoSim:
 
         if self._dirty:
             self._dirty = False
+            self._publiee = self.position
             return self.position
         return None

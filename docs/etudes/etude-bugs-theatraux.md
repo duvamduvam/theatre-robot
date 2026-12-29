@@ -401,3 +401,14 @@ la fin de la phrase et y répond en sachant qu'il a été coupé. Un mot seul (�
 Les mots d'arrêt passent d'abord. Un geste pas encore parti de la réplique coupée ne part pas ; une
 route en cours continue. Il faut un vrai casque : avec les haut-parleurs du PC, Didier s'entend (un
 filtre écarte les phrases faites de ses propres mots, sans garantie).
+
+## 12. Qui arrête une séquence (constat du 28/12, T177)
+
+| Source | Chemin jusqu'à la séquence |
+|---|---|
+| `e_stop` (aucun éditeur à ce jour, W1) | avant T177 : roues seules (verrou du mux, corps sûr) ; depuis : `animations_node` et `servo_node` l'écoutent |
+| `corps_sur/etat` verrouillé | roues coupées par le corps sûr ; séquence coupée par le sélecteur seul, et seulement un bug joué ; le sélecteur ne tourne qu'en simulation |
+| STOP de la page, STOP de la télécommande | `animation=false` directement à `animations_node`, sans le sélecteur |
+
+Sous `e_stop`, les servos restent où ils sont, bras compris ; « stop » ne les ramène au repos qu'une fois
+l'arrêt levé. En simulation, la séquence est coupée mais les servos simulés reviennent au repos.

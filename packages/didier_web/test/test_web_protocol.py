@@ -14,6 +14,8 @@ import asyncio
 import json
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import types
@@ -820,12 +822,23 @@ def test_scene_onglets_ne_cachent_jamais_stop_go_ni_la_route():
     analyse = Analyse()
     analyse.feed(_lire("scene.html"))
     onglets = re.findall(r'data-onglet-cible="(\w+)"', _lire("scene.html"))
-    assert onglets == ["jouer", "bugs", "reglages", "coulisses", "technique"]
+    assert onglets == ["jouer", "bugs", "danses", "reglages", "coulisses", "technique"]
     assert analyse.vises == set(onglets)
     for nom in ("stop", "go", "route", "scene-vitesse", "scene-arret-vocal", "scene-alerte-corps", "scene-media"):
         assert analyse.sous_onglet[nom] is False, nom
     assert analyse.sous_onglet["corps-sur-rearmer"] is True   # l'analyse voit bien les onglets
     assert not re.search(r"envoyer(Cmd|Saisie)?\(", _lire("scene_onglets.js"))   # affichage seul
+
+
+def test_scene_deux_blocs_du_panneau_jamais_ouverts_ensemble():
+    """« Préparer » et la conversation partagent une case de grille : ouvertes ensemble, l'une
+    couvre l'autre et prend ses clics (T215, danses et bugs impossibles à lancer)."""
+    html = _lire("scene.html")
+    rail, conversation = (
+        set(re.search(rf'<{balise}[^>]*class="{classe}" data-onglet="([^"]+)"', html).group(1).split())
+        for balise, classe in (("details", "scene-rail"), ("section", "scene-conversation")))
+    assert rail == {"bugs", "danses", "reglages"}
+    assert conversation == {"jouer", "coulisses", "technique"}
 
 
 def test_scene_coulisses_ids_graves_et_ouvert_par_defaut():
@@ -839,7 +852,7 @@ def test_scene_coulisses_ids_graves_et_ouvert_par_defaut():
     bloc = re.search(r'<section class="([^"]*)"[^>]*\bhidden\b[^>]*>\s*<h3>Régisseur</h3>', html)
     assert bloc is not None and "scene-repetition" in bloc.group(1).split()
     # Le panneau est dans la colonne conversation, APRÈS le fil.
-    colonne = html[html.index('<section class="scene-conversation">'):]
+    colonne = html[html.index('<section class="scene-conversation"'):]
     assert colonne.index('id="scene-fil"') < colonne.index('id="scene-coulisses"')
 
 
@@ -1187,7 +1200,7 @@ def test_une_seule_camera_exterieure_abonnee_et_large_par_defaut(pont, monkeypat
     for vue, camera in (("face", "camera_face/image_raw"), ("dos", "camera_ext/image_raw"),
                         ("visage", "camera_visage/image_raw"), ("gauche", "camera_gauche/image_raw"),
                         ("droite", "camera_droite/image_raw"), ("large", "camera_large/image_raw"),
-                        ("dessus", "camera_dessus/image_raw")):
+                        ("dessus", "camera_dessus/image_raw"), ("public", "camera_public/image_raw")):
         noeud.choisir_vue_exterieure(vue)
         noeud.reveil_exterieur.rappel()         # le thread spin
         assert _cameras_exterieures(noeud) == [camera]
@@ -1282,6 +1295,39 @@ def test_la_page_a_un_bouton_par_vue_exterieure():
     from didier_web import video
     page = (pathlib.Path(video.__file__).parents[1] / "static" / "scene.html").read_text(encoding="utf-8")
     assert re.findall(r'data-cam="(\w+)"', page) == list(video.VUES_EXTERIEURES)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node absent : scene_vues.js non joué")
+def test_la_page_dit_quand_le_decor_n_a_pas_de_vue_public():
+    """T218 : hors du monde `nantes`, « Public » n'a pas de caméra ; les autres vues gardent leur message."""
+    from didier_web import video
+    static = pathlib.Path(video.__file__).parents[1] / "static"
+    script = """
+const elements = {};
+const element = (cam) => ({ dataset: { cam }, ecoutes: {}, textContent: "", setAttribute() {},
+  addEventListener(nom, f) { this.ecoutes[nom] = f; } });
+const $ = (id) => elements[id] || (elements[id] = element());
+const boutons = { large: element("large"), public: element("public") };
+const document = { querySelectorAll: () => Object.values(boutons) };
+const localStorage = { getItem: () => null, setItem() {} };
+const urlHttp = (chemin) => chemin;
+const urls = [];
+const creerFluxMjpeg = (img, placeholder, url) => ({ charger() { urls.push(url().replace(/ts=[0-9]+/, "")); } });
+""" + (static / "scene_vues.js").read_text(encoding="utf-8") + """
+installerExterieur();
+const textes = [];
+const evenement = (nom) => { $("exterieur").ecoutes[nom](); textes.push($("exterieur-placeholder").textContent); };
+evenement("error");                                          // large, sim pas prête
+boutons.public.ecoutes.click(); evenement("error");          // décor sans la caméra
+evenement("load"); evenement("error");                       // image reçue, puis flux tombé
+boutons.large.ecoutes.click(); evenement("error");
+console.log(JSON.stringify([urls, textes]));
+"""
+    sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    urls, textes = json.loads(sortie.stdout)
+    assert urls == ["/exterior?&vue=public", "/exterior?&vue=large"]
+    absente = "pas de vue Public dans ce décor"
+    assert textes == ["pas de vidéo", absente, absente, "pas de vidéo", "pas de vidéo"]
 
 
 def test_derniere_frame_jpeg_throttle(pont):
@@ -2015,7 +2061,7 @@ def test_pont_api_data_de_bout_en_bout(pont, monkeypatch, donnees_banc):
 def test_scene_editeur_masque_par_defaut_dans_la_colonne_conversation():
     html = _lire("scene.html")
     assert '<details id="scene-editeur" class="scene-editeur" hidden>' in html
-    conversation = html[html.index('<section class="scene-conversation">'):html.index("</main>")]
+    conversation = html[html.index('<section class="scene-conversation"'):html.index("</main>")]
     assert 'id="scene-editeur"' in conversation
     # Les quatre familles, dans cet ordre, et les deux zones d'image du contrat.
     familles = re.findall(r'<option value="(\w+)"', html[html.index('id="editeur-famille"'):])[:4]
@@ -2023,6 +2069,17 @@ def test_scene_editeur_masque_par_defaut_dans_la_colonne_conversation():
     assert re.findall(r'<option value="(\w+)"', html[html.index('id="editeur-image-zone"'):])[:2] == [
         "mouth", "eye"]
     assert 'id="editeur-valider-roues" type="button" hidden' in html
+
+
+def test_scene_editeur_garde_sa_hauteur_et_le_panneau_defile():
+    """T215 : à 1300 × 800, audio et oreille dépliés, l'éditeur tombait à 172 px pour 493 de contenu."""
+    def regles(selecteur):
+        corps = re.findall(r"^" + re.escape(selecteur) + r" \{(.*?)\}", _lire("scene.css"), re.M | re.S)
+        assert len(corps) == 1, selecteur
+        return dict(re.findall(r"([\w-]+): ([^;]+);", corps[0]))
+
+    assert regles(".scene-editeur[open]") == {"flex": "1 0 auto"}      # grandit, ne rétrécit jamais
+    assert regles(".scene-conversation")["overflow-y"] == "auto"
 
 
 def test_scene_editeur_suit_le_hello_et_l_ecriture():

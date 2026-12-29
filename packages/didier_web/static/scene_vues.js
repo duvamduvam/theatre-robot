@@ -43,6 +43,7 @@ function installerExterieur() {
   const memorisee = localStorage.getItem(CLE_VUE_EXTERIEURE);
   let vue = boutons.some((b) => b.dataset.cam === memorisee) ? memorisee : "large";
   let aDemander = true;
+  let dejaVue = false;   // la vue choisie a déjà donné une image
   const marquer = () => boutons.forEach(
     (b) => b.setAttribute("aria-pressed", String(b.dataset.cam === vue)));
   marquer();
@@ -52,6 +53,14 @@ function installerExterieur() {
     return urlHttp("/exterior?ts=" + Date.now() + demande);
   });
   fluxExterieur.charge = false;
+  // Le 503 du serveur (aucune image après ATTENTE_VUE_S) arrive ici en « error », sans son texte.
+  // Seul `nantes` a la caméra « Public » ; un flux tombé après une image reste « pas de vidéo ».
+  const img = $("exterieur");
+  img.addEventListener("load", () => { dejaVue = true; });
+  img.addEventListener("error", () => {
+    $("exterieur-placeholder").textContent = vue === "public" && !dejaVue
+      ? "pas de vue Public dans ce décor" : "pas de vidéo";
+  });
   const recharger = () => {
     aDemander = true;
     fluxExterieur.charger();
@@ -59,6 +68,7 @@ function installerExterieur() {
   $("btn-exterieur-refresh").addEventListener("click", recharger);
   boutons.forEach((b) => b.addEventListener("click", () => {
     vue = b.dataset.cam;
+    dejaVue = false;
     localStorage.setItem(CLE_VUE_EXTERIEURE, vue);
     marquer();
     recharger();

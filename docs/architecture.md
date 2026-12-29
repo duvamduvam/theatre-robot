@@ -24,7 +24,7 @@ physical subsystems.
 | `didier_drive` | cmd_vel chain (bridge, twist_mux config, deadman, kinematics) | `theatre_interfaces`, and `theatre_contrats` for the `roues/battement` name (L5-2a) |
 | `didier_sim` | Gazebo Harmonic simulation (servos + LED logic re-implemented) | `theatre_interfaces`, `theatre_contrats` (its extension-less Python scripts) |
 | `didier_description` | URDF (xacro) | — |
-| `didier_vision` | perception/speech brain of the vision Pi — **`packages/didier_vision` since L1e-3d (2026-11-08)**, ex-package `vision` (`vision.*` → `didier_vision.*`, executables unchanged); DATA stays in `legacy/dadou_vision_ros/`, root read from `DIDIER_VISION_DATA_DIR` | `theatre_interfaces`, `theatre_contrats`, `dadou_utils_ros` (nothing from `didier_core`) |
+| `didier_vision` | perception/speech brain of the vision Pi — **`packages/didier_vision` since L1e-3d (2026-11-08)**, ex-package `vision` (`vision.*` → `didier_vision.*`, executables unchanged); DATA lives outside the repo (`~/ros2_ws/src/vision/` on the Pi), root read from `DIDIER_VISION_DATA_DIR` | `theatre_interfaces`, `theatre_contrats`, `dadou_utils_ros` (nothing from `didier_core`) |
 | `didier_bringup` | launch of the real app | `didier_core.*` + utils (the one assumed exception) |
 
 `didier_drive` and `didier_sim` import **nothing** from the application (contracts aside: `theatre_contrats` is not application code): the
@@ -104,7 +104,7 @@ Dépendances de test (en plus de celles du paquet) :
 
 Code de `machines/` :
 
-- `machines/sim` → `didier_rehearsal`, `theatre_contrats`, `theatre_interfaces`
+- `machines/sim` → `didier_corps_sur`, `didier_rehearsal`, `theatre_contrats`, `theatre_interfaces`
 - `machines/telecommande` → `telecommande_core`
 <!-- vue-archi:fin -->
 
@@ -158,7 +158,8 @@ dies mid-animation, wheels stop and servos return to rest.
 - Wheels-path changes: simulation first, then the camera protocol (wheels off
   the ground) before any ground use. The drive chain contract is frozen.
 - `e_stop` currently has NO publisher (mux lock is declared but sourceless) —
-  the deadman is the effective safety net. See `interfaces.md`.
+  the deadman is the effective safety net. `animations_node` and `servo_node`
+  already obey it (T177). See `interfaces.md`.
 - Face LED wiring (mouth serpentine entering bottom-right, eyes 384/448,
   bottom row and eyes mounted upside down) was established physically with the
   calibration test patterns on 2026-07-11 and is LOCKED by

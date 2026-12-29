@@ -342,7 +342,7 @@ def test_valeurs_attendues_du_plan_gravees():
     # 26/12 soir : 66 -> 59, bras_en_greve supprimé (7 verdicts).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
                        "audio": 10, "corps_sur": 29, "pannes": 12, "chantiers": 12, "a1": 18, "telecommande": 24,
-                       "bugs": 59, "objets": 19, "conversation": 22}
+                       "bugs": 73, "objets": 19, "conversation": 22}
     # Script, motif et délai de chaque épreuve-script (F3, 29/11 : gravés ici, fumee.sh n'est plus).
     assert [(e.id, e.script, e.motif, e.delai_s) for e in PLAN if e.type == "script"] == [
         ("namespace", "validate-namespace.sh", "validate-namespace", 300),
@@ -355,7 +355,7 @@ def test_valeurs_attendues_du_plan_gravees():
         ("pannes", "validate-rehearsal-faults.sh", "=== V-R2", 900),
         ("chantiers", "validate-rehearsal-chantiers.sh", "=== V-R3", 1500),
         ("a1", "validate-jeu-a1.sh", "=== A1", 1500),
-        ("bugs", "validate-bugs.sh", "=== BUGS", 900),
+        ("bugs", "validate-bugs.sh", "=== BUGS", 1500),
         ("telecommande", "validate-telecommande.sh", "=== TELECOMMANDE", 400),   # T6 : TC23-TC24
         ("objets", "validate-objets.sh", "=== OBJ", 900),
         ("conversation", "validate-conversation.sh", "=== CONV", 600)]

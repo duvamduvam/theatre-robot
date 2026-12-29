@@ -275,8 +275,8 @@ class Observateur:
                 return self._refus(jeu, "roues_sans_cmd_vel", ["aucun cmd_vel reçu pendant le jeu "
                                                                "(chaîne roues lancée ?)"])
             if not self.dernier_cmd_vel[1]:
-                return self._refus(jeu, "roues_non_arretees", ["dernier cmd_vel non nul {} ms après la fin".format(
-                    t - jeu["fin"])])
+                return self._refus(jeu, "roues_non_arretees", ["dernier cmd_vel non nul {} ms après la fin ; route ON : il a pu "
+                                    "reprendre sa route, rejouer route OFF".format(t - jeu["fin"])])
         return self._tamponner(jeu)
 
     # ------------------------------------------------------------ expressions et lumières

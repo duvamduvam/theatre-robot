@@ -31,6 +31,16 @@ def test_emissions_pass_through_list_values():
     assert track.poll(T0 + 30000) == [0, 0]
 
 
+def test_solder_rend_une_seule_fois_ce_qui_reste_jusqu_a_100_pour_cent():
+    track = Track.emissions([[0, "a"], [0.9, "b"], [1, "c"], [1.2, "hors"]], 1000, T0)
+
+    assert track.poll(T0) == "a"
+    assert track.solder() == ["b", "c"]
+    assert track.solder() == []
+    assert track.poll(T0 + 5000) is None
+    assert Track.emissions(None, 1000, T0).solder() == []
+
+
 # --- frames : la keyframe [t, v] affiche v JUSQU'À t×duration ---
 
 def test_frames_activate_until_t():

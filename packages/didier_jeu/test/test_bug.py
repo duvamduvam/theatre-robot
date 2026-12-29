@@ -32,6 +32,8 @@ AVANCER = {"cmd": "avancer", "metres": 1.0, "origine": "david"}
 ALLUMER, ETEINDRE = {"cmd": "bugs_seuls", "actif": True}, {"cmd": "bugs_seuls", "actif": False}
 BUGS = ["begaiement", "coupure", "court_circuit", "faux_redemarrage", "mise_a_jour", "tete_figee",
         "tic"]
+DANSES = ["danse_reality", "danse_staying_alive"]
+FICHIERS = sorted(BUGS + DANSES)              # tout bugs-joues/
 
 
 def repos(surcharges=None, allume=True):
@@ -95,7 +97,7 @@ def jeux(out):
 
 # ================================================================ le cycle
 def test_les_bugs_reels_sont_l_inventaire():
-    assert [b.id for b in repos().bugs.inventaire] == BUGS
+    assert [b.id for b in repos().bugs.inventaire] == FICHIERS
 
 
 def test_annonce_deux_secondes_puis_joue_puis_fini():
@@ -311,6 +313,33 @@ def test_le_stop_part_avant_la_coupure():
     jouer(sel, 7.0)
     sel.sur_console({"cmd": "stop"}, 7.05)
     assert sel.vider_sorties()[0] == ("chat_move", {"cmd": "stop", "origine": "david"})
+
+
+def test_t175_le_stop_dit_fait_taire_un_son_qui_deborde():
+    """Aucune séquence en cours, le son joue encore : seul le « stop » de David le coupe, une fois,
+    derrière l'arrêt."""
+    for origine, attendu in (("david", [("audio", "stop")]), ("didier", [])):
+        sel = repos()
+        sel.vider_sorties()
+        sel.sur_chat_move_bouche({"cmd": "stop", "origine": origine}, 7.0)
+        sorties = sel.vider_sorties()
+        assert sorties[0] == ("chat_move", {"cmd": "stop", "origine": origine})
+        assert [s for s in sorties if s[0] == "audio"] == attendu
+
+
+def test_t175_le_stop_dit_coupe_la_danse_lancee_par_la_page_celui_de_la_console_non():
+    """Relecture du 28/12 : le son se taisait et les roues de la séquence continuaient. Le manche qui se
+    désarme envoie un stop de console : il ne touche ni à la danse ni à la musique."""
+    for demander, attendu in ((lambda s: s.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, 7.0),
+                               [("animation", False), ("audio", "stop")]),
+                              (lambda s: s.sur_console({"cmd": "stop"}, 7.0), [])):
+        sel = repos()
+        sel.sur_animation_state("trip", 6.0)
+        sel.vider_sorties()
+        demander(sel)
+        sorties = sel.vider_sorties()
+        assert sorties[0][0] == "chat_move"
+        assert [s for s in sorties if s[0] in ("animation", "audio")] == attendu
 
 
 def test_coupe_par_la_page_aucun_false_de_plus():
@@ -580,6 +609,21 @@ def test_en_jeu_tourner_est_attendu_avancer_coupe(mesure, coupe):
 
 def lancer_a_la_main(nom="coupure"):
     return lambda s, t: s.sur_animation_state(nom, t)
+
+
+def test_une_danse_n_est_jamais_choisie_par_didier():
+    """Seules restent les danses : rien, même interrupteur allumé, jamais jouées, tout le temps devant lui."""
+    b = repos().bugs
+    b.inventaire = tuple(x for x in b.inventaire if x.danse)
+    assert [x.id for x in b.inventaire] == DANSES and b.suivant(float("inf"), {}) is None
+
+
+@pytest.mark.parametrize("danse", DANSES)
+def test_un_stop_coupe_une_danse_lancee_par_david(danse):
+    """Tard dans la danse, au-delà des 30 s d'un bug : elle est encore surveillée."""
+    stop = lambda s, t: s.sur_console({"cmd": "stop"}, t)  # noqa: E731
+    out = jouer(repos(), 40.0, [(1.0, lancer_a_la_main(danse)), (38.0, stop)])
+    assert animations(out, bugs_seuls=False) == [(38.0, False)]
 
 
 @pytest.mark.parametrize("allume", [True, False])
@@ -1386,6 +1430,63 @@ def test_le_node_publie_la_consigne_sur_chat_prompt(monkeypatch, tmp_path):
         '{"direction": "Tu râles.", "raison": "bug joué", "bug": "tic"}']
 
 
+# ================================================================ dire vrai (T192)
+# Mutations à voir rougir : le texte tu, ou dit sous le verrou ; le verrou des bugs levé sans go ; la cause du curseur
+# oubliée, ou gardée après un autre ordre.
+def coupures(sorties):
+    return [s[2]["pourquoi"] for s in sorties if s[0] == "journal" and s[1] == "annulation"]
+
+
+def test_route_off_stop_vocal_route_on_curseur_la_page_dit_que_les_bugs_attendent_le_go():
+    sel = en_marche()
+    sel.sur_route_cause("cmd", 1.0)
+    sel.sur_route_state("off", 1.0)
+    sel.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, 2.0)
+    sel.sur_seance(DAVID_ARRETE, 2.1)
+    dit = sel.intention(2.5)        # sous le verrou, « arrêté jusqu'au go » est déjà sur la page
+    assert (dit["verrou"], dit["pourquoi"]) == (True, "David « stop » : arrêté jusqu'à son go")
+    sel.sur_route_state("on", 3.0)
+    curseur(sel, 4.0, valeur=0.5)
+    sel.sur_seance(EN_ROUTE, 4.1)
+    dit = sel.intention(5.0)
+    assert (dit["verrou"], dit["pourquoi"]) == (
+        False, "bugs retenus : dire GO — David « stop » : arrêté jusqu'à son go")
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 30.0)        # toujours retenus : le dire ne lève rien
+    sorties = sel.vider_sorties()
+    assert sorties[0] == ("animation", False)
+    assert coupures(sorties) == ["BUG JOUÉ coupé : David l'a arrêté : son go d'abord"]
+    sel.sur_animation_state("", 30.1)
+    sel.sur_chat_move_bouche({"cmd": "go", "origine": "david"}, 31.0)
+    assert sel.intention(31.0)["pourquoi"] == "David « go »"
+
+
+@pytest.mark.parametrize("ordres,raison", [
+    ([lambda s, t: curseur(s, t, valeur=0.4)], "David a bougé le curseur de vitesse"),
+    ([lambda s, t: s.sur_route_off(t)], "un stop ou un ordre est arrivé"),
+    ([lambda s, t: curseur(s, t, valeur=0.4), lambda s, t: s.sur_route_off(t)], "un stop ou un ordre est arrivé"),
+], ids=["curseur", "route_off", "curseur_puis_route_off"])
+def test_un_bug_clique_juste_apres_un_ordre_est_coupe_pour_la_vraie_raison(ordres, raison):
+    sel = repos(allume=False)
+    for i, ordre in enumerate(ordres):
+        ordre(sel, 10.0 + i / 10)
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 10.8)
+    sorties = sel.vider_sorties()
+    assert sorties[0] == ("animation", False) and coupures(sorties) == [f"BUG JOUÉ coupé : {raison}"]
+
+
+def test_son_bug_coupe_par_le_curseur_dit_le_curseur():
+    sel = lancer(repos())
+    sel.sur_animation_state("begaiement", 6.02)
+    sel.vider_sorties()
+    curseur(sel, 7.0, valeur=0.4)
+    sel.tick(7.1)
+    assert coupures(sel.vider_sorties()) == [
+        "BUG JOUÉ coupé : David a bougé le curseur de vitesse → il arrête de jouer un faux bug (il bute sur une "
+        "syllabe et tout son corps bute avec, deux fois)"]
+
+
 # ================================================================ curseur de vitesse à 0 : aucun bug (R10) [sécurité]
 @pytest.mark.parametrize("route", ["on", "arrived", "off"])
 def test_curseur_a_0_un_bug_de_la_page_est_coupe_des_qu_il_est_vu(route):
@@ -1507,7 +1608,7 @@ def test_un_bug_ajoute_ou_modifie_apres_le_demarrage_est_surveille(monkeypatch, 
 
     (dossier / "neuf.json").unlink()                 # animations_node l'a encore en mémoire
     (dossier / "tic.json").write_text("{")
-    assert en_scene("neuf") == ("neuf", 30.0) and en_scene("tic") == ("tic", 30.0) and len(lectures) == 2
+    assert en_scene("neuf") == ("neuf", 45.0) and en_scene("tic") == ("tic", 45.0) and len(lectures) == 2
     assert {"neuf", "tic"}.isdisjoint(b.id for b in bugs.inventaire)      # surveillés, plus jamais proposés
 
 
@@ -1534,7 +1635,7 @@ def test_un_inventaire_rate_au_demarrage_est_relu(monkeypatch, tmp_path):
     assert noeud.sel.bugs.inventaire == () and "tic" in noeud.sel.bugs.surveilles
     registre.write_text(bon)
     noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"tic"'))
-    assert [b.id for b in noeud.sel.bugs.inventaire] == BUGS
+    assert [b.id for b in noeud.sel.bugs.inventaire] == FICHIERS
 
 
 def test_dossier_des_bugs_illisible_l_etat_de_la_sequence_arrive_quand_meme(monkeypatch, tmp_path):
@@ -1545,7 +1646,7 @@ def test_dossier_des_bugs_illisible_l_etat_de_la_sequence_arrive_quand_meme(monk
         raise RuntimeError("disque")
     monkeypatch.setitem(noeud._relire_bugs.__globals__, "fichiers_bugs", casse)
     noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"tic"'))
-    assert noeud.sel.animation_state == "tic" and [b.id for b in noeud.sel.bugs.inventaire] == BUGS
+    assert noeud.sel.animation_state == "tic" and [b.id for b in noeud.sel.bugs.inventaire] == FICHIERS
 
 
 # ================================================================ sélecteur relancé (T194) [sécurité]
@@ -1603,7 +1704,7 @@ def test_le_node_en_mode_degrade_connait_les_bugs_du_dossier(monkeypatch, tmp_pa
     shutil.copytree(MONO + "/data/json/sequences/bugs-joues", tmp_path / "json" / "sequences" / "bugs-joues")
     (tmp_path / "json" / "sequences" / "casse.json").write_text("{")
     noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
-    assert type(noeud.sel).__name__ == "RelaisSeul" and sorted(noeud.sel.bugs_connus) == BUGS
+    assert type(noeud.sel).__name__ == "RelaisSeul" and sorted(noeud.sel.bugs_connus) == FICHIERS
     (tmp_path / "json" / "sequences" / "bugs-joues" / "neuf.json").write_text("{")
     noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"neuf"'))
     assert "neuf" in noeud.sel.bugs_connus           # ajouté ensuite (T196)

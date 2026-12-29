@@ -83,7 +83,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from theatre_contrats import corps_etat, reponse_corps
-from theatre_contrats.chat_move import CHAT_MOVE_REPLY_OBSTACLE
+from theatre_contrats.chat_move import CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_HALTE_CMD, CHAT_MOVE_REPLY_OBSTACLE
 from theatre_contrats.objets import ou
 
 logger = logging.getLogger(__name__)
@@ -372,6 +372,9 @@ class MoveTask:
         en vol, gardée EARLY_REPLY_S (elle a pu devancer la notation)."""
         if not isinstance(payload, dict):
             return None
+        demande = payload.get("demande")
+        if isinstance(demande, dict) and demande.get("cmd") in (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_HALTE_CMD):
+            return None     # au sélecteur seul : gardée, elle effacerait la réponse précoce d'un geste (T192)
         with self._lock:
             if self._request is None or not self._awaiting or self._gesture is None:
                 self._early = (payload, now)
