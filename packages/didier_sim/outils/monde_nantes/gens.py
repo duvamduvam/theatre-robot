@@ -431,7 +431,7 @@ def meches(teinte, px=256):
 # nom -> (forme, étoffes) ; `partenaire` d'abord
 DISTRIBUTION = {
     # Le comédien, dans sa tenue de scène (gant de télécommande à la main gauche). Grains de beauté : x, y, z, rayon (m, tête).
-    "partenaire": (dict(geste="marche", haut="chemise", cheveux=("court", (.10, .08, .07)), teint="acteur", pas=.010, chaussure="bottine", sac="besace",
+    "partenaire": (dict(H=1.88, geste="marche", haut="chemise", cheveux=("court", (.10, .08, .07)), teint="acteur", pas=.010, chaussure="bottine", sac="besace",
                         casquette=True, acteur=True, gant=1, col_ouvert=True, grains=((.066, -.05, .098, .0026), (.052, -.05, .066, .0018), (.066, .05, .074, .0020))),
                    dict(haut=((.27, .32, .42), "fleurs"), bas=((.50, .15, .13), "toile"), sac=((.16, .14, .13), "toile"), casquette=((.94, .73, .32), "toile"),
                         sangle=((.60, .54, .43), "toile"), chaussure=(.27, .17, .13))),
