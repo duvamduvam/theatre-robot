@@ -193,6 +193,24 @@ def test_l_annonce_d_un_bug_et_un_bug_en_jeu_sont_coupes():
     assert jeux(out)[-2:] == [(7.1, "coupe"), (27.0, None)]
 
 
+def test_rallumer_pendant_son_bug_ne_le_coupe_pas():
+    """Un « on » redit n'est pas un ordre qui coupe : le bug parti à 6 s va au bout."""
+    out = jouer_en_scene(repos(), 30.0, [(7.0, on)])
+    assert animations(out)[0] == (6.0, "begaiement") and False not in [n for _, n in animations(out)]
+    assert "coupe" not in [quoi for _, quoi in jeux(out)]
+
+
+def test_le_verrou_de_la_console_survit_a_l_interrupteur():
+    """Ni « off » ni « on » ne lèvent le « stop » de David : seul son « go » le fait."""
+    sel = fabriquer()
+    out = jouer(sel, 0.0, 60.0, [(0.0, marche), (1.0, lambda s, t: s.sur_console({"cmd": "stop"}, t)),
+                                 (2.0, off), (3.0, on)], continu=bat)
+    assert moves(out) == [(1.0, STOP_DAVID)] and sel.verrou is not None
+    assert etat(sel) == ("on", "cmd")
+    sel.sur_console({"cmd": "go"}, 61.0)
+    assert sel.verrou is None
+
+
 def test_ce_que_david_a_lance_continue():
     # Une séquence, un bug et une danse de la page.
     for nom in ("moon-walk", "coupure", "danse_reality"):
