@@ -1850,7 +1850,8 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
   ≥ 85 °C, temps réel < 0,8 deux fois à 2 min d'écart, enregistreur des captures mort, image à
   reconstruire hors ligne, registre Docker injoignable, page scène ouverte — T116 : un client web
   extérieur tient l'écriture du pont web, sono et audio sortent « invalide : une page scène est
-  ouverte (… connecté à HH:MM) », sans rejeu, et la fumée l'annonce dès le démarrage). Une fumée est rouge dès une rouge, invalide
+  ouverte (… connecté à HH:MM) », sans rejeu, et la fumée l'annonce dès le démarrage ; depuis le 29/12 son
+  pont web est sur 8764, une page oubliée sur 8765 ne le rejoint plus). Une fumée est rouge dès une rouge, invalide
   s'il y a une invalide et aucune rouge ; une invalide n'est jamais la « dernière verte » et ne
   compte pas comme rouge dans « due ? ». Codes : 0 vert, 1 rouge, 2 refus, 3 invalide.
 - **Rejeu** : une épreuve invalidée par la chaleur ou l'enregistreur est tuée, la sim arrêtée
