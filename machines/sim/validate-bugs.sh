@@ -87,7 +87,7 @@ CURSEUR_REPOS = 0.5      # vitesse de route du launch, rendue après R5
 OBSTACLE = "bug_obstacle"
 releve = v.Releve()
 haltes = []              # t des haltes demandées par le sélecteur (jeu/chat_move)
-traces = []              # (t de sim, x, y, cap) pour dériver la vitesse
+traces = []              # (ns de sim, (x, y, cap)) pour dériver la vitesse
 t_ordre = [0.0]          # dernier ordre envoyé : un bug lancé dans la seconde qui suit serait coupé
 dit = {}                 # dernière valeur des états latchés
 journal = open(JOURNAL, encoding="utf-8", errors="replace")
@@ -119,13 +119,11 @@ def sur_odom(m):
     p, q = m.pose.pose.position, m.pose.pose.orientation
     cap = math.degrees(math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y ** 2 + q.z ** 2)))
     releve.poses.append((t, p.x, p.y, cap))
-    ts = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
-    traces.append((ts, p.x, p.y, cap))
-    releve.temps_sim.append((t, ts))
-    while len(traces) > 2 and traces[1][0] <= ts - v.VITESSE_BASE_S:
-        traces.pop(0)
-    if ts - traces[0][0] >= v.VITESSE_BASE_S:
-        releve.vitesses.append((t,) + v.vitesse_entre(traces[0][1:], (p.x, p.y, cap), ts - traces[0][0]))
+    ts_ns = m.header.stamp.sec * 10**9 + m.header.stamp.nanosec
+    releve.temps_sim.append((t, ts_ns * 1e-9))
+    vitesse = v.vitesse_derivee(traces, ts_ns, (p.x, p.y, cap))
+    if vitesse:
+        releve.vitesses.append((t,) + vitesse)
 
 def sur_twist(liste):
     return lambda m: liste.append((time.monotonic(), m.linear.x, m.angular.z))
