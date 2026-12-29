@@ -9,7 +9,7 @@ parler à Didier au clavier, sans bruit. **Sim seulement (domaine 43).** Rien ne
 - Le suiveur (`person_follower`, `cmd_vel_follow` → corps sûr → mux, priorité 20), lancé nulle part.
 - Le champ « Souffler un texte » (`chat_text`) et la séance `--muet`.
 
-**Mesuré le 29/12 (monde `nantes`, départ `anneaux`) :** la perception de prod voit le personnage de
+**Mesuré le 29/12 (monde `nantes`, départ `anneaux`), AVANT ce lot, avec l'ancien personnage :** la perception de prod voit le personnage de
 face, de profil et de dos, de 1,5 à 6 m, et de face et de profil à 8 m (de dos à 8 m, elle a pris un
 passant). Hauteur de boîte 0,76 à 2,7 m, 0,52 à 4 m, 0,35 à 6 m : le suiveur (cible 0,55) se tient donc
 vers 4 m. Suiveur lancé à la main : il a roulé 6,9 m derrière le personnage, virage compris
@@ -38,8 +38,9 @@ vers 4 m. Suiveur lancé à la main : il a roulé 6,9 m derrière le personnage,
    `follow on` arrivent sur deux topics sans ordre garanti : la page n'envoie `follow on` qu'une fois
    `route_state` vu à `off` ou `arrived`.
 4. **Tout STOP coupe le suivi** et il ne repart que sur un nouveau « Suis-moi » : bouton STOP de la
-   scène, STOP général, STOP de la console, « stop » dit ou tapé (`rehearsal/chat_move`). Un GO
-   relance la route comme avant, donc coupe le suivi par la règle 3.
+   scène, STOP général, STOP de la console, « stop » dit ou tapé (`rehearsal/chat_move`). GO ne
+   rallume PAS la route : « Suis-moi » l'a coupée, et le régisseur ne revient jamais sur une coupure de
+   David. Seul **Route ON** la remet, et coupe alors le suivi par la règle 3.
 5. État réel publié, latché, sur `follow_state` (`on` | `off`) : le bouton montre CET état, jamais le clic.
 6. La logique de conduite (`follow_control.py`), ses plafonds et le corps sûr ne changent pas.
 
