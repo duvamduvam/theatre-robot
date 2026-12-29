@@ -737,4 +737,9 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   traitement. Sans « nette », les clones tombent à 2-29 % à 0 dB : le traitement
   est indispensable. Qwen déraille avec la référence « questions » (48 s de
   bruit) : référence « proverbes » seulement, et contrôler chaque phrase d'un
-  futur corpus. L'accent reste à juger par David.
+  futur corpus.
+- **2026-12-29 (21 h 20) — Clones refusés par David (« ça va pas »).** Il aimait
+  la vraie voix, pas ses copies. Il demande une voix **cartoon** et doute des voix
+  fabriquées. Proposé, en attente de sa réponse : un vrai comédien enregistré,
+  puis Piper entraîné directement sur ses phrases, sans clonage ; méthode à
+  vérifier d'abord sur les 100 vraies phrases du gars de Yaoundé.
