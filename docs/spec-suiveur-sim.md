@@ -60,6 +60,34 @@ vers 4 m. Suiveur lancé à la main : il a roulé 6,9 m derrière le personnage,
    vu de 1,5 à 8 m, mais à 4 m, de face et de dos, la vision prenait un passant ; verrouillé, il est tenu
    jusqu'à 11,5 m, et Didier l'a suivi sur 7 m, virage compris (0,25 m/s au plus, arrêt à 4,6 m).
 
+## 3 bis. Il suit David, pas un passant (retour de séance du 29/12)
+
+**Vu en séance :** au clic, David était DERRIÈRE Didier. La désignation prend la personne la plus centrée :
+Didier s'est verrouillé sur un couple de passants, s'est arrêté devant lui (boîte 0,48) et n'a plus bougé,
+bouton vert, David 8 m dans son dos. Une limite de distance n'y aurait rien fait : le couple était proche.
+
+En sim, la position de David est connue (`scene/partenaire`), comme celle de Didier (`ground_truth/odom`).
+Le nœud s'en sert pour savoir QUI suivre ; la caméra reste seule à commander l'avance.
+
+1. **Se tourner vers lui.** Suivi actif et David hors de l'axe (écart de cap > 20°) : rotation sur place vers
+   lui, au plus court, avance NULLE, vitesse bornée par `max_ang`. Fini sous 10° (hystérésis).
+2. **Ne désigner qu'une fois face à lui**, puis n'accepter une boîte que si son azimut est celui attendu
+   pour David (cap relatif et champ réel de la caméra), à une tolérance écrite et testée. Une autre boîte est
+   ignorée : elle ne fait ni avancer, ni tourner, ni durer le suivi.
+3. **Mauvaise personne tenue 1 s** alors que David est dans l'axe : `designate` « off » puis « on », une fois
+   par seconde au plus.
+4. **Position de David ou cap de Didier absents ou vieux de plus de 2 s : le suivi ne roule pas** et se coupe
+   par la règle 7. Jamais de repli sur « la personne la plus centrée ». Âge jugé à la réception, horloge du nœud.
+5. Les règles 3 à 8 du §3 priment sur la rotation : tout STOP la coupe aussi, avec le zéro franc.
+6. **Plus près et plus vite, en sim seulement**, par paramètres de `complement_sim.launch.py` :
+   `target_height` 0,75 (vers 2,9 m au lieu de 4), `max_lin` 0,5 m/s, l'allure des flèches seules. Les défauts du
+   code et les plafonds absolus ne bougent pas. Avec Maj (1,2 m/s), David sème Didier : voulu.
+7. **Le bouton dit ce qui se passe.** `follow_state` garde ses trois valeurs ; la page affiche à côté un texte
+   lu sur un nouveau topic latché `follow_info` : « il se tourne vers toi », « il te suit », « il ne te voit pas »,
+   « il est assez près », ou la cause de la dernière coupure ou du dernier refus.
+
+Clôt T234 en sim. Sur le vrai robot, sans position connue, la question reste entière.
+
 ## 4. Tout au clavier
 
 - **Entrée** hors d'un champ : le curseur va dans le champ de texte (onglet ouvert s'il le faut).
