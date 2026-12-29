@@ -239,7 +239,7 @@ puis déploiement) et écrit `~/ros2_ws/log/calibrage-gant.json`. Le port vient 
 2. Toucher l'action, puis appuyer sur le bouton voulu du gant. Il n'agit pas ; s'il servait déjà, l'autre
    action passe à « aucun » et le bandeau le dit. « Aucun » libère l'action ; « Retour » abandonne, et
    l'attente se ferme seule 10 s après son ouverture. Bandeau « trop tôt » : l'écran vient de s'afficher,
-   retoucher après 1 s. « Gant débranché » : le rebrancher, l'attente le reprend.
+   retoucher après 1 s. « Abandonné, rien de changé » : les 10 s sont passées. « Gant débranché » : le rebrancher, l'attente le reprend.
 3. Le bouton de STOP fait toujours STOP, même là : pour l'utiliser ailleurs, donner d'abord un autre bouton à
    STOP. STOP demande DEUX appuis du même bouton : appuyer, relâcher, attendre « appuie ENCORE », appuyer ;
    d'ici là l'ancien bouton reste STOP. **Après avoir changé STOP, appuyer dessus et voir « STOP envoyé »** avant de s'en servir.
@@ -251,6 +251,10 @@ nœud dit au démarrage si ce fichier est en service ou refusé. Bandeau « gant
 d'origine » : fichier refusé, les boutons sont ceux du dépôt, **STOP compris** ; refaire le réglage ou effacer
 le fichier. Bandeau « changé, mais perdu au redémarrage » :
 le fichier n'a pas pu être écrit (carte SD pleine ou en lecture seule).
+
+**Bandeau « bouton N collé »** : la touche N est enfoncée depuis plus de 5 s ; la décoincer. Le reste du gant
+marche. **« STOP du gant collé : STOP à l'écran »** : le STOP du gant n'envoie plus rien tant qu'il est coincé,
+n'arrêter qu'à l'écran, ou donner un autre bouton à STOP (ci-dessus).
 
 ### Essai E2 — les faders jusqu'à `cmd_vel` (L4d-1c c-2, spec L4 §13.7, T46)
 
@@ -1072,7 +1076,10 @@ est refusé ailleurs.
 **La vraie télécommande sur la sim (T219, 29/12)** : sim lancée, `machines/sim/telecommande-reelle.sh`
 arrête la simulée et recrée le conteneur du Pi `c` en domaine 43 : écran, faders et gant conduisent
 Didier dans Gazebo. Le script attend un état de la vraie télécommande dans la sim avant de le dire. `--fin`
-la rend au vrai robot (domaine 42) et relance la simulée.
+la rend au vrai robot (domaine 42, son écran redémarre) et relance la simulée. Les attentes (60 s pour le Pi,
+90 s pour le nœud) sont annoncées. Interrompu (Ctrl-C), le script ne défait rien : le Pi est peut-être en 43,
+lancer `--fin`. En échec, il montre les dernières lignes de docker compose, gardées sur le Pi dans
+`/tmp/telecommande-domaine-43.log` (ou `-42`).
 
 - **Regarder la pastille bleue « SIM »**, en tête de tous les écrans : sans elle, la télécommande conduit le
   VRAI robot. **Un redémarrage du Pi (coupure, faux contact) ou un déploiement la rend au vrai robot, même en

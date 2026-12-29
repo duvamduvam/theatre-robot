@@ -86,7 +86,8 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    là », la cible de `jeu/intention` pour « Ignore »). Refusés, dans cet ordre : pas de jeu, jeu perdu,
    séance pas lancée, STOP actif (la liaison n'y est plus, décision 63).
 5. **STOP** (écran ou gant) : `animation` `false`, puis `jeu/console` `{"cmd": "stop"}` — celui de la page
-   scène ; toujours possible. Pendant 1 s ensuite, le gant ne fait que STOP (décision 78). **Accusé** (T56, décision 76) : le bouton STOP du pied est rouge au repos ;
+   scène ; toujours possible. Pendant 1 s ensuite, le gant ne fait que STOP, et une touche vue enfoncée pendant ce temps est
+   ignorée jusqu'à 1 s après son relâchement (décision 78, `filtre_gant.py`). **Accusé** (T56, décision 76) : le bouton STOP du pied est rouge au repos ;
    touché avec un jeu `ok`, il clignote tant qu'aucune `jeu/intention` reçue après ne dit `verrou` (le
    verrou de David), sans limite (au-delà de 3 s, bandeau « STOP non reçu · retente ») ; accusé, il passe
    gris jusqu'à ce que Didier reparte. Jeu pas `ok` : aucun cycle, il reste rouge, et un cycle en cours
@@ -105,9 +106,11 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    relâchement) ; déjà prise, elle change
    d'action et le bandeau le dit. Le bouton de STOP n'est jamais retenu : il fait STOP ; STOP change de
    bouton en DEUX appuis du même (l'ancien sert jusque-là), jamais il n'en est privé. Tout STOP, « Retour » ou
-   10 s après l'ouverture ferment l'attente ; elle dit un gant débranché. Changer ou libérer un bouton est
+   10 s après l'ouverture (« abandonné, rien de changé ») ferment l'attente ; elle dit un gant débranché. Changer ou libérer un bouton est
    refusé 1 s après l'apparition de la liste ou de l'attente (second contact sur « Retour »). Manche armé,
-   l'écran n'est pas atteignable : passer sur Réglages désarme.
+   l'écran n'est pas atteignable : passer sur Réglages désarme. **Touche collée** (enfoncée depuis 5 s) : dite au
+   bandeau tant que ça dure, « bouton N collé » ou « STOP du gant collé : STOP à l'écran » ; en conduite, sur
+   la ligne du compte à rebours quand elle est libre.
 8. **Réplique en cours** : l'écran Jeu la montre sur **2 lignes** (retour à la ligne au mot) ; au-delà, « … »
    en fin de 2e ligne (un mot plus large qu'une ligne est coupé de même).
 9. **Refus** : dits à l'écran (bandeau 2,5 s) et dans l'enveloppe (`refus`, remis à `null` par la
@@ -235,7 +238,7 @@ par seconde, sans redémarrer le nœud.
   (une touche tenue au branchement n'envoie rien) ; une touche hors table est ignorée. Santé comme le
   manche. Hors du chemin roues : un gant muet ou absent ne désarme pas et n'empêche pas d'armer ; son
   STOP n'est jamais refusé et désarme le manche d'abord ; armer depuis le gant reste refusé. Un STOP lu
-  avec d'autres touches au même tic agit SEUL, les autres sont ignorées (décision 78, dans `logique.py`).
+  avec d'autres touches au même tic agit SEUL, les autres sont ignorées (décision 78, dans `filtre_gant.py`).
   Le firmware retient tout appui jusqu'à sa trame suivante (décision 77) : une tape sèche part. Firmware :
   `atelier/firmware/gant/` (posé par `poser.sh`).
 - **`table_gant.py`** (décision 79) : la table action -> touche, commune au gant série et à celui de sim :
