@@ -16,7 +16,7 @@ _suivre_bug, _suivre_bug_a_la_main).
 
 - STOP IMPRO (didier_jeu.impro) : éteinte, le sélecteur ne propose aucun bug et coupe le sien ; rien ici.
 - PERMIS (`refus`) : séance en cours, superviseur présent s'il est exigé,
-  sur sa route (ci-dessus) ou à l'arrêt ET immobile d'après la vitesse MESURÉE
+  roulant sur sa route (ci-dessus) ou route quittée ET immobile d'après la vitesse MESURÉE
   (`mesurer` : route_state ne voit ni la télécommande, ni le pilotage web, ni le suivi de personne),
   ni verrou de David ni corps sûr verrouillé (arrêt d'urgence compris), bug.calme_stop_s après un « stop » de David ou la levée du corps sûr,
   bug.silence_parole_s après une parole entendue, rien d'engagé, aucune séquence, Didier ne parle ni ne réfléchit ; et la
@@ -25,6 +25,9 @@ _suivre_bug, _suivre_bug_a_la_main).
 - COUPÉ en plein jeu (`arret`) : tout stop, corps sûr verrouillé, ordre de David (même refusé),
   parole entendue, départ de la route ou d'un geste, avance ou recul mesuré (bug.avance_max_ms ; tourner
   est attendu : le bug pivote), fin de séance.
+- SUR SA ROUTE, SOUS UN ARRÊT POSÉ (`retenu`, T238 ; Didier s'est posé de lui-même, lubie trop proche pour pivoter) :
+  aucun bug, celui de la page compris (coupé dès qu'il est vu). La route allumée tient ses roues à zéro et la halte y
+  est refusée : le bug jouerait sans elles. Il attend que Didier reparte ; rien ici ne lève l'arrêt.
 - LANCÉ À LA MAIN (page scène), vu par animation_state : si la route roule, la même halte est demandée tout de
   suite (refusée ou sans suite, le bug est coupé) ; pendant un geste de David, un « stop » (suspendu, repris
   après). Coupé si la route repart ensuite (curseur, Route ON) : jamais rouler en jouant. Coupé par tout
@@ -86,6 +89,7 @@ CHAT_OCCUPE = ("thinking", "speaking")       # chat_state (chat_node) ; listenin
 FIN_TOLERANCE_S = 0.5
 # animations_node mort en plein bug : sa fin ne viendra pas, on ne dit plus que Didier le joue.
 FIN_ATTENDUE_S = 2.0
+ROUES_RETENUES = "sa route retient ses roues : dire GO ou attendre qu'il reparte"
 RETENUS = "bugs retenus : dire GO"             # page : aucun bug, alors que « arrêté jusqu'au go » n'y est plus
 STOP_AVANT_S = 1.0                           # stop reçu juste avant que le bug paraisse : il le coupe aussi
 EPS = 1e-6
@@ -97,6 +101,7 @@ class Faits:
     seance: bool
     a_l_arret: bool
     en_route: bool                # la route roule, sans arrêt posé (ni geste, ni manœuvre), ou la halte se fait
+    retenu: bool                  # sur sa route sous un arrêt posé : elle tient ses roues à zéro
     verrou: bool                  # verrou de David (stop, Route OFF)
     corps_libre: bool             # corps sûr reçu et armé
     occupe: bool                  # action ou ordre engagé, hors ce bug
@@ -309,6 +314,8 @@ class Bugs:
             return "David l'a arrêté"
         if self.curseur_a_zero:
             return "le curseur de vitesse est à 0"
+        if f.retenu:
+            return ROUES_RETENUES
         if not f.seance:
             return "hors séance"
         if f.sans_superviseur:

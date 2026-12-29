@@ -99,8 +99,7 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     reprise armée à cet arrêt, jamais avant la fin du bug. Pas plus d'un arrêt de Didier par 120 s, comme pour une lubie. Jamais
     pendant un geste ou une manœuvre (`goto`).
   - *Permis* : impro allumée, séance en cours, superviseur présent s'il est exigé, en route (ci-dessus)
-    ou route à l'arrêt (`off`, `arrived`, ou `on` sous un
-    arrêt posé) **et** robot immobile d'après la vitesse mesurée (`ground_truth/odom` : 0,03 m/s et
+    ou route quittée (`off`, `arrived`) **et** robot immobile d'après la vitesse mesurée (`ground_truth/odom` : 0,03 m/s et
     0,05 rad/s au plus, mesure de moins de 1 s ; sinon on ne sait pas, donc non), ni verrou de David ni corps sûr verrouillé, 10 s après un stop de David ou la levée du
     corps sûr, 4 s après une parole entendue, rien d'engagé, aucune séquence, `chat_state` ni `thinking`
     ni `speaking` (jamais reçu : ne bloque pas). Une condition qui tombe pendant l'annonce l'annule ;
@@ -114,7 +113,7 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. 
   - *Lancé à la main* (page) pendant que la route roule : le sélecteur demande la même halte dès
     `animation_state` ; refusée ou sans suite en 3 s, le bug est coupé. Pendant un geste de David : un « stop »
-    (geste suspendu, repris après), le bug joue sans roues. La route repart en plein bug (curseur, Route ON) :
+    (geste suspendu, repris après), le bug joue avec ses roues, une fois arrêté. La route repart en plein bug (curseur, Route ON) :
     le bug est coupé, elle n'est pas retenue. Tout stop, ordre de David (Route OFF
     et curseur de vitesse compris) ou verrou du corps sûr le coupe, même reçu dans la seconde qui précède son départ ; de même une
     avance ou un recul mesuré (0,08 m/s), sauf pendant ce freinage (3 s au plus). Ni l'impro coupée, ni une
@@ -146,9 +145,11 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     bug seul, ligne `refus` au journal. Un lancement à la main reste permis pour tous.
   - *Reprise automatique* : déjà armée, un bug n'est choisi que s'il finit avant elle ; elle attend la fin
     de tout bug en scène.
-  - Sous un arrêt posé, une route « on » publie un zéro continu sur `cmd_vel_follow` (`route_driver`, « held »),
-    au-dessus des séquences au mux : un bug qui a arrêté Didier par un « stop » (geste de David en cours) y joue
-    sans roues. Voulu (étude §11.3).
+  - *Posé sur sa route* (T238) : sous un arrêt posé, une route « on » publie un zéro continu sur `cmd_vel_follow`
+    (`route_driver`, « held »), au-dessus des séquences au mux : un bug y jouerait sans ses roues, et la halte y est
+    refusée (`arret_pose`). Il n'en choisit donc aucun, et celui de la page est coupé dès qu'il est vu ; le journal du
+    jeu le dit sur la page (« sa route retient ses roues : dire GO ou attendre qu'il reparte »). Rien ne lève l'arrêt.
+    Un geste arrêté par un « stop » n'est pas ce cas : la route est alors quittée (étude §11.3).
   - Seules sorties vers le régisseur : cette halte, ou ce « stop ». Ni la bouche ni la page ne peuvent demander une
     halte ; son `arrived` n'est l'arrivée d'aucun geste (`sur_goto_result`). Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.

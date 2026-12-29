@@ -1394,6 +1394,7 @@ class Selecteur:
             a_l_arret=self.route_state not in (None, "goto") and (self.route_state != "on" or self.arret_vocal),
             en_route=(self.route_state == "on" and not self.arret_vocal) or (
                 self.route_state == "goto" and self.bugs.en_halte),
+            retenu=self.route_state == "on" and self.arret_vocal,
             sans_superviseur=self.superviseur_absent(),
             corps_libre=self.corps_sur is not None and not self.corps_sur.verrouille,
             occupe=self.ordre is not None or self.joue_avec is not None or (
@@ -1482,14 +1483,15 @@ class Selecteur:
             self._journal("annulation", f"{bug.MARQUEUR} coupé : {raison}", action=bug.ACTION, cible=b.id)
 
     def _suivre_bug_a_la_main(self, now: float) -> None:
-        """Bug lancé hors du sélecteur (page) : coupé par tout stop ou ordre, s'il avance ou si la route repart ;
+        """Bug lancé hors du sélecteur (page) : coupé par tout stop ou ordre, s'il avance, si la route repart ou le retient ;
         s'il roulait à son lancement, route ou geste, l'arrêt est demandé (Bugs.depart)."""
         b, e = self.bugs.a_la_main(now), self.en_cours
         if b is None or (e is not None and e.lance):
             return
         raison = "David l'a arrêté : son go d'abord" if self.bugs.arrete_par_david else (
             "le curseur de vitesse est à 0" if self.bugs.curseur_a_zero else
-            self.bugs.cause_coupe if self.bugs.interrompu() else None)
+            self.bugs.cause_coupe if self.bugs.interrompu() else
+            bug.ROUES_RETENUES if self._faits_bug().retenu else None)
         if raison is None:
             depart = self.bugs.depart(self.route_state == "goto" or self._faits_bug().en_route, now)
             if depart == bug.ARRETER:

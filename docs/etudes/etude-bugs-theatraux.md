@@ -251,8 +251,8 @@ Un bug doit rester lisible si le corps sûr retient les roues : cou, bras et par
 
 **Halte (tranché le 26/12, après le lot B5b).** Sous un « stop », la route reste allumée à vitesse
 nulle et son pilote envoie un zéro à chaque tick, au-dessus des roues d'une séquence : c'est voulu,
-un arrêt posé ne doit jamais ouvrir les roues à une animation. Un bug lancé après un « stop » joue
-donc sans roues. Trois voies ont été pesées :
+un arrêt posé ne doit jamais ouvrir les roues à une animation. Un bug lancé après un « stop » jouerait
+donc sans roues ; depuis T238 (29/12), il est refusé tant que Didier n'est pas reparti. Trois voies ont été pesées :
 
 | Voie | Avis |
 |---|---|
