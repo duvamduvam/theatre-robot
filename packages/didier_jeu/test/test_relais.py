@@ -5,6 +5,8 @@ stop de Didier relayé sans verrou ni reprise)."""
 import ast
 import pathlib
 
+import pytest
+
 from theatre_contrats.chat_move import Dates
 
 
@@ -114,6 +116,23 @@ def _vu(r, nom):
     coupe = [s for s in r.vider_sorties() if s[0] != "journal"] == [("animation", False)]
     r.sur_animation_state("", 6.0)
     return coupe
+
+
+@pytest.mark.parametrize("route, coupe", [("on", True), ("goto", True), ("off", False), ("arrived", False)])
+def test_degrade_un_bug_ne_joue_pas_quand_la_route_tient_ses_roues(route, coupe):
+    """T243 : personne n'y demande la halte ; « on » compris à l'arrêt posé par Didier."""
+    r = _relais_avec_bugs()
+    r.sur_route_state(route, 1.0)
+    assert _vu(r, "tic") is coupe
+    assert _vu(r, "danse") is False
+
+
+def test_degrade_la_route_repart_pendant_un_bug():
+    r = _relais_avec_bugs()
+    r.sur_animation_state("tic", 1.0)
+    r.vider_sorties()
+    r.sur_route_state("on", 2.0)
+    assert ("animation", False) in r.vider_sorties()
 
 
 def test_relais_seul_sous_un_stop_de_david_un_bug_est_coupe_jusqu_a_son_go():

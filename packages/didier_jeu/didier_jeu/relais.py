@@ -19,7 +19,8 @@ règles d'origine ; un « stop » de Didier y est relayé SANS verrou NI reprise
 cours (`animation` false) : un bug joué tourne sur ses roues, et le sélecteur n'est plus là pour
 le couper ; une Route OFF de David aussi. Après un STOP de David et jusqu'à son go, ou curseur de
 vitesse à 0, un bug VU en scène est coupé (T194) ; de même tant que le dernier `rehearsal/state` dit un arrêt
-de David (`arret_david`, T207) : les faits viennent de `rehearsal/state` (latché), les
+de David (`arret_david`, T207), et tant que la route conduit (T243 : ici personne ne demande la halte, le
+bug jouerait sans ses roues, en avançant) : les faits viennent de `rehearsal/state` (latché), les
 noms des bugs du dossier bugs-joues/ (posés par le node, aucun JSON lu). Une demande de GESTE
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
@@ -139,6 +140,7 @@ class RelaisSeul:
         self._etat_vu = False       # premier rehearsal/state lu
         self._arret_david = False   # arrêt de David d'après le dernier rehearsal/state (T207)
         self._en_scene = ""         # animation_state
+        self._route = None          # route_state ; None = jamais reçu, aucun pilote de route ne conduit
         # Impro éteinte, et dite : `jeu/impro_state` est latché, un « on » d'avant la panne y resterait lu.
         self.sorties = [("impro_state", impro.encoder_etat(impro.OFF, "demarrage", 0))]
         self._journal("degrade", f"le sélecteur n'a pas pu démarrer ({raison}) : il ne fait que "
@@ -209,14 +211,20 @@ class RelaisSeul:
         self._etat_vu = True
         self._couper_bug_interdit()
 
+    def sur_route_state(self, etat, now):
+        self._route = etat
+        self._couper_bug_interdit()
+
     def sur_animation_state(self, nom, now):
         self._en_scene = nom if isinstance(nom, str) else ""
         self._couper_bug_interdit()
 
     def _couper_bug_interdit(self):
         arrete = self.verrou_david or self._arret_david
-        if self._en_scene in self.bugs_connus and (arrete or self._curseur_a_zero):
-            raison = "David l'a arrêté" if arrete else "le curseur de vitesse est à 0"
+        en_route = self._route in ("on", "goto")     # « on » aussi quand Didier s'est arrêté : elle tient les roues
+        if self._en_scene in self.bugs_connus and (arrete or self._curseur_a_zero or en_route):
+            raison = ("David l'a arrêté" if arrete else "le curseur de vitesse est à 0" if self._curseur_a_zero
+                      else "la route tient ses roues")
             self.sorties.append(("animation", False))
             self._journal("annulation", f"bug joué « {self._en_scene} » coupé : {raison} (mode dégradé)")
 
@@ -225,7 +233,7 @@ class RelaisSeul:
         return self.verrou is not None
 
     def __getattr__(self, nom):
-        # Toute autre entrée (person_box, poi_event, route_state…) est ignorée.
+        # Toute autre entrée (person_box, poi_event…) est ignorée.
         if nom.startswith("sur_"):
             return lambda *a, **k: None
         raise AttributeError(nom)

@@ -291,7 +291,8 @@ n'empêche pas d'en lancer un ensuite : route éteinte, il est au repos.
 **Sélecteur relancé (T194, 26/12).** Tué puis relancé, il oubliait ce STOP et ce curseur : route quittée, un bug
 cliqué ensuite pivotait. L'état latché du régisseur les lui redit : au premier état lu, un arrêt posé vaut un STOP
 de David (l'état ne dit pas qui l'a posé : sens sûr), un curseur à 0 bloque jusqu'à ce qu'il remonte. En mode dégradé
-(relais stop / go seul), les deux mêmes règles coupent un bug vu en scène.
+(relais stop / go seul), les deux mêmes règles coupent un bug vu en scène ; la route qui conduit (`on`, `goto`) aussi
+(T243) : personne n'y demande la halte, il jouerait sans ses roues, en avançant. Route éteinte ou arrivée, il joue.
 
 **Route OFF, pilote de route mort (T195, 26/12).** Le sélecteur n'apprenait la Route OFF que par la cause publiée
 par le pilote de route : mort, l'ordre était perdu et le bug pivotait jusqu'à sa fin. Il lit maintenant l'ordre
