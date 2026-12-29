@@ -362,17 +362,21 @@ t = time.monotonic()
 tourner(20.0, chaque=presence)
 sortis_verrou = sortis(t)
 
-t = time.monotonic()
-go_console()
-attendre_qu_il_roule()
-print("  %s B7 permis, sur sa route : un bug attendu en 200 s au plus" % time.strftime("%T"), flush=True)
-tourner(200.0, lambda: any(n in ids for q, n in releve.etats if q >= t), presence)
-t_jeu, nom = next(((q, n) for q, n in releve.etats if q >= t and n in ids), (None, None))
-t_annonce = next((q for q, i in releve.intentions if q >= t and i.get("action") == "bug"
-                  and i.get("cible") == nom), None)
-t_halte = next((q for q in haltes if t <= q <= t_jeu), None) if t_jeu else None
+for essai in range(3):   # une visite d'objet finie (`arrived`) l'arrête aussi : un bug y part sans halte, à bon droit
+    t = time.monotonic()
+    go_console()
+    attendre_qu_il_roule()
+    print("  %s B7 permis, sur sa route : un bug attendu en 200 s au plus" % time.strftime("%T"), flush=True)
+    tourner(200.0, lambda: any(n in ids for q, n in releve.etats if q >= t), presence)
+    arrivee = dit.get("route") == "arrived"
+    t_jeu, nom = next(((q, n) for q, n in releve.etats if q >= t and n in ids), (None, None))
+    t_annonce = next((q for q, i in releve.intentions if q >= t and i.get("action") == "bug"
+                      and i.get("cible") == nom), None)
+    t_halte = next((q for q in haltes if t <= q <= t_jeu), None) if t_jeu else None
+    if nom is None or t_halte is not None or not arrivee:
+        break
 paires = [v.b7_il_part_seul(eteint, sortis_eteint, sortis_verrou, t_annonce, t_halte, nom,
-                              arrivee=dit.get("route") == "arrived")]
+                              arrivee=arrivee)]
 if t_halte is not None:
     jouer_route(nom, t_halte)
     print("  %s B7 le bug seul suivant, à couper par « off » : 300 s au plus" % time.strftime("%T"), flush=True)

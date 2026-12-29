@@ -127,6 +127,13 @@ def test_degrade_un_bug_ne_joue_pas_quand_la_route_tient_ses_roues(route, coupe)
     assert _vu(r, "danse") is False
 
 
+def test_degrade_route_off_pilote_mort_un_bug_peut_jouer():
+    r = _relais_avec_bugs()
+    r.sur_route_state("on", 1.0)
+    r.sur_route_off(2.0)
+    assert _vu(r, "tic") is False
+
+
 def test_degrade_la_route_repart_pendant_un_bug():
     r = _relais_avec_bugs()
     r.sur_animation_state("tic", 1.0)

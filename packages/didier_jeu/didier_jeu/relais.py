@@ -195,6 +195,7 @@ class RelaisSeul:
 
     def sur_route_off(self, now):
         """L'ordre `route` « off » lui-même (T195) : pilote de route mort, sa cause ne viendra pas."""
+        self._route = "off"         # mort sur « on », le pilote ne le dira pas
         self.sorties.append(("animation", False))
         self._journal("annulation", "David a coupé la route → séquence en cours coupée (mode dégradé)")
 

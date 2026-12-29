@@ -463,9 +463,12 @@ def test_relance_a_la_main_sous_le_meme_nom_repart_de_zero():
 def test_un_bug_de_la_page_refuse_ne_compte_pas_dans_la_frequence_coupe_plus_tard_oui():
     """T245 : trois clics refusés privaient Didier de tout bug spontané pendant 15 min."""
     sel = repos()
+    for t in (0.5, 0.7):        # deux bugs joués avant : ils comptent toujours
+        sel.bugs.observer("begaiement", t)
     sel.bugs.curseur(0.0, 1.0)
     sel.sur_animation_state("tic", 5.0)
-    assert ("animation", False) in sel.vider_sorties() and sel.bugs._joues == []
+    assert ("animation", False) in sel.vider_sorties()
+    assert sel.bugs._joues == [(0.5, "begaiement"), (0.7, "begaiement")]
     sel = repos()
     sel.sur_animation_state("tic", 5.0)
     sel.bugs.curseur(0.0, 6.0)

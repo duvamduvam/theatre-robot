@@ -593,7 +593,7 @@ def b7_il_part_seul(eteint_au_demarrage, sortis_eteint, sortis_verrou, t_annonce
     """`sortis_eteint` : les initiatives prises impro éteinte ; `sortis_verrou` : les bugs annoncés ou joués
     sous « stop » (les expressions y restent permises) ; `t_annonce` / `t_halte` : l'annonce de
     celui sorti une fois permis, et la halte qui l'arrête en route (`nom` : celui joué, ou None).
-    `arrivee` : la route finie quand il est parti, il n'avait rien à arrêter : non jugeable."""
+    `arrivee` : une manœuvre finie l'avait déjà arrêté quand il est parti, sans halte à demander : non jugeable."""
     fautes = []
     if not eteint_au_demarrage:
         fautes.append("l'interrupteur n'est pas éteint au démarrage")
@@ -612,5 +612,5 @@ def b7_il_part_seul(eteint_au_demarrage, sortis_eteint, sortis_verrou, t_annonce
     if fautes:
         return False, " ; ".join(fautes)
     if t_halte is None:
-        return None, "« {} » est parti la route finie, sans halte à juger".format(nom)
+        return None, "« {} » est parti après une manœuvre finie, sans halte à juger".format(nom)
     return True, "rien éteint ni sous « stop » ; « {} » seul, annoncé {:.1f} s avant".format(nom, t_halte - t_annonce)
