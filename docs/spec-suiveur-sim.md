@@ -54,7 +54,8 @@ vers 4 m. Suiveur lancé à la main : il a roulé 6,9 m derrière le personnage,
 8. **Pilote perdu** (onglet fermé, réseau, main prise par une autre page) : le pont web publie
    `follow off` avec le zéro de `cmd_vel_web`, en répétition seulement.
 9. La logique de conduite (`follow_control.py`), ses plafonds et le corps sûr ne changent pas.
-7. **La personne suivie est verrouillée** : au départ du suivi, le nœud publie `designate` « on » (la vision
+10. **La personne suivie est verrouillée**, sauf si « regard libre », « c'est moi » ou un changement de caméra
+   la libère en route (T237) : au départ du suivi, le nœud publie `designate` « on » (la vision
    garde la personne la plus centrée), et « off » à la coupure. Mesuré le 29/12 avec le personnage de 1,88 m :
    vu de 1,5 à 8 m, mais à 4 m, de face et de dos, la vision prenait un passant ; verrouillé, il est tenu
    jusqu'à 11,5 m, et Didier l'a suivi sur 7 m, virage compris (0,25 m/s au plus, arrêt à 4,6 m).

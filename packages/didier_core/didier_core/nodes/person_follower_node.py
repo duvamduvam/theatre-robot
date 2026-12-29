@@ -193,10 +193,11 @@ class PersonFollowerNode(Node):
         if not self.follow.enabled and self.demande_ms is None:
             return
         self.demande_ms = None
-        if self.follow.enabled:
-            self._designer("off")
-        self.follow.set_enabled(False)
+        suivait = self.follow.enabled
+        self.follow.set_enabled(False)   # d'abord les roues, ensuite les messages
         self._publish_state()
+        if suivait:
+            self._designer("off")
         self.get_logger().info(f"suivi coupé : {cause}")
 
     def _designer(self, valeur):
