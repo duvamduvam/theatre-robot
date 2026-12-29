@@ -1447,16 +1447,19 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   1. Amener le personnage devant Didier, aux flèches : il le voit de 1,5 à 6 m environ.
   2. **« Suis-moi »** (sous l'image, bloc Route) : la route est coupée, puis Didier suit la personne
      qu'il voit, vers 4 m, à 0,25 m/s au plus. Le bouton est vert quand il suit VRAIMENT
-     (`follow_state`) : compter 2 à 4 s après le clic. Rappuyer l'arrête.
+     (`follow_state`) : compter 2 à 4 s après le clic ; « Suis-moi (attente) » = la route n'est pas encore
+     coupée, la demande tombe après 5 s. Rappuyer l'arrête, ou annule l'attente.
   3. **Tout STOP l'arrête** (STOP de la page, de la régie, de la télécommande, « stop » dit ou tapé), et
      seul un nouveau « Suis-moi » le relance. **GO ne remet pas la route** : « Suis-moi » l'a coupée, et le
      régisseur ne la rallume jamais contre une coupure de David. Pour repartir sur la route : **Route
-     ON**, qui coupe le suivi.
+     ON**, qui coupe le suivi. « Finir », la page fermée ou la main prise ailleurs, le corps sûr
+     verrouillé et 10 s sans voir personne le coupent aussi : recliquer « Suis-moi ».
   4. Au clavier : **Entrée** met le curseur dans le champ de texte (« Dire » envoie) ; **Échap** en
-     sort, les flèches marchent de nouveau ; **Échap** hors du champ = **STOP**. Un « stop » tapé
+     sort, les flèches marchent de nouveau ; **Échap** partout ailleurs = **STOP**. Un « stop » tapé
      pendant que Didier parle attend la fin de sa réplique : pour arrêter tout de suite, Échap hors du champ.
-  Bouton resté gris : la route conduit encore ou son état est inconnu (journal du conteneur `robot`,
-  « follow ON refusé »).
+  Bouton resté gris : le journal du conteneur `robot` dit pourquoi. « follow ON refusé » : le corps sûr
+  n'est pas armé (« Réarmer »). « route pas coupée à temps » : la route conduit encore. « personne
+  perdue depuis 10 s » : ramener le personnage devant lui.
 
 **2. La tête** (`machines/sim/`, surcouche banc) :
 `CHAT=true docker compose -f docker-compose.yml -f docker-compose.banc.yml up -d vision` — puis,
@@ -2305,7 +2308,7 @@ POI et arrivée sont vérifiés par V-R3 sur le monde `chantiers`.
   pour dérouler, `abort` pour tout révoquer ; journal JSONL dans
   `/home/ros2_ws/log/rehearsal/` (conteneur `monde`). Vérif : `validate-rehearsal-faults.sh`.
 - La route publie sur `cmd_vel_follow` (prio 20), comme le suivi de personne : `person_follower` se
-  coupe dès que la route conduit et refuse de partir avant ; la télécommande (prio 100) écrase toujours.
+  coupe dès que la route conduit et attend qu'elle soit coupée pour partir ; la télécommande (prio 100) écrase toujours.
 - La pose vient de la **vérité terrain** gz (`/ground_truth/odom`), pas de
   `/odom` : téléporter Didier au départ se fait par
   `gz service -s /world/stage/set_pose …` (voir `validate-rehearsal-faults.sh`, T1) — `/odom`,

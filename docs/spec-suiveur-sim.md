@@ -28,33 +28,44 @@ vers 4 m. Suiveur lancé à la main : il a roulé 6,9 m derrière le personnage,
 
 ## 3. « Suis-moi »
 
-1. `person_follower` est lancé par `complement_sim.launch.py` (garde 43), **désactivé**.
+1. `person_follower` est lancé par `complement_sim.launch.py` (garde 43), toujours **désactivé** (aucun
+   paramètre) ; le nœud refuse aussi lui-même de démarrer hors domaine 43.
 2. Bouton « Suis-moi » de la page scène, à bascule, visible seulement en répétition : il envoie
-   `route off` PUIS `follow on` ; rappuyé, `follow off`. `follow` n'entre que dans la whitelist de
+   `route off` et `follow on` ensemble ; rappuyé, `follow off`. Il rend le focus après le clic, sinon
+   Espace le rebasculerait. `follow` n'entre que dans la whitelist de
    répétition (43), jamais dans celle du robot.
 3. **Jamais deux conducteurs sur `cmd_vel_follow`.** Le nœud lit `route_state` (latché) :
-   `on` ou `goto` coupe le suivi, et `follow on` est REFUSÉ tant que c'est le cas. Route coupée par
+   `on` ou `goto` coupe le suivi, et `follow on` ne démarre rien tant que c'est le cas. Route coupée par
    David, `route_driver` refuse déjà les `goto` : l'exclusion tient des deux côtés. `route off` et
-   `follow on` arrivent sur deux topics sans ordre garanti : la page n'envoie `follow on` qu'une fois
-   `route_state` vu à `off` ou `arrived`.
-4. **Tout STOP coupe le suivi** et il ne repart que sur un nouveau « Suis-moi » : bouton STOP de la
-   scène, STOP général, STOP de la console, « stop » dit ou tapé (`rehearsal/chat_move`). GO ne
+   `follow on` arrivent sur deux topics sans ordre garanti : **le nœud** garde la demande 5 s au plus,
+   jusqu'à voir `route_state` à `off` ou `arrived`. La page n'en retient aucune : un STOP venu
+   d'ailleurs ne l'atteignait pas, et le suivi partait après lui (relecture du 29/12).
+4. **Tout STOP coupe le suivi, demande en attente comprise,** et il ne repart que sur un nouveau « Suis-moi » : bouton STOP de la
+   scène, STOP général, STOP de la console, « stop » dit ou tapé (`rehearsal/chat_move`), « Finir »
+   (`rehearsal/cmd`). GO ne
    rallume PAS la route : « Suis-moi » l'a coupée, et le régisseur ne revient jamais sur une coupure de
    David. Seul **Route ON** la remet, et coupe alors le suivi par la règle 3.
-5. État réel publié, latché, sur `follow_state` (`on` | `off`) : le bouton montre CET état, jamais le clic.
-6. La logique de conduite (`follow_control.py`), ses plafonds et le corps sûr ne changent pas.
+5. État réel publié, latché, sur `follow_state` (`on` | `off` | `attente`) : le bouton montre CET état, jamais le clic.
+6. **Le corps sûr doit être armé** (`corps_sur/etat` = `ARME`) : verrouillé, pas encore armé, illisible
+   ou jamais reçu, `follow on` est refusé et le suivi coupé. Réarmer ne relance rien. Un obstacle
+   (zone `ARRET`) ne coupe pas : le corps sûr retient les roues, il reste armé.
+7. **Personne perdue 10 s d'affilée**, ou jamais vue : suivi coupé (il ne repart pas sur un passant).
+8. **Pilote perdu** (onglet fermé, réseau, main prise par une autre page) : le pont web publie
+   `follow off` avec le zéro de `cmd_vel_web`, en répétition seulement.
+9. La logique de conduite (`follow_control.py`), ses plafonds et le corps sûr ne changent pas.
 
 ## 4. Tout au clavier
 
 - **Entrée** hors d'un champ : le curseur va dans le champ de texte (onglet ouvert s'il le faut).
-- **Échap** dans un champ : on en sort, les flèches marchent de nouveau. **Échap** hors champ : STOP.
+- **Échap** dans un champ où l'on tape du texte : on en sort, les flèches marchent de nouveau. **Échap**
+  partout ailleurs (curseur, case, liste et bouton compris) : STOP.
 - Le bouton dit « Dire » ; une ligne rappelle les touches.
 - Aucun raccourci avec Ctrl, Alt ou Méta, ni pendant une composition d'accent (`isComposing`).
 
 ## 5. Tests
 
 Purs : lacet, repère figé tant que la direction est tenue, allures, champs absents = avant. Nœud :
-refus sous `on`/`goto`, chaque STOP coupe et ne repart pas seul, un zéro franc à la coupure, état
+attente sous `on`/`goto`, chaque STOP coupe (attente comprise) et ne repart pas seul, un zéro franc à la coupure, état
 latché. Pont : `follow` refusé hors répétition, présent dans les deux STOP. Lancement : `follow` jamais
 lancé hors 43 ni sur un Pi. Valeurs attendues écrites en dur ; chaque règle du §3 a son mutant rouge.
 
