@@ -8,8 +8,9 @@ Déménagé de didier_vision.ai.reflection_contract le 26/12 (lot B5d) : depuis,
 
 Payload : {"direction", "raison"} ; plus {"bug": <id>} quand c'est la CONSIGNE D'UN BUG JOUÉ, écrite par le
 sélecteur : la bouche la dit pendant la séquence de ce nom, et jamais hors d'elle. Sans `bug`, rien ne
-change : c'est une direction du metteur en scène. Le décodeur vit chez le seul lecteur
-(reflection_contract.decode_prompt, decode_prompt_bug).
+change : c'est une direction du metteur en scène. {"due": true} (29/12) : la RÉPONSE à une demande de
+Didier, promise à quelqu'un, que STOP IMPRO ne jette pas ; sans ce champ, c'est une initiative. Le décodeur
+vit chez le seul lecteur (reflection_contract.decode_prompt, decode_prompt_bug, decode_prompt_due).
 
 Python PUR, stdlib seulement.
 """
@@ -19,13 +20,16 @@ from typing import Optional
 # Nom RELATIF (namespace par robot), jamais de « / » initial. StringTime, volatile, profondeur 10.
 TOPIC = "chat_prompt"
 CLE_BUG = "bug"
+CLE_DUE = "due"
 # Une direction = une phrase ou trois : au-delà, elle est tronquée à l'envoi comme à la lecture.
 DIRECTION_MAX_CHARS = 300
 
 
-def encoder(direction: str, raison: str = "", bug: Optional[str] = None) -> str:
-    """Payload de `chat_prompt` ; `bug` : identifiant du bug joué dont c'est la consigne."""
+def encoder(direction: str, raison: str = "", bug: Optional[str] = None, due: bool = False) -> str:
+    """Payload de `chat_prompt` ; `bug` : identifiant du bug joué dont c'est la consigne ; `due` : réponse promise."""
     payload = {"direction": (direction or "")[:DIRECTION_MAX_CHARS], "raison": (raison or "")[:DIRECTION_MAX_CHARS]}
     if bug is not None:
         payload[CLE_BUG] = bug
+    if due:
+        payload[CLE_DUE] = True
     return json.dumps(payload, ensure_ascii=False)

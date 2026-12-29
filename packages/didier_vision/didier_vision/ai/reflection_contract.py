@@ -110,6 +110,11 @@ def decode_prompt_bug(raw) -> Optional[str]:
     return _clean((_load_object(raw, PROMPT_TOPIC) or {}).get(tour_spontane.CLE_BUG), DIRECTION_MAX_CHARS)
 
 
+def decode_prompt_due(raw) -> bool:
+    """Vrai si ce tour spontané est la réponse promise à une demande ; au doute, une initiative."""
+    return (_load_object(raw, PROMPT_TOPIC) or {}).get(tour_spontane.CLE_DUE) is True
+
+
 def encode_reflect(demande: str) -> str:
     """Payload de chat_reflect : {"demande": ...}."""
     return json.dumps({"demande": (demande or "")[:REFLECT_MAX_CHARS]}, ensure_ascii=False)

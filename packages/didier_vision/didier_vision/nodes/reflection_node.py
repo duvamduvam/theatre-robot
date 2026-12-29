@@ -24,8 +24,8 @@ THREADS : les appels LLM tournent dans UN thread de travail unique, jamais
        self._lock ; aucun appel réseau ni publication ne s'exécute sous verrou.
        Lot S4-g : le vérificateur de répliques a SON thread (un seul, jamais derrière une
        réflexion de 5-7 s : un démenti passé 6 s ne sert plus à la bouche).
-STOP IMPRO (lot L1) : `jeu/impro_state` éteint, illisible ou jamais reçu = ni tour spontané, ni
-       proposition, ni battement de fond. Le tableau de situation continue, et la réponse à une
+STOP IMPRO (lot L1) : `jeu/impro_state` éteint, illisible, jamais reçu ou muet depuis
+       impro.PEREMPTION_S = ni tour spontané, ni proposition, ni battement de fond. Le tableau de situation continue, et la réponse à une
        demande de Didier (profonde) est toujours servie.
 VÉRIFICATEUR (lot S4-g, docs/spec-S4-g-rattrapage.md) : chaque ligne « didier » de chat_transcript,
        quand `corps/etat` dit l'état du corps (T120 : geste récent ou non), est comparée à ce corps par un appel court (Sonnet,
@@ -153,7 +153,7 @@ class ReflectionNode(Node):
         self._flights = Flights()
         self._last_published = None    # (texte, heure) du dernier tableau publié
         self._corps = None             # (phrase de corps/etat, heure de réception) — lot S4-g
-        self._impro = False            # STOP IMPRO : éteinte tant que le sélecteur n'a pas dit « on »
+        self._impro = None             # STOP IMPRO : heure du dernier « on » du sélecteur ; None = éteinte
 
         # Fournisseur (16/11) : même réglage que la bouche (chat_llm_provider,
         # CHAT_LLM_FOURNISSEUR) ; anthropic demandé sans clé = échec explicite.
@@ -241,7 +241,7 @@ class ReflectionNode(Node):
         if etat is None:
             self.get_logger().warning(f"{topics.JEU_IMPRO_STATE} illisible : {msg.msg!r:.200}")
         with self._lock:
-            self._impro = impro.impro_allumee(etat)
+            self._impro = time.monotonic() if impro.impro_allumee(etat) else None
 
     def _on_transcript(self, msg):
         line = decode_transcript_line(msg.msg)
@@ -385,7 +385,8 @@ class ReflectionNode(Node):
         now = time.monotonic()
         job = inputs = None
         with self._lock:
-            job = self._scheduler.next_job(now, self._flights.any, self._flights.deep, impro=self._impro)
+            job = self._scheduler.next_job(now, self._flights.any, self._flights.deep,
+                                           impro=impro.encore_allumee(self._impro, now))
             if job is not None:
                 token = self._flights.start(job)
                 inputs = self._snapshot(now, job)
@@ -541,7 +542,7 @@ class ReflectionNode(Node):
             # `text` D'ABORD : allow() consomme l'objet croisé quand il accorde
             # un tour en marche — un résultat sans texte ne doit pas le brûler, ni STOP IMPRO.
             # L'impro se relit ICI : elle a pu s'éteindre pendant l'appel (4-7 s).
-            initiative = self._impro
+            initiative = impro.encore_allumee(self._impro, now)
             speak = bool(text) and (initiative or job.deep) and self._policy.allow(
                 result.parler, job.deep, self._chat_state, now,
                 self._last_transcript_s, self._last_spontaneous_s,
@@ -576,7 +577,8 @@ class ReflectionNode(Node):
         if speak:
             # T112 : la direction porte ce que Didier sait de son objet (« vu » ou « carte »).
             self._prompt_pub.publish(StringTime(
-                msg=contract.encode_prompt(reflection.direction_pour_bouche(text, objet), result.raison),
+                msg=contract.encode_prompt(reflection.direction_pour_bouche(text, objet), result.raison,
+                                           due=job.deep),
                 time=0, anim=False))
 
     def _publish_mission(self):

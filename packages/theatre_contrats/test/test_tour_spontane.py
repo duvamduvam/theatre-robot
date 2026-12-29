@@ -8,4 +8,6 @@ def test_payloads_graves():
     assert tour_spontane.encoder("Relance.", "silence") == '{"direction": "Relance.", "raison": "silence"}'
     assert tour_spontane.encoder("Tu râles.", "bug joué", "tic") == (
         '{"direction": "Tu râles.", "raison": "bug joué", "bug": "tic"}')
+    assert tour_spontane.encoder("Il s'appelle Titan.", "demande", due=True) == (
+        '{"direction": "Il s\'appelle Titan.", "raison": "demande", "due": true}')
     assert tour_spontane.encoder("x" * 301) == '{"direction": "' + "x" * 300 + '", "raison": ""}'

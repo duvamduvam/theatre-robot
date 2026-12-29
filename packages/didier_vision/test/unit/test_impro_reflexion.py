@@ -102,6 +102,26 @@ def test_eteinte_la_reponse_a_une_demande_est_servie_sans_proposition(noeud):
     assert _resultat(noeud, deep=True) == (1, 0)
 
 
+@pytest.mark.parametrize("deep, due", [(True, True), (False, None)])
+def test_la_reponse_promise_est_marquee_l_initiative_non(noeud, deep, due):
+    _etat(noeud, ALLUMEE)
+    _resultat(noeud, deep=deep)
+    assert json.loads(noeud._prompt_pub.messages[0]).get("due") is due
+
+
+@pytest.mark.parametrize("age, tours, battements", [(2.9, (1, 1), ["heartbeat"]), (3.1, (0, 0), [])])
+def test_un_on_trop_vieux_vaut_eteinte(noeud, monkeypatch, age, tours, battements):
+    """Sélecteur mort ou figé : personne n'éteindrait plus. Il republie toutes les 2 s, l'état tient 3 s."""
+    _etat(noeud, ALLUMEE)
+    plus_tard = time.monotonic() + age
+    monkeypatch.setattr(time, "monotonic", lambda: plus_tard)
+    noeud._scheduler.person_seen(plus_tard)
+    noeud._tick()
+    assert [job.reason for job in noeud._executor.jobs] == battements
+    noeud._flights = Flights()
+    assert _resultat(noeud) == tours
+
+
 def test_eteinte_le_tableau_garde_ce_que_la_reflexion_a_compris(noeud):
     _etat(noeud, ETEINTE)
     _resultat(noeud)
