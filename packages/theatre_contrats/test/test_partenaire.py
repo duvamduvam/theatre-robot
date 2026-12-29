@@ -50,3 +50,23 @@ def test_commande_aller_retour():
 def test_commandes_refusees(texte):
     with pytest.raises(ValueError):
         partenaire.lire_commande(texte)
+
+
+def test_repere_et_allure_facultatifs():
+    """Absents : le comportement d'avant (repère du monde, 1,2 m/s), les épreuves ne changent pas."""
+    assert partenaire.lire_options('{"dx": 1, "dy": 0}') == ("monde", "normale")
+    assert partenaire.lire_options('{"dx": 1, "dy": 0, "repere": "didier", "allure": "lente"}') == ("didier", "lente")
+    assert partenaire.lire_options('{"dx": 1, "dy": 0, "repere": "monde", "allure": "normale"}') == ("monde", "normale")
+
+
+@pytest.mark.parametrize("texte", [
+    "pas du json",
+    '{"dx": 1, "dy": 0, "repere": "robot"}',
+    '{"dx": 1, "dy": 0, "repere": null}',
+    '{"dx": 1, "dy": 0, "allure": "course"}',
+    '{"dx": 1, "dy": 0, "allure": 1.2}',
+    '{"dx": 1, "dy": 0, "allure": ["lente"]}',
+])
+def test_options_refusees(texte):
+    with pytest.raises(ValueError):
+        partenaire.lire_options(texte)

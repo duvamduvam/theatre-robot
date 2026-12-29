@@ -53,6 +53,68 @@ def test_changement_de_direction_et_arret_explicite():
     assert m.avancer(0.6) == pytest.approx((0.24, -0.12))
 
 
+# ---------------------------------------------------------------- spec-suiveur-sim.md §2
+NORD = 1.5707963267948966          # cap de Didier : il regarde vers +y du monde
+
+
+def test_il_regarde_ou_il_marche_et_garde_son_lacet_a_l_arret():
+    m = Marche((0.0, 0.0), t=0.0)
+    assert m.lacet == 0.0
+    m.commander(0, 1, 0.0)
+    assert m.lacet == pytest.approx(1.570796)
+    m.commander(-1, -1, 0.1)
+    assert m.lacet == pytest.approx(-2.356194)
+    m.commander(0, 0, 0.2)
+    m.avancer(9.0)
+    assert m.lacet == pytest.approx(-2.356194)
+
+
+@pytest.mark.parametrize("dx, dy, attendu", [(1, 0, (0.0, 0.12)), (0, 1, (-0.12, 0.0)),
+                                             (-1, 0, (0.0, -0.12)), (0, -1, (0.12, 0.0))])
+def test_fleches_dans_le_repere_de_didier(dx, dy, attendu):
+    """Didier regarde vers +y : devant lui = +y, à sa gauche = -x."""
+    m = Marche((0.0, 0.0), t=0.0)
+    assert m.commander(dx, dy, 0.0, repere="didier", cap=NORD) is True
+    assert m.avancer(0.1) == pytest.approx(attendu)
+
+
+def test_cap_fige_tant_que_la_direction_est_tenue():
+    m = Marche((0.0, 0.0), t=0.0)
+    m.commander(1, 0, 0.0, repere="didier", cap=0.0)
+    m.commander(1, 0, 0.1, repere="didier", cap=NORD)                   # Didier tourne : la marche reste droite
+    m.commander(1, 0, 0.2, repere="didier", allure="lente", cap=NORD)   # Maj relâchée : toujours la même direction
+    assert m.avancer(0.3) == pytest.approx((0.29, 0.0))                 # 0,24 à 1,2 m/s puis 0,05 à 0,5 m/s
+    m.commander(0, 1, 0.3, repere="didier", cap=NORD)                   # direction changée : cap relu
+    assert m.avancer(0.4) == pytest.approx((0.17, 0.0))
+
+
+def test_cap_relu_apres_la_touche_lachee():
+    m = Marche((0.0, 0.0), t=0.0)
+    m.commander(1, 0, 0.0, repere="didier", cap=0.0)
+    m.avancer(2.0)                                                      # 0,36 m puis arrêt
+    m.commander(1, 0, 2.0, repere="didier", cap=NORD)
+    assert m.avancer(2.1) == pytest.approx((0.36, 0.12))
+
+
+def test_cap_inconnu_il_ne_bouge_pas_puis_part_des_qu_il_est_connu():
+    m = Marche((1.0, 2.0), t=0.0)
+    assert m.commander(1, 0, 0.0, repere="didier", cap=None) is False
+    assert m.avancer(0.1) == (1.0, 2.0)
+    assert m.commander(1, 0, 0.1, repere="didier", cap=0.0) is True
+    assert m.avancer(0.2) == pytest.approx((1.12, 2.0))
+    assert m.commander(0, 1, 0.2, repere="didier", cap=None) is False   # en marche : il s'arrête
+    assert m.avancer(0.3) == pytest.approx((1.12, 2.0))
+    assert Marche((0.0, 0.0), t=0.0).commander(1, 0, 0.0, cap=None) is True   # repère du monde : sans cap
+
+
+def test_deux_allures():
+    m = Marche((0.0, 0.0), t=0.0)
+    m.commander(1, 0, 0.0, allure="lente")
+    assert m.avancer(0.2) == pytest.approx((0.1, 0.0))                  # 0,5 m/s
+    m.commander(1, 0, 0.2, allure="normale")
+    assert m.avancer(0.4) == pytest.approx((0.34, 0.0))                 # 1,2 m/s
+
+
 @pytest.mark.parametrize("monde", ["chantiers.sdf", "stage.sdf"])
 def test_le_modele_part_de_depart_dans_les_deux_mondes(monde):
     sdf = (MONDES / monde).read_text(encoding="utf-8")
