@@ -125,7 +125,7 @@ def test_mouvement_consigne_des_outils_en_dernier_apres_le_partenaire():
 def test_mouvement_sans_partenaire_suit_la_personnalite():
     prompt = personas.compose_system_prompt("bougon", move=True)
     assert "Contexte de répétition" not in prompt
-    assert prompt.endswith(personas.PERSONAS["bougon"] + CONSIGNE_OUTILS)
+    assert prompt.endswith(personas.PERSONAS["bougon"] + personas.GRAIN_DE_FOLIE + CONSIGNE_OUTILS)
 
 
 # --- Demande de réflexion (lot P4 du metteur en scène, 23/10) -------------------

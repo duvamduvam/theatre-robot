@@ -45,7 +45,7 @@ def test_prompt_accolades_json_intactes():
         '"action": "parler" ou "s_arreter" ou "rien", "objet": "<nom exact, pris dans la liste des objets, de '
         'celui dont parle ta direction>" ou null')
     assert "- Tu ne pilotes pas le corps : jamais de consigne de mouvement brusque ou dangereux.\n" in prompt
-    assert REFLECTION_SYSTEM_PROMPT.count("{partner}") == 4   # + les deux règles du 09/12 (demande, David)
+    assert REFLECTION_SYSTEM_PROMPT.count("{partner}") == 6   # + les deux règles du 09/12 (demande, David)
 
 
 def test_prompt_derniere_regle_anti_injection():
@@ -498,7 +498,7 @@ def test_seance_09_12_ni_demande_inventee_ni_david_qui_parle():
     nomment le partenaire : rendues avec « David », elles disent David."""
     assert reflection.render_system_prompt("David", "x") == (
         REFLECTION_SYSTEM_PROMPT.replace("{partner}", "David").replace("{destination}", "x"))
-    assert REFLECTION_SYSTEM_PROMPT.count("{partner}") == 4
+    assert REFLECTION_SYSTEM_PROMPT.count("{partner}") == 6
 
 
 # --- T155 : la ligne des objets envoyée à la réflexion est tracée au journal, quand elle change ---

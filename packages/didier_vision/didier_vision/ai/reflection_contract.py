@@ -36,6 +36,10 @@ from typing import Optional
 
 from theatre_contrats import stringtime, tour_spontane
 
+# Ce que voit la caméra, joint aux appels du metteur en scène ET de la bouche.
+VIDEO_TOPIC = "camera/image_raw/compressed"
+IMAGE_MAX_AGE_S = 3.0       # au-delà, l'image est trop vieille pour être jointe
+
 SITUATION_TOPIC = "chat_situation"
 PROMPT_TOPIC = tour_spontane.TOPIC
 REFLECT_TOPIC = "chat_reflect"

@@ -13,7 +13,7 @@ def test_chaque_section_est_lue_par_le_code_et_l_inverse():
     code = "".join(f.read_text(encoding="utf-8") for f in sorted((PAQUET / "ai").glob("*.py")))
     lues = set(re.findall(r'texte\("([^"]+)", "([^"]+)"\)', code))
     ecrites = {(f.stem, s) for f in textes.DOSSIER.glob("*.md") for s in textes.sections(f.stem)}
-    assert len(ecrites) == 45
+    assert len(ecrites) == 50
     assert lues == ecrites
 
 

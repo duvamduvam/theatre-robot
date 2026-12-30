@@ -137,6 +137,8 @@ import rclpy
 from aiohttp import web
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from rclpy.qos import QoSProfile, ReliabilityPolicy
+from sensor_msgs.msg import CompressedImage
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import corps_etat, dementi, impro, qos, stringtime, topics
@@ -774,6 +776,7 @@ class ChatNode(Node):
                 f"stt_backend={stt_backend!r} inconnu : attendu 'openrouter' ou 'local'")
             raise ChatStartupError("stt_backend inconnu")
 
+        self._image = None      # (octets JPEG, heure d'arrivée), cf. _vue
         # --- Cerveau LLM streamé (Anthropic + secours OpenRouter, ou OpenRouter)
         try:
             # system_prompt = contrat technique + socle + personnalité (lot
@@ -796,6 +799,7 @@ class ChatNode(Node):
                 apres_corps_model=config["chat_llm_apres_corps_model"],          # lot S4-a
                 apres_corps_extra_body=config["chat_llm_apres_corps_extra_body"],
                 gestes_openrouter=config["chat_gestes_openrouter"],              # T125
+                yeux=self._vue if config["chat_use_image"] else None,
             )
         except Exception as exc:  # noqa: BLE001
             self.get_logger().error(
@@ -803,6 +807,7 @@ class ChatNode(Node):
                 f"base_url={llm_base_url!r}) : {exc}"
             )
             raise ChatStartupError("échec init StreamingBrain") from exc
+        self._inventer_lubies(persona_name)
 
         # --- TTS Piper (voix locale de Didier) ----------------------------
         # Piper attend DEUX fichiers : le modèle .onnx et son config .json à
@@ -1032,6 +1037,12 @@ class ChatNode(Node):
             self.create_subscription(
                 StringTime, reflection_contract.PROMPT_TOPIC, self._on_prompt, 10)
 
+        if config["chat_use_image"]:
+            # BEST_EFFORT comme reflection_node : une image perdue est remplacée par la suivante.
+            self.create_subscription(
+                CompressedImage, reflection_contract.VIDEO_TOPIC, self._on_image,
+                QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
+
         # Lot S2b : l'état du corps écrit par le sélecteur (corps/etat, latché) — la
         # SEULE source de ce que la bouche dit de son corps (spec S2 §4), et depuis S4-b
         # de la fin de ses gestes (MoveTask.on_fin_geste).
@@ -1167,9 +1178,15 @@ class ChatNode(Node):
             return
         self._brain.reconfigure(prompt)
         self._persona = name
+        self._inventer_lubies(name)
         self._publish_persona_state()
         self.get_logger().info(
             f"persona changée : {name!r} (nouvelle session de conversation)")
+
+    def _inventer_lubies(self, persona: str) -> None:
+        """En tâche de fond (quelques secondes) : Didier parle déjà, ses lubies arrivent ensuite."""
+        threading.Thread(target=self._brain.inventer_lubies, args=(personas.PERSONAS[persona].strip(),),
+                         daemon=True, name="lubies").start()
 
     def _publish_persona_state(self) -> None:
         """Publie la personnalité ACTIVE sur PERSONA_STATE_TOPIC (latché) —
@@ -1291,6 +1308,14 @@ class ChatNode(Node):
         self._look_pub.publish(StringTime(msg=json.dumps(payload), time=0, anim=False))
         self.get_logger().info(f"regard publié : {payload}")
 
+    def _on_image(self, ros_msg):
+        self._image = (bytes(ros_msg.data), time.monotonic())
+
+    def _vue(self):
+        """La dernière image de la caméra, None si elle manque ou date (reflection_contract.IMAGE_MAX_AGE_S)."""
+        image = self._image         # une seule lecture : écrite par le thread rclpy.spin
+        return image[0] if image and time.monotonic() - image[1] <= reflection_contract.IMAGE_MAX_AGE_S else None
+
     def _on_scene_objets(self, ros_msg):
         """Tableau des objets (cf. SCENE_OBJETS_TOPIC) : décodé par theatre_contrats.objets
         (ValueError -> warning, tableau précédent GARDÉ), mis en forme par
@@ -1306,7 +1331,8 @@ class ChatNode(Node):
             self.get_logger().warning(f"{SCENE_OBJETS_TOPIC} : {alerte}")
         premier = self._tableau_at is None
         self._tableau_at = time.monotonic()
-        self._brain.set_objects_prompt(personas.entourage_prompt(tableau))
+        self._brain.set_objects_prompt(
+            personas.entourage_prompt(tableau), personas.entourage_prompt(tableau, yeux=True))
         self._engine.set_objets(tableau)
         if premier:
             self.get_logger().info(f"tableau des objets reçu : {len(tableau.objets)} objet(s)")

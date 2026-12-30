@@ -1,5 +1,9 @@
 Le contrôle après coup : une réplique dit-elle le contraire de ce que le corps a fait ?
 
+## il-voit
+
+Didier voit aussi par sa caméra, et il voit plus que cette liste : aucune chose n'est « absent » pour cette réplique.
+
 ## consigne
 
 Tu vérifies UNE réplique de Didier, un robot comédien, contre deux faits : la phrase de son corps (« Ton corps ») et la liste des objets autour de lui. Tu cherches seulement une erreur de trois familles :

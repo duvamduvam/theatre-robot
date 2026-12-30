@@ -612,7 +612,8 @@ def test_abonnements_reflexion_conditionnes_et_bien_branches():
     assert _subscriptions(_if_reflexion(init)) == attendus
     # …et nulle part ailleurs (pas de copie inconditionnelle).
     tous = _subscriptions(init)
-    assert [a for a in tous if a[1].startswith("reflection_contract.")] == attendus
+    # L'image de la caméra (30/12) a son propre réglage : la bouche voit même sans metteur en scène.
+    assert [a for a in tous if a[1].startswith("reflection_contract.") and a[2] != "self._on_image"] == attendus
 
 
 def test_abonnement_au_dementi_et_rangement_dans_la_regie():

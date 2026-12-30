@@ -701,6 +701,14 @@ fournisseur de ce qu'Anthropic ne fait pas (STT Voxtral, modèles non Claude). C
   `{"reasoning": {"enabled": false}}` devient `thinking: {"type": "disabled"}` (Haiku 5.5) ou
   `between_tools` (Sonnet 5.5, qui refuse `disabled`) ; `effort` medium de la réflexion →
   `thinking adaptive` + `output_config.effort` medium. Un seul réglage, traduit par fournisseur.
+- **Bouche en Sonnet 5.5 depuis le 30/12** (Haiku : `CHAT_LLM_MODEL=anthropic/claude-haiku-5.5`). Le texte
+  fixe est mis en cache, par OpenRouter aussi : environ 0,005 $ la réplique, contre 0,011 $ sans cache.
+- **La bouche voit** (`chat_use_image`) : la dernière image de `camera/image_raw/compressed`, si elle a moins de
+  3 s, est jointe à chaque réponse et jamais gardée dans l'historique. Sans image, elle parle avec le tableau des
+  objets seul, comme avant.
+- **Lubies du soir** : au démarrage et à chaque changement de personnalité, l'IA en invente dix, trois sont tirées
+  au sort (journal : `lubies du soir`) et rappelées à la bouche une réplique sur quatre. Consigne :
+  `packages/didier_vision/didier_vision/textes/lubies.md`.
 - **Secours** : bascule sur OpenRouter AVANT le premier mot seulement (après, des mots sont déjà
   partis), sur réseau/délai (15 s pour la bouche, 40 s pour la réflexion, 0 nouvelle tentative
   côté Anthropic), 429, 5xx, clé refusée (401/403), compte suspendu ou **crédit épuisé** ; une

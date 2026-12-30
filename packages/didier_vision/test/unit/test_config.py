@@ -282,8 +282,9 @@ def test_llm_model_sol_reflexion_minimale():
 
 def test_llm_model_haiku_garde_la_reflexion_coupee():
     overrides = vision_config.chat_env_overrides({"CHAT_LLM_MODEL": "anthropic/claude-haiku-5.5"})[0]
-    assert "chat_llm_extra_body" not in overrides
-    assert "chat_llm_max_tokens" not in overrides
+    # Réflexion coupée OBLIGATOIRE pour Haiku (Didier muet le 22/10) : la config est réglée pour Sonnet.
+    assert overrides["chat_llm_extra_body"] == {"reasoning": {"enabled": False}}
+    assert overrides["chat_llm_max_tokens"] == 400
 
 
 def test_llm_model_inconnu_refuse():

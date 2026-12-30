@@ -35,6 +35,7 @@ from didier_vision.textes import texte
 VERIFICATEUR_SYSTEME = texte("verificateur", "consigne")
 
 
+IL_VOIT = texte("verificateur", "il-voit")
 OBJETS_INCONNUS = "inconnus, ne juge que le corps."
 
 
@@ -48,12 +49,14 @@ def corps_connu(corps: Optional[str]) -> bool:
     return bool(corps) and corps != corps_etat.PHRASE_INCONNU
 
 
-def message(replique: str, corps: str, entourage: Optional[str] = None) -> str:
+def message(replique: str, corps: str, entourage: Optional[str] = None, yeux: bool = False) -> str:
     """Ce que reçoit le vérificateur : la réplique, la phrase de corps du moment et, en troisième
     ligne, l'entourage tel que la bouche le reçoit (`personas.entourage_prompt`). Sans entourage
-    (pas de tableau) : la ligne dit qu'il est inconnu et que seul le corps se juge."""
+    (pas de tableau) : la ligne dit qu'il est inconnu et que seul le corps se juge. `yeux` : la bouche
+    avait l'image de la caméra, donc une chose hors de la liste n'est pas une erreur."""
     objets = entourage if entourage else OBJETS_INCONNUS
-    return f"Réplique de Didier : « {replique} »\nTon corps : {corps}\nObjets autour de lui : {objets}"
+    return f"Réplique de Didier : « {replique} »\nTon corps : {corps}\nObjets autour de lui : {objets}" + (
+        "\n" + IL_VOIT if yeux else "")
 
 
 def lire_verdict(texte: Optional[str]) -> Optional[dict]:
@@ -77,21 +80,21 @@ def lire_verdict(texte: Optional[str]) -> Optional[dict]:
     return {"faux": v["faux"], "dit": dit, "fait": fait}
 
 
-def messages_llm(replique: str, corps: str, entourage: Optional[str] = None) -> list:
+def messages_llm(replique: str, corps: str, entourage: Optional[str] = None, yeux: bool = False) -> list:
     """Messages `system` + `user` de l'appel, au format de Reflector.completer."""
     return [{"role": "system", "content": VERIFICATEUR_SYSTEME},
-            {"role": "user", "content": message(replique, corps, entourage)}]
+            {"role": "user", "content": message(replique, corps, entourage, yeux)}]
 
 
 def verifier(completer: Callable[[list], str], replique: str, corps: Optional[str],
-             entourage: Optional[str] = None) -> Optional[dict]:
+             entourage: Optional[str] = None, yeux: bool = False) -> Optional[dict]:
     """Le démenti {"dit", "fait"} de `replique` contre la phrase de corps `corps`, ou None (pas
     faux, porte fermée, sortie illisible). `completer(messages)` -> texte de la réponse du modèle ;
     ses exceptions se propagent (l'appelant journalise : une panne n'est pas un démenti).
-    `entourage` : la section « ce qui t'entoure » de la bouche, None sans tableau."""
+    `entourage` : la section « ce qui t'entoure » de la bouche, None sans tableau ; `yeux` : cf. message."""
     if not corps_connu(corps):
         return None
-    verdict = lire_verdict(completer(messages_llm(replique, corps, entourage)))
+    verdict = lire_verdict(completer(messages_llm(replique, corps, entourage, yeux)))
     if verdict is None or not verdict["faux"]:
         return None
     return {"dit": verdict["dit"], "fait": verdict["fait"]}

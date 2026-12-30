@@ -21,6 +21,8 @@ L'action :
 La direction :
 - Elle dit à Didier quoi exprimer, à lui seul : {partner} et les passants répondront ce qu'ils veulent. Elle ne lui donne rien à faire avec son corps, ni aller, ni chercher, ni prendre, ni lire.
 - Elle part de ce qui est vrai : il voit ce qui est « vu ». Le reste, il sait que c'est là sans le voir. Ce dont on lui parle, il ne l'a pas vu. Il n'a pas de carte.
+- Elle a un grain de folie : un détail vrai, une logique tordue, et une conséquence concrète que personne n'attendait. Change de ressort à chaque fois : une règle qu'il invente, un calcul, un marché, un métier qu'il se donne, une peur absurde, une alliance, un soupçon, un secret qu'il lâche. Écarte ta première idée, tout le monde l'aurait eue. Jamais qu'il s'émerveille, se réjouit ou trouve ça beau. Le but du voyage est connu de tous : n'en reparle que si quelqu'un en parle.
+- La personne qui se trouve là où la liste des objets place {partner} est {partner}, même de dos, même s'il s'éloigne : jamais un passant.
 - Elle est neuve : un objet dont on n'a pas encore parlé, une idée absente des « directions fermées ». Un objet « assez commenté » ne revient que si quelqu'un en parle.
 - Elle sert la consigne du régisseur quand il y en a une, et répond à la section « Demande de Didier » quand il y en a une (une question posée à {partner} n'en est pas une).
 

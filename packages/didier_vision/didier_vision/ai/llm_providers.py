@@ -396,7 +396,8 @@ class OpenRouterBackend:
         tool_choice = ("required" if c["type"] == "any" else "auto" if c["type"] == "auto"
                        else {"type": "function", "function": {"name": c["name"]}})
         stream = self._get_client().chat.completions.create(**self._request(
-            outils.vers_openai_messages("\n\n".join(p for p in system if p), tours), max_tokens,
+            outils.vers_openai_messages(_systeme_en_cache(system) if self.model.startswith("anthropic/")
+                                        else "\n\n".join(p for p in system if p), tours), max_tokens,
             stream=True, tools=outils.vers_openai(declares), tool_choice=tool_choice,
             parallel_tool_calls=False))
         courant = None
@@ -423,6 +424,14 @@ class OpenRouterBackend:
         if not choices:
             return "", None
         return choices[0].message.content or "", getattr(choices[0], "finish_reason", None)
+
+
+def _systeme_en_cache(system: list) -> list:
+    """Le system en blocs, la partie stable (outils et personnage) mise en cache chez Anthropic, à travers
+    OpenRouter : sans cela, chaque réplique de Sonnet repaie tout le texte."""
+    blocs = [{"type": "text", "text": system[0], "cache_control": {"type": "ephemeral"}}]
+    reste = "\n\n".join(p for p in system[1:] if p)
+    return blocs + ([{"type": "text", "text": reste}] if reste else [])
 
 
 def _choix(model: str, choix: dict) -> dict:

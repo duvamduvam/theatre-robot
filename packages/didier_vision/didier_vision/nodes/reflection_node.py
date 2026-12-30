@@ -90,7 +90,6 @@ ROUTE_SPEED_TOPIC = "route_speed"
 # mémoire des objets commentés en marche. Ce node n'y publie JAMAIS.
 ROUTE_CMD_TOPIC = "route"
 PERSON_BOX_TOPIC = topics.VISION_PERSON_BOX   # relatif depuis le lot L1a
-VIDEO_TOPIC = "camera/image_raw/compressed"
 INSTRUCTION_TOPIC = "chat_instruction"
 CHAT_STATE_TOPIC = "chat_state"
 # État du corps (écrit par le sélecteur, latché des DEUX côtés) : la même source que la bouche.
@@ -105,7 +104,6 @@ CAMERA_SOURCE_STATE_TOPIC = "camera_source_state"
 TICK_PERIOD_S = 0.5
 TRANSCRIPT_KEEP = 30
 PERSON_REAPPEAR_S = 5.0     # absence minimale pour parler de « réapparition »
-IMAGE_MAX_AGE_S = 3.0       # au-delà, la trame est trop vieille pour être jointe
 
 LATCHED = qos.latched()
 # Péremption du tableau des objets : LA valeur du contrat (objets_node republie à 1 Hz ; même
@@ -200,7 +198,7 @@ class ReflectionNode(Node):
         # BEST_EFFORT : compatible avec un éditeur fiable ou non, et une trame
         # perdue n'a aucune importance (on ne garde que la dernière).
         self.create_subscription(
-            CompressedImage, VIDEO_TOPIC, self._on_image,
+            CompressedImage, contract.VIDEO_TOPIC, self._on_image,
             QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
         self.create_subscription(StringTime, INSTRUCTION_TOPIC, self._on_instruction, 10)
         self.create_subscription(StringTime, CHAT_STATE_TOPIC, self._on_chat_state, LATCHED)
@@ -310,6 +308,7 @@ class ReflectionNode(Node):
         fermee = None
         corps = None
         entourage = None
+        yeux = False
         with self._lock:
             self._transcript.append(line)
             if self._corps is not None and now - self._corps[1] <= corps_etat.PEREMPTION_S:
@@ -317,6 +316,9 @@ class ReflectionNode(Node):
             if self._tableau is not None and now - self._tableau[1] <= TABLEAU_TTL_S:
                 # Le tableau de la bouche (T113) : le vérificateur juge aussi la chose absente.
                 entourage = personas.entourage_prompt(self._tableau[0]) or None
+            # La bouche avait l'image (même topic, même âge maximal) : une chose vue n'est pas « absente ».
+            yeux = (config["chat_use_image"] and self._image is not None
+                    and now - self._image[1] <= contract.IMAGE_MAX_AGE_S)
             self._last_transcript_s = now
             self._scheduler.notify(line["role"], now)
             if line["role"] == "david":
@@ -330,7 +332,7 @@ class ReflectionNode(Node):
         # Lot S4-g : une réplique de Didier, datée, qui n'est pas elle-même un rattrapage (jamais de
         # boucle), est comparée au corps du moment — dans le thread du vérificateur, jamais ici.
         if line["role"] == "didier" and not rattrapage and t_ms is not None and corps is not None:
-            self._executor_verificateur.submit(self._verifier, t_ms, line["text"], corps, entourage)
+            self._executor_verificateur.submit(self._verifier, t_ms, line["text"], corps, entourage, yeux)
 
     def _on_poi_event(self, msg):
         decoded = decode_poi_event(msg.msg)
@@ -468,7 +470,7 @@ class ReflectionNode(Node):
         image = None
         used_image = False
         if config["reflection_use_image"] and self._image is not None \
-                and now - self._image[1] <= IMAGE_MAX_AGE_S:
+                and now - self._image[1] <= contract.IMAGE_MAX_AGE_S:
             image, used_image = self._image[0], True
         demande, demande_retry = self._deep.take() if job.deep else (None, False)
         # Remarque en marche (décision de David du 31/10) : l'objet le plus
@@ -550,13 +552,13 @@ class ReflectionNode(Node):
             config["verificateur_max_tokens"])
         return texte
 
-    def _verifier(self, t_ms, replique, corps, entourage=None):
+    def _verifier(self, t_ms, replique, corps, entourage=None, yeux=False):
         """Thread du vérificateur. Faux : la ligne est marquée pour le metteur en scène, PUIS le
         démenti part (la bouche se rattrape). Pas faux, porte fermée, panne ou sortie illisible :
         rien — jamais de rattrapage par défaut."""
         started = time.monotonic()
         try:
-            verdict = verificateur.verifier(self._completer_verificateur, replique, corps, entourage)
+            verdict = verificateur.verifier(self._completer_verificateur, replique, corps, entourage, yeux)
         except Exception as exc:  # noqa: BLE001 - le spectacle continue ; une panne n'est pas un démenti
             self.get_logger().warning(f"vérificateur en échec : {llm_providers.describe_error(exc)}")
             return

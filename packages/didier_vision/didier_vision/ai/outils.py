@@ -24,6 +24,7 @@ connaît pas (theatre_contrats.objets.garde_geste).
 """
 from __future__ import annotations
 
+import base64
 import json
 import math
 import re
@@ -325,8 +326,15 @@ def vers_openai(outils: list) -> list:
                                               "parameters": o["input_schema"]}} for o in outils]
 
 
-def vers_openai_messages(system: str, tours: list) -> list:
-    """Tours de l'API Messages (vers_api) -> messages Chat Completions (secours OpenRouter)."""
+def bloc_image(jpeg: bytes) -> dict:
+    """Une image JPEG au format de l'API Messages."""
+    return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                        "data": base64.b64encode(jpeg).decode("ascii")}}
+
+
+def vers_openai_messages(system, tours: list) -> list:
+    """Tours de l'API Messages (vers_api) -> messages Chat Completions (secours OpenRouter).
+    `system` : une chaîne, ou des blocs de texte (cache)."""
     sortie = [{"role": "system", "content": system}]
     for m in tours:
         textes = [b["text"] for b in m["content"] if b.get("type") == "text"]
@@ -343,6 +351,10 @@ def vers_openai_messages(system: str, tours: list) -> list:
             if b.get("type") == "tool_result":
                 sortie.append({"role": "tool", "tool_call_id": b["tool_use_id"],
                                "content": b["content"]})
-        if textes:
-            sortie.append({"role": "user", "content": "\n".join(textes)})
+        images = [{"type": "image_url", "image_url": {"url": f"data:{b['source']['media_type']};base64,{b['source']['data']}"}}
+                  for b in m["content"] if b.get("type") == "image"]
+        if textes or images:
+            texte_ = "\n".join(textes)
+            sortie.append({"role": "user", "content": images + [{"type": "text", "text": texte_}] * bool(texte_)
+                           if images else texte_})
     return sortie

@@ -57,6 +57,7 @@ from didier_vision.textes import texte
 # deviennent des sujets qu'on ne voit pas (sauce, frites, heure d'été) ; la règle des opinions
 # absurdes (décision d'atelier) ne change pas.
 PERSONA_SOCLE = "\n" + texte("caractere", "personnage") + "\n"
+GRAIN_DE_FOLIE = "\n" + texte("caractere", "grain-de-folie") + "\n"
 
 # Les personnalités complètes : les trois de l'atelier (tempérament +
 # histoire d'origine, cf. plan §5.4 ; tics retirés le 15/11) et `mauvaisefoi` (lot R3). Clés en minuscules sans accent :
@@ -133,6 +134,9 @@ ENTOURAGE_VUE_RIEN = "rien de reconnu."
 # à « tu le vois ? » : 0 sur 10.
 ENTOURAGE_CARTE = ("Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; "
                    "à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : ")
+# Avec l'image de la caméra (30/12) : c'est elle qui dit ce qu'il voit ; la carte ne donne plus que des noms
+# et des places, pour les gestes. Sans l'image, « rien de reconnu » lui faisait nier ce qu'il avait sous les yeux.
+ENTOURAGE_REPERES = "Devant toi, noms et distances pour tes gestes : "
 ENTOURAGE_AUTOUR = "Autour de toi, hors de ta vue : "
 ENTOURAGE_RIEN = "Aucun objet autour de toi en ce moment."
 ENTOURAGE_LOIN = "Plus loin, tu ne les vois pas d'ici : "
@@ -184,12 +188,13 @@ def _liste(prefixe: str, items, budget: int) -> str:
     return ligne + "." if n else ""
 
 
-def entourage_prompt(tableau) -> str:
+def entourage_prompt(tableau, yeux: bool = False) -> str:
     """Tableau des objets (theatre_contrats.objets.Tableau, trié par distance) -> section
     « ce qui t'entoure », ≤ ENTOURAGE_MAX_CHARS ; "" si le tableau est vide (rue sans
     caméra, ou rien reçu). Ordre : en vue (≤ 6 : vus de ses yeux, sinon « rien de reconnu », puis
     ceux du champ connus par la carte), autour hors de vue (≤ 4), tours possibles et impossibles
-    parmi eux, puis le résumé de ce qui est plus loin (les 6 plus proches)."""
+    parmi eux, puis le résumé de ce qui est plus loin (les 6 plus proches). `yeux` : l'image de la caméra
+    est jointe à la réplique ; les objets du champ ne sont plus que des repères."""
     objets_ = list(tableau.objets) if tableau is not None else []
     if not objets_:
         return ""
@@ -200,15 +205,18 @@ def entourage_prompt(tableau) -> str:
     vus = [o for o in vue if o.vu_de_ses_yeux]
     carte = [o for o in vue if not o.vu_de_ses_yeux]
     morceaux = []
-    if vus:
+    if yeux:
+        if vue:
+            morceaux.append(_liste(ENTOURAGE_REPERES, [_dans_le_champ(o) for o in vue], 400))
+    elif vus:
         morceaux.append(_liste(ENTOURAGE_VUE, [_dans_le_champ(o) for o in vus], 400))
     elif carte:
         morceaux.append(ENTOURAGE_VUE + ENTOURAGE_VUE_RIEN)
-    if carte:
+    if carte and not yeux:
         morceaux.append(_liste(ENTOURAGE_CARTE, [_dans_le_champ(o) for o in carte], 400))
     if autour:
         morceaux.append(_liste(ENTOURAGE_AUTOUR, [f"{_nom_desc(o)} {ou_dit(o)}" for o in autour], 300))
-    if not ici:
+    if not ici and not yeux:
         morceaux.append(ENTOURAGE_RIEN)
     tours = [o.nom for o in ici if o.tour and o.atteignable]   # en vue mais hors d'atteinte : ni l'un ni l'autre
     sans = [o.nom for o in ici if not o.tour]
@@ -248,7 +256,7 @@ REFLECT_TEMPLATE = "\n" + texte("parler", "demander-au-metteur-en-scene") + "\n"
 def compose_system_prompt(name: str, partner: Optional[str] = None,
                           move: bool = False) -> str:
     """System prompt complet pour la variante `name` : personnage commun et rythme scénique
-    (ai_static.AI_PERSONNAGE + AI_REALTIME_RULES), socle, personnalité du jour, partenaire, puis
+    (ai_static.AI_PERSONNAGE + AI_REALTIME_RULES), socle, personnalité du jour, grain de folie, partenaire, puis
     la consigne des OUTILS (lot S4-a) : CONSIGNE_OUTILS si le mouvement à la voix est branché
     (`move`), CONSIGNE_PAROLE sinon (`dire` seul). L'ordre compte : le personnage remplit les
     répliques, la consigne des outils vient en dernier (elle ne doit pas être noyée). Lève
@@ -262,7 +270,7 @@ def compose_system_prompt(name: str, partner: Optional[str] = None,
         raise ValueError(
             f"personnalité inconnue : {name!r} — disponibles : {persona_names()}"
         )
-    prompt = AI_PERSONNAGE + AI_REALTIME_RULES + PERSONA_SOCLE + PERSONAS[name]
+    prompt = AI_PERSONNAGE + AI_REALTIME_RULES + PERSONA_SOCLE + PERSONAS[name] + GRAIN_DE_FOLIE
     if partner:
         prompt += PARTNER_TEMPLATE.format(name=partner)
     return prompt + (CONSIGNE_OUTILS if move else CONSIGNE_PAROLE)

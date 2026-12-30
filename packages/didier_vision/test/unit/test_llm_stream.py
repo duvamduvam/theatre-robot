@@ -298,9 +298,9 @@ def test_modele_apres_corps_sur_le_meme_fournisseur(tmp_path):
 
 def test_config_prod_bouche_et_apres_corps():
     from didier_vision.vision_config import config
-    assert config["chat_llm_model"] == "anthropic/claude-haiku-5.5"
-    assert config["chat_llm_extra_body"] == {"reasoning": {"enabled": False}}
-    assert config["chat_llm_max_tokens"] == 400
+    assert config["chat_llm_model"] == "anthropic/claude-sonnet-5.5"
+    assert config["chat_llm_extra_body"] == {"reasoning": {"effort": "minimal"}}
+    assert config["chat_llm_max_tokens"] == 600
     assert config["chat_llm_apres_corps_model"] == "anthropic/claude-sonnet-5.5"
     assert config["chat_llm_apres_corps_extra_body"] == {"reasoning": {"effort": "minimal"}}
 
@@ -505,3 +505,51 @@ def test_t202_se_taire_jamais_offert_si_personne_n_a_parle(brain, mode, apres_co
     requete = (brain.bouche.requetes + brain.apres.requetes)[0]
     assert "se_taire" not in requete["outils"]
     assert tour.s_est_tu is False
+
+
+# --- La bouche voit la caméra (30/12) ---
+
+def test_image_jointe_a_la_derniere_parole_jamais_rangee(brain):
+    brain.bouche._reponses = [_dire("Une casquette jaune !"), _dire("Encore elle.")]
+    brain.set_objects_prompt("SANS IMAGE", "AVEC IMAGE")
+    brain.yeux = lambda: b"jpeg"
+    for parole in ("Tu vois quoi ?", "Et maintenant ?"):
+        tour = brain.tour(parole)
+        _joue(tour)
+        tour.clore()
+    deuxieme = brain.bouche.requetes[1]
+    images = [(m["role"], b["source"]["data"]) for m in deuxieme["tours"] for b in m["content"] if b["type"] == "image"]
+    assert images == [("user", "anBlZw==")]
+    assert deuxieme["tours"][-1]["content"][-1]["type"] == "image"
+    assert deuxieme["system"][2] == "AVEC IMAGE" and "SANS IMAGE" not in deuxieme["system"]
+    assert "image" not in str(brain.historique())
+
+
+def test_sans_image_fraiche_le_tableau_seul_comme_avant(brain):
+    brain.bouche._reponses = [_dire("Je ne sais pas.")]
+    brain.set_objects_prompt("SANS IMAGE", "AVEC IMAGE")
+    brain.yeux = lambda: None
+    _joue(brain.tour("Tu vois quoi ?"))
+    requete, = brain.bouche.requetes
+    assert requete["system"] == ["PERSONA", "SANS IMAGE"]
+    assert [b["type"] for b in requete["tours"][-1]["content"]] == ["text"]
+
+
+def test_image_traduite_pour_openrouter_apres_le_resultat_du_corps():
+    messages = outils.vers_openai_messages("S", [{"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "t1", "content": "Parti."},
+        {"type": "text", "text": "Parle."}, outils.bloc_image(b"jpeg")]}])
+    assert messages[1:] == [
+        {"role": "tool", "tool_call_id": "t1", "content": "Parti."},
+        {"role": "user", "content": [
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,anBlZw=="}},
+            {"type": "text", "text": "Parle."}]}]
+
+
+# --- Les lubies du soir ---
+
+def test_lubie_rappelee_de_temps_en_temps_jamais_avec_une_direction(brain):
+    brain._lubies.inventer(lambda consigne: '["Tu comptes les pigeons."]', "naïf")
+    rappels = [any("Tu comptes les pigeons." in v for v in brain.tour("Bonjour")._volatile) for _ in range(10)]
+    assert rappels == [False, True, False, False, False, True, False, False, False, True]
+    assert not any("pigeons" in v for _ in range(8) for v in brain.tour("Bonjour", direction="Relance.")._volatile)

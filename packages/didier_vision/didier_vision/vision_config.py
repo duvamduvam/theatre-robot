@@ -125,7 +125,7 @@ _WHISPER_MODELS = ("tiny", "base", "small", "medium")
 # pour la parole à cause de la latence, cf. étude niveaux-réflexion §10 ;
 # l'essai sert à comparer compréhension ET temps au premier mot). Liste
 # FERMÉE : un nom libre partirait tel quel chez OpenRouter et un nom faux
-# rendrait Didier muet en pleine séance. Absente = défaut de config (Haiku).
+# rendrait Didier muet en pleine séance. Absente = défaut de config (Sonnet).
 LLM_MODEL_ENV = "CHAT_LLM_MODEL"
 # Fournisseur LLM (16/11) : auto (défaut : Anthropic si la clé est là, sinon OpenRouter),
 # anthropic, openrouter. Liste fermée, lue au démarrage du chat et de la réflexion.
@@ -139,8 +139,12 @@ _LLM_MODELS = ("anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.5",
 # (réplique type, persona bougon) : effort "minimal" -> premier mot 0,68 s,
 # comme Haiku ; budget de 1024 tokens de réflexion -> 2,6 s. Plafond de sortie
 # relevé (les tokens de réflexion comptent dans max_tokens, cf. le piège Haiku
-# documenté sur chat_llm_extra_body). Haiku : rien ici, la config s'applique.
+# documenté sur chat_llm_extra_body). Haiku : réflexion coupée, obligatoire.
 _LLM_MODEL_OVERRIDES = {
+    "anthropic/claude-haiku-5.5": {
+        "chat_llm_extra_body": {"reasoning": {"enabled": False}},
+        "chat_llm_max_tokens": 400,
+    },
     "anthropic/claude-sonnet-5.5": {
         "chat_llm_extra_body": {"reasoning": {"effort": "minimal"}},
         "chat_llm_max_tokens": 600,
@@ -418,7 +422,9 @@ config = {
     # avec la vraie persona « bougon », 4 répliques par variante) : premier
     # token 0,62-1,20 s contre 0,91-1,38 s pour Haiku 4.5, coût par réplique
     # ~7× moindre, persona mieux tenue (reprend le lore du socle).
-    "chat_llm_model": "anthropic/claude-haiku-5.5",
+    # Sonnet 5.5 depuis le 30/12 : avec le grain de folie, Haiku récite, Sonnet joue ; premier mot 1,37 s
+    # contre 1,29 s. Haiku reste possible par CHAT_LLM_MODEL (réflexion coupée : vision_config).
+    "chat_llm_model": "anthropic/claude-sonnet-5.5",
     "chat_llm_base_url": "https://openrouter.ai/api/v1",
     # Fournisseur (16/11, décision de David) : "auto" = API Anthropic EN DIRECT si la clé
     # ANTHROPIC_API_KEY est montée (anthropic_api_key ci-dessus) et que le modèle est un Claude
@@ -441,7 +447,7 @@ config = {
     # premier token à 3,3-3,8 s. Une réplique scénique de 1-3 phrases n'a
     # rien à gagner à réfléchir. Paramètre OpenRouter (normalisé par lui vers
     # l'API Anthropic), passé tel quel en extra_body par StreamingBrain.
-    "chat_llm_extra_body": {"reasoning": {"enabled": False}},
+    "chat_llm_extra_body": {"reasoning": {"effort": "minimal"}},
     # Budget de sortie : 200 suffisait à Haiku 4.5, mais le tokenizer de
     # Haiku 5.5 compte ~30 % de tokens de plus pour le même texte, et 1
     # réplique sur 4 du banc s'est fait couper à 200 en plein JSON d'émotion
@@ -449,7 +455,8 @@ config = {
     # (la longueur reste tenue par AI_REALTIME_RULES, pas par ce plafond).
     # 400 depuis S4-a (08/12) : la réplique est l'entrée JSON de l'outil `dire` (banc S4-0, forme
     # B : 400).
-    "chat_llm_max_tokens": 400,
+    # 600 depuis Sonnet (30/12) : ses tokens de réflexion comptent dans le plafond.
+    "chat_llm_max_tokens": 600,
     # Réponse qui suit la réponse du CORPS, et tour de continuation d'une tâche (lot S4-a, banc
     # S4-0 du 08/12, variante Bb) : Sonnet 5.5 sans réflexion (« minimal » -> réflexion coupée
     # `between_tools` + effort low, llm_providers.anthropic_thinking_options). 0 promesse sur 60
@@ -563,6 +570,9 @@ config = {
     # Images de la caméra envoyées au LLM : DÉCIDÉ par David le 23/10 (oui,
     # y compris en rue). Seule une trame de moins de 3 s est jointe.
     "reflection_use_image": True,
+    # La bouche aussi voit la caméra (30/12) : sans image, elle niait ce qu'elle avait sous les yeux.
+    # Banc : 18 réponses sur 18 collent à l'image, premier mot 1,31 s contre 1,18 s.
+    "chat_use_image": True,
     # Vérificateur de répliques (lot S4-g, spec docs/spec-S4-g-rattrapage.md §2) : un appel court
     # par réplique de Didier qui suit un geste, dans reflection_node. Sonnet 5.5 effort minimal
     # (banc du 15/12 : 0 rattrapage à tort sur 72, 9 fausses sur 12, médiane 0,79 s ; Haiku

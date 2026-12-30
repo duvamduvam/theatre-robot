@@ -30,6 +30,12 @@ Rien ne les bloque.
 | T286 | 30/12 | [séance du 30/12](seances/2026-12-30-seance-echanges.md) | **Trop de commentaire de ses propres gestes** : il annonce le pivot, puis annonce qu'il l'a fini, avec une plaisanterie à chaque fois, et décrit un décor qu'il ne voit pas (un démenti relevé). Un geste simple demandé et réussi : une phrase au plus, rien à la fin. | échanges | ouvert |
 | T287 | 30/12 | [séance du 30/12](seances/2026-12-30-seance-echanges.md) | **Angle demandé non respecté** : « 45 degrés » donne 30 (`outils.PIVOT_DEG` : 30, 90, 180). Le régisseur accepte déjà tout angle jusqu'à 180°. | échanges | ouvert |
 | T288 | 30/12 | [séance du 30/12](seances/2026-12-30-seance-echanges.md) | **IMPRO éteint, rien ne le signale après GO** : David a joué huit minutes sans aucun geste inventé. La page doit le dire à côté de GO. | échanges | ouvert |
+| T289 | 30/12 | séance du 30/12, 23 h | **La bouche était aveugle** : sans image, elle répondait « je ne vois rien » devant un anneau de deux mètres. Elle reçoit maintenant la dernière image de la caméra à chaque réponse, et le vérificateur ne lui reproche plus ce qu'elle voit hors du tableau. |  | fait (branche `yeux-folie`), à juger en séance |
+| T290 | 30/12 | séance du 30/12, 23 h | **Répliques convenues, « paradis » à chaque phrase** : grain de folie (bouche et metteur en scène), lubies inventées chaque soir, Sonnet à la bouche. Banc : 24 gestes sur 24, premier mot 0,85 à 0,97 s, 0,005 $ la réplique ; à une phrase pour un autre, il se tait 10 fois sur 14, jamais à tort sur 20. |  | fait (branche `yeux-folie`), à juger en séance |
+| T291 | 30/12 | séance du 30/12, 23 h | **David vu de dos pris pour un passant** par le metteur en scène (8 fois sur 15 au banc, 0 après correction). |  | fait (branche `yeux-folie`), à juger en séance |
+| T292 | 30/12 | séance du 30/12, 23 h | **« T'as qu'à me suivre » n'est pas compris** comme « suis-moi » (la règle ne connaît que l'ordre direct). |  | à faire |
+| T293 | 30/12 | séance du 30/12, 23 h | **« Continue » sans GO : il réclame le GO à la console**, hors du personnage. |  | à faire |
+| T294 | 30/12 | séance du 30/12, 23 h | **Flèches du personnage inversées selon la vue** : elles suivent maintenant l'image affichée. |  | fait (45f48b9a), à juger en séance |
 
 ### Écrit ou intermittent, à vérifier en fumée
 
