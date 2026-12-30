@@ -233,8 +233,8 @@ de `bug.py` ; tests dans `test/test_geste.py`.
    le **verrou de David**, seul verrou qui existe (lot S1 ; supprimé : le verrou à
    deux sources console/bouche), à **trois genres** (R3, 25-26/11) : `console`
    (STOP de la console), levé par un GO de la console **seulement** ; `route`
-   (Route OFF par David — `route_state_cause = cmd`), levé quand la route revient à
-   `on` (ou par un GO console), jamais par un go vocal ; `voix` (mot d'arrêt), levé
+   (Route OFF par David : l'ordre `route` ou `route_state_cause = cmd`, le premier lu), levé quand la route revient à
+   `on` et que le dernier ordre lu n'est pas `off` (ou par un GO console), jamais par un go vocal ; `voix` (mot d'arrêt), levé
    aussi par un `go` de David en tour humain. Un ordre de David suspendu par un stop
    de Didier n'est rejoué que s'il vise un objet (`aller_voir`, `tour_de` ; jamais
    `avancer`/`tourner`), a moins de 60 s, passe les contrôles d'un ordre neuf, et

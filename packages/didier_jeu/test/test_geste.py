@@ -370,7 +370,7 @@ COUPES = {
     "stop_voix": (lambda s, t: s.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, t), "corps"),
     "stop_de_didier": (lambda s, t: s.relayer_stop("didier", "regisseur", t), "ordre"),
     "stop_du_regisseur": (lambda s, t: s.sur_seance(dict(EN_ROUTE, arret_david=True), t), "corps"),
-    "route_off": (lambda s, t: s.sur_route_off(t), "ordre"),
+    "route_off": (lambda s, t: s.sur_route_off(t), "corps"),       # T261 : l'ordre pose le verrou, comme un stop
     "ordre_refuse": (lambda s, t: s.sur_chat_move_bouche({"cmd": "aller_voir", "objet": "lune", "origine": "david"}, t), "ordre"),
     "ordre_console_refuse": (lambda s, t: s.sur_console({"cmd": "va_la", "cible": "lune"}, t), "ordre"),
     "ordre_accepte": (lambda s, t: s.sur_chat_move_bouche(AVANCER, t), "ordre"),

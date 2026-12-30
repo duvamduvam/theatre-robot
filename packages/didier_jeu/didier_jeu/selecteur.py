@@ -251,7 +251,8 @@ class Selecteur:
         # VERROU_ROUTE (Route OFF : levé quand la route revient à « on », ou par un GO console) |
         # VERROU_VOIX (mot d'arrêt : levé par un go de David en tour humain ou un GO console).
         self.verrou: Optional[str] = None
-        self._route_vue_off = False                # Route OFF : l'état « off » a-t-il été vu ?
+        self._route_vue_off = False                # Route OFF : l'état « off », ou l'ordre « on », vu depuis le verrou ?
+        self._ordre_route: Optional[str] = None    # dernier ordre lu sur `route` (T261), None = aucun
         self._dernier_ordre: Optional[tuple] = None  # (cmd, cible, t) : rebond des ordres console ACCEPTÉS
         # « reviens » a posé un arrêt d'origine « david » (son stop d'annulation) : tant que son go
         # n'est pas parti, il faudra le lever d'un go de David (3e relecture, m2).
@@ -703,16 +704,20 @@ class Selecteur:
         if e is not None and etat == "goto":
             e.accuse = True
             e.pivot = None             # le pivot d'une lubie roule : accusé, comme un déplacement
-        if self.verrou == VERROU_ROUTE:
-            # La route revient à « on » APRÈS avoir été vue « off » (route_driver publie la cause
-            # avant l'état : l'ancien « on » latché ne lève rien) : David l'a relancée.
-            if etat == "off":
-                self._route_vue_off = True
-            elif etat == "on" and self._route_vue_off:
-                self.verrou = None
-                self._journal("verrou", "David a remis la route → verrou de la route levé", genre=VERROU_ROUTE)
+        if etat == "off":
+            self._route_vue_off = True
+        self._lever_verrou_route()
         self.manoeuvre.etat(etat, e)
         self._manoeuvre_morte(now)
+
+    def _lever_verrou_route(self) -> None:
+        """La route revient à « on » APRÈS avoir été vue « off », ou après l'ordre « on » (route_driver publie la
+        cause avant l'état : l'ancien « on » latché ne lève rien) : David l'a relancée. Jamais si son dernier ordre
+        lu est « off » : ce « on » est alors en retard sur lui (T261)."""
+        if (self.verrou == VERROU_ROUTE and self.route_state == "on" and self._route_vue_off
+                and self._ordre_route != "off"):
+            self.verrou = None
+            self._journal("verrou", "David a remis la route → verrou de la route levé", genre=VERROU_ROUTE)
 
     def sur_parole(self, texte, now: float) -> None:
         """Une parole ENTENDUE (chat_transcript, rôle david : ce que Didier a
@@ -739,8 +744,11 @@ class Selecteur:
         lui (_manoeuvre_morte, T160) ; hors manœuvre, rien."""
         self.manoeuvre.cause(cause)
         self._manoeuvre_morte(now)
-        if cause != "cmd":
-            return
+        if cause == "cmd":
+            self._route_coupee(now)
+
+    def _route_coupee(self, now: float) -> None:
+        """David a coupé la route : par sa cause ou par l'ordre lui-même, le premier lu."""
         self.bugs.ordre(now)        # coupe tout bug, même sous un verrou déjà posé
         # (L'ordre suspendu tombe avec la reprise, désarmée ci-dessous : Route OFF = action de David.)
         e = self.en_cours
@@ -757,8 +765,16 @@ class Selecteur:
                           genre=VERROU_ROUTE)
 
     def sur_route_off(self, now: float) -> None:
-        """L'ordre `route` « off » lui-même (T195) : pilote de route mort, sa cause ne viendra pas."""
-        self.bugs.ordre(now)
+        """L'ordre `route` « off » lui-même, toujours de David (T195 : pilote de route mort, sa cause ne viendra
+        pas ; T261 : OFF, ON, OFF rapprochés, l'état et la cause se croisent)."""
+        self._ordre_route = "off"
+        self._route_coupee(now)
+
+    def sur_route_on(self, now: float) -> None:
+        """L'ordre `route` « on » : il ne lève le verrou que si la route roule, sinon son état s'en charge."""
+        self._ordre_route = "on"
+        self._route_vue_off = True
+        self._lever_verrou_route()
 
     def _manoeuvre_morte(self, now: float) -> None:
         """Pilote de route mort en manœuvre (règle : manoeuvre.py, T160) : le geste est abandonné, et
