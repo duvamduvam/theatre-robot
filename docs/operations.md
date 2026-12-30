@@ -1580,8 +1580,13 @@ n'affiche **pas** les pannes tirées : David joue sans savoir.
   relance pas non plus (politique du régisseur : jamais contre une route OFF).
   Tué **en plein geste** (ou pendant le pivot d'une lubie), le pilote de route ne dit jamais l'issue : à sa renaissance (cause
   « boot ») le jeu déclare le geste abandonné (« ton corps redémarrait ») et n'arme aucune reprise (T160).
+  Régisseur mort ou figé plus de 1 s : le pilote coupe de lui-même (« régisseur muet » dans son journal, cause
+  « muet »). C'est comme un STOP de David : rien ne repart sans son GO, même au retour du régisseur. Figé, il revient de
+  lui-même ; **mort, il ne renaît pas seul** : relancer la répétition, puis GO (T274).
+  Relancé seul, il reprend du pilote la vitesse que David avait réglée, et son arrêt s'il y en avait un (T280).
+  Si le GO ne suffit pas (STOP en plein trajet, puis régisseur relancé : T281), remettre **Route ON**, puis GO.
   Un arrêt vocal se lève en **bougeant** le fader/slider (une valeur identique ne
-  lève rien), ou par « go ».
+  lève rien : le régisseur remet aussitôt le pilote à 0), ou par « go ».
 
 **Ticket « Noter un problème » (08/11)** : champ du bandeau de la page scène, utilisable sans
 la main. Le pont écrit un JSON dans `log/tickets/` (texte, heure, topics visibles — jamais

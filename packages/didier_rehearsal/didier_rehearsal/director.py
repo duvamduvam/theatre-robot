@@ -483,7 +483,8 @@ class VoiceMove:
                 and self._hold_origine == CHAT_MOVE_ORIGINE_DAVID):
             # AVANT l'anti-rebond : une proposition ignorée ne compte pas comme dernier ordre.
             return VoiceDecision("ignored", "arret_de_david")
-        if (cmd == "go" and self._last is not None and self._last[0] == "go"
+        # T269 : arrêté entre les deux par sa manœuvre (`rejoin`), le second n'est plus une redite.
+        if (cmd == "go" and not rejoin and self._last is not None and self._last[0] == "go"
                 and now_s - self._last[1] < self.debounce_s):
             return VoiceDecision("ignored", "rebond")
         self._last = (cmd, now_s)

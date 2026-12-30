@@ -2,6 +2,7 @@
 gravée en dur : la bouche (didier_vision) écrit ces chaînes en littéral, le régisseur et le
 sélecteur les lisent ici. Les égalités avec la bouche restent gravées côté cœur
 (test_rehearsal_contract.py, test_director_gestes.py, test_director_tour.py)."""
+import pytest
 from theatre_contrats import chat_move as cm
 
 
@@ -77,3 +78,11 @@ def test_l_heure_dite_est_gravee():
     assert cm.lire_dit_a({"cmd": "go"}) is None and cm.lire_dit_a("go") is None
     # La marche se lit comme avant.
     assert cm.lire_chat_move({"cmd": "go", "origine": "david", "dit_a": 1.0}) == ("go", "david")
+
+
+@pytest.mark.parametrize("ordre, arret, attendu", [
+    ((99.0, 10.0), (11.0, 10.5), True), ((1.0, 11.0), (10.5, 10.5), False),     # l'arrivée, quelle que soit l'autre horloge
+    ((9.0, 20.05), (10.0, 20.0), True), ((11.0, 20.05), (10.0, 20.0), False),   # réveillés ensemble : l'émission
+    ((None, 20.05), (10.0, 20.0), False), ((9.0, None), (10.0, 20.0), False), ((9.0, 8.0), (10.0, None), False)])
+def test_un_ordre_dit_avant_un_arret_lu_sur_un_autre_topic(ordre, arret, attendu):
+    assert cm.Dates(*ordre).avant(cm.Dates(*arret)) is attendu

@@ -81,7 +81,7 @@ def _creer(regisseur, monkeypatch, tmp_path, faults, *, duration_s=300, **params
 
 # --- outils de test -----------------------------------------------------------------
 
-DATES = ("route", "jeu/chat_move", "rehearsal/chat_move")   # rappels qui lisent aussi l'heure d'arrivée
+DATES = ("route", "jeu/chat_move", "rehearsal/chat_move", "route_state_cause")   # rappels qui lisent aussi l'heure d'arrivée
 
 
 def _recevoir(noeud, topic, texte, retard_s=0.0):
@@ -275,16 +275,17 @@ def test_voix_stop_puis_go_rend_la_vitesse_d_avant(regisseur, monkeypatch, tmp_p
     _cmd(n, "start")
     _voix(n, "stop", t=1001.0)
     _echos(n)                                      # notre « 0 » revient : pas le fader
-    _fader(n, "0.62")                              # ré-émission du boîtier : arrêt maintenu
+    _fader(n, "0.62")                              # ré-émission du boîtier : le pilote l'a prise, 0 redit
+    _echos(n)
     _voix(n, "stop", t=1001.5)                     # 2e stop : 0 republié, 0.6 reste retenu
     _voix(n, "go", t=1005.0)
-    assert _publie(n, "route_speed") == ["0", "0", "0.6"]
+    assert _publie(n, "route_speed") == ["0", "0", "0", "0.6"]
     assert _voice_moves(n) == [{"cmd": "stop", "origine": "david", "effect": "hold"},
                                {"cmd": "stop", "origine": "david", "effect": "hold"},
                                {"cmd": "go", "origine": "david", "effect": "resume"}]
     _voix(n, "go", t=1008.0)
     assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "ignored", "reason": "deja_en_marche"}
-    assert _publie(n, "route_speed") == ["0", "0", "0.6"]
+    assert _publie(n, "route_speed") == ["0", "0", "0", "0.6"]
 
 
 def test_voix_batterie_active_sa_valeur_est_la_vitesse_en_vigueur(regisseur, monkeypatch, tmp_path):

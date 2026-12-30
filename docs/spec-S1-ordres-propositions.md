@@ -242,7 +242,7 @@ son issue (`manoeuvre.Ordres`). Un « stop » suit les ordres sur le même topic
   `s_arreter`, ni lubie, ni trajet proposé, ni « va là » sans réponse n'arment alors une reprise. Un « stop » compte dès qu'il part.
 - **Halte lue trop tard** : jugée quand l'état de la route arrive. « arrived » rend la reprise ; « on » qui dure, rien.
 - **« Stop » compris par la bouche** : même garde (T268).
-- **Limites** : T273, T274, T276 à T278 (`docs/tickets.md`).
+- **Limites** : T273, T276 à T278 (`docs/tickets.md`).
 
 Tests : `test_boucle_trajet.py`, en boucle fermée, avec une suite au hasard.
 | Fin de séance | Efface l'ordre suspendu. | `test_3r_toute_action…[evenement3]` |

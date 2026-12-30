@@ -8,7 +8,7 @@ SÉCURITÉ (cf. CLAUDE.md — ce node publie une consigne roues) :
  - Démarre DÉSACTIVÉ ; activation à chaud par le topic `route` ("on"/"off").
  - Publie, latchés, l'ÉTAT de la route (`route_state`) et sa CAUSE
    (`route_state_cause` : "boot" au démarrage, "cmd" à chaque extinction par
-   commande) : le régisseur ne relance à la voix qu'une route éteinte par un
+   commande, "muet" faute de régisseur) : le régisseur ne relance à la voix qu'une route éteinte par un
    REBOOT, jamais par David (revue adversariale I1, 22/10).
  - Zéro FRANC dès qu'une condition manque (désactivé, odométrie périmée,
    arrivé), puis silence : le mux retombe sur les autres entrées.
@@ -41,6 +41,11 @@ SÉCURITÉ (cf. CLAUDE.md — ce node publie une consigne roues) :
    manœuvre (suivi coupé, zéro franc), puis "arrived" au tick suivant, sans pose.
    Ensuite ce node se TAIT : les roues d'une séquence passent, ce que le zéro
    continu d'un arrêt posé (« held ») ne permet pas, exprès.
+ - RÉGISSEUR MUET (T274, 30/12) : les « stop » de David arrivent ici par le régisseur. Sans son battement
+   (rehearsal/heartbeat) depuis HEARTBEAT_TIMEOUT_MS, rien ne roule : route et manœuvre tombent
+   (zéro franc, cause "muet", état "off"). Pour le sélecteur et le régisseur, c'est un « stop » de David : rien ne
+   repart sans son go, même au retour du régisseur. Compté en ticks de ce node, pas à l'horloge : figé puis réveillé,
+   il lit d'abord les battements qui l'attendent au lieu d'accuser le régisseur.
 
 Node volontairement FIN : I/O seulement, toute la logique est dans
 didier_rehearsal.route et didier_rehearsal.goto (pures, testées sans ROS).
@@ -48,6 +53,7 @@ didier_rehearsal.route et didier_rehearsal.goto (pures, testées sans ROS).
 
 import json
 import logging
+import math
 import os
 import time
 
@@ -59,10 +65,10 @@ from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import qos, stringtime, topics
 
-from didier_rehearsal.contracts import (CMD_VEL_TOPIC, ODOM_TOPIC,
+from didier_rehearsal.contracts import (CAUSE_MUET, CMD_VEL_TOPIC, HEARTBEAT_TIMEOUT_MS, HEARTBEAT_TOPIC, ODOM_TOPIC,
                                        ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL, ROUTE_GOTO_RESULT_TOPIC,
                                        ROUTE_GOTO_TOPIC,
-                                       ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
+                                       ROUTE_SPEED_STATE_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, check_domain)
 from didier_rehearsal.goto import (ARRIVED, ForwardOrder, GotoConfig, GotoError, GotoManeuver, GotoOrder,
                                    HaltOrder, OrbitOrder, TurnOrder, parse_order)
@@ -142,6 +148,8 @@ class RouteDriverNode(Node):
         self.poi_pub = self.create_publisher(StringTime, topics.REHEARSAL_POI_EVENT, 10)
         self.state_pub = self.create_publisher(StringTime, ROUTE_STATE_TOPIC, LATCHED)
         self.cause_pub = self.create_publisher(StringTime, ROUTE_STATE_CAUSE_TOPIC, LATCHED)
+        self.speed_pub = self.create_publisher(StringTime, ROUTE_SPEED_STATE_TOPIC, LATCHED)
+        self._derniere = 0.0        # dernière vitesse non nulle (T280)
         self.goto_result_pub = self.create_publisher(StringTime, ROUTE_GOTO_RESULT_TOPIC, 10)
         # Manœuvre : jamais plus vite que la croisière CONFIGURÉE du suivi
         # (max_lin / max_ang du node), en plus de ses propres plafonds.
@@ -155,12 +163,17 @@ class RouteDriverNode(Node):
         # VOLATILE : un ordre ancien rejoué au démarrage ferait partir Didier.
         self.create_subscription(StringTime, ROUTE_GOTO_TOPIC, self._on_goto, 10)
 
+        tick_hz = float(self.get_parameter("tick_hz").value)
+        self._muet = 0              # ticks écoulés depuis le dernier battement du régisseur
+        self._muet_max = math.ceil(tick_hz * HEARTBEAT_TIMEOUT_MS / 1000)
+        self.create_subscription(StringTime, HEARTBEAT_TOPIC, self._on_battement, 10)
+
         # Cause AVANT l'état : un abonné qui lit l'état « off » doit déjà
         # trouver sa cause. "boot" même si enabled=True (la cause ne sert
         # qu'à qualifier un état OFF).
+        self._publish_speed()
         self._publish_cause("boot")
         self._publish_state()
-        tick_hz = float(self.get_parameter("tick_hz").value)
         self.create_timer(1.0 / tick_hz, self._tick)
         self.get_logger().info(
             f"route_driver prêt : itinéraire « {route.name} », {len(route.waypoints)} points, "
@@ -180,6 +193,11 @@ class RouteDriverNode(Node):
 
     def _publish_cause(self, cause: str):
         self.cause_pub.publish(StringTime(msg=json.dumps(cause), time=0, anim=False))
+
+    def _publish_speed(self):
+        self._derniere = self.follower.speed or self._derniere
+        self.speed_pub.publish(StringTime(msg=json.dumps({"vitesse": self.follower.speed, "derniere": self._derniere}),
+                                          time=0, anim=False))
 
     def _on_odom(self, msg: Odometry):
         p = msg.pose.pose.position
@@ -322,9 +340,29 @@ class RouteDriverNode(Node):
         before = self.follower.speed
         self.follower.set_speed(_decode(msg.msg))
         if self.follower.speed != before:
+            self._publish_speed()
             self.get_logger().info(f"route_speed = {self.follower.speed:.2f}")
 
+    def _on_battement(self, _msg):
+        self._muet = 0
+
+    def _couper_sans_regisseur(self):
+        """Régisseur muet : personne ne pourrait plus arrêter ce qui roule. La cause « muet » vaut un
+        « stop » de David pour le sélecteur et le régisseur. Arrêté (vitesse 0, arrivé, éteint) : rien, le
+        zéro continu d'un « stop » reste posé."""
+        if self._muet <= self._muet_max or (
+                self.goto is None and not (self.follower.enabled and self.follower.speed > 0)):
+            return
+        self.get_logger().error("régisseur muet : route coupée, elle attend un go de David")
+        self.goto = None
+        self.follower.set_enabled(False)
+        self._halt("regisseur_muet")
+        self._publish_cause(CAUSE_MUET)
+        self._publish_state()
+
     def _tick(self):
+        self._muet += 1
+        self._couper_sans_regisseur()
         if self.goto is not None:
             out = self.goto.tick(_now_ms(), self.follower.speed)
             if self.goto.finished:

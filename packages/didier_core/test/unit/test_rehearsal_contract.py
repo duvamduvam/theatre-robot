@@ -45,7 +45,8 @@ def test_sortie_sur_le_creneau_du_suivi_jamais_cmd_vel_final():
     assert contracts.ROUTE_STATE_TOPIC == "route_state"
     # Revue I1 (22/10) : cause latchée de l'état, "boot" | "cmd".
     assert contracts.ROUTE_STATE_CAUSE_TOPIC == "route_state_cause"
-    assert contracts.ROUTE_STATE_CAUSES == ("boot", "cmd")
+    assert contracts.ROUTE_SPEED_STATE_TOPIC == "route_speed_state"
+    assert contracts.ROUTE_STATE_CAUSES == ("boot", "cmd", "muet")
 
 
 def test_verite_terrain_declaree_dans_le_xacro_et_le_bridge():

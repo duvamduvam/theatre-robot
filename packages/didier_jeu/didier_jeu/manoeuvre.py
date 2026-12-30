@@ -173,6 +173,8 @@ class Manoeuvre:
     def cause(self, cause) -> None:
         """route_state_cause reçue."""
         self._boot = cause == "boot"
+        if cause == "muet":         # coupée sans issue dite : le « stop » de David qui suit la solde
+            self._roulait = None
 
     def issue(self) -> None:
         """L'issue est dite : la manœuvre n'est pas morte sans un mot."""

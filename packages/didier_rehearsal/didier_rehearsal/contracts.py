@@ -18,6 +18,9 @@ ROUTE_CMD_TOPIC = "route"
 # Facteur de vitesse 0..1 (StringTime, payload nombre) : c'est le fader de la
 # télécommande (profil « répétition », étude §4.5). Hors bornes -> borné.
 ROUTE_SPEED_TOPIC = "route_speed"
+# Vitesse EN VIGUEUR du pilote, latchée (T280) : JSON {"vitesse": 0..1, "derniere": la dernière non nulle}. Lue une
+# seule fois, par un régisseur qui naît : relancé seul, il a oublié le curseur, et si un « stop » tenait Didier.
+ROUTE_SPEED_STATE_TOPIC = "route_speed_state"
 # ÉTAT de la route, publié par route_driver en TRANSIENT_LOCAL (latché) :
 # à chaque changement et au démarrage. C'est la SOURCE DE VÉRITÉ du
 # régisseur (bug vécu le 2026-10-08 : il déduisait l'état d'un unique
@@ -36,7 +39,10 @@ ROUTE_STATES = ("on", "off", "goto", "arrived")
 # route est OFF « par David » — la voix ne relance que sur state "off" ET
 # cause "boot" ; cause jamais reçue = refus.
 ROUTE_STATE_CAUSE_TOPIC = "route_state_cause"
-ROUTE_STATE_CAUSES = ("boot", "cmd")
+# "muet" (T274, 30/12) : le pilote a coupé ce qui roulait, faute de battement du régisseur. Vaut un « stop » de David
+# pour le régisseur et le sélecteur : seul SON go relance (« boot », lui, laisse Didier repartir de lui-même).
+CAUSE_MUET = "muet"
+ROUTE_STATE_CAUSES = ("boot", "cmd", CAUSE_MUET)
 # Sortie roues : créneau du suivi de personne dans le twist_mux (prio 20).
 # Le suivi de personne doit être OFF quand la route est ON (même créneau).
 CMD_VEL_TOPIC = "cmd_vel_follow"

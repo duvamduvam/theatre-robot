@@ -22,10 +22,24 @@ from conftest import MONO, SEQUENCES
 from didier_jeu import repertoire
 from test_bug import repos
 from test_geste import PIVOT, codes, ordres, proposer
+from theatre_contrats.chat_move import Dates
 
 TRACE = {"name": "essai", "waypoints": [[0.0, 0.0], [200.0, 0.0]], "pois": []}
 TICK, LATENCE = 0.1, 0.01
 RETARDS = [0.05, 0.2, 0.55, 0.7]
+
+
+class Texte(str):
+    """Un message sur le bus, avec ses heures (T207) : `emis`, puis `arrive`, même s'il est lu plus tard."""
+    emis = arrive = None
+
+    @property
+    def dates(self):
+        return Dates(*(None if t is None else 1.7e9 + t for t in (self.emis, self.arrive)))
+
+    @property
+    def infos(self):
+        return {c: int(t * 1e9) for c, t in zip(("source_timestamp", "received_timestamp"), self.dates) if t is not None}
 
 
 class Boucle:
@@ -38,6 +52,7 @@ class Boucle:
         self.t, self.retards, self.partis, self.vitesses = 0.0, {}, [], []
         self.message, self._n, self._file, self._dernier = rclpy_factice.StringTime, itertools.count(), [], {}
         self.x = 0.0
+        self.horloge_david = 0.0        # écart de l'horloge de sa page ou de sa télécommande
         (tmp_path / "route.yaml").write_text(yaml.safe_dump(TRACE), encoding="utf-8")
         (tmp_path / "scenario.yaml").write_text(yaml.safe_dump(
             {"name": "essai", "seed": 0, "duration_s": 3000, "faults": []}), encoding="utf-8")
@@ -70,7 +85,9 @@ class Boucle:
         for lecteur in ("pilote", "regisseur", "selecteur"):
             t = max(self.t + self.retards.get((topic, lecteur), LATENCE), self._dernier.get((topic, lecteur), 0.0))
             self._dernier[topic, lecteur] = t
-            heapq.heappush(self._file, (t, next(self._n), self._livrer, (lecteur, topic, texte)))
+            message = Texte(texte)
+            message.emis, message.arrive = self.t + (self.horloge_david if auteur == "david" else 0.0), t
+            heapq.heappush(self._file, (t, next(self._n), self._livrer, (lecteur, topic, message)))
 
     def david(self, topic, texte):
         self.publier("david", topic, texte)
@@ -82,8 +99,8 @@ class Boucle:
         if lecteur == "selecteur":
             self._au_selecteur(topic, texte)
         elif topic in self.noeuds[lecteur].abonnements:
-            infos = [{"received_timestamp": int((1.7e9 + self.t) * 1e9)}] \
-                if lecteur == "regisseur" and topic in ("route", "jeu/chat_move", "rehearsal/chat_move") else []
+            infos = [texte.infos] if lecteur == "regisseur" and topic in (
+                "route", "jeu/chat_move", "rehearsal/chat_move", "jeu/console", "route_state_cause") else []
             self.noeuds[lecteur].abonnements[topic].rappel(self.message(msg=texte), *infos)
 
     def _au_selecteur(self, topic, texte):
@@ -96,11 +113,13 @@ class Boucle:
         elif topic == "animation_state":
             s.sur_animation_state(texte, t)
         elif topic == "jeu/console":
-            s.sur_console(json.loads(texte), t)
+            s.sur_console(json.loads(texte), t, texte.dates)
         elif topic == "rehearsal/chat_move":
-            s.sur_chat_move_bouche(json.loads(texte), t)
+            s.sur_chat_move_bouche(json.loads(texte), t, texte.dates)
+        elif topic == "route_state_cause":
+            s.sur_route_cause(json.loads(texte), t, texte.dates)
         else:
-            rappel = {"route_state_cause": s.sur_route_cause, "rehearsal/state": s.sur_seance,
+            rappel = {"rehearsal/state": s.sur_seance,
                       "route_goto_result": s.sur_goto_result, "rehearsal/chat_move_reply": s.sur_move_reply}.get(topic)
             if rappel is not None:
                 rappel(json.loads(texte), t)
@@ -125,6 +144,29 @@ class Boucle:
                 if sortie[1]:
                     self.a(self.t + 3.0, self.publier, "animations", "animation_state", "")
 
+    def _battre(self):
+        """Le battement du régisseur : vivant, et pas occupé (T274)."""
+        rappel = self.noeuds["pilote"].abonnements.get("rehearsal/heartbeat")
+        if rappel is not None and "rehearsal/heartbeat" in self.noeuds["regisseur"].publishers and (
+                self.t >= getattr(self, "occupe", 0.0) or self.bat):
+            rappel.rappel(self.message(msg="1"))
+
+    def tuer_le_regisseur(self):
+        """Plus rien n'est lu ni publié."""
+        self.noeuds["regisseur"] = types.SimpleNamespace(
+            abonnements={"ground_truth/odom": types.SimpleNamespace(rappel=lambda _: None)}, publishers={},
+            _tick=lambda: None, goto_policy=types.SimpleNamespace(_pivot_lubie=False))
+
+    def renaitre_le_regisseur(self, latches=("route_speed_state", "route_state_cause", "route_state")):
+        """Un neuf, qui relit les topics latchés du pilote, dans cet ordre."""
+        self.noeuds["regisseur"] = self.director_node.DirectorNode()
+        self.lus = {cle: n for cle, n in self.lus.items() if cle[0] != "regisseur"}
+        for topic in latches:
+            t, texte = self.de("pilote", topic)[-1]
+            message = Texte(texte)
+            message.emis, message.arrive = t, self.t        # latché : reçu à la naissance
+            self._livrer("regisseur", topic, message)
+
     def _tic(self):
         """10 Hz : l'odométrie du pilote, puis les trois minuteries."""
         v, w = self.vitesses[-1][1:] if self.vitesses else (0.0, 0.0)
@@ -132,6 +174,7 @@ class Boucle:
         self.sel.bugs.mesurer(abs(v), abs(w), self.t, v)
         pose = types.SimpleNamespace(position=types.SimpleNamespace(x=self.x, y=0.0, z=0.0),
                                      orientation=types.SimpleNamespace(x=0.0, y=0.0, z=0.0, w=1.0))
+        self._battre()
         for noeud in self.noeuds.values():
             noeud.abonnements["ground_truth/odom"].rappel(
                 types.SimpleNamespace(pose=types.SimpleNamespace(pose=pose)))
@@ -251,10 +294,7 @@ def test_regisseur_relance_une_vieille_cause_ne_bloque_pas(boucle):
     b.a(10.0, b.david, "route", "off")
     b.a(12.0, b.david, "route", "on")
     b.jusqu_a(30.0)
-    b.noeuds["regisseur"] = b.director_node.DirectorNode()
-    b.lus = {cle: n for cle, n in b.lus.items() if cle[0] != "regisseur"}
-    for topic in ("route_state_cause", "route_state"):
-        b._livrer("regisseur", topic, b.de("pilote", topic)[-1][1])
+    b.renaitre_le_regisseur()
     b.david("rehearsal/cmd", "start")
     b.jusqu_a(45.0)
     assert b.de("regisseur", "route") == [(37.11, "on")] and b.pilote._state() == "on"

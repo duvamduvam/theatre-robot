@@ -192,7 +192,7 @@ def test_relais_seul_le_go_de_david_porte_l_heure_ou_il_l_a_dit():
     r.sur_console({"cmd": "go"}, 3.0, dates=Dates(1700000003.5))
     r.sur_console({"cmd": "go"}, 4.0, dates=Dates(None))
     assert [s[1] for s in r.vider_sorties() if s[0] == "chat_move"] == [
-        {"cmd": "stop", "origine": "david"}, {"cmd": "go", "origine": "david", "dit_a": 1700000002.5},
+        {"cmd": "stop", "origine": "david", "dit_a": 1700000001.0}, {"cmd": "go", "origine": "david", "dit_a": 1700000002.5},
         {"cmd": "go", "origine": "david", "dit_a": 1700000003.5}, {"cmd": "go", "origine": "david"}]
 
 

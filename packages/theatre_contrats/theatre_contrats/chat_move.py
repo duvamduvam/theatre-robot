@@ -255,6 +255,10 @@ def lire_chat_move(payload):
     return (cmd if cmd in CHAT_MOVE_MARCHE else payload), CHAT_MOVE_ORIGINE_DAVID
 
 
+# Deux messages arrivés à moins de cet écart ont pu attendre ensemble le réveil d'un programme figé (Dates.avant).
+REVEIL_S = 0.1
+
+
 class Dates(NamedTuple):
     """Heures (secondes époque) d'un message, None = inconnue : `emis` à l'horloge de l'émetteur, `arrive` à la nôtre."""
     emis: Optional[float] = None
@@ -264,6 +268,19 @@ class Dates(NamedTuple):
     def dit(self):
         """L'heure où l'ordre a été dit, au plus tard : jamais après son arrivée."""
         return min((h for h in self if h is not None), default=None)
+
+    def avant(self, arret: "Dates") -> bool:
+        """Dit avant cet arrêt, venu d'un autre topic (lus dans le désordre) ? Leur arrivée le dit, à la même horloge.
+        Arrivés ensemble, un programme figé en entier se réveille peut-être : l'heure d'émission compte aussi. Une
+        arrivée inconnue : non."""
+        if self.arrive is None or arret.arrive is None:
+            return False
+        return self.arrive <= arret.arrive or (self.arrive - arret.arrive < REVEIL_S and None not in (self.emis, arret.emis)
+                                               and self.emis <= arret.emis)
+
+    def dernier(self, autre: "Dates") -> "Dates":
+        """Le plus récent de deux arrêts lus dans n'importe quel ordre ; une arrivée inconnue ne remplace rien."""
+        return self if autre.arrive is None or autre.avant(self) else autre
 
 
 def dates(info):
