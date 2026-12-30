@@ -258,6 +258,47 @@ Déplacements inventés (lot L4) : `approche`, `recule`, `va_voir`, `demi_tour`,
 régisseur et le corps sûr comme un ordre de David, jamais par une consigne de roues du LLM. Un ordre de
 David gagne toujours, et un « stop » de David interdit tout départ inventé jusqu'à son « go ».
 
+#### R3 bis. Lot L4, découpé (30/12)
+
+| Lot | Contenu | Roues |
+|---|---|---|
+| **L4a** | le geste SANS pivot se joue en roulant, et sous un arrêt que Didier s'est donné lui-même | aucune consigne neuve |
+| **L4b** | le geste qui pivote : halte, immobilité mesurée, pivot, reprise ; T255, T256 | halte et reprise existantes (B5b) |
+| **L4c** | déplacements inventés (`approche`, `recule`, `va_voir`, `demi_tour`, `repars`) par le régisseur | ordres existants |
+
+#### R3 ter. Lot L4a, spec fermée (le geste en roulant)
+
+**Principe** : une séquence sans piste `wheels` ne touche ni la route ni sa consigne de vitesse. La route ne la refuse
+donc plus, et ne la coupe plus. Tout le reste de R2 ter vaut tel quel (STOP, corps sûr, David, parole, calme, 8 s).
+
+**Trois situations**, lues dans `Faits` à l'instant de la proposition :
+
+| Situation | Geste sans `tourne` | Geste avec `tourne` |
+|---|---|---|
+| à l'arrêt, route quittée | joué (L2b) | joué si immobile (L2b) |
+| il roule (`route_state` = `on`, pas d'arrêt posé), ou la route le retient sous un arrêt de DIDIER | joué | **joué sans son pivot** |
+| `goto`, route inconnue | refus `en_route` | refus `en_route` |
+
+- **Pivot retiré, jamais tenté** : hors de la première ligne, `tourne` est ôté du formulaire AVANT `composer`, et une
+  correction le dit au journal. `ampute`, jugé sur le formulaire d'origine, rend alors la description muette (`SANS_DESC`).
+  Rien d'autre à jouer : refus `en_route`, pas `inconnu`.
+- **Sous un arrêt de David** (voix, console, régisseur, curseur à 0, Route OFF) : refus `corps`, inchangé. T257 reste
+  à David.
+- **Pendant le geste** : sans piste `wheels`, « il roule », « la route retient ses roues » et `goto` ne le coupent plus : la
+  route peut partir ou s'arrêter sous lui. Avec un pivot, rien ne change : il est coupé. Relancé par la page sous le même
+  nom, son contenu est inconnu : il compte comme un pivot.
+- **Reprise de route armée** : elle attend toujours la fin du geste, pivot ou non.
+- **Geste de la page, mode dégradé** : inchangés (halte, ou coupure, dès qu'il est vu en route) : on n'en connaît pas le contenu.
+- **Vision** : `SituationBoard.peut_jouer` admet aussi `route` = `on`, aux mêmes causes ; jamais `goto` ni inconnu. Quand la
+  route est à `on`, une ligne suit la palette : « Il est sur sa route : pas de "tourne" dans ce geste, le reste se joue en
+  roulant. » `BLOC_JEU` ne change pas d'un caractère.
+
+**Preuves** : chaque case du tableau et chaque cause de coupure, attendus en dur ; un geste joué en route ne publie
+**aucun** message vers le régisseur ni la route (`chat_move`) ; STOP pendant un geste en roulant : coupé ET arrêté ; mutants.
+Banc rejoué sur des cas en marche. Essai en sim : vitesse de la route mesurée avec et sans geste (les bras devant le
+lidar ne doivent pas faire ralentir le corps sûr), STOP et STOP IMPRO en plein geste en roulant.
+**Vrai robot** : refusé en entier, inchangé (R4, T181, T254).
+
 ### R4. Ce qui ne se négocie pas
 
 STOP, arrêt d'urgence, corps sûr et STOP IMPRO coupent tout geste inventé. Impro éteinte au démarrage.
@@ -272,7 +313,7 @@ le bouton STOP IMPRO du gant ; bras amples seulement si la zone du corps sûr es
 | **L1 — STOP IMPRO complet** (I1a, T174) | `jeu/impro_state`, coupe expressions, bugs, réflexion ; absorbe « Bugs tout seuls » ; interrupteur sur la page | oui |
 | **L2 — geste composé** | L2a : `geste_libre.py`, lecture et revérification (R2 bis), test de propriété : aucun geste au hasard ne sort des bornes. L2b : le sélecteur compose, choisit le moment, coupe sous STOP IMPRO | oui |
 | **L3 — le scénariste compose** | prompt, `AttenteJeu`, `corps/etat.jeu` ; banc rejoué (T141 à T144) : variété mesurée sur les gestes composés | non |
-| **L4 — en marche et déplacements** | R3 | oui |
+| **L4 — en marche et déplacements** | R3, en trois lots : L4a, L4b, L4c (R3 bis) | oui, chacun |
 | **L5 — séance** | l'agent joue, puis David juge | non |
 | **L6 — retrait des 30 lubies** | §7, une fois L5 convaincante | oui |
 
