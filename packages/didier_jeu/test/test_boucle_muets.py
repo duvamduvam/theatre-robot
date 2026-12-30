@@ -316,7 +316,7 @@ def test_hors_seance_le_pilote_renait_un_seul_go(scene):  # noqa: F811
     s.a(35.0, s.renaitre_le_pilote)
     s.a(40.0, s.console, "go")
     s.jusqu_a(50.0)
-    assert s.roule(48.0)
+    assert s.roule(48.0) and not s.regisseur._coupe_muet     # il a roulé : la règle ordinaire revient
 
 
 LATCHES = [("route_speed_state", "route_state_cause", "route_state"),
@@ -358,6 +358,17 @@ def test_stop_puis_regisseur_relance_il_attend_le_go(scene, latches, seance):  #
     s.console("go")
     s.jusqu_a(70.0)
     assert s.roule(68.0) and s.pilote.follower.speed == 0.3
+
+
+def test_la_vitesse_que_david_vient_de_redire_prime(scene):  # noqa: F811
+    s = scene
+    s.tuer_le_regisseur()
+    s.jusqu_a(28.0)
+    s.renaitre_le_regisseur(())
+    s.david("route_speed", "0.2")
+    s.jusqu_a(28.5)
+    s.regisseur.abonnements["route_speed_state"].rappel(s.message(msg='{"vitesse": 0.5, "derniere": 0.5}'))
+    assert s.regisseur._external_speed == 0.2
 
 
 def test_la_vitesse_du_pilote_n_est_lue_qu_a_la_naissance(scene):  # noqa: F811

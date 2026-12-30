@@ -329,7 +329,6 @@ class DirectorNode(Node):
         # On ÉCOUTE route_speed : la vitesse en vigueur (rendue à la fin d'un
         # speed) et le geste de David au fader qui lève un arrêt vocal.
         self.create_subscription(StringTime, ROUTE_SPEED_TOPIC, self._on_route_speed, 10)
-        self._speed_state_lu = False
         self._coupe_muet = False    # le pilote a coupé (« muet »), rien n'a roulé depuis
         self.create_subscription(StringTime, ROUTE_SPEED_STATE_TOPIC, self._on_route_speed_state, qos.latched())
         # État LATCHÉ publié par route_driver : la source de vérité pour armer
@@ -606,19 +605,18 @@ class DirectorNode(Node):
     def _on_route_speed_state(self, msg: StringTime):
         """La vitesse du pilote, lue UNE fois, à notre naissance (T280) : relancé seul, nous avons oublié le curseur
         de David. Pilote à 0 : un « stop » le tenait, il est repris ; sinon la vitesse rétablie le ferait repartir."""
-        if self._speed_state_lu:
-            return
-        self._speed_state_lu = True
+        if self._external_speed is not None:
+            return      # déjà lue, ou David vient de redire sa vitesse
         try:
             etat = stringtime.loads(msg.msg)
             vitesse, derniere = speed_factor(etat["vitesse"]), speed_factor(etat["derniere"])
         except (ValueError, TypeError, KeyError) as e:
             self.get_logger().warning(f"{ROUTE_SPEED_STATE_TOPIC} illisible : {msg.msg!r} ({e!r})")
             return
-        if not derniere or self._external_speed is not None:
-            return      # launch à 0, ou David a déjà redit sa vitesse
+        if derniere is None:
+            return
         self._external_speed = self._curseur = derniere
-        if vitesse == 0:
+        if vitesse == 0 != derniere:
             self._on_stop_direct(StringTime(msg=STOP_DE_DAVID, time=0, anim=False), {})
 
     def _on_poi_event(self, msg: StringTime):

@@ -121,3 +121,25 @@ def test_va_la_par_etapes_chaque_etape_porte_l_heure_de_l_ordre():
         (0.0, scene), (1.0, lambda s, t: s.sur_console({"cmd": "va_la", "cible": "le banc"}, t, dates=Dates(DIT))),
         (1.1, accepte_va_la(1)), (20.0, tableau(banc(12.3))), (20.0, arrive(10.0)), (20.1, accepte_va_la(2, True))])
     assert [(o[2]["etape"], o[2]["dit_a"]) for o in out if o[1] == "chat_move"][:2] == [(1, DIT), (2, DIT)]
+
+
+@pytest.mark.parametrize("arret, redit", [(None, True), ("stop", False), ("route_off", False)])
+def test_un_go_lu_avant_la_coupure_est_redit_sauf_arrete_depuis(s, arret, redit):
+    s.sur_route_cause("boot", 0.5, Dates(DIT - 90.0, DIT - 90.0))
+    s.sur_console({"cmd": "go"}, 1.0, dates=Dates(DIT, DIT))
+    if arret == "stop":
+        s.sur_console({"cmd": "stop"}, 1.1, dates=Dates(DIT + 0.2, DIT + 0.2))
+    elif arret == "route_off":
+        s.sur_route_off(1.1)
+    s.vider_sorties()
+    s.sur_route_cause("muet", 1.2, Dates(DIT - 1.0, DIT - 1.0))
+    assert [m["cmd"] for m in _partis(s)] == ["stop"] + ["go"] * redit and (s.verrou is None) == redit
+
+
+@pytest.mark.parametrize("etats, coupee", [(["off"], True), (["on", "off"], True), (["on"], False), (["arrived"], False),
+                                           (["goto", "off"], False)])
+def test_coupure_relue_a_la_naissance(s, etats, coupee):
+    s.sur_route_cause("muet", 0.5, Dates(DIT - 90.0, DIT))
+    for etat in etats:
+        s.sur_route_state(etat, 0.6)
+    assert [m["cmd"] for m in _partis(s)] == ["stop"] * coupee and s.verrouille() == coupee
