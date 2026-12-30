@@ -44,6 +44,23 @@ tombe-t-il au sol ? — `docs/etudes/etude-objets-vus-et-carte.md` §4 et §14) 
 il lit les fichiers de `didier_rehearsal` et `didier_sim`, c'est donc un outil d'assemblage,
 `atelier/outils/banc_pointage.py` ; son test reste ici.
 
+## Les textes donnés à l'IA (30/12)
+
+Ils sont en français dans `didier_vision/textes/`, plus dans le code :
+
+| Fichier | Ce qu'il dit |
+|---|---|
+| `caractere.md` | qui est Didier |
+| `personnalites.md` | les personnalités au choix (naïf, bougon, vantard, mauvaise foi) |
+| `parler.md` | comment il parle, et quoi faire dans un silence, un bug joué, un refus |
+| `gestes.md` | ce que son corps sait faire, et quand |
+| `mise-en-scene.md` | le metteur en scène intérieur, l'invention des gestes |
+| `verificateur.md` | le contrôle d'une réplique contre ce que le corps a fait |
+
+Une section = `## nom` puis le texte ; le haut du fichier est pour nous, jamais envoyé. Modifier un texte = relancer la
+vision (sur le Pi : redéployer). Restent dans le code les bouts de phrase assemblés avec des mesures (« ce qui t'entoure »)
+et les raisons de refus du corps (`ai/move_task.py`).
+
 ## La bouche aux outils (lot S4-a, 08/12)
 
 La bouche (`ai/conversation.py`, `ai/llm_stream.py`) ne rend plus de texte libre : à chaque réponse,

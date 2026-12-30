@@ -174,6 +174,7 @@ from theatre_contrats import objets, reponse_corps
 
 from didier_vision.ai.stage import ROLE_DAVID, ROLE_DIDIER, StageState, garble_text
 from didier_vision.ai.stream_parser import Didascalie, Sentence, StreamPerformanceParser
+from didier_vision.textes import texte
 
 # Logger stdlib (PAS le logger rclpy : ce module reste sans dépendance ROS,
 # cf. docstring — le node chat configure le niveau/format dans son main()).
@@ -215,16 +216,11 @@ SPONTANEOUS_MIN_GAP_S = 10.0
 # Texte « user » d'un tour spontané (texte fixé par la spec P3). Il entre dans
 # ChatDB comme tour user : VOULU — Haiku 5.5 exige l'alternance user/assistant
 # (pas de prefill assistant), et l'historique garde trace du silence.
-SPONTANEOUS_USER_TEXT = "(Silence. Personne ne te parle : c'est à toi de relancer la scène.)"
+SPONTANEOUS_USER_TEXT = texte("parler", "silence")
 
 # Le même, pour la consigne d'un bug joué (lot B5d, 26/12) ; ce que le bug lui fait arrive en direction. Dans
 # l'historique, ce texte dit aussi à Didier que sa réplique était jouée. `dire` est le seul outil offert.
-BUG_USER_TEXT = ("(Tu joues un faux bug devant le public : ton corps le joue déjà, à toi de le dire. Parle au "
-                 "public, à la première personne et au présent : décris ce qui t'arrive, plains-t'en, exagère de "
-                 "plus en plus. Trois phrases courtes au plus. N'explique pas que c'est un jeu. N'annonce ni ne "
-                 "demande aucun geste. Ne promets rien au public et ne lui donne aucune consigne de sécurité, "
-                 "ne lui dis pas de s'écarter : il n'y a aucun vrai danger. Ne dis jamais « stop » ni « arrête » : "
-                 "ces mots t'arrêtent pour de vrai.)")
+BUG_USER_TEXT = texte("parler", "bug-joue")
 
 # Tâche en cours (lot M4, 01/11, dadou_robot_ros/docs/spec-aller-voir.md §9) :
 # silence d'écoute minimal (s) avant de servir une CONTINUATION — court (pas
@@ -239,9 +235,7 @@ FIN_GESTE_USER = "({fait} Personne ne te parle.)"
 # Tour de RATTRAPAGE (lot S4-g, spec §2 point 3 et §3) : texte « user » GRAVÉ par la spec (il entre
 # dans ChatDB comme SPONTANEOUS_USER_TEXT) ; silence d'écoute avant de servir (comme une
 # continuation : il enchaîne) ; écart minimal entre deux rattrapages SERVIS (l'effet comique s'use).
-RATTRAPAGE_USER_TEXT = ("(Tu viens de dire : « {dit} ». C'est faux : {fait}. Rattrape-toi en UNE phrase "
-                        "courte, à ta façon : mauvaise foi, excuse bidon ou aveu grognon. Ne répète pas "
-                        "ce que tu avais dit. N'annonce aucun geste. Ne parle d'aucun objet nouveau.)")
+RATTRAPAGE_USER_TEXT = texte("parler", "rattrapage")
 RATTRAPAGE_MIN_SILENCE_S = 0.5
 RATTRAPAGE_MIN_GAP_S = 20.0
 
