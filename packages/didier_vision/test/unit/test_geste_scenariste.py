@@ -260,8 +260,8 @@ def joue(n, **champs):
                          raison="il rit"), **champs})
 
 
-def repond(n, etat, numero=100, desc="il salue"):
-    etat_corps = replace(corps_etat.INCONNU, jeu=jeu(etat, numero, desc=desc))      # la réponse part même corps inconnu
+def repond(n, etat, numero=100, desc="il salue", ampute=False):
+    etat_corps = replace(corps_etat.INCONNU, jeu=replace(jeu(etat, numero, desc=desc), ampute=ampute))      # la réponse part même corps inconnu
     n._on_corps_etat(msg(corps_etat.encoder(etat_corps, 1)))
 
 
@@ -299,7 +299,7 @@ def test_en_roulant_le_geste_part_toujours_mais_il_n_en_parle_qu_a_l_objet_crois
     pret._board.set_speed(0.5)
 
     def un_geste(**k):
-        pret._last_spontaneous_s = None
+        pret._last_spontaneous_s = pret._attente.dernier_depart = None
         joue(pret, **k)
         repond(pret, "fini", 99 + len(envois(pret)[0]))
         return len(envois(pret)[0]), len(envois(pret)[1])
@@ -402,18 +402,89 @@ def test_pas_envoye_au_retour_de_l_appel_ni_direction_ni_parole(pret, gene):
     assert not pret._attente.en_attente(time.monotonic()) and pret._attente.prochain == 100
 
 
-def test_un_geste_compte_comme_un_tour_spontane(pret):
-    joue(pret)
-    pret._attente.fermer(time.monotonic())
+@pytest.mark.parametrize("etat", ["refuse", "coupe", "fini"])
+def test_un_geste_muet_ne_fait_pas_attendre_la_parole(pret, etat):
+    joue(pret, direction=None)
+    repond(pret, etat)
     joue(pret, action="parler", geste=None)
-    assert len(envois(pret)[0]) == 1 and envois(pret)[1] == []
+    assert len(envois(pret)[0]) == 1 and [m["direction"] for m in envois(pret)[1]] == ["Demande-lui son prénom"]
+
+
+@pytest.mark.parametrize("age,partis", [(11.9, 1), (12.1, 2)])
+def test_deux_gestes_muets_gardent_l_ecart_d_un_tour(pret, monkeypatch, age, partis):
+    joue(pret, direction=None)
+    repond(pret, "fini")
+    plus_tard = time.monotonic() + age
+    monkeypatch.setattr(time, "monotonic", lambda: plus_tard)
+    _etat(pret, ALLUMEE)
+    joue(pret, direction=None)
+    assert len(envois(pret)[0]) == partis
+
+
+# La parole d'un geste se décide quand il est fini (relecture adverse de L4a, 30/12). Mutations contrôlées, chacune vue
+# rouge : objet marqué au départ, ou jamais ; écart de parole relancé par un geste ; aucun écart entre deux gestes ;
+# marche ignorée à la fin ; `ampute` ignoré ; curseur à 0 offert.
+def en_route(n, vitesse=0.5):
+    n._on_route_state(msg("on"))
+    n._board.set_speed(vitesse)
+
+
+@pytest.mark.parametrize("etat", ["refuse", "coupe"])
+def test_un_geste_refuse_ou_coupe_ne_brule_pas_la_remarque_sur_l_objet(pret, etat):
+    en_route(pret)
+    joue(pret, passing_poi="flaque")
+    repond(pret, etat)
+    revient(pret, passing_poi="flaque", situation="David rit.", direction="Parle de la flaque.", action="parler")
+    assert [m["direction"] for m in envois(pret)[1]] == ["Parle de la flaque."]
+
+
+def test_servie_la_direction_prend_la_remarque_sur_l_objet_deja_donnee_non(pret):
+    en_route(pret)
+    pret._directions.ouvrir("Un.", None)
+    joue(pret, passing_poi="flaque", direction="Un.")
+    repond(pret, "fini")
+    assert envois(pret)[1] == [] and not pret._policy.already_remarked("flaque")
+    pret._attente.dernier_depart = None
+    joue(pret, passing_poi="flaque", direction="Deux.")
+    repond(pret, "fini", 101)
+    assert len(envois(pret)[1]) == 1 and pret._policy.already_remarked("flaque")
+
+
+@pytest.mark.parametrize("depart,fin,objet,dites", [
+    (0.0, 0.5, None, 0), (0.5, 0.0, None, 1), (0.5, 0.5, None, 0), (0.5, 0.5, "flaque", 1), (0.5, 0.0, "flaque", 1)])
+def test_la_parole_se_decide_a_la_fin_du_geste(pret, depart, fin, objet, dites):
+    en_route(pret, depart)
+    joue(pret, passing_poi=objet)
+    repond(pret, "en_cours")
+    en_route(pret, fin)
+    repond(pret, "fini")
+    assert len(envois(pret)[0]) == 1 and len(envois(pret)[1]) == dites
+
+
+def test_ampute_sa_direction_n_est_pas_dite(pret):
+    joue(pret)
+    repond(pret, "fini", ampute=True)
+    assert envois(pret)[1] == [] and pret._directions.ouverte is None and pret._last_spontaneous_s is None
+
+
+@pytest.mark.parametrize("cause,vitesse,oui", [
+    ("aucune", 0.0, False), ("aucune", 0.5, True), ("aucune", None, True), ("didier_pause", 0.0, True)])
+def test_sur_sa_route_curseur_a_zero_le_jeu_n_est_pas_offert(pret, cause, vitesse, oui):
+    en_route(pret, vitesse)
+    corps(pret, cause)
+    assert (offert(pret) is not None) is oui
+
+
+def test_route_quittee_la_derniere_vitesse_ne_compte_pas(pret):
+    pret._board.set_speed(0.0)
+    assert offert(pret) is not None
 
 
 @pytest.mark.parametrize("geste", [{"desc": "x" * 16384, "temps": [{"a": 0}]}, {"desc": "\ud800", "temps": [{"a": 0}]}])
 def test_trop_long_ou_illisible_pour_le_selecteur_pas_envoye(pret, geste):
     joue(pret, geste=geste)
     assert envois(pret) == ([], []) and not pret._attente.en_attente(time.monotonic())
-    assert pret._last_spontaneous_s is None
+    assert pret._last_spontaneous_s is None and pret._attente.dernier_depart is None
 
 
 # ---------------------------------------------------------------- relecture adverse (30/12)

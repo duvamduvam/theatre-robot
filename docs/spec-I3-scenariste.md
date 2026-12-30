@@ -179,7 +179,7 @@ le plus souvent « rien ». Un exemple de forme, sans idée réutilisable. Texte
 (`geste_rejete`). Le contenu n'est PAS jugé ici : `composer` s'en charge chez le sélecteur.
 
 **Envoi** : seulement si `SpontaneousPolicy.allow` l'accorde (bouche à l'écoute, silence, écart) et l'impro est encore
-allumée au retour de l'appel ; il compte alors comme un tour spontané. `n` part de l'heure (secondes) au démarrage du node, puis +1 :
+allumée au retour de l'appel ; il compte alors comme un tour spontané (sa parole : R3 ter). `n` part de l'heure (secondes) au démarrage du node, puis +1 :
 `corps/etat` est latché et porte peut-être la réponse d'une vie précédente. Payload au-delà de 16 Ko : pas envoyé, journal.
 
 **`AttenteJeu`** (pur, `reflection_policy.py`), un seul geste à la fois ; la direction n'est ouverte dans la mémoire et le tableau
@@ -306,7 +306,9 @@ donc plus, et ne la coupe plus. Tout le reste de R2 ter vaut tel quel (STOP, cor
 **Précisé en codant (30/12)** : refus choisi là où la spec ne disait rien.
 - **Envoi en roulant** : la règle du 31/10 (en marche, il ne parle de lui-même que de l'objet croisé, une fois par objet)
   borne sa PAROLE, jamais son corps (David, 28/12 : liberté d'action, en marche aussi). Le geste part à tout moment, avec le
-  silence et l'écart d'un tour spontané ; sans objet croisé il reste muet : sa direction n'est pas servie.
+  silence et l'écart d'un tour spontané. Sa parole se décide quand il est FINI : à l'arrêt elle est servie, même s'il était
+  parti en roulant ; en marche, seulement si un objet croisé la permettait au départ ; jamais s'il a été amputé (`ampute` dans
+  `corps/etat.jeu`). Seule une parole servie marque l'objet et relance l'écart de parole ; le geste a son propre écart, de même durée.
 - **Halte demandée pour un bug** : refus `en_route`, même si la route est encore `on`.
 
 **Preuves** : chaque case du tableau et chaque cause de coupure, attendus en dur ; un geste joué en route ne publie

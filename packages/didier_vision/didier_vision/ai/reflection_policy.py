@@ -227,6 +227,13 @@ class SpontaneousPolicy:
     def already_remarked(self, poi: str) -> bool:
         return poi in self._remarked
 
+    def remarquer(self, poi: str) -> None:
+        self._remarked.add(poi)
+
+    def muet_en_marche(self, moving: bool, passing_poi: Optional[str]) -> bool:
+        """En roulant, il ne parle de lui-même que de l'objet qu'il croise, une fois par objet (31/10)."""
+        return moving and (passing_poi is None or passing_poi in self._remarked)
+
     def reset_remarks(self) -> None:
         """Nouvelle traversée (route restart) : chaque objet redevient neuf."""
         self._remarked.clear()
@@ -253,7 +260,7 @@ class SpontaneousPolicy:
             return True
         if not result_parler:
             return False
-        if moving and (passing_poi is None or passing_poi in self._remarked):
+        if self.muet_en_marche(moving, passing_poi):
             # Décision de David du 31/10 (dadou_robot_ros docs/etude-
             # interaction.md §10.2 « En marche ») : en roulant, Didier ne
             # parle de lui-même QUE pour une remarque sur l'objet qu'il
@@ -269,7 +276,7 @@ class SpontaneousPolicy:
         if last_spontaneous_s is not None and now_s - last_spontaneous_s < self._min_gap_s:
             return False
         if moving:
-            self._remarked.add(passing_poi)
+            self.remarquer(passing_poi)
         return True
 
 
@@ -395,6 +402,7 @@ class GestePropose:
     direction: Optional[str]
     objet: object               # theatre_contrats.objets.Objet ou None
     raison: str
+    croise: Optional[str] = None    # objet croisé au départ : le seul dont il puisse parler s'il roule encore à la fin
 
 
 class AttenteJeu:
@@ -405,6 +413,7 @@ class AttenteJeu:
     def __init__(self, n: int):
         """`n` : l'heure (s) au démarrage. corps/etat est latché et porte peut-être la réponse d'une vie précédente."""
         self.prochain = n
+        self.dernier_depart: Optional[float] = None
         self._geste: Optional[GestePropose] = None
         self._limite = 0.0
         self._en_cours: Optional[str] = None        # sa description, dès que le corps l'a dit en cours
@@ -419,9 +428,11 @@ class AttenteJeu:
     def offrable(self, now_s: float) -> bool:
         return not self.en_attente(now_s) and (self._refus is None or now_s - self._refus >= REFUS_PAUSE_S)
 
-    def proposer(self, direction: Optional[str], objet, raison: str, now_s: float) -> None:
+    def proposer(self, direction: Optional[str], objet, raison: str, now_s: float,
+                 croise: Optional[str] = None) -> None:
         """Le geste numéro `prochain` part."""
-        self._geste = GestePropose(self.prochain, direction, objet, raison)
+        self._geste = GestePropose(self.prochain, direction, objet, raison, croise)
+        self.dernier_depart = now_s
         self._limite = now_s + REPONSE_MAX_S
         self.prochain += 1
 

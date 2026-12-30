@@ -27,7 +27,8 @@ THREADS : les appels LLM tournent dans UN thread de travail unique, jamais
 GESTE COMPOSÉ (lot L3, spec I3 R2 quater) : le jeu n'est offert au LLM que palette reçue (jeu/repertoire), impro
        allumée, sur sa route ou route quittée (jamais en manœuvre) et corps libre de jouer
        (SituationBoard.peut_jouer), aucun geste en attente ni
-       refus récent. Le geste d'abord, la parole ensuite : la direction part à la bouche quand `corps/etat.jeu` dit ce geste-là FINI (reflection_policy.AttenteJeu). D'ici là, une
+       refus récent. Le geste d'abord, la parole ensuite : la direction part à la bouche quand `corps/etat.jeu` dit ce geste-là FINI (reflection_policy.AttenteJeu).
+       Sa parole se décide à ce moment-là (_direction_a_servir), jamais au départ. D'ici là, une
        réflexion ordinaire ne donne que la situation et la mission.
 STOP IMPRO (lot L1) : `jeu/impro_state` éteint, illisible, jamais reçu ou muet depuis
        impro.PEREMPTION_S = ni tour spontané, ni proposition, ni battement de fond. Le tableau de situation continue, et la réponse à une
@@ -235,6 +236,12 @@ class ReflectionNode(Node):
         with self._lock:
             self._tableau = (tableau, time.monotonic())
 
+    def _direction_a_servir(self, geste, jeu, now):
+        """Le geste fini peut-il parler (appelé verrou pris) ? Pas s'il a été amputé : elle parlerait de ce qu'il n'a pas
+        fait. À l'arrêt oui, même parti en roulant ; en marche, seulement de l'objet croisé au départ."""
+        return bool(geste.direction) and not jeu.ampute and impro.encore_allumee(self._impro, now) \
+            and not self._policy.muet_en_marche(self._board.moving(), geste.croise)
+
     def _on_corps_etat(self, msg):
         """Phrase de `corps/etat`, avec l'heure de réception locale (sa péremption se compte ici,
         comme côté bouche). `decoder` ne lève jamais : un état illisible rend INCONNU, qui ferme la
@@ -246,12 +253,14 @@ class ReflectionNode(Node):
             self._corps = (etat.phrase, now)
             self._board.set_corps(etat, now)
             fini = self._attente.recevoir(etat.jeu, now)
-            if fini is not None and fini.direction and impro.encore_allumee(self._impro, now):
+            if fini is not None and self._direction_a_servir(fini, etat.jeu, now):
                 numero, _ = self._directions.ouvrir(fini.direction, fini.objet.nom if fini.objet else None)
                 if numero is not None:      # sinon : même texte qu'une direction déjà donnée, rien à dire
                     self._board.set_reflection(None, fini.direction, now)
                     self._directions.servie(numero)
                     self._last_spontaneous_s = now
+                    if fini.croise is not None:
+                        self._policy.remarquer(fini.croise)
                     texte = reflection.direction_du_geste(fini.direction, fini.objet, etat.jeu.desc)
         if texte is not None:
             self._prompt_pub.publish(StringTime(msg=contract.encode_prompt(texte, fini.raison), time=0, anim=False))
@@ -606,23 +615,19 @@ class ReflectionNode(Node):
                 self._last_spontaneous_s = now
                 if numero is not None:
                     self._directions.servie(numero)
-            # En roulant, la règle du 31/10 (seulement l'objet croisé, une fois) borne la PAROLE, jamais le corps (28/12) :
-            # le geste part quand même, muet.
-            def permis(en_marche):
-                return self._policy.allow(True, False, self._chat_state, now, self._last_transcript_s,
-                                          self._last_spontaneous_s, moving=en_marche, passing_poi=inputs["passing_poi"])
-
-            propose = joue and meme_persona and initiative
-            parlera = propose and permis(self._board.moving())
-            if parlera or (propose and permis(False)):
+            # moving=False : la règle du 31/10 (en roulant, seulement l'objet croisé) borne la PAROLE, jamais le corps
+            # (28/12). Elle s'applique quand la direction est servie, comme l'écart de parole ; le geste a le sien.
+            ecart_depuis = max((t for t in (self._last_spontaneous_s, self._attente.dernier_depart) if t is not None),
+                               default=None)
+            if joue and meme_persona and initiative and self._policy.allow(
+                    True, False, self._chat_state, now, self._last_transcript_s, ecart_depuis, moving=False):
                 try:
                     payload = impro.encoder_proposition(impro.PROPOSITION_JOUER, None, result.raison,
                                                         self._attente.prochain, result.geste)
                 except (ValueError, RecursionError) as exc:
                     non_envoye = repr(exc)
                 else:
-                    self._attente.proposer(result.direction if parlera else None, objet, result.raison, now)
-                    self._last_spontaneous_s = now
+                    self._attente.proposer(result.direction, objet, result.raison, now, inputs["passing_poi"])
         if payload is not None:
             self._proposition_pub.publish(StringTime(msg=payload, time=0, anim=False))
         if joue:
