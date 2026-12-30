@@ -38,6 +38,9 @@ Rien ne les bloque.
 | T294 | 30/12 | séance du 30/12, 23 h | **Flèches du personnage inversées selon la vue** : elles suivent maintenant l'image affichée. |  | fait (45f48b9a), à juger en séance |
 | T295 | 31/12 | demande de David | **Une seule version partout** : fusionner la pile en attente dans main (#262 d'abord, puis #279, #281 à #288, #290 à #294, puis la branche de séance), et déployer main sur les Pi robot et télécommande. Pi vision fait le 31/12. Il manque l'enregistrement des roues de Reality et Stayin' Alive (T296). |  | à faire |
 | T296 | 31/12 | demande de David | **[sécurité] Une danse vue et approuvée reste bloquée faute d'un clic, et bloque toute la page.** À revoir : proposer la validation dans la page à la fin de la danse, et n'écarter du déploiement que la séquence non validée. Relecture adverse avant mise en service. |  | à faire |
+| T297 | 31/12 | séance du 31/12, 0 h 35 | **La folie ne s'entend pas** : les idées du metteur en scène se périment sans être dites (17 idées, 2 envoyées d'elles-mêmes), aucune lubie entendue en trois échanges. |  | à faire |
+| T298 | 31/12 | séance du 31/12, 0 h 35 | **Une seule recette comique** : contrôleur, ticket, amende, guichet, excuses, et « paradis » qui revient. Le banc ne l'avait pas vu. |  | à faire |
+| T299 | 31/12 | séance du 31/12, 0 h 35 | **Micro : 39 sons sur 42 sans texte**, crêtes très basses. Savoir si David parlait ; régler le niveau ou le seuil (famille T284). |  | à faire |
 
 ### Écrit ou intermittent, à vérifier en fumée
 
