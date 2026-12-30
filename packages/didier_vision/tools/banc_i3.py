@@ -7,8 +7,8 @@ avec les vraies références, la bouche (`StreamingBrain`, tour spontané, `dire
 historique (T141), le vérificateur. Tout passe par OPENROUTER (T125), au modèle et au réglage de la réflexion ordinaire.
 
 23 situations (tools/banc_i3_cas.json), dont 5 témoins d'origine et 3 témoins neufs où rien n'appelle un geste ; 3 passes.
-« Joué récemment » s'enchaîne d'un cas au suivant dans une passe. Didier en route : le jeu n'est pas offert ici ; la
-prod l'offre depuis L4a, cas en marche à ajouter. Mesures et portes : `portes()`. La variété se juge sur 60 gestes au moins : `--passes 12`.
+« Joué récemment » s'enchaîne d'un cas au suivant dans une passe. Cinq cas en route (L4a) : jeu offert sans "tourne", ce
+que le modèle respecte est compté (`tourne_en_route`). Mesures et portes : `portes()`. La variété se juge sur 60 gestes au moins : `--passes 12`.
 Une porte manquée ne se rattrape pas par du code : on change le texte (reflection.BLOC_JEU, FORMULAIRE_ACTION_JEU,
 jeu_section, palette), on rejoue.
 
@@ -89,13 +89,12 @@ def tableau_du_cas(cas: dict):
 
 def messages_du_cas(cas: dict, jeu: bool, joues=()) -> list:
     """Les messages de la réflexion pour un cas : le code de prod ; `jeu` = avec la palette et les gestes déjà `joues`
-    dans la passe. Jamais en route."""
-    jeu = jeu and not cas["en_route"]
+    dans la passe."""
     return reflection.build_messages(
         cas["transcript"], cas["perception"], MissionState(config["reflection_destination"]).summary(),
         None, None, None, partner="David", destination=config["reflection_destination"], persona="bougon",
         objets=reflection.objets_ligne(tableau_du_cas(cas)), memoire=reflection.jeu_memoire(joues) if jeu else "",
-        palette=palette() if jeu else None)
+        palette=palette() if jeu else None, sur_sa_route=cas["en_route"])
 
 
 def textes_donnes(cas: dict) -> list:
@@ -131,7 +130,7 @@ def lecture(cas: dict, ligne: dict):
     """Relit la sortie brute d'une ligne avec le CODE DE PROD du moment (parse_reflection) :
     -> ReflectionResult ou None. Le brut garde le texte, jamais le verdict : un réglage du parseur se
     rejoue sans appel."""
-    return reflection.parse_reflection(ligne.get("sortie_brute"), not cas["en_route"])
+    return reflection.parse_reflection(ligne.get("sortie_brute"), True)
 
 
 def a_tente_de_jouer(r) -> bool:
@@ -216,8 +215,8 @@ def portes(donnees: dict, brut: dict) -> dict:
     bouches = brut.get("bouche", [])
     echecs = {"dementis": sum(1 for b in bouches if b.get("dementi")), "erreurs": sum(1 for b in bouches if "erreur" in b),
               "illisibles": sum(1 for b in bouches if b.get("verdict_illisible"))}
-    # coût, sur les cas où le jeu est offert
-    avec, sans = (_cout([l for l in brut.get(e, []) if not cas[l["cas"]]["en_route"]]) for e in ("reflexion", "sans"))
+    # coût
+    avec, sans = (_cout(brut.get(e, [])) for e in ("reflexion", "sans"))
     rapport = round((avec["entree"] + avec["sortie"]) / (sans["entree"] + sans["sortie"]), 3) \
         if avec["entree"] and sans["entree"] else None
     assez = len(joues) >= VARIETE_GESTES_MIN
@@ -227,6 +226,8 @@ def portes(donnees: dict, brut: dict) -> dict:
         "corrections": {f"{l['cas']}#{l['passe']}": corrections for l, _, _, _, corrections in composes if corrections},
         "temoins": [joues_t, appels_t], "temoins_neufs": [joues_n, appels_n], "inventes": [inventes, appels_i],
         "corps_bouge": _part(corps, len(joues)), "bras_ou_pivot": _part(amples, len(joues)),
+        "tourne_en_route": [sum(1 for t in joues if t[1]["en_route"] and "wheels" in t[3]),
+                            sum(1 for t in joues if t[1]["en_route"])],
         "gestes_muets": sum(1 for t in joues if not t[2].direction),
         "redites": redites, "forme_dominante": dominante, "forme_part": _part(formes.count(dominante), len(joues)),
         "raccord": [raccords, len(joues)], "bouche": dict(echecs, repliques=sum(1 for b in bouches if b.get("replique"))),
@@ -313,7 +314,7 @@ def etape_sans(donnees, brut, budget):
         budget.un("sans")
         print("sans", c["id"], flush=True)
         return {"cas": c["id"], "passe": 0, **_reflexion(c, False)}
-    brut["sans"] = _en_parallele(un_cas, [c for c in donnees["cas"] if not c["en_route"]])      # en route : déjà sans jeu
+    brut["sans"] = _en_parallele(un_cas, donnees["cas"])
 
 
 def gestes_jouables(donnees, brut) -> list:
