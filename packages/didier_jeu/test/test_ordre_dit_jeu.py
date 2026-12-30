@@ -66,7 +66,8 @@ def test_un_ordre_qui_ne_bouge_rien_ne_redate_pas(s):
     assert _partis(s) == [{"cmd": "go", "origine": "david", "dit_a": DIT}]
     s.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, 2.0, dates=Dates(DIT + 60.0))
     s.sur_console({"cmd": "stop"}, 2.1, dates=Dates(DIT + 70.0))
-    assert (_partis(s), s.dit_a) == ([{"cmd": "stop", "origine": "david", "dit_a": DIT + 60.0}, {"cmd": "stop", "origine": "david"}], DIT)
+    assert (_partis(s), s.dit_a) == ([{"cmd": "stop", "origine": "david", "dit_a": DIT + 60.0},
+                                       {"cmd": "stop", "origine": "david", "dit_a": DIT + 70.0}], DIT)
 
 
 def test_une_heure_inconnue_ne_reprend_pas_la_precedente(s):

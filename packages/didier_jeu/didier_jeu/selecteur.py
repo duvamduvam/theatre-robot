@@ -647,7 +647,7 @@ class Selecteur:
         self._oublier_suspendu("David donne un nouvel ordre")   # n'importe lequel (seconde relecture)
         self.bugs.ordre(now)
         if cmd == STOP:
-            self.relayer_stop(DAVID, "console", now)
+            self.relayer_stop(DAVID, "console", now, dates.emis)
         elif cmd == GO:
             self.relayer_go(DAVID, "console", now)
         elif cmd == "ignore":

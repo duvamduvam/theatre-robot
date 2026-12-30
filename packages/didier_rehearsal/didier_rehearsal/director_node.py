@@ -339,6 +339,7 @@ class DirectorNode(Node):
         # le seul « stop » de David, T190). VOLATILE : un ordre ancien rejoué au démarrage ferait repartir Didier.
         self.create_subscription(StringTime, topics.JEU_CHAT_MOVE, self._on_chat_move, 10)
         self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE, self._on_stop_direct, 10)
+        self.create_subscription(StringTime, topics.JEU_CONSOLE, self._on_stop_direct, 10)     # STOP des pages, télécommande
         # Pose vérité terrain (SIM-ONLY) : seulement pour la borne de distance d'« aller voir ».
         self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
         # Tableau des objets (lot O1, 18/11) : un geste vers un objet le désigne par son `id`,
@@ -613,7 +614,7 @@ class DirectorNode(Node):
             self.get_logger().warning(f"poi_event : événement inconnu {kind!r}")
 
     def _on_stop_direct(self, msg: StringTime, info: dict):
-        """La bouche en direct (T190 ; règle : director.stop_direct) : le seul « stop » de David, traité comme
+        """La bouche et la console en direct (T190, T279 ; règle : director.stop_direct) : le seul « stop » de David, traité comme
         celui que le sélecteur relaie. Les deux arrivent d'ordinaire : le second redit le même arrêt."""
         try:
             stop = dates(info)

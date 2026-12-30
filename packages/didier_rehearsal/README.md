@@ -93,7 +93,9 @@ Le régisseur écoute **toujours** **`jeu/chat_move`** (publié par le sélecteu
 `packages/didier_jeu`) : un seul décideur du corps (lot S1 : la bouche transmet les
 ordres de David, son `stop` est toujours relayé). De `rehearsal/chat_move`, il ne lit en
 direct que le **`stop` de David** (T190, 27/12, `director.stop_direct`), pour que la route
-s'arrête même si `jeu_node` est mort ; tout le reste y est ignoré, stop de Didier compris.
+s'arrête même si `jeu_node` est mort ; tout le reste y est ignoré, stop de Didier compris. Même chose pour le STOP des
+pages et de la télécommande, lu sur `jeu/console` (T279, 30/12). **Régisseur mort ou figé** (T274) : le pilote de route
+n'entend plus son battement (`rehearsal/heartbeat`) et coupe ce qui roule en 1 s ; Didier attend alors un go de David.
 Reçu deux fois (direct puis relayé), c'est le même arrêt redit (deux lignes `voice_move`) ; lu
 en retard, arrivé plus de 1 s avant un `go` de David déjà traité, il est `ignored`
 (`go_plus_recent`), sauf si ce `go` avait été **dit** avant lui ou moins de 1 s après (T207 : `dit_a`, posé par le

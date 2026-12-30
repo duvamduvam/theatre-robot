@@ -83,7 +83,7 @@ class Boucle:
             self._au_selecteur(topic, texte)
         elif topic in self.noeuds[lecteur].abonnements:
             infos = [{"received_timestamp": int((1.7e9 + self.t) * 1e9)}] \
-                if lecteur == "regisseur" and topic in ("route", "jeu/chat_move", "rehearsal/chat_move") else []
+                if lecteur == "regisseur" and topic in ("route", "jeu/chat_move", "rehearsal/chat_move", "jeu/console") else []
             self.noeuds[lecteur].abonnements[topic].rappel(self.message(msg=texte), *infos)
 
     def _au_selecteur(self, topic, texte):
@@ -125,6 +125,26 @@ class Boucle:
                 if sortie[1]:
                     self.a(self.t + 3.0, self.publier, "animations", "animation_state", "")
 
+    def _battre(self):
+        """Le battement du régisseur : vivant, et pas occupé (T274)."""
+        rappel = self.noeuds["pilote"].abonnements.get("rehearsal/heartbeat")
+        if rappel is not None and "rehearsal/heartbeat" in self.noeuds["regisseur"].publishers and (
+                self.t >= getattr(self, "occupe", 0.0) or self.bat):
+            rappel.rappel(self.message(msg="1"))
+
+    def tuer_le_regisseur(self):
+        """Plus rien n'est lu ni publié."""
+        self.noeuds["regisseur"] = types.SimpleNamespace(
+            abonnements={"ground_truth/odom": types.SimpleNamespace(rappel=lambda _: None)}, publishers={},
+            _tick=lambda: None, goto_policy=types.SimpleNamespace(_pivot_lubie=False))
+
+    def renaitre_le_regisseur(self):
+        """Un neuf, qui relit les topics latchés du pilote."""
+        self.noeuds["regisseur"] = self.director_node.DirectorNode()
+        self.lus = {cle: n for cle, n in self.lus.items() if cle[0] != "regisseur"}
+        for topic in ("route_state_cause", "route_state"):
+            self._livrer("regisseur", topic, self.de("pilote", topic)[-1][1])
+
     def _tic(self):
         """10 Hz : l'odométrie du pilote, puis les trois minuteries."""
         v, w = self.vitesses[-1][1:] if self.vitesses else (0.0, 0.0)
@@ -132,6 +152,7 @@ class Boucle:
         self.sel.bugs.mesurer(abs(v), abs(w), self.t, v)
         pose = types.SimpleNamespace(position=types.SimpleNamespace(x=self.x, y=0.0, z=0.0),
                                      orientation=types.SimpleNamespace(x=0.0, y=0.0, z=0.0, w=1.0))
+        self._battre()
         for noeud in self.noeuds.values():
             noeud.abonnements["ground_truth/odom"].rappel(
                 types.SimpleNamespace(pose=types.SimpleNamespace(pose=pose)))
@@ -251,10 +272,7 @@ def test_regisseur_relance_une_vieille_cause_ne_bloque_pas(boucle):
     b.a(10.0, b.david, "route", "off")
     b.a(12.0, b.david, "route", "on")
     b.jusqu_a(30.0)
-    b.noeuds["regisseur"] = b.director_node.DirectorNode()
-    b.lus = {cle: n for cle, n in b.lus.items() if cle[0] != "regisseur"}
-    for topic in ("route_state_cause", "route_state"):
-        b._livrer("regisseur", topic, b.de("pilote", topic)[-1][1])
+    b.renaitre_le_regisseur()
     b.david("rehearsal/cmd", "start")
     b.jusqu_a(45.0)
     assert b.de("regisseur", "route") == [(37.11, "on")] and b.pilote._state() == "on"

@@ -34,7 +34,8 @@ class Scene(Boucle):
         self.stops = 0                          # « stop » partis, pas encore lus par le régisseur
         self.stops_lus = []
         self.en_file = []
-        self.occupe = 0.0                       # le régisseur, occupé, ne lit rien avant cet instant
+        self.occupe = 0.0                       # le régisseur, occupé, ne lit rien avant cet instant, et ne bat pas (T274)…
+        self.bat = False                        # … sauf si ce sont ses messages qui tardent
         self.perdus = 0                         # les prochaines demandes au régisseur perdues en route, « go » et « stop » exceptés (T274)
         self.va_la_parti = False                # un « va là » de la console, accepté : après lui, David relance
         super().__init__(monkeypatch, tmp_path, **kw)
@@ -74,6 +75,7 @@ class Scene(Boucle):
         self.sel.bugs.mesurer(abs(v), abs(w), self.t, v)
         pose = types.SimpleNamespace(position=types.SimpleNamespace(x=self.x, y=self.y, z=0.0), orientation=types.SimpleNamespace(
             x=0.0, y=0.0, z=math.sin(self.cap / 2), w=math.cos(self.cap / 2)))
+        self._battre()
         for noeud in self.noeuds.values():
             noeud.abonnements["ground_truth/odom"].rappel(types.SimpleNamespace(pose=types.SimpleNamespace(pose=pose)))
             noeud._tick()
@@ -128,9 +130,17 @@ class Scene(Boucle):
     def relancer_le_selecteur(self, impro=False):
         """Un neuf, qui relit les topics latchés ; l'impro est éteinte au démarrage."""
         self._nouveau_selecteur(impro)
+        vars(self).pop("_au_selecteur", None)   # tuer_le_selecteur
         self.sel.bugs.etat_vu = False           # `repos` lui a dit une séance : le premier état est celui du régisseur (T194)
         for auteur, topic in (("regisseur", "rehearsal/state"), ("pilote", "route_state_cause"), ("pilote", "route_state")):
             self._au_selecteur(topic, self.de(auteur, topic)[-1][1])
+
+    def tuer_le_selecteur(self):
+        """Plus rien n'est lu ni publié."""
+        rien = lambda *_, **__: None        # noqa: E731
+        self.sel = types.SimpleNamespace(bugs=types.SimpleNamespace(mesurer=rien), en_cours=None, tick=rien,
+                                         rafraichir_corps=rien, vider_sorties=list)
+        self._au_selecteur = rien
 
     def tuer_le_pilote(self):
         """Plus rien n'est lu ni publié ; les roues s'arrêtent (consigne périmée au mux)."""
@@ -219,6 +229,7 @@ def test_1_un_va_la_de_la_console_sans_reponse_sur_un_trajet_c_est_le_trajet_qu_
     """« Va là » n'a pas de reprise à lui ; le trajet qu'il remplaçait, si."""
     scene.objets["flaque"] = (scene.x + 7.0, 1.0)
     propose(scene)
+    scene.bat = True
     scene.a(22.0, setattr, scene, "occupe", 26.0)
     scene.a(22.1, lambda: scene.console("va_la", cible="flaque"))
     s = scene.jusqu_a(100.0)
@@ -252,9 +263,10 @@ def test_2_l_ordre_de_david_accepte_n_est_jamais_coupe(scene, retard):
 
 
 def test_2_la_route_du_trajet_lue_en_retard_n_accuse_pas_l_ordre_de_david(scene):
-    """« goto » du trajet lu alors que l'ordre de David attend : occupé, le régisseur ne lui répond pas."""
+    """« goto » du trajet lu alors que l'ordre de David attend : lue en retard, le régisseur ne lui répond pas."""
     scene.retards["route_state", "selecteur"] = 0.3
     propose(scene)
+    scene.bat = True
     scene.a(20.55, setattr, scene, "occupe", 25.0)
     scene.a(20.6, scene.dit, AVANCER)
     s = scene.jusqu_a(100.0)
@@ -417,7 +429,7 @@ def test_6_redemande_arretee_pas_encore_lue_garde_sa_place(scene):
     scene.regisseur._tours = {BANC: types.SimpleNamespace(x=scene.objets[BANC][0], y=0.0, radius=2.0)}
     scene.a(20.5, scene.dit, tour)
     for t, geste, *args in [(104.2, scene.dit, tour), (104.8, scene.console, "stop"), (106.0, scene.console, "go"), (106.5, scene.dit, tour)]:
-        scene.a(t - 0.01, scene.retards.update, {("jeu/chat_move", "regisseur"): 107.0 - t})
+        scene.a(t - 0.01, scene.retards.update, {(x, "regisseur"): 107.0 - t for x in ("jeu/chat_move", "jeu/console")})
         scene.a(t, geste, *args)
     s = scene.jusqu_a(150.0)
     assert [m for _, m in s.marche()] == ["tour_de", "tour_de", "stop", "go", "tour_de"] and s.sans_suivi == []
@@ -747,7 +759,7 @@ def suite_au_hasard(monkeypatch, tmp_path, graine, duree=600.0):
     """Des retards au hasard entre tous les topics, un régisseur parfois occupé, David et le scénariste au hasard.
     -> (plus long roulage sans suivi, planté sans raison, roulages malgré un STOP ou une Route OFF de David, relancé par
     David à la fin, départs). `libre` : tenu par le TEST, faux dès que David l'a arrêté (stop, Route OFF, « ignore », STOP
-    IMPRO), qu'un « va là » de la console est parti, ou que le sélecteur est relancé (T270), jusqu'à son go."""
+    IMPRO), qu'un « va là » de la console est parti, que le régisseur s'est tu (T274), ou que le sélecteur est relancé (T270), jusqu'à son go."""
     h, s = random.Random(graine), Scene(monkeypatch, tmp_path)
     s.objets = {f"o{i}": (4.0 * i, (-1) ** i * 2.0) for i in range(1, 60)}
     for topic in ("jeu/chat_move", "route_goto", "route_state", "route_state_cause", "route_goto_result", "rehearsal/chat_move_reply",
@@ -802,6 +814,13 @@ def suite_au_hasard(monkeypatch, tmp_path, graine, duree=600.0):
         etat.update(libre=False)
         s.relancer_le_selecteur(impro=True)
 
+    def occupe():
+        """Plus de 1 s sans battre : le pilote de route coupe et attend David (T274). Sinon, ses messages tardent."""
+        duree_s, s.bat = h.choice((0.5, 3.2, 5.0)), h.choice((True, False))
+        s.occupe = s.t + duree_s
+        if duree_s > 1.0 and not s.bat:
+            etat.update(libre=False)
+
     def arrete(geste, *args, **kw):
         etat.update(libre=False, off=etat["off"] or args == ("route", "off"))
         geste(*args, **kw)
@@ -816,7 +835,7 @@ def suite_au_hasard(monkeypatch, tmp_path, graine, duree=600.0):
         "tourne": lambda: s.dit({"cmd": "tourner", "angle_deg": 40.0, "origine": "david"}),
         "regarde": lambda: s.dit({"cmd": "pause", "origine": "david", "cote": "gauche"}),
         "arret": lambda: s.publier("scenariste", "jeu/proposition", json.dumps({"quoi": "s_arreter", "pourquoi": ""})),
-        "occupe": lambda: setattr(s, "occupe", s.t + h.choice((0.5, 3.2, 5.0))), "parole": lambda: s.sel.sur_parole("dis", s.t),
+        "occupe": occupe, "parole": lambda: s.sel.sur_parole("dis", s.t),
         "perdu": lambda: setattr(s, "perdus", 1), "relance": relance,
         "lubie": lambda: s.sel.sur_poi_event({"poi": proche(), "event": "enter"}, s.t),
         "stop": lambda: stop(s.console, "stop"), "voix": lambda: stop(s.dit, {"cmd": "stop", "origine": "david"}),
