@@ -13,6 +13,7 @@ Mutations (doivent rougir) :
   - un « stop » déjà relayé est réobéi en direct -> test_stop_direct_relu_apres_le_go
 """
 import json
+import types
 
 import pytest
 import test_boucle_route
@@ -456,6 +457,39 @@ def test_le_curseur_redit_a_sa_place_ne_leve_pas_le_stop(scene, redit, roule):  
     assert bool(s.roule(26.0)) is roule and (s.regisseur.voice.hold_before is None) is roule
 
 
+def test_deux_crans_de_curseur_sous_un_stop_un_go_suffit(scene):  # noqa: F811
+    """Le 0 redit pour le premier cran (0,35) arrive au pilote après le second (0,4), qui a levé l'arrêt."""
+    s = scene
+    s.david("route_speed", "0.3")
+    s.jusqu_a(22.0)
+    s.console("stop")
+    s.jusqu_a(25.0)
+    s.occupe = 25.3
+    s.david("route_speed", "0.35")
+    s.a(25.2, s.david, "route_speed", "0.4")
+    s.jusqu_a(30.0)
+    assert not s.roule(26.0)
+    s.console("go")
+    s.jusqu_a(33.0)
+    assert s.roule(32.0) and s.pilote.follower.speed == 0.4
+
+
+def test_stop_sous_une_panne_de_vitesse_le_curseur_redit_ne_le_leve_pas(scene):  # noqa: F811
+    """L'arrêt retient la vitesse de la panne (0,2) ; le curseur, resté à 0,5, n'a pas bougé pour autant."""
+    s = scene
+    s.david("route_speed", "0.5")
+    s.jusqu_a(22.0)
+    panne = types.SimpleNamespace(params={"value": 0.2})
+    s.regisseur.director.active_fault = lambda k: panne if k == "speed" else None
+    s.regisseur._publish("route_speed", "0.2")
+    s.jusqu_a(23.0)
+    s.console("stop")
+    s.jusqu_a(25.0)
+    s.david("route_speed", "0.5")
+    s.jusqu_a(30.0)
+    assert not s.roule(26.0) and s.regisseur.voice.hold_before == 0.2
+
+
 def test_mode_degrade_un_stop_dit_apres_la_coupure_compte_toujours():
     for dernier in ("stop", "muet"):        # lus dans un ordre ou dans l'autre
         r = RelaisSeul("x")
@@ -476,3 +510,12 @@ def test_un_vieux_stop_dit_lu_apres_la_coupure_ne_la_rajeunit_pas(scene):  # noq
     s.sel.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, 20.0, Dates(21.0, 21.0))
     s.sel.sur_console({"cmd": "go"}, 20.0, Dates(21.5, 21.5))
     assert s.sel.verrou_david
+
+
+@pytest.mark.parametrize("origine, attendu", [("didier", []), ("david", [("route_speed", "0.4")])])
+def test_seul_le_go_de_david_rend_la_vitesse_au_pilote_reste_a_zero(scene, monkeypatch, origine, attendu):  # noqa: F811
+    r, publies = scene.regisseur, []
+    r._pilote_a_zero, r._external_speed = True, 0.4
+    monkeypatch.setattr(r, "_publish", lambda topic, texte: publies.append((topic, texte)))
+    r._voice_move("go", origine)
+    assert publies == attendu

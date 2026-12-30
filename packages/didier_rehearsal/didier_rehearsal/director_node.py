@@ -259,6 +259,7 @@ class DirectorNode(Node):
         #    tant qu'aucune n'a été vue.
         self._initial_speed = speed_factor(self.get_parameter("speed").value)
         self._own_speed = deque(maxlen=16)
+        self._pilote_a_zero = False     # route_speed_state : la vitesse que le pilote applique vraiment
         self._external_speed = None
         self._curseur = self._initial_speed   # position du curseur au dernier geste de David (curseur_bouge)
         self._t_on = None   # instant de notre dernier « route on », None = aucun, ou déjà suivi d'un off redit
@@ -586,12 +587,13 @@ class DirectorNode(Node):
         if value is None:
             return   # illisible : route_driver l'ignore aussi
         self._external_speed = value
-        if curseur_bouge(value, self._curseur):
+        bouge = curseur_bouge(value, self._curseur)
+        if bouge:
             # Dit au sélecteur AVANT toute reprise ci-dessous : un bug joué doit tomber.
             self._curseur = value
             self._reply({"cmd": CHAT_MOVE_CURSEUR_CMD, "origine": CHAT_MOVE_ORIGINE_DAVID}, "accepted",
                         **{CHAT_MOVE_REPLY_VALEUR: value})
-        if self.voice.fader(value):
+        if bouge and self.voice.fader(value):
             # Le fader reste maître : David vient de fixer la vitesse, l'arrêt
             # vocal est levé SANS rien publier (seuil EXTERNAL_SPEED_DELTA).
             self.log("voice_hold_released", {"by": "fader", "value": value})
@@ -606,18 +608,17 @@ class DirectorNode(Node):
             self._voice_relaunch_step(time.monotonic())
 
     def _on_route_speed_state(self, msg: StringTime):
-        """La vitesse du pilote, lue UNE fois, à notre naissance (T280) : relancé seul, nous avons oublié le curseur
+        """La vitesse du pilote. À notre naissance (T280) : relancé seul, nous avons oublié le curseur
         de David. Pilote à 0 : un « stop » le tenait, il est repris ; sinon la vitesse rétablie le ferait repartir."""
-        if self._external_speed is not None:
-            return      # déjà lue, ou David vient de redire sa vitesse
         try:
             etat = stringtime.loads(msg.msg)
             vitesse, derniere = speed_factor(etat["vitesse"]), speed_factor(etat["derniere"])
         except (ValueError, TypeError, KeyError) as e:
             self.get_logger().warning(f"{ROUTE_SPEED_STATE_TOPIC} illisible : {msg.msg!r} ({e!r})")
             return
-        if derniere is None:
-            return
+        self._pilote_a_zero = vitesse == 0
+        if derniere is None or self._external_speed is not None:
+            return      # déjà lue, ou David vient de redire sa vitesse
         self._external_speed = self._curseur = derniere
         if vitesse == 0 != derniere:
             self._on_stop_direct(StringTime(msg=STOP_DE_DAVID, time=0, anim=False), {})
@@ -774,6 +775,10 @@ class DirectorNode(Node):
                 and self.goto_policy.differer_go(origine, latched)):
             # Pivot d'une lubie en cours : ce « go » n'est pas perdu, il partira à son issue.
             payload["differe"] = True
+        elif (decision.reason == "deja_en_marche" and origine == CHAT_MOVE_ORIGINE_DAVID and self._pilote_a_zero
+                and self._vitesse_tenue()):
+            # Notre 0 (curseur redit sous l'arrêt) a croisé le vrai geste de David : le pilote y est resté.
+            self._publish(ROUTE_SPEED_TOPIC, json.dumps(self._vitesse_tenue()))
         if decision.rejoin:
             payload["rejoin"] = True
         self.log("voice_move", payload)
