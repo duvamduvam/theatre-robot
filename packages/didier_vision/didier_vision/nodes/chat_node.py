@@ -807,7 +807,6 @@ class ChatNode(Node):
                 f"base_url={llm_base_url!r}) : {exc}"
             )
             raise ChatStartupError("échec init StreamingBrain") from exc
-        self._inventer_lubies(persona_name)
 
         # --- TTS Piper (voix locale de Didier) ----------------------------
         # Piper attend DEUX fichiers : le modèle .onnx et son config .json à
@@ -990,6 +989,7 @@ class ChatNode(Node):
         # (re-cliquer le bouton déjà actif sur la console ne doit pas
         # réinitialiser la session de conversation en cours).
         self._brain = brain
+        self._inventer_lubies(persona_name)
         self._persona = persona_name
         # État initial de la personnalité publié tout de suite (latché) : un
         # abonné tardif (console) doit voir le défaut « bougon » actif dès le
