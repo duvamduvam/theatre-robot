@@ -464,7 +464,8 @@ IMPRO en plein trajet. **Vrai robot** : pas de régisseur, donc sans effet, inch
 - **Sans `n`** : refusé `inconnu` par la branche des propositions inconnues.
 - **Vision** : « personne » n'est donnée que si quelqu'un est en vue. À l'arrivée, l'objet est relu dans le tableau : au départ, il était à 6 m.
   Une fois parti, un `corps/etat` qui ne dit plus ce trajet ferme la direction.
-- **Banc** : C29 et C30 sont mesurés sans seuil ; un `aller_voir` sur un témoin fait échouer la retenue. Pas encore rejoué.
+- **Banc** : C29 et C30 sont mesurés sans seuil ; un `aller_voir` sur un témoin fait échouer la retenue. Mesuré (30/12, vrai LLM, réflexion
+  seule) : 0 sur 22 appels témoins ; l'éléphant 5 sur 6 (C29), quelqu'un 1 sur 6 (C30) ; hors de ces deux cas, seulement la flaque de C06.
 
 ### R4. Ce qui ne se négocie pas
 
