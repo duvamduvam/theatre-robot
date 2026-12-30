@@ -320,6 +320,18 @@ def test_direction_a_dire_jusqu_a_ce_qu_elle_soit_servie():
     assert m.a_dire() is None
 
 
+def test_memoire_les_mots_qui_reviennent_sont_uses():
+    # T298 : contrôleur, ticket, excuses, dix idées de suite le 31/12.
+    m = MemoireDirections()
+    m.ouvrir("Didier prend David pour un contrôleur et cherche ses excuses.", None)
+    assert "Univers usé" not in m.texte()                       # une seule idée : rien d'usé
+    m.ouvrir("Didier confie une excuse à David, le contrôleur du quai.", None)
+    ligne = m.texte().splitlines()[-1]
+    assert ligne.startswith("Univers usé, change complètement de monde")
+    assert "contrôleur" in ligne and "excuse" in ligne          # le pluriel compte
+    assert "didier" not in ligne and "david" not in ligne and "quai" not in ligne
+
+
 # -- DeepRequests -----------------------------------------------------------
 
 def test_demande_profonde_en_echec_reessayee_une_seule_fois():

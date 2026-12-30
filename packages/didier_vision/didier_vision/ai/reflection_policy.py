@@ -12,6 +12,8 @@ POURQUOI (cf. dadou_robot_ros/docs/etude-niveaux-reflexion.md §4 et §10) :
 """
 from __future__ import annotations
 
+import re
+from collections import Counter
 from dataclasses import dataclass
 from typing import Optional
 
@@ -301,6 +303,8 @@ class SpontaneousPolicy:
 DIRECTION_REPLIQUES_MAX = 2   # une direction non servie est périmée après deux répliques de Didier
 RELANCES_MAX = 2              # 3c : deux relances au plus -> au-delà de 1 + 2 directions, « assez commenté »
 FERMEES_MAX = 6               # directions fermées données au régisseur (les plus récentes)
+MOTS_USES_MAX = 12
+MOTS_NEUTRES = {"didier", "david"}
 FERMEE_MAX_CHARS = 120        # chacune tronquée : le contexte du régisseur reste court
 JOUEE, PERIMEE, REMPLACEE = "jouée", "périmée", "remplacée"
 
@@ -374,6 +378,13 @@ class MemoireDirections:
         self._fermees = (self._fermees + [(o["n"], o["texte"], comment)])[-FERMEES_MAX:]
         return o["n"]
 
+    def _mots_uses(self) -> list:
+        """Les mots de 5 lettres et plus de deux idées au moins parmi les dernières (T298 : contrôleur, ticket,
+        excuses, dix fois de suite). Calculés, jamais une liste écrite. Son nom et le début de phrase n'y sont pas."""
+        textes = [t for _, t, _ in self._fermees] + ([self._ouverte["texte"]] if self._ouverte else [])
+        vus = Counter(m for t in textes for m in {m.rstrip("s") for m in re.findall(r"\b[^\W\d_]{5,30}\b", t.lower())})
+        return [m for m, n in vus.most_common(MOTS_USES_MAX) if n >= 2 and m not in MOTS_NEUTRES]
+
     def assez_commente(self, objet: str) -> bool:
         return self._commentes.get(objet, 0) > RELANCES_MAX
 
@@ -401,6 +412,10 @@ class MemoireDirections:
         if self._fermees:
             lignes.append("Directions fermées, ne les redonne pas : " + " ; ".join(
                 f"n°{n} « {t[:FERMEE_MAX_CHARS]} » ({c})" for n, t, c in self._fermees) + ".")
+            uses = self._mots_uses()
+            if uses:
+                lignes.append("Univers usé, change complètement de monde, sans aucun de ces mots ni leurs cousins : "
+                              + ", ".join(uses) + ".")
         return "\n".join(lignes)
 
 
