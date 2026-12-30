@@ -194,7 +194,11 @@ de `bug.py` ; tests dans `test/test_geste.py`.
   illisibles), `corps`, `ordre_david` (engagé, en attente ou suspendu, « joue avec » compris), `calme` (10 s),
   `parole` (4 s), `en_route` (et 2 s au plus après un « go », tant que `route_state` n'a pas changé), `occupe` (regard demandé compris), `mouvement` (un pivot sans immobilité mesurée),
   `trop_tot` (8 s depuis la fin de son geste précédent, coupé compris).
-- **Coupé** par tout ce qui coupe un bug qu'il a choisi, et par STOP IMPRO, sans attendre le tick. Pas encore vu en
+- **En roulant** (lot L4a, spec R3 ter), ou sur sa route sous un arrêt que Didier a posé : il joue sans toucher à la
+  route, qui peut repartir, manœuvrer ou s'arrêter sous lui. `tourne` est retiré avant la composition (la description
+  est alors tue) ; rien d'autre à jouer : `en_route`. `goto`, route inconnue, halte d'un bug en cours : `en_route`. Sous
+  un arrêt de David, quelle qu'en soit la source : `corps`.
+- **Coupé** par tout ce qui coupe un bug qu'il a choisi (la route seulement s'il pivote), et par STOP IMPRO, sans attendre le tick. Pas encore vu en
   scène : le `false` part, et il est recoupé s'il paraît dans les 2 s (plus tard, il est
   surveillé comme venu d'ailleurs). Jamais vu en 2 s (`animations_node` l'a
   refusé) : `sans_suite`. Jamais paru, il n'est pas raconté dans la phrase de `corps/etat`.

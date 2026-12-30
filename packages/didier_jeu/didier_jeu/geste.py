@@ -9,6 +9,10 @@ theatre_contrats.geste_libre ; le sélecteur ne garde que le branchement (Select
 - LES RÈGLES SONT CELLES DE bug.py, appelées : Bugs.interdits (corps sûr, David, curseur, séance, superviseur, calme,
   parole), Bugs.pret (immobilité MESURÉE avant un pivot), Bugs.bouge (avance pendant le pivot). La fréquence des bugs
   ne compte pas : geste.intervalle_min_s depuis la fin de SON geste précédent.
+- EN ROULANT (L4a), ou sur sa route sous un arrêt que DIDIER a posé : sans pivot, il ne touche ni la route ni ses
+  roues, donc elle ne le refuse pas et ne le coupe pas. Son pivot est retiré AVANT la composition, jamais tenté ; rien
+  d'autre à jouer : `en_route`. `Faits.retenu` ne dit pas QUI a arrêté : l'arrêt de David est lu par
+  Bugs.interdits (verrou, arrete_par_david, curseur) et refusé en `corps`. Manœuvre ou route inconnue : refusé.
 - SUSPENDU : un geste de David que Didier a suspendu (R4 du lot S1) est un ordre en attente, il passe d'abord.
 - COUPÉ (`arret`) par tout ce qui coupe un bug qu'il a choisi, par STOP IMPRO, et s'il n'est jamais vu en scène
   (animations_node l'a refusé) : le scénariste sait alors qu'il n'a pas eu lieu.
@@ -64,6 +68,20 @@ def desc(geste: object) -> str:
     return geste_libre.decrire(geste) or SANS_DESC
 
 
+def _sur_sa_route(bugs: bug.Bugs, f: bug.Faits) -> bool:
+    """Il roule sur sa route, ou elle le retient sous un arrêt. La halte d'un bug compte pour `en_route`, pas ici."""
+    return f.retenu or (f.en_route and not bugs.en_halte)
+
+
+def _sans_pivot(geste: Any) -> Tuple[Any, bool]:
+    """Le formulaire sans ses « tourne », et s'il en avait."""
+    temps = geste.get("temps") if isinstance(geste, dict) else None
+    if not isinstance(temps, list) or not any(isinstance(t, dict) and "tourne" in t for t in temps):
+        return geste, False
+    return dict(geste, temps=[{cle: v for cle, v in t.items() if cle != "tourne"} if isinstance(t, dict) else t
+                              for t in temps]), True
+
+
 class Gestes:
     def __init__(self, reglages) -> None:
         self.r = reglages
@@ -83,15 +101,18 @@ class Gestes:
         references = self.references()
         if references is None:
             return Verdict(dit, impro.REFUS_INCONNU, "données du robot illisibles")
-        sequence, corrections = geste_libre.composer(p.geste, references)
-        if sequence is None:
+        sur_sa_route = _sur_sa_route(bugs, f)
+        forme, pivot_retire = _sans_pivot(p.geste) if sur_sa_route else (p.geste, False)
+        sequence, corrections = geste_libre.composer(forme, references)
+        if sequence is None and not pivot_retire:
             return Verdict(dit, impro.REFUS_INCONNU, " ; ".join(corrections[-3:]))
-        causes = bugs.interdits(now, f) + [(code, texte) for vrai, code, texte in (
+        causes = bugs.interdits(now, replace(f, retenu=False)) + [(code, texte) for vrai, code, texte in (
             (ordre_david, impro.REFUS_ORDRE_DAVID, "un ordre de David passe d'abord"),
             (bugs.chat_state in bug.CHAT_OCCUPE, impro.REFUS_PAROLE, "il parle ou réfléchit"),
-            (not f.a_l_arret, impro.REFUS_EN_ROUTE, "il roule"),
+            (not f.a_l_arret and not sur_sa_route, impro.REFUS_EN_ROUTE, "il manœuvre, ou sa route n'a rien dit"),
+            (sequence is None, impro.REFUS_EN_ROUTE, "sur sa route il ne pivote pas, et le geste n'a rien d'autre"),
             (occupe or bool(f.sequence), impro.REFUS_OCCUPE, "il fait déjà autre chose"),
-            ("wheels" in sequence and not bugs.pret(now, f), impro.REFUS_MOUVEMENT,
+            ("wheels" in (sequence or ()) and not bugs.pret(now, f), impro.REFUS_MOUVEMENT,
              "il pivoterait sans être mesuré immobile"),
             (self._fin is not None and now - self._fin < self.r.get("geste.intervalle_min_s") - EPS,
              impro.REFUS_TROP_TOT, "trop tôt après son geste précédent"),
@@ -100,6 +121,9 @@ class Gestes:
             code, texte = min(causes, key=lambda c: impro.REFUS_GESTE.index(c[0]))
             return Verdict(dit, code, texte)
         rotation_deg = geste_libre.rotation_du_formulaire(p.geste)
+        assert sequence is not None
+        if pivot_retire:
+            corrections = ["sur sa route : « tourne » retiré"] + corrections
         if geste_libre.ampute(p.geste, sequence):
             rotation_deg = geste_libre.rotation_demandee(sequence)
             dit, corrections = SANS_DESC, [f"description tue, le geste est amputé : {dit}"] + corrections
@@ -135,13 +159,15 @@ class Gestes:
             return None
         if not allumee:
             return impro.REFUS_IMPRO_COUPEE, "impro coupée"
-        causes: List[Tuple[str, str]] = bugs.interdits(now, f, s.t)
+        # Relancé sous le même nom par la page : on ne sait plus s'il pivote, donc il pivote. Sans pivot, la route peut
+        # partir, manœuvrer ou s'arrêter sous lui.
+        pivote = s.pivote or bugs.a_la_main(now) is not None
+        causes: List[Tuple[str, str]] = bugs.interdits(now, f if pivote else replace(f, retenu=False), s.t)
         if causes:
             return causes[0]
-        if not f.a_l_arret:
+        if pivote and not f.a_l_arret:
             return impro.REFUS_EN_ROUTE, "il roule"
-        # Relancé sous le même nom par la page : on ne sait plus s'il pivote, donc il pivote.
-        bouge = bugs.bouge(now, f, en_jeu=True) if s.pivote or bugs.a_la_main(now) is not None else None
+        bouge = bugs.bouge(now, f, en_jeu=True) if pivote else None
         if bouge is not None:
             return impro.REFUS_MOUVEMENT, bouge
         if not bugs.geste_en_scene(now) and now - s.t >= bug.FIN_ATTENDUE_S - EPS:

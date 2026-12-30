@@ -28,6 +28,7 @@ _suivre_bug, _suivre_bug_a_la_main).
 - SUR SA ROUTE, SOUS UN ARRÊT POSÉ (`retenu`, T238 ; Didier s'est posé de lui-même, lubie trop proche pour pivoter) :
   aucun bug, celui de la page compris (coupé dès qu'il est vu). La route allumée tient ses roues à zéro et la halte y
   est refusée : le bug jouerait sans elles. Il attend que Didier reparte ; rien ici ne lève l'arrêt.
+  Un geste composé sans pivot n'a pas besoin d'elles : didier_jeu.geste ignore cette ligne-là (L4a).
 - LANCÉ À LA MAIN (page scène), vu par animation_state : si la route roule, la même halte est demandée tout de
   suite (refusée ou sans suite, le bug est coupé) ; pendant un geste de David, un « stop » (suspendu, repris
   après). Coupé si la route repart ensuite (curseur, Route ON) : jamais rouler en jouant. Coupé par tout
