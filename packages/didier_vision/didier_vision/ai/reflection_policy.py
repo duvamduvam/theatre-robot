@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from theatre_contrats import corps_etat
+from theatre_contrats.chat_move import CHAT_MOVE_NUMERO
 
 # Ordre de priorité pour le libellé de raison d'un job.
 _KINDS = ("david", "didier", "poi", "person_appeared", "instruction", "reflect")
@@ -391,6 +392,7 @@ class MemoireDirections:
 REPONSE_MAX_S = 5.0         # le sélecteur répond dans la seconde ; au-delà, il est mort ou n'a rien reçu
 ARRET_MAX_S = 5.0           # « annonce » (L4b) : il s'arrête d'abord, 3 s au plus, puis pivote
 SUITE_MAX_S = 12.0          # depuis « en cours » : un geste dure 10 s au plus
+TRAJET_MAX_S = 480.0        # depuis « en cours » : le plafond d'un trajet au sélecteur (durees_s.deplacement_plafond)
 REFUS_PAUSE_S = 20.0        # refusé : Didier parle au lieu d'insister
 JOUES_MAX = 4
 JOUES_MEMOIRE_S = 300.0
@@ -398,17 +400,19 @@ JOUES_MEMOIRE_S = 300.0
 
 @dataclass(frozen=True)
 class GestePropose:
-    """Un « jouer » parti au sélecteur ; sa direction n'est ouverte et dite que si le corps l'a joué."""
+    """Un « jouer » ou un « aller_voir » parti au sélecteur ; sa direction n'est ouverte et dite que si le corps l'a joué,
+    ou s'il est arrivé."""
     n: int
     direction: Optional[str]
     objet: object               # theatre_contrats.objets.Objet ou None
     raison: str
     croise: Optional[str] = None    # objet croisé au départ : le seul dont il puisse parler s'il roule encore à la fin
+    trajet: bool = False
 
 
 class AttenteJeu:
     """Un seul geste à la fois, de la proposition à la réponse de `corps/etat.jeu` (spec I3 R2 quater) : le geste
-    d'abord, la parole ensuite. Tient aussi ce que le corps a joué récemment. Non thread-safe : le verrou est celui
+    d'abord, la parole ensuite. Un trajet (L4c) y prend la même place, sa réponse est dans `corps/etat.geste`. Tient aussi ce que le corps a joué récemment. Non thread-safe : le verrou est celui
     du node."""
 
     def __init__(self, n: int):
@@ -419,11 +423,14 @@ class AttenteJeu:
         self._limite = 0.0
         self._annonce = False
         self._en_cours: Optional[str] = None        # sa description, dès que le corps l'a dit en cours
+        self._parti = False                         # trajet : le corps l'a dit en cours
         self._refus: Optional[float] = None
         self._joues: list = []                      # [(heure, description)]
 
     def en_attente(self, now_s: float) -> bool:
         if self._geste is not None and now_s >= self._limite:
+            if self._geste.trajet and not self._parti:
+                self._refus = self._limite          # refusé par le sélecteur : il ne le dit qu'à son journal
             self.fermer(now_s)
         return self._geste is not None
 
@@ -431,9 +438,10 @@ class AttenteJeu:
         return not self.en_attente(now_s) and (self._refus is None or now_s - self._refus >= REFUS_PAUSE_S)
 
     def proposer(self, direction: Optional[str], objet, raison: str, now_s: float,
-                 croise: Optional[str] = None) -> None:
-        """Le geste numéro `prochain` part."""
-        self._geste = GestePropose(self.prochain, direction, objet, raison, croise)
+                 croise: Optional[str] = None, trajet: bool = False) -> None:
+        """Le geste, ou le trajet, numéro `prochain` part."""
+        self._geste = GestePropose(self.prochain, direction, objet, raison, croise, trajet)
+        self._parti = False
         self.dernier_depart = now_s
         self._limite, self._annonce = now_s + REPONSE_MAX_S, False
         self.prochain += 1
@@ -463,6 +471,26 @@ class AttenteJeu:
             self._refus = now_s
         self.fermer(now_s)
         return geste
+
+    def recevoir_trajet(self, geste: Optional[corps_etat.Geste], now_s: float) -> Optional[GestePropose]:
+        """`corps/etat.geste` -> le trajet ARRIVÉ dont la direction est à servir, une seule fois. Parti, puis plus dit par
+        le corps (un ordre de David l'a remplacé, le sélecteur a redémarré) : fermé."""
+        if not self.en_attente(now_s) or not self._geste.trajet:
+            return None
+        demande = geste.demande if geste is not None else None
+        if not isinstance(demande, dict) or demande.get(CHAT_MOVE_NUMERO) != self._geste.n:
+            if self._parti:
+                self.fermer(now_s)
+            return None
+        if geste.etat == corps_etat.GESTE_EN_COURS:
+            if not self._parti:                     # redit, il ne repousse pas la limite
+                self._parti, self._limite = True, now_s + TRAJET_MAX_S
+            return None
+        arrive = self._geste if geste.etat == corps_etat.GESTE_ARRIVE else None
+        if geste.etat == corps_etat.GESTE_REFUSE:
+            self._refus = now_s
+        self.fermer(now_s)
+        return arrive
 
     def joues(self, now_s: float) -> list:
         """Descriptions des derniers gestes joués, le plus ancien d'abord."""

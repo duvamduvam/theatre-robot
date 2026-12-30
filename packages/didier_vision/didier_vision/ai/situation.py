@@ -163,12 +163,15 @@ class SituationBoard:
 
     # -- lecture -------------------------------------------------------------
 
+    def personne_en_vue(self, now_s: float) -> bool:
+        return self._person is not None and now_s - self._person[3] <= PERSON_FRESH_S
+
     def perception_text(self, now_s: float) -> str:
         """Perception de la boucle 0 en clair, sans en-tête (aussi donnée au
         LLM de réflexion)."""
         parts = []
         person = self._person
-        if person is not None and now_s - person[3] <= PERSON_FRESH_S:
+        if self.personne_en_vue(now_s):
             azimuth, height = person[0], person[1]
             if azimuth < -AZIMUTH_SIDE:
                 where = "à ta gauche"
