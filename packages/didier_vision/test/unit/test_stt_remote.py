@@ -110,3 +110,29 @@ def test_config_stt_valeurs_gravees():
     assert config["chat_stt_backend"] == "openrouter"
     assert config["chat_stt_remote_model"] == "mistralai/voxtral-mini-transcribe"
     assert config["chat_stt_timeout_s"] == 4.0
+
+
+class _Fixe:
+    def __init__(self, text):
+        self.text, self.appels = text, 0
+
+    def transcribe(self, pcm, rate):
+        self.appels += 1
+        return self.text
+
+
+def test_un_stop_rendu_en_russe_est_retranscrit_en_local():
+    # Vu le 31/12 : « Stop ! » seul revenait « Стоп. », jeté comme du bruit ; l'arrêt était perdu.
+    distant, local = _Fixe("Стоп."), _Fixe("Stop.")
+    stt = FallbackStt(distant, local, failures_before_cooldown=1)
+    assert stt.transcribe(b"", 16000) == "Stop."
+    assert stt.transcribe(b"", 16000) == "Stop."
+    assert distant.appels == 2                  # pas une panne : le distant n'est pas mis de côté
+    assert stt.last_source == "repli"
+
+
+def test_un_texte_latin_ou_vide_reste_celui_du_distant():
+    for texte in ("Arrête !", "", "13"):
+        local = _Fixe("local")
+        assert FallbackStt(_Fixe(texte), local).transcribe(b"", 16000) == texte
+        assert local.appels == 0

@@ -24,6 +24,7 @@ import time
 import wave
 from typing import Callable, Optional, Protocol
 
+from didier_vision.ai.emergency import alphabet_latin
 from didier_vision.vision_config import get_secret
 
 logger = logging.getLogger(__name__)
@@ -189,5 +190,11 @@ class FallbackStt:
             logger.info("STT distant rétabli.")
         self._failures = 0
         self._cooldown_until = None
+        if not alphabet_latin(text):
+            # Le distant ignore language="fr" sur un mot court : « Stop ! » revenait « Стоп. » (31/12), jeté comme
+            # du bruit (T167) : l'arrêt était perdu. Le local, lui, écrit en français.
+            logger.info("STT distant dans une autre écriture (%r) : retranscrit en local.", text)
+            self.last_source = "repli"
+            return self._fallback.transcribe(pcm, sample_rate)
         self.last_source = "distant"
         return text
