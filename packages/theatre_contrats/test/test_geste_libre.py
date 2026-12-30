@@ -496,3 +496,12 @@ def test_la_seconde_mesure_mord():
         with pytest.raises(AssertionError):
             mesurer(dict(BASE, **champs))
     mesurer(BASE)
+
+
+# ================================================================ rotation demandée (T253, lot L3)
+@pytest.mark.parametrize("temps,degres", [
+    ([{"a": 1, "tourne": 45}], 45), ([{"a": 1, "tourne": -90}], 90),
+    ([{"a": 1, "tourne": 45}, {"a": 3, "tourne": -45}], 90), ([{"a": 0, "tete": 50}], 0)])
+def test_rotation_demandee_tous_sens_ajoutes(temps, degres):
+    sequence, _ = composer(*temps)
+    assert geste_libre.rotation_demandee(sequence) == pytest.approx(degres, abs=0.2)

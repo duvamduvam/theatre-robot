@@ -24,7 +24,7 @@ import yaml
 # Le nom de la piste roues d'une séquence = l'organe WHEELS du contrat commun
 # (revue A1, point 14 : pas de littéral local).
 from theatre_contrats import bugs_joues as contrat_bugs
-from theatre_contrats import donnees
+from theatre_contrats import donnees, impro
 from theatre_contrats.organs import WHEELS
 
 # Dossiers jamais lus comme du jeu ordinaire : `bugs/` (séquences du spectacle, toutes à
@@ -113,6 +113,13 @@ def references(dossier: "str | os.PathLike[str]") -> Dict[str, Any]:
     """Ce que le geste composé peut nommer (expressions, lumières, manifeste des sons ; donnees.charger_references),
     relu du disque ; `dossier` comme bugs_joues. Lève OSError ou ValueError si un fichier est illisible."""
     return donnees.charger_references(pathlib.Path(dossier).resolve().parent.parent)
+
+
+def palette(dossier: "str | os.PathLike[str]") -> str:
+    """Le payload de jeu/repertoire (lot L3) : json/palette-geste.json, jugé par son contrat ; `dossier` comme
+    bugs_joues. Lève OSError ou ValueError si le fichier est absent ou illisible."""
+    return impro.encoder_palette(json.loads((pathlib.Path(dossier).resolve().parent / "palette-geste.json")
+                                            .read_text(encoding="utf-8")))
 
 
 def bugs_a_refaire(dossier: "str | os.PathLike[str]", ids: Iterable[str]) -> FrozenSet[str]:

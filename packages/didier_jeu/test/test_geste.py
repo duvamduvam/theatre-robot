@@ -19,6 +19,7 @@ from conftest import MONO, SEQUENCES, fabriquer
 from didier_jeu import repertoire
 from didier_jeu.relais import RelaisSeul
 from test_bug import ARME, AVANCER, EN_ROUTE, VERROU, curseur, lancer_node, repos
+from theatre_contrats import donnees, geste_libre
 from theatre_contrats.objets import Objet, Tableau
 
 TETE = {"desc": "il cherche quelqu'un", "temps": [{"a": 0, "tete": 100}, {"a": 1.5, "tete": -100}]}
@@ -694,3 +695,87 @@ def test_le_node_surveille_le_geste_dossier_des_bugs_lu_ou_pas(monkeypatch, tmp_
     noeud.publies.clear()
     recevoir(noeud, "animation_state", '"geste-libre"')
     assert [m.msg for t, m in noeud.publies if t == "animation"] == ["false"]
+
+
+# ---------------------------------------------------------------- pivot empêché (T253, lot L3)
+def pivote(rads, t0=11.0, t1=12.0, geste=PIVOT, t_fin=13.0):
+    """45 degrés demandés ; mesuré `rads` de t0 à t1, immobile sinon. -> (état, raison) dans corps/etat.jeu."""
+    sel = lance(geste)
+    for debut, fin, v in ((10.2, t0 - 0.1, 0.0), (t0, t1, rads), (t1 + 0.1, t_fin - 0.1, 0.0)):
+        assert [s for s in ticks(sel, debut, fin, (0.0, v, 0.0)) if s[1] in ("animation", "chat_move")] == []
+    sel.sur_animation_state("", t_fin)
+    return jeu(sel, t_fin)[2:5:2], [s for s in sel.vider_sorties() if s[0] in ("animation", "chat_move")]
+
+
+@pytest.mark.parametrize("rads,attendu", [
+    (0.0, ("coupe", "empeche")),
+    (0.35, ("coupe", "empeche")),           # 11 mesures à 0,1 s : 22,06 degrés, sous 22,5
+    (0.36, ("fini", None)),                 # 22,69 degrés
+    (-0.36, ("fini", None)),                # à droite aussi : c'est la quantité qui compte
+    (0.8, ("fini", None))])
+def test_pivot_tourne_de_moins_de_la_moitie_est_dit_empeche(rads, attendu):
+    assert pivote(rads) == (attendu, [])                # un compte rendu : rien n'est coupé
+
+
+def test_sans_pivot_demande_il_est_fini_sans_tourner():
+    assert pivote(0.0, geste=TETE, t_fin=13.3) == (("fini", None), [])
+
+
+def test_la_rotation_d_avant_le_geste_ne_compte_pas():
+    sel = pret()
+    ticks(sel, 10.1, 10.9, (0.0, 3.0, 0.0))             # 155 degrés
+    sel.bugs.mesurer(0.0, 0.0, 11.0)
+    proposer(sel, PIVOT, 11.0)
+    sel.sur_animation_state("geste-libre", 11.1)
+    ticks(sel, 11.2, 13.9)
+    sel.sur_animation_state("", 14.0)
+    assert jeu(sel, 14.0)[2:5:2] == ("coupe", "empeche")
+
+
+def test_rotation_mesuree_trou_et_valeur_illisible_non_comptes():
+    bugs = pret().bugs                                  # dernière mesure à 10,0 s ; périmée au bout de 1 s
+    bugs.mesurer(0.0, 1.0, 10.5)
+    assert round(bugs.tourne_deg, 1) == 28.6
+    bugs.mesurer(0.0, 1.0, 11.6)
+    bugs.mesurer(0.0, float("nan"), 11.7)
+    assert round(bugs.tourne_deg, 1) == 28.6
+
+
+# ---------------------------------------------------------------- la palette du scénariste (lot L3)
+PALETTE = json.loads(open(MONO + "/data/json/palette-geste.json", encoding="utf-8").read())
+
+
+@pytest.mark.parametrize("famille,piste,nom", [
+    (famille, piste, nom) for famille, piste in (("visage", "faces"), ("lumieres", "robot_lights"), ("son", "audios"))
+    for nom in PALETTE[famille]])
+def test_chaque_nom_de_la_palette_est_joue_sans_correction(famille, piste, nom):
+    sequence, corrections = geste_libre.composer({"temps": [{"a": 0, famille: nom}]}, donnees.charger_references(
+        MONO + "/data", dossier_audios=donnees.dossier_audios_prives()))
+    assert corrections == [] and sequence[piste][0] == [0.0, nom]
+
+
+def test_la_palette_n_offre_ni_mire_ni_panne_ni_phrase():
+    noms = [n for famille in PALETTE.values() for n in famille]
+    assert not [n for n in noms if n.startswith(("calib", "speak/", "didier20/"))]
+    assert not {"batterie", "warning", "attention", "404", "pas de reseau", "cherche reseau", "internet", "alerte", "off",
+                "fuzz", "glitch total", "repos glitch", "redemarrage", "mise a jour", "bugs-joues/begaiement.wav",
+                "bugs-joues/coupure-hein.wav", "bugs-joues/coupure-quoi.wav", "bugs-joues/mise-a-jour-phrase.wav"} & set(noms)
+
+
+def test_le_node_publie_la_palette_une_fois_au_demarrage(monkeypatch, tmp_path):
+    noeud = lancer_node(monkeypatch, tmp_path)
+    noeud.minuteurs[0].rappel()
+    assert [json.loads(m.msg) for t, m in noeud.publies if t == "jeu/repertoire"] == [PALETTE]
+    assert vars(noeud.publishers["jeu/repertoire"].qos) == vars(noeud.publishers["corps/etat"].qos)
+
+
+@pytest.mark.parametrize("texte", ["{", "{}", None])
+def test_palette_illisible_rien_n_est_publie_et_le_jeu_vit(monkeypatch, tmp_path, texte):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    fichier = tmp_path / "json" / "palette-geste.json"
+    fichier.unlink() if texte is None else fichier.write_text(texte)
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    assert [t for t, _ in noeud.publies if t == "jeu/repertoire"] == []
+    assert type(noeud.sel).__name__ == "Selecteur"
+    demarrage = [json.loads(m.msg) for t, m in noeud.publies if t == "jeu/journal"][0]
+    assert demarrage["type"] == "demarrage" and "palette_illisible" in demarrage["payload"]

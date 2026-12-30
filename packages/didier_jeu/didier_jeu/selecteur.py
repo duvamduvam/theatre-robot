@@ -1069,7 +1069,7 @@ class Selecteur:
             return
         self.sorties.append(("animation", {geste_libre.CLE: v.sequence}))
         c = Candidat(geste.ACTION, geste_libre.NOM, None, None, {"sequence": geste_libre.NOM, "desc": v.desc})
-        fin = now + self.gestes.lancer(p, v, now) + self.r.get("durees_s.expression_marge")
+        fin = now + self.gestes.lancer(p, v, now, self.bugs) + self.r.get("durees_s.expression_marge")
         self.en_cours = Engagement(c, now, fin, DIDIER, lance=True)
         self._sa_sequence, self.derniere_spontanee = geste_libre.NOM, now
         self.bugs.lancer(geste_libre.NOM, now)

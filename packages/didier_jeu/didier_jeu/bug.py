@@ -73,6 +73,7 @@ parle ; il est latché, une bouche vivante le dit dès l'abonnement) ; route ou 
 bloquent (on ne sait pas s'il est à l'arrêt, ni si l'arrêt d'urgence est levé) ; vitesse jamais reçue ou
 vieille de plus de bug.vitesse_perimee_s bloque et coupe de même (le vrai robot n'a pas d'odométrie).
 """
+import math
 from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Callable, FrozenSet, List, Optional, Tuple
@@ -127,6 +128,7 @@ class Bugs:
         self.etat_vu = False                       # premier état du régisseur lu (etat_regisseur)
         self.chat_state: Optional[str] = None
         self._vitesse: Optional[Tuple[float, float, float, float]] = None   # (m/s, rad/s, t, m/s dans l'axe), mesurée
+        self.tourne_deg = 0.0                       # rotation mesurée depuis le démarrage, tous sens ajoutés (T253)
         self._joues: List[Tuple[float, str]] = []   # (t, id), les siens et ceux de la page
         self._t_stop: Optional[float] = None        # dernier « stop » de David, ou levée du corps sûr
         self._t_parole: Optional[float] = None
@@ -215,7 +217,9 @@ class Bugs:
 
     def mesurer(self, lineaire_ms: float, angulaire_rads: float, now: float, axe_ms: Optional[float] = None) -> None:
         """Vitesse mesurée du robot (odométrie), qui que ce soit qui le conduise ; `axe_ms` : sa part
-        dans l'axe du corps (non dite : toute la vitesse, sens sûr)."""
+        dans l'axe du corps (non dite : toute la vitesse, sens sûr). Un trou de mesure ne compte pas dans la rotation."""
+        if self._sans_mesure(now) is None and self._vitesse is not None and math.isfinite(angulaire_rads):
+            self.tourne_deg += math.degrees(abs(angulaire_rads)) * (now - self._vitesse[2])
         self._vitesse = (abs(lineaire_ms), abs(angulaire_rads), now, abs(lineaire_ms if axe_ms is None else axe_ms))
 
     def lancer(self, id_: str, now: float) -> None:

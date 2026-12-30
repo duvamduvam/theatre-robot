@@ -73,11 +73,11 @@ JEU_IMPRO = 'jeu/impro'
 # StringTime LATCHÉ (qos.latched() des DEUX côtés), écrit par le sélecteur SEUL :
 # {"impro": "on"|"off", "cause", "t_ms"} — la page n'affiche que cet état, jamais le dernier clic.
 JEU_IMPRO_STATE = 'jeu/impro_state'
-# StringTime VOLATILE, réflexion (scénariste) -> sélecteur : {"quoi": "<id du répertoire>",
-# "cible": "<id>"|null, "pourquoi"} ; une PROPOSITION que le sélecteur pèse et peut refuser.
+# StringTime VOLATILE, réflexion (scénariste) -> sélecteur : {"quoi": "s_arreter"|"jouer", "cible": "<id>"|null,
+# "pourquoi"[, "n", "geste"]} ; une PROPOSITION que le sélecteur pèse et peut refuser.
 JEU_PROPOSITION = 'jeu/proposition'
-# StringTime LATCHÉ, écrit par le sélecteur SEUL : ce qui est jouable maintenant, 12 entrées au
-# plus [{"id", "genre", "desc", "dispo", "dans_s"}] — la liste FERMÉE du scénariste.
+# StringTime LATCHÉ, écrit par le sélecteur SEUL : la palette du geste composé, {"visage": {nom: ce qu'on
+# voit}, "lumieres": {…}, "son": {…}} — les seuls noms que le scénariste connaisse.
 JEU_REPERTOIRE = 'jeu/repertoire'
 
 # ---------------------------------------------------------------- tableau des objets (lot O0)

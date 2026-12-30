@@ -224,6 +224,13 @@ def _pivots(demandes: List[Tuple[int, float]], corrections: List[str]) -> Tuple[
     return images, fin
 
 
+def rotation_demandee(sequence: Dict[str, Any]) -> float:
+    """Degrés que la séquence demande aux roues, tous sens ajoutés ; 0 sans pivot. `sequence` : rendue par composer."""
+    roues = sequence.get("wheels", [])
+    return sum(abs(bugs_joues.lacet_deg_s(*consigne)) * (suivante[0] - t) * sequence["duration"] / 1000
+               for (t, consigne), suivante in zip(roues, roues[1:]))
+
+
 # ================================================================ vérifier
 def verifier(sequence: object, references: Dict[str, Any]) -> List[str]:
     """Toutes les fautes d'un geste composé reçu (liste vide = jouable) ; la forme d'abord, seule."""
