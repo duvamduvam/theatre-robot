@@ -4,15 +4,20 @@ même, et rien ne repart sans lui. Sélecteur, régisseur et pilote de route ré
 Mutations (doivent rougir) :
   - pilote qui n'écoute pas le battement -> test_regisseur_mort_il_s_arrete…
   - le régisseur ne lit plus jeu/console -> test_selecteur_mort_le_stop_rouge_arrete
-  - le sélecteur ou le régisseur ne lit pas « muet » -> test_fige_rien_ne_repart_sans_david, test_mort_…
+  - « muet » lu par personne -> test_fige_rien_ne_repart_sans_david, test_mort_… ; pas par le sélecteur ->
+    test_aucun_bug_joue_apres_la_coupure ; pas par le régisseur -> test_selecteur_mort_aussi_…
+  - « muet » relu à sa naissance par le sélecteur -> test_selecteur_relance_apres_le_go_il_roule_encore
+  - relance réservée à la séance -> test_hors_seance_un_seul_go
   - un « stop » déjà relayé est réobéi en direct -> test_stop_direct_relu_apres_le_go
 """
 import json
 
 import pytest
 from conftest import SEQUENCES
+from didier_jeu.relais import RelaisSeul
 from didier_jeu.repertoire import bugs_joues
 from test_boucle_trajet import AVANCER, BANC, Scene, scene  # noqa: F401 (fixture)
+from theatre_contrats.chat_move import CHAT_MOVE_DIT_A, Dates
 
 # Ce qui arrive entre le dernier battement et la coupure : chacun finissait en départ sans David (relecture du 30/12).
 JUSTE_AVANT = {
@@ -155,3 +160,73 @@ def test_apres_la_coupure_une_horloge_decalee_ne_perd_pas_son_go(scene, ecart): 
     s.a(22.0, s.console, "go")
     s.jusqu_a(30.0)
     assert s.pilote._state() == "on" and s.roule(29.0)
+
+
+def test_selecteur_relance_apres_le_go_il_roule_encore(scene):  # noqa: F811
+    """La cause « muet » reste latchée après son go : relue par un sélecteur neuf, elle est de l'histoire ancienne."""
+    s = scene
+    s.occupe = 21.5
+    s.a(25.0, s.console, "go")
+    s.a(60.0, s.relancer_le_selecteur)
+    s.jusqu_a(90.0)
+    assert s.marche(60.0) == [] and s.roule(89.0)
+
+
+def test_selecteur_relance_pendant_la_coupure_il_attend_encore(scene):  # noqa: F811
+    s = scene
+    s.occupe = 21.5
+    s.a(25.0, s.relancer_le_selecteur, True)
+    s.jusqu_a(90.0)
+    assert s.roule(21.2) == [] and s.sel.verrou_david
+
+
+@pytest.mark.parametrize("mort", [False, True], ids=["fige", "relance_sans_start"])
+def test_hors_seance_un_seul_go(scene, mort):  # noqa: F811
+    s = scene
+    if mort:
+        s.tuer_le_regisseur()
+        s.a(28.0, s.renaitre_le_regisseur)
+    else:
+        s.david("rehearsal/cmd", "stop")
+        s.a(20.5, s.console, "go")
+        s.a(23.0, s.david, "route", "on")
+        s.a(26.0, setattr, s, "occupe", 28.0)
+    s.jusqu_a(35.0)
+    assert s.roule(27.5) == [] and s.pilote._state() == "off"
+    s.console("go")
+    s.jusqu_a(45.0)
+    assert s.pilote._state() == "on" and s.roule(44.0)
+
+
+@pytest.mark.parametrize("ecart", [-60.0, -3.0, 3.0])
+def test_regisseur_relance_une_horloge_decalee_ne_perd_pas_son_go(scene, ecart):  # noqa: F811
+    s = scene
+    s.horloge_david = ecart
+    s.tuer_le_regisseur()
+    s.a(28.0, s.renaitre_le_regisseur)
+    s.a(28.1, s.david, "rehearsal/cmd", "start")
+    s.a(30.0, s.console, "go")
+    s.jusqu_a(38.0)
+    assert s.pilote._state() == "on" and s.roule(37.0)
+
+
+def test_deux_stops_relus_apres_le_go(scene):  # noqa: F811
+    s = scene
+    s.occupe, s.par_tour = 20.9, True
+    for i in range(6):
+        s.a(20.01 + i / 100, s.david, "jeu/console", '{"presence": true}')
+    s.a(20.3, s.console, "stop")
+    s.a(20.4, s.console, "stop")
+    s.a(20.6, s.console, "go")
+    s.jusqu_a(30.0)
+    assert s.pilote._state() == "on" and s.roule(29.0)
+
+
+def test_mode_degrade_meme_regle():
+    """RelaisSeul : la coupure est relayée avec son heure, sauf relue à sa naissance ; le « stop » aussi."""
+    r = RelaisSeul("x")
+    r.sur_route_cause("muet", 0.0, Dates(1.0, 5.0))
+    r.sur_route_cause("muet", 6.0, Dates(6.0, 6.1))
+    r.sur_console({"cmd": "stop"}, 7.0, Dates(7.0, 6.9))
+    assert [x[1] for x in r.sorties if x[0] == "chat_move"] == [
+        {"cmd": "stop", "origine": "david", CHAT_MOVE_DIT_A: t} for t in (6.0, 7.0)]

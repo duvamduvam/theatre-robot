@@ -1583,6 +1583,7 @@ n'affiche **pas** les pannes tirées : David joue sans savoir.
   Régisseur mort ou figé plus de 1 s : le pilote coupe de lui-même (« régisseur muet » dans son journal, cause
   « muet »). C'est comme un STOP de David : rien ne repart sans son GO, même au retour du régisseur. Figé, il revient de
   lui-même ; **mort, il ne renaît pas seul** : relancer la répétition, puis GO (T274).
+  Relancé seul, il a oublié le curseur de vitesse : le régler AVANT le GO (T280).
   Un arrêt vocal se lève en **bougeant** le fader/slider (une valeur identique ne
   lève rien), ou par « go ».
 

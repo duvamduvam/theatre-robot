@@ -236,6 +236,7 @@ class Selecteur:
         self.route_state: Optional[str] = None
         self._t_go: Optional[float] = None        # dernier « go » parti, tant que route_state n'a pas changé depuis
         self._t_stop: Optional[float] = None      # dernier « stop » parti, tant qu'aucun « go » ne l'a suivi
+        self._cause_lue = False         # première route_state_cause lue ?
         self.manoeuvre = Manoeuvre()
         self.ordres = Ordres()                    # les déplacements partis au régisseur : rien ne roule sans suivi
         self.animation_state = ""
@@ -749,10 +750,12 @@ class Selecteur:
         posé avant garde le sien. Reprise désarmée, lubie en attente annulée (revue
         A1, bloquant 3). « boot » : route_driver renaît, le geste qu'il roulait est mort avec
         lui (_manoeuvre_morte, T160) ; hors manœuvre, rien. « muet » : le pilote a coupé faute de régisseur (T274) ; un « stop » de David,
-        sinon un geste ou une reprise le feraient repartir seul."""
+        sinon un geste ou une reprise le feraient repartir seul. Pas la première lue, latchée d'avant sa
+        naissance : un go a pu suivre, et l'arrêt qui tient encore se lit au régisseur (`arret_david`)."""
         self.manoeuvre.cause(cause)
         self._manoeuvre_morte(now)
-        if cause == "muet":
+        relue, self._cause_lue = not self._cause_lue, True
+        if cause == "muet" and not relue:
             self._journal("verrou", "le régisseur s'est tu, la route est coupée → comme un « stop » de David")
             self.relayer_stop(DAVID, "pilote", now, dates.emis)
         if cause == "cmd":

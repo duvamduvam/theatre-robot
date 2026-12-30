@@ -263,7 +263,7 @@ class DirectorNode(Node):
         self._t_go_david = None   # arrivée du dernier « go » de David traité (stop_direct)
         self._go_david_dit = None    # heure où il a été dit, None = inconnue (T207)
         self._stop_david = Dates()   # dernier « stop » de David lu en direct (ordre_perime)
-        self._stop_relaye = None     # heure d'émission du dernier que le sélecteur a relayé, donc lu
+        self._stops_relayes = deque(maxlen=20)   # heures d'émission des derniers que le sélecteur a relayés, donc lus
         # Relance sous arrêt (28/11) : True entre la cause latchée « boot » (route_driver
         # (re)né, à la vitesse de SON launch) et le premier état où il peut rouler (« on » ou
         # « goto ») — la vitesse tenue est rétablie au boot puis à CHAQUE état reçu entre-temps
@@ -484,13 +484,15 @@ class DirectorNode(Node):
             cause = stringtime.loads(msg.msg)
         except (ValueError, TypeError):
             cause = msg.msg.strip()
+        naissance = self.reenable.cause is None
         self.reenable.note_cause(cause)
         # Boot ou `off` par commande : la manœuvre n'est plus la nôtre (GotoPolicy).
         self.goto_policy.note_cause(cause)
         if cause == CAUSE_MUET:
-            # Notre silence a fait couper la route : un « stop » de David, daté de la coupure (ordres d'avant périmés).
+            # Notre silence a fait couper la route : un « stop » de David, daté de la coupure (ordres d'avant périmés),
+            # ou sans date s'il est lu à notre naissance : aucun ordre ne nous attendait, l'horloge de David peut retarder.
             self._on_stop_direct(StringTime(msg=json.dumps({"cmd": "stop", "origine": CHAT_MOVE_ORIGINE_DAVID}),
-                                            time=0, anim=False), info)
+                                            time=0, anim=False), {} if naissance else info)
         if cause == "boot":
             # route_driver (re)né : il reçoit de nouveau les gestes (_corps_indisponible).
             self._route_driver_mort = False
@@ -630,7 +632,7 @@ class DirectorNode(Node):
             return
         if effet is not None and dit is not None:
             self._stop_david = stop
-        if effet is not None and stop.emis is not None and stop.emis == self._stop_relaye:
+        if effet is not None and stop.emis in self._stops_relayes:
             return      # déjà obéi, relayé : relu après un go, il l'annulerait
         if effet == "arret":
             self._on_chat_move(msg, info)
@@ -654,10 +656,10 @@ class DirectorNode(Node):
             cmd, origine = lire_chat_move(demande)
             go_david = cmd == "go" and origine == CHAT_MOVE_ORIGINE_DAVID
             if cmd == "stop" and dit_a is not None:
-                self._stop_relaye = dit_a
+                self._stops_relayes.append(dit_a)
             stop = self._stop_david
             # Relayé, ce stop a été lu par le sélecteur : ce qui le suit ici a été décidé en le sachant.
-            lu = stop.emis is not None and stop.emis == self._stop_relaye
+            lu = stop.emis in self._stops_relayes
             perime = not lu and ordre_perime(dit_a, stop.arrive or stop.emis)
             gestes = {CHAT_MOVE_GOTO_CMD: self._aller_voir, CHAT_MOVE_TURN_CMD: self._geste,
                       CHAT_MOVE_FORWARD_CMD: self._geste, CHAT_MOVE_TOUR_CMD: self._tour_de,
@@ -739,7 +741,7 @@ class DirectorNode(Node):
             # T123 (15/12) : le « go » qui lève l'arrêt relance aussi la route, EN SÉANCE seulement (hors
             # séance : gardé tel quel, décision de David du 15/12 ; test_fin_de_seance_vide_la_relance_retenue).
             # Pas si une relance après kill attend : elle part seule à la levée (sinon « superseded »).
-            relance_a_la_levee=self._en_seance() and not self.reenable.pending())
+            relance_a_la_levee=(self._en_seance() or self.reenable.cause == CAUSE_MUET) and not self.reenable.pending())
         payload = {"cmd": cmd, "origine": origine, "effect": decision.effect}
         if decision.reason is not None:
             payload["reason"] = decision.reason

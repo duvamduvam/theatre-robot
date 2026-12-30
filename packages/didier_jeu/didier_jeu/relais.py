@@ -138,6 +138,7 @@ class RelaisSeul:
         self.verrou = None          # None | VERROU_CONSOLE | VERROU_VOIX (mêmes règles que le sélecteur)
         self.bugs_connus = frozenset()   # noms des fichiers de bugs-joues/, posés par le node
         self._curseur_a_zero = False
+        self._cause_lue = False     # première route_state_cause lue ?
         self._etat_vu = False       # premier rehearsal/state lu
         self._arret_david = False   # arrêt de David d'après le dernier rehearsal/state (T207)
         self._en_scene = ""         # animation_state
@@ -151,14 +152,14 @@ class RelaisSeul:
         payload["pourquoi"] = pourquoi
         self.sorties.append(("journal", type_, payload))
 
-    def _relayer(self, valeur, source, dit_a=None):
+    def _relayer(self, valeur, source, dates=Dates()):
         demande, origine = lire(valeur)
         if demande == PAUSE:
             demande = STOP     # mode dégradé : la pause est un stop, sans reprise
         if demande == STOP:
             if origine == DAVID:
                 self.verrou = VERROU_CONSOLE if source == "console" else (self.verrou or VERROU_VOIX)
-            self.sorties.append(("chat_move", marche(STOP, origine)))
+            self.sorties.append(("chat_move", marche(STOP, origine, dates.emis if origine == DAVID else None)))
             self.sorties.append(("animation", False))
             self.sorties += suites_du_stop(origine, source, False)
             self._journal("relais_stop", f"stop ({origine}) de {source} relayé (mode dégradé, aucune reprise)",
@@ -173,7 +174,7 @@ class RelaisSeul:
                               "console le relance (mode dégradé)", source=source, origine=origine)
                 return
             self.verrou = None
-            self.sorties.append(("chat_move", marche(GO, DAVID, dit_a)))
+            self.sorties.append(("chat_move", marche(GO, DAVID, dates.dit)))
             self._journal("relais_go", f"go de David ({source}) relayé (mode dégradé)", source=source,
                           origine=origine)
         else:
@@ -182,17 +183,20 @@ class RelaisSeul:
             self._journal("refus", f"mode dégradé : demande de {source} ignorée ({valeur!r})", source=source)
 
     def sur_chat_move_bouche(self, valeur, now, dates=Dates()):
-        self._relayer(valeur, "bouche", dates.dit)
+        self._relayer(valeur, "bouche", dates)
 
     def sur_console(self, payload, now, dates=Dates()):
         # La console est David : ses ordres n'ont pas d'autre origine possible.
         cmd = payload.get("cmd") if isinstance(payload, dict) else None
         if cmd is not None:
-            self._relayer(marche(cmd, DAVID), "console", dates.dit)
+            self._relayer(marche(cmd, DAVID), "console", dates)
 
     def sur_route_cause(self, cause, now, dates=Dates()):
         if cause == "cmd":      # David a coupé la route ; son état dit la suite (lue après un « on », elle date)
             self._route_coupee()
+        relue, self._cause_lue = not self._cause_lue, True
+        if cause == "muet" and not relue:       # mêmes règles que le sélecteur (T274)
+            self._relayer(marche(STOP, DAVID), "pilote", dates)
 
     def sur_route_off(self, now):
         """L'ordre `route` « off » lui-même (T195) : pilote de route mort, sa cause ne viendra pas."""
