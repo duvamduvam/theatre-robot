@@ -228,8 +228,10 @@ son issue (`manoeuvre.Ordres`). Un « stop » suit les ordres sur le même topic
 - **Ensuite** : sa reprise, si le déplacement arrêté était de son initiative ou de la bouche. Impro éteinte ou verrou de David : il
   reste là, jusqu'au go.
 - **« Va là » de la console** : arrivé, refusé ou ignoré, David relance. Resté **sans réponse**, il a une reprise, parce que ce
-  « stop » arrête alors ce qui roulait : sa route, un autre trajet, ou le go donné par David entre-temps. Jamais impro éteinte, ni
-  sous un verrou, ni s'il attendait déjà un go, ni loin de sa route (objet par étapes).
+  « stop » arrête alors sa route, ou le go donné par David entre-temps. Jamais en plein autre « va là » (un « va là » n'est pas un
+  go), ni impro éteinte, ni sous un verrou, ni s'il attendait déjà un go, ni loin de sa route (objet par étapes).
+- **Pilote de route mort en plein trajet** (T160, T275) : ce trajet, et l'ordre accepté pendant qu'il était mort, sont abandonnés.
+  Aucune reprise : David relance.
 - **L'issue de l'ordre remplacé ne clôt jamais le neuf.** Elle va au plus ancien ordre accepté de ce nom, et ferme aussi tous ceux
   d'avant : le pilote n'a qu'une manœuvre à la fois. Lue avant l'accord du sien, elle l'attend. Même objet redemandé pendant qu'il y
   va, une ou plusieurs fois : le pilote continue, une issue pour tous.
@@ -240,7 +242,7 @@ son issue (`manoeuvre.Ordres`). Un « stop » suit les ordres sur le même topic
   `s_arreter`, ni lubie, ni trajet proposé, ni « va là » sans réponse n'arment alors une reprise. Un « stop » compte dès qu'il part.
 - **Halte lue trop tard** : jugée quand l'état de la route arrive. « arrived » rend la reprise ; « on » qui dure, rien.
 - **« Stop » compris par la bouche** : même garde (T268).
-- **Limites** : T273 à T277 (`docs/tickets.md`).
+- **Limites** : T273, T274, T276 à T278 (`docs/tickets.md`).
 
 Tests : `test_boucle_trajet.py`, en boucle fermée, avec une suite au hasard.
 | Fin de séance | Efface l'ordre suspendu. | `test_3r_toute_action…[evenement3]` |
