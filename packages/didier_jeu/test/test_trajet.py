@@ -451,6 +451,29 @@ def test_ignore_pendant_un_ordre_de_david_rien_n_a_change():
     assert ordres(sel.vider_sorties()) == [] and sel.en_cours is None
 
 
+def test_t264_regarde_ca_ne_relance_pas_un_didier_tenu_arrete():
+    """Tenu sur sa route sans reprise (STOP IMPRO, « ignore ») : il regarde, et attend toujours le go de David."""
+    sel = pret()
+    sel.sur_seance(dict(EN_ROUTE, arret_vocal=True), 201.0)
+    bouche(sel, {"cmd": "pause", "origine": "david", "cote": "gauche"}, 202.0)
+    sorties = sel.vider_sorties()
+    assert ordres(sorties) == [] and sel.reprise is None
+    assert [s[0] for s in sorties].count("look") == 1
+    for t in range(203, 263):
+        sel.tick(float(t))
+    assert ordres(sel.vider_sorties()) == []
+
+
+def test_t264_regarde_ca_juste_apres_un_go_l_arrete_encore():
+    """Le go est parti, l'état du régisseur dit encore « tenu » : il va rouler, le regard l'arrête et il repartira."""
+    sel = pret()
+    sel.sur_seance(dict(EN_ROUTE, arret_vocal=True), 201.0)
+    sel.sur_console({"cmd": "go"}, 202.0)
+    sel.vider_sorties()
+    bouche(sel, {"cmd": "pause", "origine": "david", "cote": "gauche"}, 202.1)
+    assert [o["cmd"] for o in ordres(sel.vider_sorties())] == ["stop"] and sel.reprise is not None
+
+
 # ================================================================ au hasard
 ACTES = (["propose"] * 8 + ["fin"] * 3 + ["tick"] * 6 + ["go", "allume"] * 2
          + ["stop", "voix", "off", "on", "impro", "parole", "regarde", "ignore"])
@@ -500,7 +523,7 @@ def suite_au_hasard(graine):
             sel.sur_impro("on", t)
         elif acte == "parole":
             sel.sur_parole("dis", t)
-        elif acte == "regarde" and not (sel.arret_vocal and sel.reprise is None):       # T264, laissé ouvert
+        elif acte == "regarde":
             bouche(sel, {"cmd": "pause", "origine": "david", "cote": "gauche"}, t)
         sel.tick(t)
         for o in ordres(sel.vider_sorties()):

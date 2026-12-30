@@ -1039,7 +1039,9 @@ class Selecteur:
         if self.gestes.attend is not None:
             self._annuler(now, "« regarde » : son geste laisse la place")
         trajet_en_cours = self._son_trajet()    # parti d'un arrêt, il garde sa reprise armée : il n'est pas arrêté
-        if not trajet_en_cours and (self.verrou_david or self.reprise is not None):
+        # T264 : route « on » mais tenue par un arrêt sans reprise (STOP IMPRO, « ignore »), il attend un go.
+        tenu = self._faits_bug().retenu and not self._go_recent(now)
+        if not trajet_en_cours and (self.verrou_david or self.reprise is not None or tenu):
             self._journal("pause_regard", "« regarde » : il est déjà arrêté → il regarde sans repartir "
                           "de lui-même", arrete=True)
             return
