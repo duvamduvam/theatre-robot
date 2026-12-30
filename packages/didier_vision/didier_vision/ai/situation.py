@@ -95,6 +95,10 @@ class SituationBoard:
         est inconnue (cf. perception_text)."""
         return self._route == "on" and (self._speed is None or self._speed > 0)
 
+    def route_quittee(self) -> bool:
+        """Route dite « off » : le scénariste peut proposer un geste (état inconnu ou manœuvre : non)."""
+        return self._route == "off"
+
     def set_poi(self, poi: str, event: str, now_s: float) -> None:
         if event == "enter":
             self._poi_in[poi] = now_s

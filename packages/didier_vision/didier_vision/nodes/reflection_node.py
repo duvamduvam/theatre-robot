@@ -13,10 +13,10 @@ POURQUOI un node SÉPARÉ de chat_node (cf. dadou_robot_ros/docs/etude-niveaux-
        attendre la réflexion (3-7 s) ; les deux ne se parlent que par des
        topics asynchrones (didier_vision/ai/reflection_contract.py).
 SÉCURITÉ : ce node ne publie JAMAIS sur cmd_vel* ni sur un topic de
-       mouvement. Sa seule sortie vers le corps (lot S4-d, T111) est une
-       PROPOSITION sur jeu/proposition, « s_arreter » seule, que le sélecteur
-       (seul décideur du corps) relaie comme un stop d'origine « didier » ou
-       refuse : un arrêt, jamais un départ. Réflexion morte = Didier parle moins
+       mouvement. Sa seule sortie vers le corps est une PROPOSITION sur
+       jeu/proposition, que le sélecteur (seul décideur du corps) accepte ou
+       refuse : « s_arreter » (T111), un arrêt, jamais un départ ; « jouer »
+       (lot L3), un geste composé qu'il ramène à ses bornes. Réflexion morte = Didier parle moins
        bien (le tableau expire côté parole en SITUATION_TTL_S), rien de plus.
 THREADS : les appels LLM tournent dans UN thread de travail unique, jamais
        dans un callback rclpy (ils bloqueraient les abonnements 5-7 s). L'état
@@ -24,6 +24,10 @@ THREADS : les appels LLM tournent dans UN thread de travail unique, jamais
        self._lock ; aucun appel réseau ni publication ne s'exécute sous verrou.
        Lot S4-g : le vérificateur de répliques a SON thread (un seul, jamais derrière une
        réflexion de 5-7 s : un démenti passé 6 s ne sert plus à la bouche).
+GESTE COMPOSÉ (lot L3, spec I3 R2 quater) : le jeu n'est offert au LLM que palette reçue (jeu/repertoire), impro
+       allumée, route « off », aucun geste en attente ni refus récent. Le geste d'abord, la parole ensuite : la direction
+       part à la bouche quand `corps/etat.jeu` dit ce geste-là FINI (reflection_policy.AttenteJeu). D'ici là, une
+       réflexion ordinaire ne donne que la situation et la mission.
 STOP IMPRO (lot L1) : `jeu/impro_state` éteint, illisible, jamais reçu ou muet depuis
        impro.PEREMPTION_S = ni tour spontané, ni proposition, ni battement de fond. Le tableau de situation continue, et la réponse à une
        demande de Didier (profonde) est toujours servie.
@@ -53,8 +57,8 @@ from sensor_msgs.msg import CompressedImage
 
 from didier_vision.ai import llm_providers, personas, reflection, reflection_contract as contract, verificateur
 from didier_vision.ai.mission import MissionState
-from didier_vision.ai.reflection_policy import (DeepRequests, Flights, MemoireDirections, ReflectionScheduler,
-                                                SpontaneousPolicy)
+from didier_vision.ai.reflection_policy import (AttenteJeu, DeepRequests, Flights, MemoireDirections,
+                                                ReflectionScheduler, SpontaneousPolicy)
 from didier_vision.ai.situation import (SituationBoard, decode_poi_event, decode_speed,
                                  decode_transcript_extras, decode_transcript_line, marquer_faux,
                                  persona_changed)
@@ -153,6 +157,8 @@ class ReflectionNode(Node):
         self._flights = Flights()
         self._last_published = None    # (texte, heure) du dernier tableau publié
         self._corps = None             # (phrase de corps/etat, heure de réception) — lot S4-g
+        self._palette = None           # noms qu'un geste peut porter (jeu/repertoire) ; None = aucun geste offert
+        self._attente = AttenteJeu(int(time.time()))
         self._impro = None             # STOP IMPRO : heure du dernier « on » du sélecteur ; None = éteinte
 
         # Fournisseur (16/11) : même réglage que la bouche (chat_llm_provider,
@@ -175,7 +181,7 @@ class ReflectionNode(Node):
         self._situation_pub = self.create_publisher(StringTime, contract.SITUATION_TOPIC, 10)
         self._prompt_pub = self.create_publisher(StringTime, contract.PROMPT_TOPIC, 10)
         self._mission_pub = self.create_publisher(StringTime, contract.MISSION_STATE_TOPIC, LATCHED)
-        # Lot S4-d (T111) : « s_arreter », proposée au sélecteur (volatile, contrat impro).
+        # « s_arreter » (T111) et « jouer » (L3), proposées au sélecteur (volatile, contrat impro).
         self._proposition_pub = self.create_publisher(StringTime, topics.JEU_PROPOSITION, 10)
         # Lot S4-g : « ce que Didier vient de dire est faux » (volatile, contrat theatre_contrats.dementi).
         self._dementi_pub = self.create_publisher(StringTime, contrat_dementi.TOPIC, 10)
@@ -202,6 +208,7 @@ class ReflectionNode(Node):
         # État du corps (lot S4-g) : la porte du vérificateur ; latché des deux côtés comme la bouche.
         self.create_subscription(StringTime, CORPS_ETAT_TOPIC, self._on_corps_etat, LATCHED)
         self.create_subscription(StringTime, topics.JEU_IMPRO_STATE, self._on_impro_state, LATCHED)
+        self.create_subscription(StringTime, topics.JEU_REPERTOIRE, self._on_palette, LATCHED)
 
         self._publish_mission()
         self.create_timer(TICK_PERIOD_S, self._tick)
@@ -230,18 +237,43 @@ class ReflectionNode(Node):
     def _on_corps_etat(self, msg):
         """Phrase de `corps/etat`, avec l'heure de réception locale (sa péremption se compte ici,
         comme côté bouche). `decoder` ne lève jamais : un état illisible rend INCONNU, qui ferme la
-        porte du vérificateur."""
+        porte du vérificateur. Porte aussi la réponse au geste proposé : fini, sa direction est servie."""
         etat = corps_etat.decoder(msg.msg)
+        now = time.monotonic()
+        texte = None
         with self._lock:
-            self._corps = (etat.phrase, time.monotonic())
+            self._corps = (etat.phrase, now)
+            fini = self._attente.recevoir(etat.jeu, now)
+            if fini is not None and fini.direction and impro.encore_allumee(self._impro, now):
+                numero, _ = self._directions.ouvrir(fini.direction, fini.objet.nom if fini.objet else None)
+                if numero is not None:      # sinon : même texte qu'une direction déjà donnée, rien à dire
+                    self._board.set_reflection(None, fini.direction, now)
+                    self._directions.servie(numero)
+                    self._last_spontaneous_s = now
+                    texte = reflection.direction_pour_bouche(fini.direction, fini.objet) \
+                        + reflection.DIRECTION_JOUE.format(desc=etat.jeu.desc)
+        if texte is not None:
+            self._prompt_pub.publish(StringTime(msg=contract.encode_prompt(texte, fini.raison), time=0, anim=False))
+        if fini is not None:
+            self.get_logger().info(f"geste n°{fini.n} joué ({etat.jeu.desc}) : direction servie={texte is not None}")
+
+    def _on_palette(self, msg):
+        palette = impro.decoder_palette(msg.msg)
+        if palette is None:
+            self.get_logger().warning(f"{topics.JEU_REPERTOIRE} illisible, aucun geste offert : {msg.msg!r:.200}")
+        with self._lock:
+            self._palette = palette
 
     def _on_impro_state(self, msg):
         """Un état illisible se lit « éteinte » : dans le doute, Didier ne prend pas d'initiative."""
         etat = impro.decoder_etat(msg.msg)
         if etat is None:
             self.get_logger().warning(f"{topics.JEU_IMPRO_STATE} illisible : {msg.msg!r:.200}")
+        now = time.monotonic()
         with self._lock:
-            self._impro = time.monotonic() if impro.impro_allumee(etat) else None
+            self._impro = now if impro.impro_allumee(etat) else None
+            if self._impro is None:
+                self._attente.fermer(now)
 
     def _on_transcript(self, msg):
         line = decode_transcript_line(msg.msg)
@@ -264,6 +296,8 @@ class ReflectionNode(Node):
                 entourage = personas.entourage_prompt(self._tableau[0]) or None
             self._last_transcript_s = now
             self._scheduler.notify(line["role"], now)
+            if line["role"] == "david":
+                self._attente.fermer(now)       # sa parole passe avant la direction du geste
             if line["role"] == "didier":
                 fermee = self._directions.replique_didier()
                 if fermee is not None:
@@ -365,6 +399,7 @@ class ReflectionNode(Node):
                 self._transcript.clear()
                 self._board.reset_understanding()
                 self._directions.reset()
+                self._attente.fermer(time.monotonic())
         if changed:
             self.get_logger().info(
                 f"persona {previous!r} -> {name!r} : transcript et direction de jeu effacés")
@@ -388,6 +423,8 @@ class ReflectionNode(Node):
             job = self._scheduler.next_job(now, self._flights.any, self._flights.deep,
                                            impro=impro.encore_allumee(self._impro, now))
             if job is not None:
+                if job.deep:
+                    self._attente.fermer(now)   # Didier a demandé : la réponse prime sur la direction du geste
                 token = self._flights.start(job)
                 inputs = self._snapshot(now, job)
                 inputs["flight_token"] = token
@@ -431,8 +468,15 @@ class ReflectionNode(Node):
         # Corps frais (même péremption que pour le vérificateur) : le metteur en scène le lit (T156).
         corps = self._corps[0] if self._corps is not None \
             and now - self._corps[1] <= corps_etat.PEREMPTION_S else None
+        # Le jeu, et sa mémoire, seulement quand un geste peut partir (GESTE COMPOSÉ, en-tête).
+        palette, memoire = None, self._directions.texte()
+        if not job.deep and self._board.route_quittee() and impro.encore_allumee(self._impro, now) \
+                and self._attente.offrable(now):
+            palette = self._palette
+        if palette is not None:
+            memoire = "\n".join(filter(None, (memoire, reflection.jeu_memoire(self._attente.joues(now)))))
         return dict(
-            corps=corps, objets=objets, tableau=tableau, memoire=self._directions.texte(),
+            corps=corps, objets=objets, tableau=tableau, memoire=memoire, palette=palette,
             transcript=list(self._transcript), perception=self._board.perception_text(now),
             mission_summary=self._mission.summary(), instruction=self._instruction,
             demande=demande, demande_retry=demande_retry, image=image, used_image=used_image,
@@ -448,7 +492,7 @@ class ReflectionNode(Node):
                 inputs["instruction"], inputs["demande"], inputs["image"],
                 partner=self._partner, destination=self._destination,
                 persona=inputs["persona"], passing_poi=inputs["passing_poi"], objets=inputs["objets"],
-                memoire=inputs["memoire"], corps=inputs["corps"],
+                memoire=inputs["memoire"], corps=inputs["corps"], palette=inputs["palette"],
                 camera_is_partner=camera_is_partner_effective(
                     self._camera_is_partner, self._camera_source))
             if job.deep:
@@ -456,7 +500,7 @@ class ReflectionNode(Node):
                     messages, model=config["reflection_deep_model"],
                     extra_body=config["reflection_deep_extra_body"])
             else:
-                result = self._reflector.reflect(messages)
+                result = self._reflector.reflect(messages, jeu=inputs["palette"] is not None)
             duration = time.monotonic() - started
             if result is None:
                 self.get_logger().warning(
@@ -527,11 +571,19 @@ class ReflectionNode(Node):
         # commenté, ni « vu »/« carte » joint à la direction, T112).
         objet = reflection.objet_du_tableau(inputs["tableau"], result.objet)
         numero = remplacee = None
+        joue = result.action == reflection.ACTION_JOUER
         direction, redonnee = result.direction, False
+        payload, non_envoye = None, "pas le moment"
         with self._lock:
+            # Un geste attend sa réponse : ni direction, ni parole, ni arrêt d'une réflexion ordinaire. La direction
+            # d'un geste, elle, s'ouvre quand il a été joué (_on_corps_etat).
+            gele = not job.deep and self._attente.en_attente(now)
+            if gele or joue:
+                direction = None
             # Appel parti sous l'ANCIENNE persona et revenu après le changement :
             # son « compris »/sa direction décrivent l'ancien personnage, on les jette.
-            if inputs["persona"] == self._persona:
+            meme_persona = inputs["persona"] == self._persona
+            if meme_persona:
                 if direction:
                     numero, remplacee = self._directions.ouvrir(direction, objet.nom if objet else None)
                     if numero is None:
@@ -542,7 +594,7 @@ class ReflectionNode(Node):
             # `text` D'ABORD : allow() consomme l'objet croisé quand il accorde
             # un tour en marche — un résultat sans texte ne doit pas le brûler, ni STOP IMPRO.
             # L'impro se relit ICI : elle a pu s'éteindre pendant l'appel (4-7 s).
-            initiative = impro.encore_allumee(self._impro, now)
+            initiative = not gele and impro.encore_allumee(self._impro, now)
             speak = bool(text) and (initiative or job.deep) and self._policy.allow(
                 result.parler, job.deep, self._chat_state, now,
                 self._last_transcript_s, self._last_spontaneous_s,
@@ -551,6 +603,24 @@ class ReflectionNode(Node):
                 self._last_spontaneous_s = now
                 if numero is not None:
                     self._directions.servie(numero)
+            if joue and meme_persona and initiative and self._policy.allow(
+                    True, False, self._chat_state, now, self._last_transcript_s, self._last_spontaneous_s,
+                    moving=self._board.moving()):
+                try:
+                    payload = impro.encoder_proposition(impro.PROPOSITION_JOUER, None, result.raison,
+                                                        self._attente.prochain, result.geste)
+                except (ValueError, RecursionError) as exc:
+                    non_envoye = repr(exc)
+                else:
+                    self._attente.proposer(result.direction, objet, result.raison, now)
+                    self._last_spontaneous_s = now
+        if payload is not None:
+            self._proposition_pub.publish(StringTime(msg=payload, time=0, anim=False))
+        if joue:
+            self.get_logger().info(f"geste {'proposé' if payload else 'pas envoyé (' + non_envoye + ')'} : "
+                                   f"{str(result.geste)[:300]}")
+        if result.geste_rejete:
+            self.get_logger().info("« jouer » sans geste lisible : rien")
         if redonnee:
             self.get_logger().info(f"direction déjà donnée, pas rouverte : {result.direction!r}")
         if numero is not None:
