@@ -316,6 +316,53 @@ qui lui fait signe 6 fois sur 6, joue 1 fois sur 12 quand rien ne l'appelle). Es
 lidar ne doivent pas faire ralentir le corps sûr), STOP et STOP IMPRO en plein geste en roulant.
 **Vrai robot** : refusé en entier, inchangé (R4, T181, T254).
 
+#### R3 quater. Lot L4b, spec fermée (il s'arrête pour pivoter)
+
+**Principe** : la halte, l'immobilité mesurée et la reprise sont celles des bugs joués (B5b), **appelées**, jamais
+recopiées. Seule nouveauté : un geste ACCEPTÉ peut attendre la halte avant de partir.
+
+**À la proposition**, geste avec `tourne` et Didier sur sa route :
+
+| Situation | Effet |
+|---|---|
+| il roule, et la halte est PERMISE | accepté : halte demandée tout de suite, état `annonce` ; immobile d'après la mesure, il part en entier |
+| il roule, halte pas permise | L4a : joué en roulant, sans son pivot |
+| retenu sous un arrêt de Didier | L4a, inchangé : la route tient ses roues à zéro |
+| `goto`, route inconnue, halte déjà en cours | refus `en_route`, inchangé |
+
+**Halte permise** : tout ce que `juger` exige déjà, plus : `seance_connue`, vitesse mesurée non périmée, aucun « go » parti
+depuis moins de `durees_s.relais`, et `refractaire_s.arret_didier` (120 s, au tempo) écoulé depuis son dernier arrêt de
+lui-même. Un geste compte donc parmi ses arrêts, comme un bug : il ne hache pas sa route.
+
+**Pendant l'attente** (engagement posé, `lance` faux, séquence composée gardée) :
+- Tombe pour tout ce qui couperait le geste (stop, ordre de David même refusé, corps sûr, curseur, parole entendue, impro
+  coupée, fin de séance), pour Didier qui parle ou réfléchit, et pour une séquence venue d'ailleurs. Halte refusée, ou pas
+  immobile au bout de `bug.arret_max_s` : il tombe aussi, et la route continue (`_halte_sans_effet`).
+- Tombé avant d'être parti : réponse `refuse` avec le code (`mouvement` pour une halte sans effet), jamais `coupe` :
+  aucun `animation` n'est sorti, ni vrai ni faux. L'écart de 8 s ne repart pas.
+- Aucune autre action, aucune autre proposition (`occupe`). La reprise armée par la halte attend la fin du geste.
+- Il est jugé sur `Bugs.pret` à chaque tick ; route revenue à « on » pendant l'attente : il tombe, jamais un pivot en roulant.
+
+**Une fois parti** : c'est un geste L2b avec pivot, sans exception. La rotation (T253) se compte depuis le DÉPART, pas
+depuis la halte. La reprise le ramène à sa route après son silence habituel ; un stop de David la désarme ; STOP IMPRO
+le laisse arrêté (règle existante de `Impro.retient`).
+
+**Contrat** : `JEU_ANNONCE` = `"annonce"` (prévu au §3.3) dans `corps_etat`, phrase « Tu t'arrêtes pour jouer : {desc}. »
+
+**Vision** : `annonce` donne `ARRET_MAX_S` = 5 s de plus à `AttenteJeu`, une seule fois ; il n'entre pas dans les gestes
+joués. `JEU_EN_ROUTE` devient « Il est sur sa route : un "tourne" l'arrête le temps du geste, garde-le pour ce qui le mérite ;
+le reste se joue en roulant. » La direction, muette au départ parce qu'il roulait sans objet croisé, est servie s'il est
+ARRÊTÉ à la fin du geste : la règle du 31/10 borne la parole en marche.
+
+**Tickets réglés ici** : T256 a (le nom d'un bug annulé sans avoir paru ne reste plus dans `_sa_sequence`) ; T256 b (mode
+dégradé : un « off » de `jeu/impro` coupe `geste-libre` en scène, jamais un bug) ; T255 fermé sans code (10 ms, coupé au tick
+suivant).
+
+**Preuves** : chaque ligne du tableau et chaque cause de chute, attendus en dur ; ordre publié halte → immobile → `animation` →
+fin → `go` ; STOP et STOP IMPRO aux trois moments (avant la halte faite, entre halte et départ, en plein pivot) ; aucun
+`animation` après une chute ; mutants. Banc rejoué en marche : un `tourne` quand la scène l'appelle, pas à chaque geste.
+Sim : pivot mesuré, retour sur la route, STOP pendant l'attente. **Vrai robot** : refusé en entier, inchangé.
+
 ### R4. Ce qui ne se négocie pas
 
 STOP, arrêt d'urgence, corps sûr et STOP IMPRO coupent tout geste inventé. Impro éteinte au démarrage.
