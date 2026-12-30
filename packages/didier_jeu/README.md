@@ -199,11 +199,11 @@ de `bug.py` ; tests dans `test/test_geste.py`.
   est alors tue) ; rien d'autre à jouer : `en_route`. `goto`, route inconnue, halte d'un bug en cours : `en_route`. Sous
   un arrêt de David, quelle qu'en soit la source : `corps`.
 - **Il s'arrête pour pivoter** (lot L4b, spec R3 quater) : il roule et la halte est permise (vitesse mesurée, aucun « go »
-  depuis 2 s, 120 s depuis son dernier arrêt de lui-même, au tempo, et aucune reprise armée : il serait déjà arrêté, la halte
+  depuis 2 s, 120 s depuis son dernier arrêt de lui-même, au tempo, ni dit loin de sa route, et aucune reprise armée : il serait déjà arrêté, la halte
   serait refusée et la reprise perdue). État `annonce`, halte des bugs joués, immobilité mesurée, puis le geste entier part,
   et la reprise le ramène à sa route. D'ici là rien n'est publié sur `animation`. Il **tombe** (`refuse`, l'écart de 8 s ne
   repart pas) pour tout ce qui le couperait, reçu depuis la proposition, si Didier parle ou réfléchit, si une séquence de la
-  page paraît (`occupe`), si la halte est refusée, sans suite, ou pas immobile en 3 s, si la route repart (`mouvement`). Son
+  page paraît, même un instant, ou si Didier regarde ailleurs (`occupe`), si la halte est refusée, sans suite, ou pas immobile en 3 s, si la route repart (`mouvement`). Son
   mouvement d'ennui, lui, continue jusqu'au départ. STOP IMPRO le laisse arrêté : c'est David qui dit go.
 - **Coupé** par tout ce qui coupe un bug qu'il a choisi (la route seulement s'il pivote), et par STOP IMPRO, sans attendre le tick. Pas encore vu en
   scène : le `false` part, et il est recoupé s'il paraît dans les 2 s (plus tard, il est
@@ -284,7 +284,8 @@ générateur semé du sélecteur (paramètre `graine` de `jeu_node`, journalisé
 démarrage ; ligne `reprise_armee` : « il repartira après 23,4 s de silence »). Toute
 parole entendue (`chat_transcript`, rôle `david`) remet le silence à zéro sans
 retirer le tirage (02/11). Elle attend qu'aucun déplacement ne roule ; un stop de
-David, une Route OFF, un `ignore` ou un `go` de David l'annulent. L'humeur qui
+David, une Route OFF, un `ignore` ou un `go` de David l'annulent ; après une halte (bug ou geste), la route
+rallumée aussi. Curseur de vitesse à 0 : elle attend qu'il remonte. L'humeur qui
 choisira D viendra avec le régisseur LLM (S4). Tests :
 `test/test_ordres_propositions.py`.
 

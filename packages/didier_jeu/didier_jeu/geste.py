@@ -216,11 +216,12 @@ class Gestes:
         return (impro.REFUS_IMPRO_COUPEE, "impro coupée") if not allumee else causes[0] if causes else None
 
     def coupe(self, now: float, bugs: bug.Bugs, f: bug.Faits, allumee: bool) -> Dict[str, Any]:
-        """Le sélecteur le coupe, ou y renonce avant son départ : -> ce que le journal en dit (`n`, `code`)."""
+        """Le sélecteur le coupe, ou y renonce avant son départ : -> ce que le journal en dit (`n`, `code`). Celui qui
+        attend et que rien n'interdit cède à autre chose : un regard demandé."""
         raison = self.arret(now, bugs, f, allumee)
         a, self.attend = self.attend, None
         if a is not None:       # rien n'a été joué : un refus, et l'écart de 8 s ne repart pas
-            code = impro.COUPE_INTERROMPU if raison is None else raison[0]
+            code = impro.REFUS_OCCUPE if raison is None else raison[0]
             bugs.noter(self._jeu(a.v.desc, corps_etat.JEU_REFUSE, a.p.n, code), now)
             return {"n": a.p.n, "code": code}
         return self._clore(now, bugs, corps_etat.JEU_COUPE, impro.COUPE_INTERROMPU if raison is None else raison[0])

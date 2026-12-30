@@ -377,6 +377,18 @@ Sim : pivot mesuré, retour sur la route, STOP pendant l'attente. **Vrai robot**
 - **Séquence de la page parue pendant qu'il freine** : jamais coupée pour le geste, mais un bug ou un geste composé reste
   soumis à SA règle (coupé s'il avance encore, `bug.avance_max_ms`), comme derrière la halte d'un bug.
 
+**Corrigé après la relecture adverse du 30/12** :
+- Une séquence venue d'ailleurs fait tomber le geste qui attend **dès qu'elle paraît**, même finie avant le tick suivant.
+- Un regard demandé par Didier le fait tomber aussi (`occupe`).
+- Dit loin de sa route alors qu'il y roule (un « va voir » resté sans effet) : ni halte pour un geste, ni bug de lui-même. Il
+  n'aurait pas de reprise et resterait planté.
+- **Route rallumée après une halte** : la reprise tombe, il roule déjà. Après un « stop », elle reste : la vitesse est
+  tenue à 0, son « go » seul la rend. Une lubie finit par l'un ou par l'autre : inchangée, voir T263.
+- **Curseur à 0** : la reprise attend qu'il remonte, le silence déjà écoulé compte.
+- **Halte refusée après un ordre de David** : la reprise tombe comme sans cet ordre.
+- La première seconde sans roues d'un geste (`ROUES_DEBUT_MS`) est une garde de sécurité : jamais plus courte que
+  `bug.vitesse_perimee_s`.
+
 **Banc en marche (30/12, vrai LLM, 6 passes)** : sur les cinq cas de L4a, 0 `tourne` sur 30 appels. Sur deux cas neufs qui
 l'appellent (C27 des enfants crient derrière lui, C28 on veut le voir de dos) : 10 pivots sur 12.
 

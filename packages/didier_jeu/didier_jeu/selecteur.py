@@ -693,6 +693,8 @@ class Selecteur:
             if self.loin_de_sa_route:
                 self.loin_de_sa_route = False
                 self._journal("approche", "la route repart : il peut de nouveau reprendre de lui-même")
+            if self.reprise is not None and self.reprise["halte"]:      # T259 ; un « stop », lui, tient encore la vitesse à 0
+                self._desarmer_reprise("la route repart")
         if etat != self.route_state:
             self._t_go = None
         self.bugs.route(self.route_state, etat)
@@ -811,7 +813,7 @@ class Selecteur:
             # Jamais l'arrivée d'un geste, même parti juste derrière. En retard, déjà abandonnée : la reprise est rendue.
             if payload.get("result") == "arrived" and self.reprise is None:
                 self._armer_reprise(now, "sa halte est arrivée en retard", genre=corps_etat.DIDIER_STOP,
-                                    sienne=not self.bugs.halte_a_la_main)
+                                    sienne=not self.bugs.halte_a_la_main, halte=True)
             return
         if e is None or not e.candidat.deplacement or e.candidat.action == "repartir":
             return
@@ -866,7 +868,9 @@ class Selecteur:
             self.bugs.curseur(tableau_objets.nombre_fini(payload.get(CHAT_MOVE_REPLY_VALEUR)), now)
             return
         if payload.get("demande") == bug.HALTE:
-            if payload.get("effect") != "accepted" and self.bugs.en_halte:
+            # Un ordre de David efface la halte (Bugs.ordre), pas sa reprise : il roule toujours, elle tombe aussi.
+            if payload.get("effect") != "accepted" and (self.bugs.en_halte or (
+                    self.route_state == "on" and self.reprise is not None and self.reprise["halte"])):
                 raison = payload.get("reason") or payload.get("effect")
                 self._halte_sans_effet(f"halte refusée par le régisseur ({raison})", now)
             return
@@ -923,7 +927,11 @@ class Selecteur:
         elif self.animation_state != self._sa_sequence:   # T110 : finie, ou remplacée (parole, spectacle)
             self._sa_sequence = None
         self._regard_du(now, fini=regard.tete(self.animation_state, None) == regard.LIBRE)
-        if e is None or e.candidat.action not in SEQUENCES or self.gestes.attend is not None:
+        if e is None or e.candidat.action not in SEQUENCES:
+            return
+        if self.gestes.attend is not None:
+            if self.animation_state:    # elle peut finir avant le tick : il tombe tout de suite (Gestes._chute)
+                self._suivre_engagement(now)
             return
         seq = e.candidat.detail.get("sequence")
         if self.animation_state == seq:
@@ -999,6 +1007,8 @@ class Selecteur:
         Depuis S4-b, c'est le seul regard demandé : la bouche n'en publie plus (T100)."""
         if not self._attente_regard.retenir(look, now):
             self.sorties.append(("look", look))
+        if self.gestes.attend is not None:
+            self._annuler(now, "« regarde » : son geste laisse la place")
         if self.verrou_david or self.reprise is not None:
             self._journal("pause_regard", "« regarde » : il est déjà arrêté → il regarde sans repartir "
                           "de lui-même", arrete=True)
@@ -1080,7 +1090,9 @@ class Selecteur:
             self.ordre is not None or self.joue_avec is not None or (e is not None and e.origine == DAVID)
             or (rep is not None and rep["ordre"] is not None)), occupe=e is not None or self._attente_regard.tient(now),
             # Reprise armée : il est déjà arrêté, ou va l'être ; la halte serait refusée et cette reprise perdue.
-            arret_permis=self.seance_connue and not go_recent and rep is None and not self._arret_recent(now))
+            # Dit loin de sa route alors qu'il y roule (ordre resté sans effet) : la halte n'aurait pas de reprise.
+            arret_permis=self.seance_connue and not go_recent and rep is None and not self.loin_de_sa_route
+            and not self._arret_recent(now))
         if v.sequence is None:
             self.gestes.refuser(p, v, now, self.bugs)
             self._journal("refus", f"geste proposé ({v.desc}) : {v.texte}", source="scenariste", code=v.code, n=p.n)
@@ -1477,7 +1489,7 @@ class Selecteur:
         faits = self._faits_bug()
         if self.bugs.refus(now, faits, en_route=faits.en_route) is not None:
             return None
-        if faits.en_route and self._arret_recent(now):
+        if faits.en_route and (self.loin_de_sa_route or self._arret_recent(now)):    # loin : aucune reprise ne suivrait
             return None
         rep = self.reprise
         b = self.bugs.suivant(float("inf") if rep is None else rep["delai"] - (now - rep["silence_depuis"]),
@@ -1530,7 +1542,7 @@ class Selecteur:
             if e is not None and e.candidat.action == "lubie":
                 self._annuler(now, "un bug joué passe devant")
             self._armer_reprise(now, "il s'est arrêté pour " + ("un bug joué" if action == bug.ACTION else "un geste inventé"),
-                                genre=corps_etat.DIDIER_STOP)
+                                genre=corps_etat.DIDIER_STOP, halte=True)
         else:
             self.relayer_stop(DIDIER, bug.ACTION, now)
         self.pourquoi_courant = f"{MARQUEURS[action]} : il s'arrête d'abord ({desc})"
@@ -1603,13 +1615,14 @@ class Selecteur:
 
     # ================================================================ la reprise (une seule, lot S1)
     def _armer_reprise(self, now: float, pourquoi: str, cible: Optional[str] = None,
-                       apres_geste: bool = False, *, genre: str, sienne: bool = True) -> None:
+                       apres_geste: bool = False, *, genre: str, sienne: bool = True, halte: bool = False) -> None:
         """Didier vient de s'arrêter de lui-même (cf. docstring de module, UNE SEULE REPRISE) :
         il repartira seul après D s de SILENCE, D tiré MAINTENANT dans [reprise.min_s,
         reprise.max_s] par le générateur semé (self.hasard), au dixième de seconde. Un nouvel
         arrêt retire. Jamais sous le verrou de David (règle du 31/10). `apres_geste` : arrêt
         de fin de déplacement — si la route a repris entre-temps, rien à relancer. `genre` : la
-        cause de l'arrêt dans l'état du corps (corps_etat.REPRISES, lot S2a). `sienne` : voir Impro.retient."""
+        cause de l'arrêt dans l'état du corps (corps_etat.REPRISES, lot S2a). `sienne` : voir Impro.retient.
+        `halte` : arrêté par une halte, qui ne tient pas la vitesse : la route rallumée, il roule."""
         if self.verrou_david:
             return
         if self.loin_de_sa_route:
@@ -1627,7 +1640,7 @@ class Selecteur:
             return
         delai = round(self.hasard.uniform(self.r.get("reprise.min_s"), self.r.get("reprise.max_s")), 1)
         self.reprise = {"t": now, "silence_depuis": now, "delai": delai, "pourquoi": pourquoi,
-                        "cible": cible, "apres_geste": apres_geste, "ordre": None, "genre": genre,
+                        "cible": cible, "apres_geste": apres_geste, "ordre": None, "genre": genre, "halte": halte,
                         "sienne": sienne and self.bugs.a_la_main(now) is None}
         self._journal("reprise_armee", f"{pourquoi} → il repartira après {phrases.s(delai)} de silence",
                       cause=pourquoi, delai_s=delai, cible=cible)
@@ -1699,7 +1712,7 @@ class Selecteur:
         e = self.en_cours
         if self.bugs.en_scene(now) or (e is not None and (e.lance or (e.candidat.action in MARQUEURS and e.stop_envoye))):
             return      # la route reste arrêtée jusqu'à la fin du bug (B5b), ou du geste composé
-        if self.superviseur_absent():
+        if self.superviseur_absent() or self.bugs.curseur_a_zero:      # à 0, le « go » serait perdu
             return
         if now - rep["silence_depuis"] < rep["delai"] - EPS:
             return

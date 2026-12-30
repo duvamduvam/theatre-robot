@@ -328,6 +328,15 @@ def test_s2c_pivot_refuse_repli_sur_stop(effet):
         (4.4, f"lubie « anneaux » : pivot refusé par le régisseur ({effet}) → il s'arrête sans se tourner")]
 
 
+def test_lubie_arretee_par_un_stop_garde_sa_reprise_quand_la_route_revient():
+    """Ce « stop » tient la vitesse à 0 : route éteinte (pilote relancé) puis rallumée par David, sans le « go » de la
+    reprise il resterait planté. T259 ne vaut donc pas pour toute lubie."""
+    sel = fabriquer()
+    out = jouer(sel, 0.0, 30.0, [(0.0, marche), (1.0, _poi("anneaux")), (4.4, reponse_pivot("anneaux", "deja_face")),
+                                 (6.0, lambda s, t: s.sur_route_state("off", t)), (7.0, lambda s, t: s.sur_route_state("on", t))])
+    assert [m for _, m in moves(out)] == [PIVOT_LUBIE("anneaux"), STOP_DIDIER, GO_DIDIER]
+
+
 def test_s2c_regie_muette_repli_sur_stop_apres_3_s():
     """Ni réponse ni « goto » en durees_s.deplacement_accuse (3 s) : « stop ». La lubie ne finit pas
     avant (sa fin prévue, 6 s après son début, tombait AVANT le repli)."""
