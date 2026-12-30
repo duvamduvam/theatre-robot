@@ -22,6 +22,9 @@ RECULER = {"cmd": "avancer", "metres": -2.0, "origine": "david"}
 AVANCER = {"cmd": "avancer", "metres": 0.5, "origine": "david"}
 TOURNER = {"cmd": "tourner", "angle_deg": 60.0, "origine": "david"}
 VOIR = {"cmd": "aller_voir", "objet": BANC, "id": "carte/banc", "origine": "david"}
+# L'ordre de création des abonnements de jeu_node, ceux qui comptent ici.
+LUS_PAR_TOUR = ("rehearsal/chat_move", "jeu/console", "jeu/impro", "jeu/proposition", "route_state", "route", "route_state_cause",
+                "route_goto_result", "rehearsal/state", "rehearsal/chat_move_reply", "animation_state")
 LATCHES = ("rehearsal/state", "route_speed_state", "route_state_cause", "route_state")
 
 
@@ -137,11 +140,26 @@ class Scene(Boucle):
         self._nouveau_selecteur(impro)
         vars(self).pop("_au_selecteur", None)   # tuer_le_selecteur
         self.sel.bugs.etat_vu = False           # `repos` lui a dit une séance : le premier état est celui du régisseur (T194)
+        self.sel.route_state = None             # … et un état de la route
         for auteur, topic in (("regisseur", "rehearsal/state"), ("pilote", "route_state_cause"), ("pilote", "route_state")):
             t, texte = self.de(auteur, topic)[-1]
             message = Texte(texte)
             message.emis, message.arrive = t, self.t
             self._au_selecteur(topic, message)
+
+    def geler_le_selecteur(self, fin):
+        """Rien n'est lu avant `fin` ; il relit ensuite comme rclpy, un message par topic et par tour (LUS_PAR_TOUR)."""
+        file, tick = [], self.sel.tick
+        self._au_selecteur = lambda topic, texte: file.append((topic, texte))
+        self.sel.tick = lambda _t: None
+
+        def reveil():
+            vars(self).pop("_au_selecteur")
+            self.sel.tick = tick
+            while file:
+                for topic in [t for t in LUS_PAR_TOUR if any(t == x for x, _ in file)] or [file[0][0]]:
+                    self._au_selecteur(*file.pop([x for x, _ in file].index(topic)))
+        self.a(fin, reveil)
 
     def tuer_le_selecteur(self):
         """Plus rien n'est lu ni publié."""

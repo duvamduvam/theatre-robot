@@ -237,6 +237,8 @@ class Selecteur:
         self._t_go: Optional[float] = None        # dernier « go » parti, tant que route_state n'a pas changé depuis
         self._t_stop: Optional[float] = None      # dernier « stop » parti, tant qu'aucun « go » ne l'a suivi
         self._cause_lue = False         # première route_state_cause lue ?
+        self._muet_relu: Optional[Dates] = None     # c'était « muet » : l'état de la route dira si elle est encore coupée
+        self._go_lu = None              # (Dates, source) du dernier « go » de David relayé, tant que rien ne l'arrête
         self.manoeuvre = Manoeuvre()
         self.ordres = Ordres()                    # les déplacements partis au régisseur : rien ne roule sans suivi
         self.animation_state = ""
@@ -292,7 +294,7 @@ class Selecteur:
         self.seance_connue = False
         self.arret_vocal = False
         self.dit_a: Optional[float] = None              # heure où David a dit son dernier ordre de bouger (T207)
-        self._stop_bouche_arrive: Optional[float] = None    # arrivée du dernier « stop » de David dit à la bouche
+        self._stop_lu = Dates()     # dernier « stop » de David lu ailleurs qu'à la console : dit à la bouche, ou « muet »
         self._t_halte_tardive: Optional[float] = None   # halte abandonnée, arrivée quand même : son issue, l'état attendu
         self.bugs = bug.Bugs(reglages)                  # I1b : son inventaire est posé par le node
         self.gestes = geste.Gestes(reglages)            # L2b : ses références sont posées par le node
@@ -389,7 +391,7 @@ class Selecteur:
         if demande == STOP:
             self.relayer_stop(origine, "bouche", now, dates.emis)
             if origine == DAVID:
-                self._stop_bouche_arrive = dates.arrive or self._stop_bouche_arrive
+                self._stop_lu = dates if dates.arrive is not None else self._stop_lu
                 self._repondre(valeur, "accepted")      # APRÈS le stop : il n'attend jamais
             return
         if demande == PAUSE and origine is None:
@@ -401,11 +403,15 @@ class Selecteur:
         if demande == GO and origine is None:
             self._journal("refus", f"« go » d'origine inconnue ({valeur!r}) : ignoré", source="bouche")
             return
+        if origine == DAVID and demande != PAUSE and dates.avant(self._stop_lu):
+            self._repondre(valeur, "dropped", "arrete", verrou=self.verrou or VERROU_VOIX)
+            self._journal("refus", f"{phrases.demande(demande)} — dit avant la coupure, lu après : ignoré", source="bouche")
+            return
         if demande == GO:
             if origine == DAVID and self._corps_verrouille():
                 self._refus_corps_sur(valeur, "« go »")
                 return
-            genre = self.relayer_go(origine, "bouche", now)
+            genre = self.relayer_go(origine, "bouche", now, dates)
             if origine == DAVID:
                 if genre is None:
                     self._repondre(valeur, "accepted")
@@ -640,7 +646,7 @@ class Selecteur:
         cible = payload.get("cible")
         cible = str(cible) if isinstance(cible, (str, int)) and str(cible) else None
         if cmd in ORDRES_CONSOLE_QUI_BOUGENT:
-            if None not in (dates.arrive, self._stop_bouche_arrive) and dates.arrive <= self._stop_bouche_arrive:
+            if dates.avant(self._stop_lu):
                 self._journal("refus", f"David : {cmd} — arrivé avant son « stop », lu après : ignoré",
                               source="console", cmd=cmd)      # deux topics, lus dans le désordre (T207)
                 return
@@ -650,7 +656,7 @@ class Selecteur:
         if cmd == STOP:
             self.relayer_stop(DAVID, "console", now, dates.emis)
         elif cmd == GO:
-            self.relayer_go(DAVID, "console", now)
+            self.relayer_go(DAVID, "console", now, dates)
         elif cmd == "ignore":
             self._ignorer(cible, now)
         elif cmd == "plus_lent":
@@ -705,6 +711,7 @@ class Selecteur:
             self._t_go = None
         self.bugs.route(self.route_state, etat)
         self.route_state = etat
+        self._coupee_a_la_naissance(now)
         e = self.en_cours
         sien = etat == "goto" and self.ordres.goto(e)       # sinon c'est l'ordre qu'il remplace qui roule
         if e is not None and etat == "goto":
@@ -750,20 +757,40 @@ class Selecteur:
         posé avant garde le sien. Reprise désarmée, lubie en attente annulée (revue
         A1, bloquant 3). « boot » : route_driver renaît, le geste qu'il roulait est mort avec
         lui (_manoeuvre_morte, T160) ; hors manœuvre, rien. « muet » : le pilote a coupé faute de régisseur (T274) ; un « stop » de David,
-        sinon un geste ou une reprise le feraient repartir seul. Pas la première lue, latchée d'avant sa
-        naissance : un go a pu suivre, et l'arrêt qui tient encore se lit au régisseur (`arret_david`)."""
+        sinon un geste ou une reprise le feraient repartir seul. La première lue est latchée d'avant sa naissance, un
+        go a pu suivre : elle ne vaut que si la route est encore éteinte (_coupee_a_la_naissance)."""
         self.manoeuvre.cause(cause)
         self._manoeuvre_morte(now)
         relue, self._cause_lue = not self._cause_lue, True
+        self._muet_relu = dates if cause == "muet" and relue else None
+        self._coupee_a_la_naissance(now)
         if cause == "muet" and not relue:
-            self._journal("verrou", "le régisseur s'est tu, la route est coupée → comme un « stop » de David")
-            self.relayer_stop(DAVID, "pilote", now, dates.emis)
+            self._coupee(now, dates)
         if cause == "cmd":
             self._route_coupee(now)
+
+    def _coupee(self, now: float, dates: Dates) -> None:
+        """La coupure du pilote, un « stop » de David. Son go dit après elle, mais lu avant (deux topics) : redit
+        derrière elle, dans l'ordre où tout est arrivé ; un seul go suffit."""
+        go, self._stop_lu = self._go_lu, dates
+        self._journal("verrou", "le régisseur s'est tu, la route est coupée → comme un « stop » de David")
+        self.relayer_stop(DAVID, "pilote", now, dates.emis)
+        if go is not None and None not in (go[0].arrive, dates.arrive) and not go[0].avant(dates):
+            self.dit_a = go[0].dit
+            self.relayer_go(DAVID, go[1], now, go[0])
+
+    def _coupee_a_la_naissance(self, now: float) -> None:
+        """« muet » relu à sa naissance : la route encore « off » dit qu'aucun go ne l'a suivi."""
+        if self._muet_relu is None or self.route_state in (None, "on"):
+            return      # « on » : relancée, ou l'état d'avant la coupure, dont l'« off » arrive
+        dates, self._muet_relu = self._muet_relu, None
+        if self.route_state == "off":
+            self._coupee(now, dates)
 
     def _route_coupee(self, now: float) -> None:
         """David a coupé la route : par sa cause ou par l'ordre lui-même, le premier lu."""
         self.bugs.ordre(now)        # coupe tout bug, même sous un verrou déjà posé
+        self._go_lu = None
         # (L'ordre suspendu tombe avec la reprise, désarmée ci-dessous : Route OFF = action de David.)
         e = self.en_cours
         if e is not None and e.candidat.action == "lubie" and not e.stop_envoye:
@@ -1026,6 +1053,7 @@ class Selecteur:
         if e is not None and (e.candidat.deplacement or e.candidat.action == "lubie"):
             self._annuler(now, f"stop de {qui}")
         if origine == DAVID:
+            self._go_lu = None
             self._arret_reviens = False        # l'arrêt est désormais le sien
             # Genre (R3) : la console est la plus forte, un mot d'arrêt ne la rabaisse jamais.
             self.verrou = VERROU_CONSOLE if source == "console" else (self.verrou or VERROU_VOIX)
@@ -1230,7 +1258,7 @@ class Selecteur:
         self.sorties.append(("chat_move", marche(GO, origine)))
         self._t_go, self._t_stop = now, None
 
-    def relayer_go(self, origine: str, source: str, now: float) -> Optional[str]:
+    def relayer_go(self, origine: str, source: str, now: float, dates: Dates = Dates()) -> Optional[str]:
         """« go » d'origine « david » (console, tour humain) : lève le verrou, repart tout de
         suite (sans score : sinon il mourait au réfractaire de 10 s), la reprise devient
         caduque. D'origine « didier » : ignoré et journalisé — la bouche n'en émet plus en S1,
@@ -1256,6 +1284,7 @@ class Selecteur:
         self.reprise = None
         self._arret_reviens = False
         self._envoyer_go(DAVID, now)
+        self._go_lu, self._muet_relu = (dates, source), None
         self._journal("relais_go", f"David « go » ({source}) → il repart", source=source, origine=origine)
         self.pourquoi_courant = "David « go »"
         self._publier_intention(now)

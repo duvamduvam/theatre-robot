@@ -224,6 +224,101 @@ def test_deux_stops_relus_apres_le_go(scene):  # noqa: F811
     assert s.pilote._state() == "on" and s.roule(29.0)
 
 
+PRESENCE = '{"presence": true}'
+
+
+@pytest.mark.parametrize("mort", [False, True], ids=["fige", "mort"])
+@pytest.mark.parametrize("presence", [False, True])
+@pytest.mark.parametrize("voix", [False, True], ids=["console", "voix"])
+def test_les_deux_figes_un_vieux_go_ne_relance_pas(scene, mort, presence, voix):  # noqa: F811
+    """Relecture du 30/12 : le sélecteur figé lit la coupure puis le go qui la précédait, sur un autre topic."""
+    s = scene
+    if mort:
+        s.tuer_le_regisseur()
+        s.a(23.0, s.renaitre_le_regisseur)
+        s.a(23.01, s.david, "rehearsal/cmd", "start")
+    else:
+        s.occupe, s.par_tour = 21.5, True
+    s.a(20.3, s.geler_le_selecteur, 24.0 if mort else 21.6)
+    if presence:
+        s.a(20.4, s.david, "jeu/console", PRESENCE)
+        s.a(20.4, s.dit, {"cmd": "go", "origine": "didier"})
+    s.a(20.5, *((s.dit, {"cmd": "go", "origine": "david"}) if voix else (s.console, "go")))
+    s.jusqu_a(60.0)
+    assert s.roule(21.4) == [] and s.sel.verrouille()
+    s.console("go")
+    s.jusqu_a(70.0)
+    assert s.roule(68.0)
+
+
+@pytest.mark.parametrize("ecart", [-60.0, 0.0, 3.0])
+def test_un_go_dit_apres_la_coupure_mais_lu_avant_suffit(scene, ecart):  # noqa: F811
+    s = scene
+    s.horloge_david = ecart
+    s.occupe, s.par_tour = 21.5, True
+    s.a(20.9, s.geler_le_selecteur, 22.5)
+    s.a(22.0, s.console, "go")
+    s.jusqu_a(60.0)
+    assert s.roule(59.0) and not s.sel.verrouille()
+
+
+@pytest.mark.parametrize("puis", ["stop", "route_off"])
+def test_un_go_lu_avant_la_coupure_mais_arrete_depuis_n_est_pas_redit(scene, puis):  # noqa: F811
+    s = scene
+    s.occupe, s.par_tour = 21.5, True
+    s.a(20.9, s.geler_le_selecteur, 22.5)
+    s.a(22.0, s.dit, {"cmd": "go", "origine": "david"})
+    s.a(22.1, *((s.console, "stop") if puis == "stop" else (s.david, "route", "off")))
+    s.jusqu_a(60.0)
+    assert s.roule(23.0) == [] and s.sel.verrouille()
+
+
+@pytest.mark.parametrize("cas", ["regisseur_fige", "curseur_regle"])
+def test_selecteur_relance_apres_la_coupure_aucun_geste(scene, cas):  # noqa: F811
+    """La route encore éteinte dit qu'aucun go n'a suivi, quand le régisseur, lui, ne dit plus d'arrêt."""
+    s = scene
+    if cas == "regisseur_fige":
+        s.occupe = 30.0
+        s.a(23.0, s.relancer_le_selecteur, True)
+    else:
+        s.tuer_le_regisseur()
+        s.a(28.0, s.renaitre_le_regisseur)
+        s.a(28.1, s.david, "rehearsal/cmd", "start")
+        s.a(30.0, s.david, "route_speed", "0.3")        # lève l'arrêt au régisseur
+        s.a(32.0, s.relancer_le_selecteur, True)
+    s.a(36.0, s.proposer)
+    s.jusqu_a(60.0)
+    assert [x for t, _, topic, x in s.partis if topic == "animation_state" and x and t > 21.0] == [] and s.roule(22.5) == []
+    s.console("go")
+    s.jusqu_a(70.0)
+    assert s.roule(68.0)
+
+
+def test_trajet_coupe_puis_pilote_relance_sa_reprise_reste(scene):  # noqa: F811
+    """La coupure ne dit pas d'issue : sans solde, le trajet passait pour mort avec le pilote, bien plus tard."""
+    s = scene
+    s.va_voir()
+    s.a(22.0, setattr, s, "occupe", 23.5)
+    s.a(26.0, s.console, "go")
+    s.a(40.0, s.dit, {"cmd": "stop", "origine": "didier"})
+    s.a(41.0, s.tuer_le_pilote)
+    s.a(46.0, s.renaitre_le_pilote)
+    s.jusqu_a(120.0)
+    assert s.roule(118.0)
+
+
+def test_hors_seance_le_pilote_renait_un_seul_go(scene):  # noqa: F811
+    s = scene
+    s.david("rehearsal/cmd", "stop")
+    s.a(21.0, s.david, "route", "on")
+    s.a(25.0, setattr, s, "occupe", 27.0)
+    s.a(30.0, s.tuer_le_pilote)
+    s.a(35.0, s.renaitre_le_pilote)
+    s.a(40.0, s.console, "go")
+    s.jusqu_a(50.0)
+    assert s.roule(48.0)
+
+
 LATCHES = [("route_speed_state", "route_state_cause", "route_state"),
            ("route_state_cause", "route_state", "route_speed_state")]
 
@@ -281,3 +376,13 @@ def test_mode_degrade_meme_regle():
     r.sur_console({"cmd": "stop"}, 7.0, Dates(7.0, 6.9))
     assert [x[1] for x in r.sorties if x[0] == "chat_move"] == [
         {"cmd": "stop", "origine": "david", CHAT_MOVE_DIT_A: t} for t in (6.0, 7.0)]
+
+
+def test_mode_degrade_un_vieux_go_lu_apres_la_coupure():
+    r = RelaisSeul("x")
+    r.sur_route_cause("boot", 0.0, Dates(1.0, 5.0))
+    r.sur_route_cause("muet", 21.4, Dates(21.3, 21.3))
+    r.sur_console({"cmd": "go"}, 21.4, Dates(20.5, 20.5))
+    assert [x[1]["cmd"] for x in r.sorties if x[0] == "chat_move"] == ["stop"] and r.verrou_david
+    r.sur_console({"cmd": "go"}, 25.0, Dates(24.9, 24.9))
+    assert [x[1]["cmd"] for x in r.sorties if x[0] == "chat_move"] == ["stop", "go"]

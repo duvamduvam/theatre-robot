@@ -330,6 +330,7 @@ class DirectorNode(Node):
         # speed) et le geste de David au fader qui lève un arrêt vocal.
         self.create_subscription(StringTime, ROUTE_SPEED_TOPIC, self._on_route_speed, 10)
         self._speed_state_lu = False
+        self._coupe_muet = False    # le pilote a coupé (« muet »), rien n'a roulé depuis
         self.create_subscription(StringTime, ROUTE_SPEED_STATE_TOPIC, self._on_route_speed_state, qos.latched())
         # État LATCHÉ publié par route_driver : la source de vérité pour armer
         # une relance (QoS TRANSIENT_LOCAL des DEUX côtés, sinon pas de latch).
@@ -421,6 +422,7 @@ class DirectorNode(Node):
             if state in ("on", "goto"):
                 self._renaissance = False
             self._retablir_vitesse(state)
+        self._coupe_muet = self._coupe_muet and state == "off"     # le pilote renaît « off » : un seul go suffit encore
         confirmed = self.reenable.note_state(state, now)
         if confirmed:
             # Journalisé SEULEMENT sur confirmation par l'état latché d'un « on » que NOUS
@@ -493,6 +495,7 @@ class DirectorNode(Node):
         # Boot ou `off` par commande : la manœuvre n'est plus la nôtre (GotoPolicy).
         self.goto_policy.note_cause(cause)
         if cause == CAUSE_MUET:
+            self._coupe_muet = True
             # Notre silence a fait couper la route : un « stop » de David, daté de la coupure (ordres d'avant périmés),
             # ou sans date s'il est lu à notre naissance : aucun ordre ne nous attendait, l'horloge de David peut retarder.
             self._on_stop_direct(StringTime(msg=STOP_DE_DAVID, time=0, anim=False), {} if naissance else info)
@@ -762,7 +765,7 @@ class DirectorNode(Node):
             # T123 (15/12) : le « go » qui lève l'arrêt relance aussi la route, EN SÉANCE seulement (hors
             # séance : gardé tel quel, décision de David du 15/12 ; test_fin_de_seance_vide_la_relance_retenue).
             # Pas si une relance après kill attend : elle part seule à la levée (sinon « superseded »).
-            relance_a_la_levee=(self._en_seance() or self.reenable.cause == CAUSE_MUET) and not self.reenable.pending())
+            relance_a_la_levee=(self._en_seance() or self._coupe_muet) and not self.reenable.pending())
         payload = {"cmd": cmd, "origine": origine, "effect": decision.effect}
         if decision.reason is not None:
             payload["reason"] = decision.reason

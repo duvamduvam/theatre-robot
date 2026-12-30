@@ -139,6 +139,7 @@ class RelaisSeul:
         self.bugs_connus = frozenset()   # noms des fichiers de bugs-joues/, posés par le node
         self._curseur_a_zero = False
         self._cause_lue = False     # première route_state_cause lue ?
+        self._stop_lu = Dates()     # dernier « stop » de David lu ailleurs qu'à la console (mêmes règles que le sélecteur)
         self._etat_vu = False       # premier rehearsal/state lu
         self._arret_david = False   # arrêt de David d'après le dernier rehearsal/state (T207)
         self._en_scene = ""         # animation_state
@@ -158,6 +159,7 @@ class RelaisSeul:
             demande = STOP     # mode dégradé : la pause est un stop, sans reprise
         if demande == STOP:
             if origine == DAVID:
+                self._stop_lu = dates if source != "console" and dates.arrive is not None else self._stop_lu
                 self.verrou = VERROU_CONSOLE if source == "console" else (self.verrou or VERROU_VOIX)
             self.sorties.append(("chat_move", marche(STOP, origine, dates.emis if origine == DAVID else None)))
             self.sorties.append(("animation", False))
@@ -172,6 +174,9 @@ class RelaisSeul:
             if source != "console" and self.verrou == VERROU_CONSOLE:
                 self._journal("refus", "« go » dit à Didier, mais David a arrêté à la console : seul un GO "
                               "console le relance (mode dégradé)", source=source, origine=origine)
+                return
+            if dates.avant(self._stop_lu):
+                self._journal("refus", "« go » de David dit avant l'arrêt, lu après : ignoré (mode dégradé)", source=source)
                 return
             self.verrou = None
             self.sorties.append(("chat_move", marche(GO, DAVID, dates.dit)))
