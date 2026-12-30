@@ -222,15 +222,25 @@ son issue (`manoeuvre.Ordres`). Un « stop » suit les ordres sur le même topic
 
 - **Le dernier ordre parti n'est plus l'engagement en cours** (abandonné, ou remplacé par un ordre refusé) : « stop » `didier`
   au tick suivant (0,1 s). Un ordre de David suivi a remplacé celui d'avant, ou le remplacera : jamais de « stop ».
-- **Demande sans réponse** (3 s) : « stop » aussi, le régisseur la lira peut-être encore. Avant, il était dit immobile.
+- **Demande sans réponse** (3 s) : « stop » aussi, le régisseur la lira peut-être encore. Avant, il était dit immobile. Arrêtée
+  et toujours sans réponse 10 s après son départ (`PERDU_S`), elle est oubliée : elle prenait la réponse du même ordre redit plus
+  tard. Redit avant : T273.
 - **Ensuite** : sa reprise, si le déplacement arrêté était de son initiative ou de la bouche. Impro éteinte ou verrou de David : il
   reste là, jusqu'au go.
-- **L'issue de l'ordre remplacé ne clôt jamais le neuf.** Elle va au plus ancien ordre accepté de ce nom ; lue avant l'accord du
-  sien, elle l'attend. Même objet redemandé pendant qu'il y va : le pilote continue, une issue pour les deux.
+- **« Va là » de la console** : arrivé, refusé ou ignoré, David relance. Resté **sans réponse**, il a une reprise, parce que ce
+  « stop » arrête alors ce qui roulait : sa route, un autre trajet, ou le go donné par David entre-temps. Jamais impro éteinte, ni
+  sous un verrou, ni s'il attendait déjà un go, ni loin de sa route (objet par étapes).
+- **L'issue de l'ordre remplacé ne clôt jamais le neuf.** Elle va au plus ancien ordre accepté de ce nom, et ferme aussi tous ceux
+  d'avant : le pilote n'a qu'une manœuvre à la fois. Lue avant l'accord du sien, elle l'attend. Même objet redemandé pendant qu'il y
+  va, une ou plusieurs fois : le pilote continue, une issue pour tous.
+- **Manœuvre qu'aucun ordre n'explique** depuis plus de 1 s (`INCONNU_S` ; sélecteur relancé pendant un trajet, T270) : un seul
+  « stop » `didier`, sans reprise, le go de David relance. Il coupe peut-être un ordre de David : sens sûr. Tous les `route_goto`
+  viennent de demandes du sélecteur ; une halte, sans ordre retenu, ne dure qu'un tick du pilote.
 - **« Attend un go »** (T264, `_attend_un_go`) : route « on », tenu par un « stop » sans reprise. Ni « regarde », ni
-  `s_arreter`, ni lubie, ni trajet proposé n'arment alors une reprise. Un « stop » compte dès qu'il part.
+  `s_arreter`, ni lubie, ni trajet proposé, ni « va là » sans réponse n'arment alors une reprise. Un « stop » compte dès qu'il part.
 - **Halte lue trop tard** : jugée quand l'état de la route arrive. « arrived » rend la reprise ; « on » qui dure, rien.
-- **Limite** : un sélecteur relancé pendant un trajet ne connaît pas l'ordre de l'ancien (T270). « Stop » compris par la bouche : pas encore sous la garde (T268).
+- **« Stop » compris par la bouche** : même garde (T268).
+- **Limites** : T273 à T277 (`docs/tickets.md`).
 
 Tests : `test_boucle_trajet.py`, en boucle fermée, avec une suite au hasard.
 | Fin de séance | Efface l'ordre suspendu. | `test_3r_toute_action…[evenement3]` |
