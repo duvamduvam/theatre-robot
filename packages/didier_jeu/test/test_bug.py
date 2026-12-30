@@ -604,7 +604,8 @@ def test_en_route_ce_qui_l_interdit_annule_avant_le_lancement(coupe, instant):
 def test_une_manoeuvre_pendant_l_annonce_l_annule():
     """« goto » sans halte demandée : ce n'est pas la sienne."""
     out = rouler(repos(), 9.0, [(5.0, lambda s, t: s.sur_route_state("goto", t))])
-    assert animations(out) == [] and moves(out) == [] and journal(out, "annulation")[0][0] == 5.0
+    assert animations(out) == [] and journal(out, "annulation")[0][0] == 5.0
+    assert moves(out) == [(6.1, {"cmd": "stop", "origine": "didier"})]      # aucun ordre ne l'explique : arrêtée (T270)
 
 
 @pytest.mark.parametrize("pose", [

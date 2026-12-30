@@ -6,7 +6,8 @@ lui. D'où :
   - le plus récent, pas couvert, n'est plus à l'engagement en cours : `sans_suivi`, le sélecteur l'arrête. Suivi, il a
     remplacé celui d'avant, ou le remplacera ; refusé, il sort de la file et la question se repose ;
   - une issue va au plus ancien ordre accepté de ce nom : celle de l'ordre REMPLACÉ ne clôt jamais le neuf. Lue avant
-    son accord (deux topics), elle l'attend si un autre ordre est là.
+    son accord (deux topics), elle l'attend si un autre ordre est là. Le pilote n'a qu'une manœuvre à la fois : elle ferme
+    aussi tous ceux d'avant, finis, ou continués sans « goto » à eux.
 
 PILOTE DE ROUTE MORT en pleine manœuvre (`Manoeuvre`, T160, séance du 25/12).
 
@@ -25,18 +26,22 @@ from typing import Any, List, Optional, Tuple
 # deux. S'il venait de finir, il en commence un neuf : un second « goto » le dit.
 CONTINUES = ("aller_voir", "tour_de")
 ISSUE_MAX_S = 2.0       # la route a quitté la manœuvre depuis ce temps, issue jamais dite : l'ordre n'est plus rien
+# Arrêté, et toujours sans réponse : perdu (régisseur absent). Gardé, il prendrait la réponse du même ordre redit plus tard. Lu
+# après ce délai quand même, le « stop » qui le suit l'arrête. Plus long que toute pause vue du régisseur.
+PERDU_S = 10.0
+INCONNU_S = 1.0         # manœuvre qu'aucun ordre n'explique : le temps que l'état rattrape l'issue (deux topics)
 
 
 @dataclass
 class Ordre:
     demande: dict
     engagement: Any
+    t: float                          # parti à
     nom: Optional[str] = None         # rendu par l'accord
     accepte: bool = False             # faux : pas encore de réponse
     couvert: bool = False             # un « stop » est parti derrière lui
     roule: bool = False               # son « goto » a été lu
-    jumeau: bool = False              # redemande de l'ordre d'avant, que le pilote continue peut-être
-    fin: Optional[dict] = None        # jumeau : l'issue de l'ordre d'avant, la sienne aussi si aucun « goto » ne suit
+    fin: Optional[dict] = None        # redemande : l'issue de l'ordre d'avant, la sienne aussi si aucun « goto » ne suit
     lubie: bool = False               # le pivot d'une lubie : il lui survit, sa reprise en répond
 
 
@@ -45,9 +50,10 @@ class Ordres:
         self._file: List[Ordre] = []            # du plus ancien au plus récent, jusqu'au refus ou à l'issue
         self._issues: List[dict] = []           # lues avant l'accord de leur ordre
         self._hors_goto: Optional[float] = None     # depuis quand la route n'est plus en manœuvre
+        self._inconnu: Optional[float] = None       # depuis quand elle y est sans aucun ordre ; inf : déjà dit
 
-    def parti(self, demande: dict, engagement: Any, lubie: bool = False) -> None:
-        self._file.append(Ordre(demande, engagement, lubie=lubie))
+    def parti(self, demande: dict, engagement: Any, now: float, lubie: bool = False) -> None:
+        self._file.append(Ordre(demande, engagement, now, lubie=lubie))
 
     def stop(self) -> None:
         for o in self._file:
@@ -82,11 +88,9 @@ class Ordres:
             return ordre.engagement, None
         ordre.accepte, ordre.nom = True, nom
         self._hors_goto = None                  # la route ne le dit pas encore
-        ordre.jumeau = bool(avant) and not avant[-1].couvert and demande.get("cmd") in CONTINUES and all(
-            avant[-1].demande.get(c) == demande.get(c) for c in ("cmd", "id", "sens"))
         issue = next((p for p in self._issues if p.get("name") == nom), None)
         if issue is not None:
-            self._file.remove(ordre)
+            self._fermer(ordre, issue)
         self._issues = [p for p in self._issues if p is not issue] if self._attend() else []
         return ordre.engagement, issue
 
@@ -95,6 +99,18 @@ class Ordres:
 
     def _du_nom(self, nom) -> Optional[Ordre]:
         return next((o for o in self._file if o.accepte and o.nom == nom), None)
+
+    def _fermer(self, ordre: Ordre, payload: dict) -> None:
+        """Son issue est dite : lui et tous ceux d'avant sont finis. Le même objet redemandé derrière lui : la sienne aussi,
+        si aucun autre « goto » ne suit ; sûrement si un « stop » le couvre."""
+        del self._file[:self._file.index(ordre) + 1]
+        for o in list(self._file):
+            if o.demande.get("cmd") not in CONTINUES or any(
+                    o.demande.get(c) != ordre.demande.get(c) for c in ("cmd", "id", "sens")):
+                break
+            o.fin = payload
+            if o.couvert:
+                self._file.remove(o)
 
     def issue(self, payload: dict, engagement: Any) -> bool:
         """Cette issue (route_goto_result) est-elle celle de l'engagement ? Sans nom : oui (contrat d'avant le 15/11)."""
@@ -105,10 +121,7 @@ class Ordres:
         if ordre is None and len(self._file) == 1 and not self._file[0].accepte:
             ordre = self._file[0]               # aucun autre : la sienne, lue avant son accord
         if ordre is not None:
-            self._file.remove(ordre)
-            suivant = self._file[0] if self._file else None
-            if suivant is not None and suivant.jumeau and not suivant.roule:
-                suivant.fin = payload
+            self._fermer(ordre, payload)
             return ordre.engagement is engagement
         if self._attend():
             self._issues.append(payload)
@@ -120,12 +133,24 @@ class Ordres:
 
     def route(self, etat, engagement: Any, now: float) -> Optional[dict]:
         """À chaque tick ; -> l'issue de l'engagement, restée en doute (`fin`). Un ordre accepté, plus engagé, que le pilote n'a pas pris (Route OFF) ou qui est mort avec lui n'a pas d'issue."""
+        self._file = [o for o in self._file if o.accepte or not o.couvert or now - o.t < PERDU_S]
         self._hors_goto = None if etat == "goto" else now if self._hors_goto is None else self._hors_goto
         if self._hors_goto is not None and now - self._hors_goto > ISSUE_MAX_S and not self._attend():
             self._file = [o for o in self._file if o.engagement is engagement]
             if self._file and self._file[0].fin is not None:
                 return self._file.pop(0).fin
         return None
+
+    def inconnue(self, en_manoeuvre: bool, now: float) -> bool:
+        """La route est en manœuvre et aucun ordre ne l'explique (sélecteur relancé, T270) : vrai une seule fois."""
+        if not en_manoeuvre or self._file:
+            self._inconnu = None
+        elif self._inconnu is None:
+            self._inconnu = now
+        elif now - self._inconnu > INCONNU_S:
+            self._inconnu = float("inf")
+            return True
+        return False
 
 
 class Manoeuvre:

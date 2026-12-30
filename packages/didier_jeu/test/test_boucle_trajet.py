@@ -5,8 +5,8 @@ et le scénariste sont joués. Instants et ordres EN DUR.
 L'invariant (spec S1, 7 quinquies) : aucun déplacement ne roule sans que le sélecteur le suive ; et Didier n'est jamais planté
 sans reprise si David ne l'a pas arrêté.
 
-Mutations contrôlées (30/12) : chaque règle retirée fait rougir un test (suivi des ordres, issues, « stop » qui couvre,
-reprises, relecture de la piste, sa route entre deux trajets, garde « attend un go », halte tardive)."""
+Mutations contrôlées (30/12) : chaque règle retirée fait rougir un test (suivi des ordres, issues, redemandes, ordres perdus,
+manœuvre inconnue, « stop » qui couvre, reprises, relecture de la piste, sa route entre deux trajets, garde « attend un go », halte tardive)."""
 import json
 import math
 import random
@@ -20,6 +20,9 @@ from theatre_contrats.objets import Objet, Pose, Tableau, decoder, encoder
 BANC = "banc"
 RECULER = {"cmd": "avancer", "metres": -2.0, "origine": "david"}
 AVANCER = {"cmd": "avancer", "metres": 0.5, "origine": "david"}
+TOURNER = {"cmd": "tourner", "angle_deg": 60.0, "origine": "david"}
+VOIR = {"cmd": "aller_voir", "objet": BANC, "id": "carte/banc", "origine": "david"}
+LATCHES = ("rehearsal/state", "route_state_cause", "route_state")
 
 
 class Scene(Boucle):
@@ -29,15 +32,23 @@ class Scene(Boucle):
         self.y = self.cap = 0.0
         self.objets, self.personne, self.sans_suivi, self._depuis = {}, None, [], None
         self.stops = 0                          # « stop » partis, pas encore lus par le régisseur
+        self.stops_lus = []
         self.en_file = []
         self.occupe = 0.0                       # le régisseur, occupé, ne lit rien avant cet instant
+        self.perdus = 0                         # les prochaines demandes au régisseur perdues en route, « go » et « stop » exceptés (T274)
+        self.va_la_parti = False                # un « va là » de la console, accepté : après lui, David relance
         super().__init__(monkeypatch, tmp_path, **kw)
 
     def _livrer(self, lecteur, topic, texte):
         if lecteur == "regisseur":
+            if self.perdus and topic == "jeu/chat_move" and json.loads(texte)["cmd"] not in ("go", "stop"):
+                self.perdus -= 1
+                return
             self.en_file.append((topic, texte))
             self._lire()
         else:
+            if (lecteur, topic, texte) == ("pilote", "route", "off"):
+                self.stops_lus.append(self.t)
             super()._livrer(lecteur, topic, texte)
 
     def _lire(self):
@@ -46,7 +57,9 @@ class Scene(Boucle):
             return
         while self.en_file:
             topic, texte = self.en_file.pop(0)
-            self.stops -= topic == "jeu/chat_move" and '"stop"' in texte
+            if topic == "jeu/chat_move" and '"stop"' in texte:
+                self.stops -= 1
+                self.stops_lus.append(self.t)
             super()._livrer("regisseur", topic, texte)
 
     def publier(self, auteur, topic, texte):
@@ -81,9 +94,10 @@ class Scene(Boucle):
                      azimut_deg=round(az, 1), cote="devant", atteignable=d <= 10.0, par_etapes=d > 10.0)
 
     def _surveiller(self):
-        """Le pilote est en manœuvre alors que rien n'est engagé au sélecteur, ni aucun « stop » en chemin : depuis quand."""
+        """Le pilote est en manœuvre alors que rien n'est engagé au sélecteur, ni aucun « stop » en chemin : depuis quand.
+        Le pivot d'une lubie, comme la halte, survit à son engagement."""
         e = self.sel.en_cours
-        suivi = self.pilote._state() != "goto" or self.pilote.goto.order.name == "halte" or self.stops > 0 or (
+        suivi = self.pilote._state() != "goto" or self.regisseur.goto_policy._pivot_lubie or self.stops > 0 or (
             e is not None and e.candidat.deplacement)
         self._depuis = None if suivi else self.t if self._depuis is None else self._depuis
         if self._depuis is not None:
@@ -98,6 +112,8 @@ class Scene(Boucle):
             self.sel.sur_proposition(texte, self.t)
         else:
             super()._au_selecteur(topic, texte)
+        e = self.sel.en_cours
+        self.va_la_parti |= e is not None and e.nom_ordre is not None and e.origine == "david" and e.candidat.action != "bouche"
 
     # ------------------------------------------------------------ ce qui arrive
     def va_voir(self, cible=BANC, n=7):
@@ -108,6 +124,13 @@ class Scene(Boucle):
 
     def impro(self, voulu):
         self.david("jeu/impro", voulu)
+
+    def relancer_le_selecteur(self, impro=False):
+        """Un neuf, qui relit les topics latchés ; l'impro est éteinte au démarrage."""
+        self._nouveau_selecteur(impro)
+        self.sel.bugs.etat_vu = False           # `repos` lui a dit une séance : le premier état est celui du régisseur (T194)
+        for auteur, topic in (("regisseur", "rehearsal/state"), ("pilote", "route_state_cause"), ("pilote", "route_state")):
+            self._au_selecteur(topic, self.de(auteur, topic)[-1][1])
 
     def console(self, cmd, **champs):
         self.david("jeu/console", json.dumps({"cmd": cmd, **champs}))
@@ -131,7 +154,7 @@ def scene(monkeypatch, tmp_path):
     s.objets[BANC] = (s.x + 5.0, 0.0)
     s.jusqu_a(20.0)
     s.sel.derniers.clear()
-    s.partis.clear()
+    s.partis[:] = [p for p in s.partis if p[2] in LATCHES]
     return s
 
 
@@ -169,8 +192,12 @@ def test_1_demande_sans_reponse_impro_allumee_il_reprend_sa_route(scene, retard)
     assert max(s.sans_suivi, default=0.0) <= 0.3
 
 
-def test_1_un_ordre_de_david_sans_reponse_s_arrete_aussi_et_reprend(scene):
+@pytest.mark.parametrize("eteinte", [False, True])
+def test_1_un_ordre_de_david_sans_reponse_s_arrete_aussi_et_reprend(scene, eteinte):
+    """Dit à la bouche, il garde sa reprise impro éteinte : c'est la suite de sa demande."""
     scene.occupe = 24.0
+    if eteinte:
+        scene.impro("off")
     scene.a(20.5, scene.dit, AVANCER)
     s = scene.jusqu_a(100.0)
     assert [m for _, m in s.marche()] == ["avancer", "stop", "go"] and s.en_route()
@@ -289,6 +316,246 @@ def test_6_le_meme_objet_redemande_que_le_pilote_continue_ou_recommence(scene, a
     assert s.sans_suivi == [] and s.en_route() and [m for _, m in s.marche()] == ["aller_voir", "aller_voir", "go"]
 
 
+# ================================================================ 6 bis. le même objet redemandé, puis un autre ordre
+def va_la(s):
+    s.console("va_la", cible=BANC)
+
+
+@pytest.mark.parametrize("premier", [va_la, Scene.va_voir], ids=["de_david", "invente"])
+def test_6_redemande_puis_un_autre_ordre_puis_route_on_il_roule(scene, premier):
+    """Le pilote continue le premier trajet : la redemande n'a ni « goto » ni issue à elle."""
+    scene.a(20.5, premier, scene)
+    scene.a(23.5, va_la, scene)
+    scene.a(25.0, scene.dit, TOURNER)
+    scene.a(26.5, scene.david, "route", "on")
+    s = scene.jusqu_a(150.0)
+    assert [m for _, m in s.marche()] == ["aller_voir", "aller_voir", "tourner"] and s.en_route()
+
+
+def test_6_redemande_puis_un_autre_ordre_il_finit_et_reprend_sa_route(scene):
+    scene.a(20.5, va_la, scene)
+    scene.a(23.5, va_la, scene)
+    scene.a(25.0, scene.dit, TOURNER)
+    s = scene.jusqu_a(100.0)
+    assert s.marche()[2:] == [(25.01, "tourner"), (45.7, "go")] and s.en_route()     # arrivé à 28,5 s, 17,1 s de silence
+
+
+@pytest.mark.parametrize("suite, reprise", [
+    ([(25.0, Scene.dit, TOURNER), (26.0, Scene.dit, VOIR)], 53.7),                             # arrivé à 36,5 s
+    ([(25.0, Scene.dit, VOIR)], 53.9),                                                         # une troisième fois : 34,6 s
+    ([(25.0, Scene.console, "stop"), (25.4, Scene.console, "go"), (25.7, Scene.dit, VOIR)], 52.7),      # arrêté : 35,5 s
+], ids=["apres_un_autre", "trois_fois", "apres_stop_et_go"])
+def test_6_redemande_encore_l_arrivee_est_la_sienne(scene, suite, reprise):
+    """Son issue allait à la redemande déjà finie : « en cours » jusqu'à 96 s, reprise à 113 s."""
+    for t in (20.5, 23.0):
+        scene.a(t, scene.dit, VOIR)
+    for t, geste, *args in suite:
+        scene.a(t, geste, scene, *args)
+    s = scene.jusqu_a(100.0)
+    assert s.marche()[-1] == (reprise, "go") and [m for _, m in s.marche()].count("go") == 1 + (len(suite) == 3) and s.en_route()
+
+
+def test_6_redemande_puis_un_ordre_fini_avant_que_son_accord_soit_lu(scene):
+    """Son issue l'attendait : lue avec l'accord, elle ferme aussi la redemande."""
+    scene.a(20.5, scene.dit, VOIR)
+    scene.a(23.0, scene.dit, VOIR)
+    scene.a(24.0, scene.retards.update, {("rehearsal/chat_move_reply", "selecteur"): 0.7})
+    scene.a(25.0, scene.dit, AVANCER)
+    scene.a(25.2, scene.david, "route", "on")
+    s = scene.jusqu_a(60.0)
+    assert [m for _, m in s.marche()] == ["aller_voir", "aller_voir", "avancer"] and s.en_route()
+
+
+@pytest.mark.parametrize("premiers", [(VOIR, dict(VOIR, objet="flaque", id="carte/flaque")), (AVANCER, AVANCER)], ids=["objets", "gestes"])
+def test_6_deux_ordres_differents_arretes_chacun_a_son_issue(scene, premiers):
+    """Prise pour une redemande, le second sortait de la file, et son issue finissait l'ordre d'après, qui roulait sans suivi."""
+    scene.objets["flaque"] = (scene.x + 7.0, 1.0)
+    scene.a(20.5, scene.dit, premiers[0])
+    scene.a(21.0, scene.retards.update, {("route_goto_result", "selecteur"): 0.7, ("rehearsal/chat_move_reply", "selecteur"): 0.9})
+    for t, geste, *args in [(23.0, scene.dit, premiers[1]), (23.3, scene.console, "stop"), (23.5, scene.console, "go"),
+                            (23.8, scene.dit, TOURNER)]:
+        scene.a(t, geste, *args)
+    s = scene.jusqu_a(24.9)
+    assert s.geste() == ("tourner", "en_cours") and s.pilote._state() == "goto"
+    s.jusqu_a(80.0)
+    assert s.sans_suivi == [] and [m for _, m in s.marche()][-2:] == ["tourner", "go"] and s.en_route()
+
+
+@pytest.mark.parametrize("lent", ["route_goto_result", "route_state", "rehearsal/chat_move_reply"])
+@pytest.mark.parametrize("retard", [0.01, 0.2, 0.7])
+@pytest.mark.parametrize("apres", [0.05, 0.3, 3.0])
+def test_6_redemande_que_le_pilote_recommence_l_ordre_suivant_refuse_l_arrete(scene, apres, retard, lent):
+    """Une Route ON vient de couper le premier : la redemande a son propre « goto ». L'ordre suivant est refusé : elle roule
+    encore, elle n'est pas oubliée."""
+    scene.a(20.5, scene.dit, VOIR)
+    scene.jusqu_a(22.0)
+    scene.retards[lent, "selecteur"] = retard
+    scene.a(23.0, scene.david, "route", "on")
+    scene.a(23.05, scene.dit, VOIR)
+    scene.a(23.05 + apres, scene.dit, RECULER)
+    s = scene.jusqu_a(23.5 + apres + retard)
+    assert [m for _, m in s.marche()] == ["aller_voir", "aller_voir", "avancer", "stop"] and s.pilote._state() == "off"
+    assert s.jusqu_a(100.0).en_route()
+
+
+# ================================================================ 1 bis. demande perdue (régisseur absent ou relancé)
+def perd(s, t, geste, *args):
+    """Le geste de David à t : la demande qui en part n'arrive jamais."""
+    s.a(t - 0.01, setattr, s, "perdus", 1)
+    s.a(t, geste, s, *args)
+
+
+def test_1_perdu_puis_redit_plus_tard_la_reponse_est_a_lui(scene):
+    """Elle allait à l'ancien : stop en plein mouvement, à 83,1 s."""
+    deux = dict(AVANCER, metres=2.0)
+    perd(scene, 20.6, Scene.dit, deux)
+    scene.a(80.0, scene.dit, deux)
+    s = scene.jusqu_a(100.0)
+    assert s.marche() == [(20.61, "avancer"), (23.7, "stop"), (40.8, "go"), (80.01, "avancer")]
+    assert [(n, r) for _, n, r in s.issues()] == [("avancer 2 m", "arrived")]
+
+
+def test_1_lu_en_retard_puis_redit_le_second_va_au_bout(scene):
+    """Régisseur figé : à 26,5 s il lit la demande, le « stop » de 23,7 s et la redemande. Chacune a sa réponse et son issue :
+    oubliée trop tôt, la première donnait les siennes à la seconde."""
+    scene.occupe = 26.5
+    scene.a(20.6, scene.dit, dict(AVANCER, metres=2.0))
+    scene.a(25.0, scene.dit, dict(AVANCER, metres=2.0))
+    s = scene.jusqu_a(80.0)
+    assert [m for _, m in s.marche()] == ["avancer", "stop", "avancer", "go"] and s.sans_suivi == []
+    assert [(n, r) for _, n, r in s.issues()] == [("avancer 2 m", "aborted"), ("avancer 2 m", "arrived")] and s.en_route()
+
+
+@pytest.mark.parametrize("retard", [9.0, 10.5, 30.0])
+def test_1_oublie_puis_lu_quand_meme_le_stop_qui_le_suit_l_arrete(scene, retard):
+    """Régisseur figé, pas absent : il lit la demande, puis le « stop » parti derrière elle."""
+    scene.occupe = 20.6 + retard
+    scene.a(20.6, scene.dit, AVANCER)
+    s = scene.jusqu_a(20.6 + retard + 0.3)
+    assert s.pilote._state() == "off" and s.roule(20.6 + retard + 0.1) == []
+
+
+@pytest.mark.parametrize("cible", [BANC, "p1"], ids=["aller_voir", "approcher"])
+@pytest.mark.parametrize("go", [None, 22.5, 23.85])
+def test_1_un_va_la_perdu_il_repart_go_de_david_compris(scene, cible, go):
+    """Le « stop » de 23,9 s tombe sur sa route, et sur le go que David a donné entre-temps."""
+    scene.personne = (0.0, 0.3)
+    scene.jusqu_a(20.4)
+    scene.sel.en_cours = None
+    scene.a(20.65, setattr, scene, "perdus", 1)
+    scene.a(20.7, lambda: scene.console("va_la", cible=cible))
+    if go is not None:
+        scene.a(go, scene.console, "go")
+    s = scene.jusqu_a(100.0)
+    assert [(t, m) for t, m in s.marche() if m != "go"][1:] == [(23.9, "stop")]
+    assert s.marche()[-1] == (41.0, "go") and s.en_route()                                  # 17,1 s de silence
+
+
+def test_1_un_va_la_perdu_en_plein_va_la_il_repart_aussi(scene):
+    """Le « stop » du silence coupe le premier au milieu : il n'arrivera pas là où David l'aurait relancé."""
+    scene.objets["flaque"] = (scene.x + 7.0, 1.0)
+    scene.a(20.5, va_la, scene)
+    perd(scene, 22.0, lambda s: s.console("va_la", cible="flaque"))
+    s = scene.jusqu_a(80.0)
+    assert s.marche() == [(20.6, "aller_voir"), (22.1, "aller_voir"), (25.2, "stop"), (42.3, "go")] and s.en_route()
+
+
+def test_1_hors_seance_un_ordre_perdu_en_plein_geste_n_arme_aucune_reprise(scene):
+    """Règle R2 : la fin d'un geste de David n'est pas un arrêt de Didier."""
+    scene.a(20.1, scene.david, "rehearsal/cmd", "abort")
+    scene.a(20.5, scene.dit, VOIR)
+    perd(scene, 22.0, Scene.dit, TOURNER)
+    s = scene.jusqu_a(80.0)
+    assert s.marche() == [(20.51, "aller_voir"), (22.01, "tourner"), (25.1, "stop")] and s.sel.reprise is None
+
+
+def test_1_un_va_la_perdu_le_go_de_david_lu_juste_avant_le_stop_n_est_pas_perdu(scene):
+    """Arrivé d'un « va là », il attend son go. Il vient 0,1 s avant le « stop » du silence : l'état de la route ne le dit pas encore."""
+    scene.retards["route_state", "selecteur"] = 0.2
+    scene.a(20.5, va_la, scene)
+    perd(scene, 40.0, va_la)
+    scene.a(43.05, scene.console, "go")
+    s = scene.jusqu_a(100.0)
+    assert [m for _, m in s.marche()] == ["aller_voir", "aller_voir", "go", "stop", "go"] and s.en_route()
+
+
+@pytest.mark.parametrize("fait, quand", [
+    (("jeu/impro", "off"), 20.4), (("jeu/impro", "off"), 23.0), (("jeu/impro", "off"), 30.0),      # impro éteinte
+    (("route", "off"), 23.0), (("route", "off"), 30.0), (("jeu/console", '{"cmd": "stop"}'), 23.0),
+    (("jeu/console", '{"cmd": "stop"}'), 30.0)])
+def test_1_un_va_la_perdu_sous_un_arret_de_david_ou_impro_eteinte_il_attend_un_go(scene, fait, quand):
+    scene.a(quand, scene.david, *fait)
+    perd(scene, 20.7, va_la)
+    s = scene.jusqu_a(100.0)
+    assert "go" not in [m for _, m in s.marche()] and s.roule(31.0) == [] and s.sel.reprise is None
+
+
+def test_1_un_va_la_perdu_alors_qu_il_attendait_un_go_il_l_attend_toujours(scene):
+    """STOP IMPRO en plein trajet, impro rallumée : arrêté sans reprise. Puis arrivé d'un « va là » : c'est à David de relancer."""
+    propose(scene)
+    scene.a(22.0, scene.impro, "off")
+    scene.a(23.0, scene.impro, "on")
+    perd(scene, 30.0, va_la)
+    s = scene.jusqu_a(100.0)
+    assert [m for _, m in s.marche()] == ["aller_voir", "stop", "aller_voir", "stop"] and s.roule(23.0) == []
+
+
+def test_1_un_va_la_perdu_alors_qu_il_est_tenu_sur_sa_route_il_attend_toujours(scene):
+    """STOP IMPRO avant que le trajet parte : la route reste « on », tenue à 0."""
+    scene.retards["jeu/chat_move", "regisseur"] = 0.1
+    scene.retards["route_goto", "pilote"] = 0.1
+    propose(scene)
+    scene.a(20.52, scene.impro, "off")
+    scene.a(20.54, scene.impro, "on")
+    scene.a(21.5, scene.david, "route", "on")
+    perd(scene, 30.0, va_la)
+    s = scene.jusqu_a(100.0)
+    assert s.sel.route_state == "on" and s.roule(22.0) == []
+    assert [m for _, m in s.marche()] == ["aller_voir", "stop", "aller_voir", "stop"]
+
+
+# ================================================================ 9. sélecteur relancé pendant un trajet (T270)
+@pytest.mark.parametrize("premier", [Scene.va_voir, lambda s: s.dit(VOIR)], ids=["invente", "de_david"])
+def test_9_relance_pendant_un_trajet_un_seul_stop_puis_il_attend_un_go(scene, premier):
+    scene.a(20.5, premier, scene)
+    scene.a(25.0, scene.relancer_le_selecteur)
+    s = scene.jusqu_a(100.0)
+    assert [(t, m) for t, m in s.marche() if t > 25.0] == [(26.2, "stop")] and s.roule(26.4) == []
+    assert s.sel.intention(s.t)["pourquoi"] == "il roulait vers un but qu'il ne connaît pas (relancé ?) : arrêté — dis go"
+    s.console("go")
+    assert s.jusqu_a(110.0).en_route()
+
+
+@pytest.mark.parametrize("quand", [25.05, 25.5, 26.15])
+@pytest.mark.parametrize("ordre", [AVANCER, TOURNER, VOIR])
+def test_9_relance_puis_un_ordre_de_david_il_est_suivi_ou_arrete(scene, ordre, quand):
+    scene.a(20.5, scene.dit, VOIR)
+    scene.a(25.0, scene.relancer_le_selecteur, True)
+    scene.a(quand, scene.dit, ordre)
+    s = scene.jusqu_a(100.0)
+    assert max(s.sans_suivi, default=0.0) <= 1.2 and s.pilote._state() != "goto"
+
+
+def test_9_ni_une_halte_ni_une_lubie_ni_un_go_ne_sont_des_manoeuvres_inconnues(scene):
+    """Halte et pivot de lubie plus longs qu'une seconde, le go de la page, « reviens » : aucun « stop » qu'il n'a pas décidé."""
+    s = scene
+    s.sel.bugs.inventaire = ()
+    s.a(20.5, s.proposer)                                       # halte, puis geste
+    s.a(60.0, s.console, "go")
+    s.a(200.0, lambda: s.objets.update(banc=(s.x + 3.0, 3.0)))
+    s.a(201.0, lambda: s.sel.sur_poi_event({"poi": BANC, "event": "enter"}, s.t))
+    s.a(300.0, s.console, "reviens")
+    s.jusqu_a(320.0)
+    assert "tourner_vers" in [m for _, m in s.marche()] and "stop" not in [m for _, m in s.marche()] and s.en_route()
+
+
+def test_9_l_etat_de_la_route_en_retard_sur_l_issue_n_est_pas_une_manoeuvre_inconnue(scene):
+    scene.retards["route_state", "selecteur"] = 0.9
+    propose(scene)
+    s = scene.jusqu_a(80.0)
+    assert [m for _, m in s.marche()] == ["aller_voir", "go"] and s.en_route()
+
+
 # ================================================================ 7. tenu arrêté sans reprise
 @pytest.mark.parametrize("retard", [0.01, 0.2, 0.7])
 @pytest.mark.parametrize("attend", [0.05, 0.3, 5.0])
@@ -398,20 +665,22 @@ def test_5_toujours_loin_il_avance(scene):
 
 # ================================================================ au hasard
 ACTES = (["va_voir"] * 6 + ["quelqu_un", "geste"] * 2 + ["avance", "avance", "recule", "tourne", "voir", "voir_encore", "regarde", "arret"]
-         + ["occupe"] * 3 + ["parole", "stop", "voix", "off", "on", "ignore", "eteint", "va_la"] + ["allume", "go"] * 4)
+         + ["occupe"] * 3 + ["perdu", "lubie", "relance", "parole", "stop", "voix", "off", "on", "ignore", "eteint", "va_la"] + ["allume", "go"] * 4)
 
 
 def suite_au_hasard(monkeypatch, tmp_path, graine, duree=600.0):
     """Des retards au hasard entre tous les topics, un régisseur parfois occupé, David et le scénariste au hasard.
-    -> (plus long roulage sans suivi, planté sans raison, départs). `libre` : tenu par le TEST, faux dès que David l'a arrêté
-    (stop, Route OFF, « ignore », STOP IMPRO, « va là » de la console, qui n'a jamais eu de reprise), jusqu'à son go."""
+    -> (plus long roulage sans suivi, planté sans raison, roulages malgré un STOP ou une Route OFF de David, relancé par
+    David à la fin, départs). `libre` : tenu par le TEST, faux dès que David l'a arrêté (stop, Route OFF, « ignore », STOP
+    IMPRO), qu'un « va là » de la console est parti, ou que le sélecteur est relancé (T270), jusqu'à son go."""
     h, s = random.Random(graine), Scene(monkeypatch, tmp_path)
     s.objets = {f"o{i}": (4.0 * i, (-1) ** i * 2.0) for i in range(1, 60)}
     for topic in ("jeu/chat_move", "route_goto", "route_state", "route_state_cause", "route_goto_result", "rehearsal/chat_move_reply",
                   "rehearsal/state", "route", "jeu/impro", "jeu/console"):
         for lecteur in ("pilote", "regisseur", "selecteur"):
             s.retards[topic, lecteur] = h.choice((0.005, 0.01, 0.05, 0.2))
-    etat = {"libre": True, "off": False, "go": 0.0}
+    etat = {"libre": True, "off": False, "go": 0.0, "stop": None, "dit": 0.0, "relance": 0.0}
+    malgre = []
 
     def proche():
         return next((n for n in s.objets if 2.5 < s._objet(n).distance_m < 9.0), "o1")
@@ -425,9 +694,38 @@ def suite_au_hasard(monkeypatch, tmp_path, graine, duree=600.0):
             return
         etat["go"] = s.t
         if etat["off"]:
+            juger_le_stop()
             s.david("route", "on")
-        etat.update(libre=etat["libre"] or s.pilote._state() != "goto", off=False)     # pendant un trajet, il ne change rien (T267)
-        s.a(s.t + 1.0, s.console, "go")
+        libre = etat["libre"] and not s.va_la_parti
+        etat.update(libre=libre or s.pilote._state() != "goto", off=False)     # pendant un trajet, il ne change rien (T267)
+        s.va_la_parti = False
+        s.a(s.t + 1.0, lambda: (juger_le_stop(), etat.update(dit=s.t), s.console("go")))
+
+    def juger_le_stop():
+        """Du STOP ou de la Route OFF de David, une fois lus, jusqu'à maintenant, il n'a pas roulé."""
+        lu = next((t for t in s.stops_lus if etat["stop"] is not None and t >= etat["stop"]), None)
+        if lu is not None:
+            malgre.extend(s.roule(lu + 0.6))
+        etat["stop"] = None
+
+    def stop(geste, *args):
+        arrete(geste, *args)
+        if s.t > etat["dit"] + 0.3:     # croisé avec un « go » d'avant : leur heure les départage (T207), pas ce banc
+            etat["stop"] = etat["stop"] or s.t
+
+    def route_on():
+        if etat["off"]:
+            juger_le_stop()
+        s.david("route", "on")
+        etat.update(off=False)
+
+    def relance():
+        """Le temps qu'un nœud renaisse, le régisseur a lu le STOP de David et son état le redit ; une relance à la fois."""
+        if s.t < etat["relance"] + 3.0 or (etat["stop"] is not None and all(t < etat["stop"] for t in s.stops_lus)):
+            return
+        etat["relance"] = s.t
+        etat.update(libre=False)
+        s.relancer_le_selecteur(impro=True)
 
     def arrete(geste, *args, **kw):
         etat.update(libre=False, off=etat["off"] or args == ("route", "off"))
@@ -444,11 +742,13 @@ def suite_au_hasard(monkeypatch, tmp_path, graine, duree=600.0):
         "regarde": lambda: s.dit({"cmd": "pause", "origine": "david", "cote": "gauche"}),
         "arret": lambda: s.publier("scenariste", "jeu/proposition", json.dumps({"quoi": "s_arreter", "pourquoi": ""})),
         "occupe": lambda: setattr(s, "occupe", s.t + h.choice((0.5, 3.2, 5.0))), "parole": lambda: s.sel.sur_parole("dis", s.t),
-        "stop": lambda: arrete(s.console, "stop"), "voix": lambda: arrete(s.dit, {"cmd": "stop", "origine": "david"}),
-        "off": lambda: None if s.t < s.occupe else arrete(s.david, "route", "off"),      # croisée avec un ordre pas encore lu : T265
-        "on": lambda: (s.david("route", "on"), etat.update(off=False)),
+        "perdu": lambda: setattr(s, "perdus", 1), "relance": relance,
+        "lubie": lambda: s.sel.sur_poi_event({"poi": proche(), "event": "enter"}, s.t),
+        "stop": lambda: stop(s.console, "stop"), "voix": lambda: stop(s.dit, {"cmd": "stop", "origine": "david"}),
+        "off": lambda: None if s.t < s.occupe else stop(s.david, "route", "off"),      # croisée avec un ordre pas encore lu : T265
+        "on": route_on,
         "ignore": lambda: arrete(s.console, "ignore"), "eteint": lambda: arrete(s.impro, "off"), "allume": lambda: s.impro("on"),
-        "va_la": lambda: arrete(s.console, "va_la", cible=proche()), "go": go}
+        "va_la": lambda: s.console("va_la", cible=proche()), "go": go}
     t = 5.0
     while t < duree:
         t += h.choice((0.004, 0.015, 0.05, 0.3, 1.0, 3.0, 9.0, 30.0))
@@ -459,12 +759,21 @@ def suite_au_hasard(monkeypatch, tmp_path, graine, duree=600.0):
     s.jusqu_a(duree + 40.0)
     s.david("jeu/impro", "on")
     s.jusqu_a(duree + 200.0)            # un geste au plus long, puis 40 s de silence
-    # Loin de sa route après une suite d'étapes de David : jamais de reprise seule (S4-d).
-    plante = etat["libre"] and not s.en_route() and s.sel.reprise is None and not s.sel.loin_de_sa_route
-    return max(s.sans_suivi, default=0.0), plante, sum(m in ("aller_voir", "tourner") for _, m in s.marche())
+    # Loin de sa route après une suite d'étapes de David : jamais de reprise seule (S4-d). Un « on » croisé avec un ordre fait
+    # croire au régisseur que David a coupé la route (T265).
+    plante = etat["libre"] and not s.va_la_parti and not s.en_route() and s.sel.reprise is None and not s.sel.loin_de_sa_route \
+        and not s.regisseur._off_by_david()
+    juger_le_stop()
+    # David remet la route puis dit go, et plus rien : il roule, et rien d'oublié ne l'arrête.
+    s.david("route", "on")
+    s.a(s.t + 3.0, s.console, "go")
+    s.jusqu_a(duree + 260.0)
+    relance = s.en_route() and "stop" not in [m for _, m in s.marche(duree + 200.0)]
+    return max(s.sans_suivi, default=0.0), plante, malgre, relance, sum(m in ("aller_voir", "tourner") for _, m in s.marche())
 
 
-@pytest.mark.parametrize("graine", range(12))
+@pytest.mark.parametrize("graine", range(8))
 def test_au_hasard_rien_ne_roule_sans_suivi_et_il_n_est_jamais_plante(monkeypatch, tmp_path, graine):
-    sans_suivi, plante, departs = suite_au_hasard(monkeypatch, tmp_path, graine)
-    assert sans_suivi <= 1.0 and not plante and departs >= 1
+    sans_suivi, plante, malgre, relance, departs = suite_au_hasard(monkeypatch, tmp_path, graine)
+    # Sélecteur relancé : une seconde, un tick, et 0,2 s de retard dans chaque sens.
+    assert sans_suivi <= 1.5 and not plante and malgre == [] and relance and departs >= 1

@@ -75,10 +75,12 @@ def test_sans_id_la_regie_juge():
 
 
 def test_console_va_la_jamais_bornee_a_10_m():
-    # Un ordre de DAVID : la cible du tableau, avec son id, même à 22 m (la régie borne à 40 m).
-    out = jouer(fabriquer(pools={}), 0.0, 4.0, [(0.0, scene_x14),
+    # Un ordre de DAVID : la cible du tableau, avec son id, même à 22 m (la régie borne à 40 m). Sans régisseur dans ce banc,
+    # il l'arrête à 4,1 s (spec S1, 7 quinquies).
+    out = jouer(fabriquer(pools={}), 0.0, 5.0, [(0.0, scene_x14),
                                                 (1.0, lambda s, t: s.sur_console({"cmd": "va_la", "cible": "le banc"}, t))])
-    assert moves(out) == [(1.0, {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david"})]
+    assert moves(out) == [(1.0, {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david"}),
+                          (4.1, {"cmd": "stop", "origine": "didier"})]
 
 
 def test_console_va_la_inconnu_refuse():

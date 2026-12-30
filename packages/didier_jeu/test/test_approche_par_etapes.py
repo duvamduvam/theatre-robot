@@ -161,7 +161,7 @@ def test_nombre_d_etapes_borne():
     evs = [(0.0, scene), (0.0, tableau(banc(40.0))), (1.0, bouche(AV)), (1.1, accepte(1))]
     for k in range(1, 6):
         t = 10.0 * k
-        evs += [(t, tableau(banc(40.0 - 5.0 * k))), (t, arrive(5.0)), (t + 0.1, accepte(k + 1))]
+        evs += [(t, tableau(banc(40.0 - 5.0 * k))), (t, arrive(5.0))] + ([(t + 0.1, accepte(k + 1))] if k < 5 else [])
     s = fabriquer(pools={})
     out = jouer(s, 0.0, 70.0, evs)
     assert moves(out) == [(1.0, etape(1))] + [(10.0 * k, etape(k + 1)) for k in range(1, 5)]

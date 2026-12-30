@@ -448,7 +448,8 @@ def test_m1_un_geste_relatif_n_est_jamais_rejoue():
     av = {"cmd": "avancer", "metres": 3.0, "origine": "david"}
     out = jouer(fabriquer(pools={}), 0.0, 25.0, [(0.0, marche), (1.0, bouche(av)),
                                                  (2.0, lambda s, t: s.sur_route_state("goto", t)),
-                                                 (3.0, bouche(STOP_DIDIER))])
+                                                 (3.0, bouche(STOP_DIDIER)),
+                                                 (3.1, lambda s, t: s.sur_route_state("off", t))])
     assert moves(out) == [(1.0, av), (3.0, STOP_DIDIER), (20.1, GO_DIDIER)]
     assert [(t, p["pourquoi"]) for t, p in journal(out, "ordre_suspendu")] == [
         (3.0, "geste relatif non repris (avancer de 3,0 m) : il ne mènerait plus au même endroit")]

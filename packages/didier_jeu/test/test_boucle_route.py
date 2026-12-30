@@ -55,11 +55,14 @@ class Boucle:
         monkeypatch.setattr(pilote, "_now_ms", lambda: int(round(self.t * 1000)))
         self.noeuds = {"pilote": pilote.RouteDriverNode(), "regisseur": self.director_node.DirectorNode()}
         self.lus = {}
-        self.sel = repos()
-        self.sel.gestes.references = lambda: repertoire.references(SEQUENCES)
-        self.sel.bugs.inventaire, self.sel.pools = (), {}       # rien de lui-même : seul le geste proposé l'arrête
+        self._nouveau_selecteur()
         self.david("rehearsal/cmd", "start")
         self.david("route", "on")
+
+    def _nouveau_selecteur(self, impro=True):
+        self.sel = repos(allume=impro)
+        self.sel.gestes.references = lambda: repertoire.references(SEQUENCES)
+        self.sel.bugs.inventaire, self.sel.pools = (), {}       # rien de lui-même : seul le geste proposé l'arrête
 
     # ------------------------------------------------------------ le bus
     def publier(self, auteur, topic, texte):

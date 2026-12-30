@@ -412,7 +412,9 @@ def test_la_route_coupe_un_geste_qui_pivote_et_lui_seul(pose):
     assert ordres(sorties) == [("animation", False)] and codes(sorties, "annulation") == [(7, "en_route")]
     sel = lance()
     pose(sel, 11.0)
-    assert ordres([s[1:] for s in ticks(sel, 11.0, 13.2)]) == []
+    # Une manœuvre qu'aucun ordre n'explique : arrêtée (T270), sans toucher au geste.
+    assert ordres([s[1:] for s in ticks(sel, 11.0, 13.2)]) == (
+        [("chat_move", {"cmd": "stop", "origine": "didier"})] if sel.route_state == "goto" else [])
     sel.sur_animation_state("", 13.3)
     assert jeu(sel, 13.3) == ("geste", "il cherche quelqu'un", "fini", 7, None)
 

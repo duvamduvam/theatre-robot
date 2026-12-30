@@ -1543,7 +1543,10 @@ class Selecteur:
             self._arret_lubie_sans_pivot(e, "le régisseur n'a pas répondu au pivot", now)
         if e.candidat.deplacement and e.candidat.action != "repartir" and not e.accuse \
                 and now - e.t_etape > self.r.get("durees_s.deplacement_accuse") + EPS:
-            arrete = self._arreter_precedent("ordre sans réponse du régisseur", now)
+            # Un « va là » de la console n'a pas de reprise à lui ; ici ce « stop » arrête peut-être sa route, un autre trajet ou
+            # le go que David a donné depuis : elle est due. Déjà arrêté sans reprise, il attend toujours son go.
+            roulait = self.route_state == "goto" or self._go_recent(now) or self._faits_bug().en_route
+            arrete = self._arreter_precedent("ordre sans réponse du régisseur", now, muet=True) or e
             if e.approche is not None:
                 self._abandonner_approche(e, "sans_suite", now, f"le régisseur n'a pas donné suite à l'étape "
                                           f"{e.approche['rang']}", arrete)
@@ -1554,7 +1557,7 @@ class Selecteur:
                 # chat doit le savoir, sinon Didier affirme le geste.
                 self.sorties.append(("chat_move_reply", reponse_bouche(e.etape, "no_reply", None)))
             self._issue_geste(corps_etat.GESTE_REFUSE, "sans_suite", 0.0, now)
-            self._finir(now, "le régisseur n'a pas donné suite (voir son journal) : il s'arrête", arrete)
+            self._finir(now, "le régisseur n'a pas donné suite (voir son journal) : il s'arrête", arrete, roulait)
             return
         # Une lubie dont le pivot attend sa réponse ne finit pas : son repli sur « stop »
         # (refus, silence du régisseur) mourrait avec elle, et Didier ne s'arrêterait pas.
@@ -1706,7 +1709,7 @@ class Selecteur:
 
     def _envoyer_ordre(self, e: Engagement, etape: dict) -> None:
         self.sorties.append(("chat_move", etape))
-        self.ordres.parti(etape, e, lubie=e.candidat.action == "lubie")
+        self.ordres.parti(etape, e, self._now, lubie=e.candidat.action == "lubie")
 
     def _rendre_refractaires(self, e: Engagement) -> None:
         """Le déplacement n'a pas eu lieu (refus, régisseur muet) : ses périodes
@@ -1840,23 +1843,26 @@ class Selecteur:
         self.pourquoi_courant = f"il repart de lui-même ({rep['pourquoi']})"
         self._publier_intention(now)
 
-    def _armer_fin(self, e: Engagement, now: float, pourquoi: str, arrete: bool = False) -> None:
+    def _armer_fin(self, e: Engagement, now: float, pourquoi: str, arrete: bool = False, muet: bool = False) -> None:
         """Geste de la bouche (15/11) ou déplacement de son initiative, fini OU échoué hors de sa route : il la reprendra
         seul. Refusé sans l'avoir quittée (« on ») : rien n'a changé, une reprise déjà armée (lubie, stop de Didier)
-        reste. `arrete` : un « stop » vient de partir, « on » ne dit plus qu'il roule."""
-        c, en_route = e.candidat, self.route_state == "on"
-        if c.deplacement and c.action != "repartir" and (c.action == "bouche" or e.origine == DIDIER) and (arrete or not en_route):
-            self._armer_reprise(now, pourquoi, apres_geste=not en_route, sienne=e.origine == DIDIER,
+        reste. `arrete` : un « stop » vient de partir, « on » ne dit plus qu'il roule. `muet` : il part du silence du régisseur, alors
+        qu'il roulait, sur sa route si ce n'est pas une manœuvre (un « go » vient de partir, l'état est en retard) : un « va là » de la
+        console a aussi sa reprise, `sienne` (impro éteinte, il attend un go)."""
+        c, en_route = e.candidat, self.route_state == "on" or (muet and self.route_state != "goto")
+        if c.deplacement and c.action != "repartir" and (c.action == "bouche" or e.origine == DIDIER or muet) and (
+                arrete or not en_route):
+            self._armer_reprise(now, pourquoi, apres_geste=not en_route, sienne=e.origine == DIDIER or c.action != "bouche",
                                 genre=corps_etat.DIDIER_STOP if en_route else corps_etat.GESTE_FINI)
             if self.reprise is not None:
                 self.reprise["trajet"] = trajet.PROPOSE in c.detail      # sa route d'abord (trajet.juger)
 
-    def _finir(self, now: float, pourquoi: str, arrete: Optional[Engagement] = None) -> None:
+    def _finir(self, now: float, pourquoi: str, arrete: Optional[Engagement] = None, muet: bool = False) -> None:
         """`arrete` : l'engagement que son échec vient de faire arrêter (_arreter_precedent), le sien ou celui qu'il remplaçait."""
         e = self.en_cours
         fini = e.candidat
         if fini.deplacement:
-            self._armer_fin(arrete or e, now, "geste terminé" if pourquoi == "il est arrivé" else "geste échoué", arrete is not None)
+            self._armer_fin(arrete or e, now, "geste terminé" if pourquoi == "il est arrivé" else "geste échoué", arrete is not None, muet)
         # Fin sans issue dite (échéance du geste) : abandonné. Une issue déjà notée reste.
         self._issue_geste(corps_etat.GESTE_ABANDONNE, "timeout", None, now)
         self.en_cours = None
@@ -2196,22 +2202,29 @@ class Selecteur:
         e.fin_prevue = now + self.r.get("durees_s.deplacement_max")    # borne de CETTE étape
         self._envoyer_ordre(e, etape)
 
-    def _arreter_precedent(self, pourquoi: str, now: float) -> Optional[Engagement]:
-        """T166 : l'ordre sans effet en remplaçait un autre, qui roule encore, ou va rouler : stop. -> l'engagement
-        arrêté, que _finir reprend."""
+    def _arreter_precedent(self, pourquoi: str, now: float, muet: bool = False) -> Optional[Engagement]:
+        """T166 : l'ordre sans effet en remplaçait un autre, qui roule encore, ou va rouler : stop. `muet` : sans réponse, le
+        régisseur le lira peut-être encore : stop aussi. -> l'engagement arrêté, que _finir reprend."""
         o = self.ordres.precedent(self.en_cours)
-        if o is None and self.route_state != "goto":
+        roulait = o is not None or self.route_state == "goto"
+        if not roulait and not muet:
             return None
         self.envoyer_stop(DIDIER, now)
-        self._journal("relais_stop", f"{pourquoi} alors que le précédent roulait encore → il s'arrête",
+        self._journal("relais_stop", f"{pourquoi}{' alors que le précédent roulait encore' if roulait else ''} → il s'arrête",
                       source="refus", origine=DIDIER)
         return None if o is None else o.engagement
 
     def _arreter_sans_suivi(self, now: float) -> None:
         """RIEN NE ROULE SANS SUIVI (règle dans didier_jeu/manoeuvre.py) : à chaque tick, le dernier ordre parti n'est plus
-        l'engagement en cours (abandonné, ignoré, resté sans réponse : le régisseur le lira peut-être encore) → stop, et la reprise de
-        ce qui est arrêté."""
+        l'engagement en cours (abandonné, ignoré) → stop, et la reprise de ce qui est arrêté. Une manœuvre qu'il ne connaît pas
+        (il vient d'être relancé, T270) → un stop, sans reprise : elle peut être un ordre de David, à lui de relancer. Une halte
+        n'a pas d'ordre non plus, mais ne dure qu'un tick."""
         o = self.ordres.sans_suivi(self.en_cours)
+        if self.ordres.inconnue(self.route_state == "goto", now):
+            self.envoyer_stop(DIDIER, now)
+            self.pourquoi_courant = "il roulait vers un but qu'il ne connaît pas (relancé ?) : arrêté — dis go"
+            self._journal("relais_stop", self.pourquoi_courant, source="suivi", origine=DIDIER)
+            self._publier_intention(now)
         if o is None:
             return
         self.envoyer_stop(DIDIER, now)
