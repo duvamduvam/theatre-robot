@@ -59,7 +59,8 @@ def test_le_prompt_offert():
     assert avec[0]["content"].count(
         '"action": "parler" ou "s_arreter" ou "jouer" ou "aller_voir" ou "rien", "cible": "<un nom exact de « Où il peut '
         'aller »>" ou null, "geste": {"desc": ') == 1
-    assert '- visage : "joie" (il rit)\nOù il peut aller : "banc" ; "personne".\n\nMission' in avec[1]["content"]
+    lignes = avec[1]["content"].split("\n")
+    assert lignes[lignes.index('- visage : "joie" (il rit)') + 1:][:2] == ['Où il peut aller : "banc" ; "personne".', ""]
     assert avec[1]["content"].replace('\nOù il peut aller : "banc" ; "personne".', "") == sans[1]["content"]
 
 
@@ -226,14 +227,14 @@ def test_l_appel_et_le_lecteur_ont_les_memes_cibles(pret):  # noqa: F811
     appels = []
     pret._partner, pret._destination, pret._camera_is_partner, pret._camera_source = "David", "le paradis", False, "webcam"
     pret._reflector = types.SimpleNamespace(reflect=lambda messages, jeu=False, cibles=(): appels.append(
-        ('Où il peut aller : "banc".' in messages[1]["content"], jeu, cibles)))
+        ([li for li in messages[1]["content"].split("\n") if "peut aller" in li], jeu, cibles)))
     voit(pret)
     for route in ("on", "goto"):
         pret._on_route_state(msg(route))
         job = Job(False, "david")
         jeton = pret._flights.start(job)
         pret._run_job(job, dict(pret._snapshot(time.monotonic(), job), flight_token=jeton))
-    assert appels == [(True, True, ("banc",)), (False, False, ())]
+    assert appels == [(['Où il peut aller : "banc".'], True, ("banc",)), ([], False, ())]
 
 
 def va(n, **champs):
