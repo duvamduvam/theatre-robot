@@ -226,6 +226,18 @@ T142 (aucun faux bug choisi) tombe : le scénariste ne nomme plus de bug, il com
 **Preuves** : la table d'`AttenteJeu` et chaque condition d'offre, une par test, attendus en dur ; messages sans jeu
 identiques à l'octet ; un pivot à moitié, et empêché ; mutants. Puis le banc, puis un essai en sim avec le vrai LLM.
 
+**Amendé le 30/12 (relecture adverse, aucun bloquant pour les roues)** ; ceci prime sur ce qui précède :
+1. **Offre** : `route_state` = `off` ou `arrived`, et la cause lue dans `corps/etat` frais ne dit ni un verrou de David, ni le corps
+   sûr, ni « hors séance ». Sans cela Didier ne jouait jamais devant l'objet qu'il vient d'atteindre, et perdait la parole après
+   un Route OFF de David. Que Didier puisse jouer sur place sous un Route OFF de David reste à trancher avec L4 (T257).
+2. **Description honnête** : si `composer` a retiré toute une famille demandée (`tourne`, bras, son) ou ramené la rotation sous la
+   moitié de celle demandée, le geste joue, mais sa description devient `SANS_DESC` : on ne raconte pas ce qui a été retiré.
+3. **Fini seulement s'il a quitté la scène** : à l'échéance, encore vu en scène, ou remplacé par un geste de la page, il est
+   `coupe` / `interrompu`.
+4. **Texte du LLM** : un demi-caractère est remplacé à la lecture (`_opt_text`), avant tout message ROS.
+5. **Le fait prime sur la direction** : à la troncature de `chat_prompt`, c'est la direction qui raccourcit, jamais ce que le corps a joué.
+6. Le résultat devancé par une demande profonde se juge sous le même verrou que l'envoi du geste.
+
 ### R3. En marche
 
 | Le geste contient | Didier roule | 
