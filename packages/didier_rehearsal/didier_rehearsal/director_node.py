@@ -595,6 +595,9 @@ class DirectorNode(Node):
             # Le fader reste maître : David vient de fixer la vitesse, l'arrêt
             # vocal est levé SANS rien publier (seuil EXTERNAL_SPEED_DELTA).
             self.log("voice_hold_released", {"by": "fader", "value": value})
+        elif value and self.voice.hold_before is not None:
+            # La même position redite (gigue du boîtier) n'est pas un geste : le pilote l'a prise, l'arrêt tient.
+            self._publish(ROUTE_SPEED_TOPIC, json.dumps(0))
         self._publish_state()   # arrêt levé, ou curseur mis à 0 ou relevé
         if self.goto_policy.fader_rejoins(value, self.reenable.latched_state, self.reenable.off_by_cmd):
             # Didier arrêté devant l'objet, David bouge le fader : il rejoint la route.

@@ -163,6 +163,8 @@ REVIENS_ATTENTE_MAX_S = 5.0
 # « arrived » suit l'issue de 0,7 ms). Au-delà, l'état est figé (route_driver muet) : la reprise
 # tombe et le dit, au lieu de rester armée sans fin (relecture Fable de S4-b, C1).
 REPRISE_GOTO_MAX_S = 2.0
+# Deux messages venus de deux topics ne se croisent pas au-delà (coupure « muet » et go, ou état de la route, T274).
+CROISE_MAX_S = 2.0
 # Angle sous lequel « se tourner vers » une piste est inutile avant d'avancer (°).
 ANGLE_MIN_TOURNER_DEG = 5.0
 # Actions dont l'effet est une séquence : animation_state dit leur fin.
@@ -238,7 +240,7 @@ class Selecteur:
         self._t_stop: Optional[float] = None      # dernier « stop » parti, tant qu'aucun « go » ne l'a suivi
         self._cause_lue = False         # première route_state_cause lue ?
         self._muet_relu: Optional[Dates] = None     # c'était « muet » : l'état de la route dira si elle est encore coupée
-        self._go_lu = None              # (Dates, source) du dernier « go » de David relayé, tant que rien ne l'arrête
+        self._go_lu = None              # (Dates, source, lu à) du dernier « go » de David relayé, tant que rien ne l'arrête
         self.manoeuvre = Manoeuvre()
         self.ordres = Ordres()                    # les déplacements partis au régisseur : rien ne roule sans suivi
         self.animation_state = ""
@@ -391,7 +393,7 @@ class Selecteur:
         if demande == STOP:
             self.relayer_stop(origine, "bouche", now, dates.emis)
             if origine == DAVID:
-                self._stop_lu = dates if dates.arrive is not None else self._stop_lu
+                self._stop_lu = self._stop_lu.dernier(dates)
                 self._repondre(valeur, "accepted")      # APRÈS le stop : il n'attend jamais
             return
         if demande == PAUSE and origine is None:
@@ -762,7 +764,7 @@ class Selecteur:
         self.manoeuvre.cause(cause)
         self._manoeuvre_morte(now)
         relue, self._cause_lue = not self._cause_lue, True
-        self._muet_relu = dates if cause == "muet" and relue else None
+        self._muet_relu = (dates, now) if cause == "muet" and relue else None
         self._coupee_a_la_naissance(now)
         if cause == "muet" and not relue:
             self._coupee(now, dates)
@@ -772,10 +774,11 @@ class Selecteur:
     def _coupee(self, now: float, dates: Dates) -> None:
         """La coupure du pilote, un « stop » de David. Son go dit après elle, mais lu avant (deux topics) : redit
         derrière elle, dans l'ordre où tout est arrivé ; un seul go suffit."""
-        go, self._stop_lu = self._go_lu, dates
+        go, self._stop_lu = self._go_lu, self._stop_lu.dernier(dates)     # un « stop » dit depuis compte toujours
         self._journal("verrou", "le régisseur s'est tu, la route est coupée → comme un « stop » de David")
         self.relayer_stop(DAVID, "pilote", now, dates.emis)
-        if go is not None and None not in (go[0].arrive, dates.arrive) and not go[0].avant(dates):
+        if (go is not None and now - go[2] <= CROISE_MAX_S and None not in (go[0].arrive, dates.arrive)
+                and not go[0].avant(dates)):
             self.dit_a = go[0].dit
             self.relayer_go(DAVID, go[1], now, go[0])
 
@@ -783,8 +786,8 @@ class Selecteur:
         """« muet » relu à sa naissance : la route encore « off » dit qu'aucun go ne l'a suivi."""
         if self._muet_relu is None or self.route_state in (None, "on"):
             return      # « on » : relancée, ou l'état d'avant la coupure, dont l'« off » arrive
-        dates, self._muet_relu = self._muet_relu, None
-        if self.route_state == "off":
+        (dates, lu), self._muet_relu = self._muet_relu, None
+        if self.route_state == "off" and now - lu <= CROISE_MAX_S:      # plus tard, c'est un autre « off »
             self._coupee(now, dates)
 
     def _route_coupee(self, now: float) -> None:
@@ -1284,7 +1287,7 @@ class Selecteur:
         self.reprise = None
         self._arret_reviens = False
         self._envoyer_go(DAVID, now)
-        self._go_lu, self._muet_relu = (dates, source), None
+        self._go_lu, self._muet_relu = (dates, source, now), None
         self._journal("relais_go", f"David « go » ({source}) → il repart", source=source, origine=origine)
         self.pourquoi_courant = "David « go »"
         self._publier_intention(now)

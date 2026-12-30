@@ -278,6 +278,10 @@ class Dates(NamedTuple):
         return self.arrive <= arret.arrive or (self.arrive - arret.arrive < REVEIL_S and None not in (self.emis, arret.emis)
                                                and self.emis <= arret.emis)
 
+    def dernier(self, autre: "Dates") -> "Dates":
+        """Le plus récent de deux arrêts lus dans n'importe quel ordre ; une arrivée inconnue ne remplace rien."""
+        return self if autre.arrive is None or autre.avant(self) else autre
+
 
 def dates(info):
     """Dates d'un message d'après les `info` que rclpy passe au rappel (ns) ; vues avec le vrai rclpy le 27/12 :

@@ -159,7 +159,7 @@ class RelaisSeul:
             demande = STOP     # mode dégradé : la pause est un stop, sans reprise
         if demande == STOP:
             if origine == DAVID:
-                self._stop_lu = dates if source != "console" and dates.arrive is not None else self._stop_lu
+                self._stop_lu = self._stop_lu.dernier(dates) if source != "console" else self._stop_lu
                 self.verrou = VERROU_CONSOLE if source == "console" else (self.verrou or VERROU_VOIX)
             self.sorties.append(("chat_move", marche(STOP, origine, dates.emis if origine == DAVID else None)))
             self.sorties.append(("animation", False))

@@ -15,6 +15,7 @@ Mutations (doivent rougir) :
 import json
 
 import pytest
+import test_boucle_route
 from conftest import SEQUENCES
 from didier_jeu.relais import RelaisSeul
 from didier_jeu.repertoire import bugs_joues
@@ -397,3 +398,81 @@ def test_mode_degrade_un_vieux_go_lu_apres_la_coupure():
     assert [x[1]["cmd"] for x in r.sorties if x[0] == "chat_move"] == ["stop"] and r.verrou_david
     r.sur_console({"cmd": "go"}, 25.0, Dates(24.9, 24.9))
     assert [x[1]["cmd"] for x in r.sorties if x[0] == "chat_move"] == ["stop", "go"]
+
+
+# --- Quatrième relecture (30/12) -------------------------------------------------------------
+
+@pytest.mark.parametrize("fige", [21.5, 22.6])
+def test_un_stop_dit_apres_la_coupure_compte_toujours(scene, fige):  # noqa: F811
+    """Coupure, GO, « stop » dit, puis tout est relu : la coupure, lue en dernier, n'efface pas ce « stop »."""
+    s = scene
+    s.par_tour, s.occupe = True, fige
+    s.a(20.9, s.geler_le_selecteur, 22.5)
+    s.a(21.7, s.david, "jeu/console", '{"presence": true}')
+    s.a(21.8, s.console, "go")
+    s.a(22.0, s.dit, {"cmd": "stop", "origine": "david"})
+    s.jusqu_a(40.0)
+    assert not s.roule(24.0) and s.sel.verrou_david
+    s.console("go")
+    s.jusqu_a(45.0)
+    assert s.roule(43.0)
+
+
+def test_l_horloge_recule_un_vieux_go_n_est_pas_redit(scene, monkeypatch):  # noqa: F811
+    s = scene
+    monkeypatch.setattr(test_boucle_route.Texte, "dates", property(lambda m: Dates(*(
+        None if t is None else 1.7e9 + t - (60 if t >= 40 else 0) for t in (m.emis, m.arrive)))))
+    s.console("stop")
+    s.a(25.0, s.console, "go")
+    s.a(50.0, setattr, s, "occupe", 52.0)
+    s.jusqu_a(70.0)
+    assert s.roule(45.0) and not s.roule(55.0)
+
+
+def test_selecteur_relance_apres_le_go_une_route_off_n_est_pas_un_stop(scene):  # noqa: F811
+    """La cause « muet », latchée d'une coupure déjà levée, ne vaut plus rien : OFF puis ON le relance."""
+    s = scene
+    s.occupe = 21.5
+    s.a(25.0, s.console, "go")
+    s.a(40.0, s.relancer_le_selecteur, True)
+    s.jusqu_a(60.0)
+    s.geler_le_selecteur(60.05)
+    s.david("route", "off")
+    s.jusqu_a(65.0)
+    s.david("route", "on")
+    s.jusqu_a(70.0)
+    assert s.roule(68.0) and s.marche(59.0) == []
+
+
+@pytest.mark.parametrize("redit, roule", [("0.3", False), ("0.33", False), ("0.4", True)])
+def test_le_curseur_redit_a_sa_place_ne_leve_pas_le_stop(scene, redit, roule):  # noqa: F811
+    s = scene
+    s.david("route_speed", "0.3")
+    s.jusqu_a(22.0)
+    s.console("stop")
+    s.jusqu_a(25.0)
+    s.david("route_speed", redit)
+    s.jusqu_a(30.0)
+    assert bool(s.roule(26.0)) is roule and (s.regisseur.voice.hold_before is None) is roule
+
+
+def test_mode_degrade_un_stop_dit_apres_la_coupure_compte_toujours():
+    for dernier in ("stop", "muet"):        # lus dans un ordre ou dans l'autre
+        r = RelaisSeul("x")
+        r.sur_route_cause("boot", 0.0, Dates(1.0, 1.0))
+        if dernier == "stop":
+            r.sur_route_cause("muet", 22.5, Dates(21.1, 21.1))
+        r.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, 22.5, Dates(22.0, 22.0))
+        if dernier == "muet":
+            r.sur_route_cause("muet", 22.5, Dates(21.1, 21.1))
+        r.sur_console({"cmd": "go"}, 22.5, Dates(21.8, 21.8))
+        assert [x[1]["cmd"] for x in r.sorties if x[0] == "chat_move"] == ["stop", "stop"]
+
+
+def test_un_vieux_stop_dit_lu_apres_la_coupure_ne_la_rajeunit_pas(scene):  # noqa: F811
+    s = scene
+    s.jusqu_a(20.0)
+    s.sel.sur_route_cause("muet", 20.0, Dates(22.0, 22.0))
+    s.sel.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, 20.0, Dates(21.0, 21.0))
+    s.sel.sur_console({"cmd": "go"}, 20.0, Dates(21.5, 21.5))
+    assert s.sel.verrou_david
