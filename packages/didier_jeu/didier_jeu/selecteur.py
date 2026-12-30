@@ -128,7 +128,7 @@ SÉCURITÉ : ce module ne produit AUCUN Twist ; ses seuls effets sur les roues
 sont des DEMANDES au régisseur (jeu/chat_move), qui arbitre (spec-aller-voir §3).
 """
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Dict, List, Optional
 
 from didier_jeu import approche, arbre, bug, geste, phrases, regard, retenue
@@ -1059,8 +1059,11 @@ class Selecteur:
 
     def _proposer_geste(self, p: impro.Proposition, now: float) -> None:
         """Geste composé par le scénariste (L2b ; règles dans didier_jeu/geste.py) : refusé avec un code, ou parti."""
-        e, rep = self.en_cours, self.reprise
-        v = self.gestes.juger(p, now, self.bugs, self._faits_bug(), allumee=self.impro.allumee, ordre_david=(
+        e, rep, faits = self.en_cours, self.reprise, self._faits_bug()
+        if e is not None and e.candidat.action == "spontanee" and e.origine == DIDIER \
+                and self.animation_state == e.candidat.detail["sequence"]:
+            e, faits = None, replace(faits, occupe=False, sequence="")   # son petit mouvement d'ennui cède la place
+        v = self.gestes.juger(p, now, self.bugs, faits, allumee=self.impro.allumee, ordre_david=(
             self.ordre is not None or self.joue_avec is not None or (e is not None and e.origine == DAVID)
             or (rep is not None and rep["ordre"] is not None)), occupe=e is not None or self._attente_regard.tient(now))
         if v.sequence is None:

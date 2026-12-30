@@ -115,7 +115,7 @@ publie `animation` = `{"geste_libre": …}` dans le même passage. Ni file, ni a
 | `calme` | moins de `bug.calme_stop_s` après un stop |
 | `parole` | Didier parle ou réfléchit, ou une parole entendue depuis moins de `bug.silence_parole_s` |
 | `en_route` | il roule, ou la route retient ses roues sous un arrêt (L4 ouvrira le geste en marche) |
-| `occupe` | une séquence, une action ou un regard demandé tient le corps |
+| `occupe` | une séquence, une action ou un regard demandé tient le corps ; pas sa propre expression spontanée vue en scène : le geste la remplace (amendé le 30/12, essai sim L3 : ces mouvements d'ennui refusaient un geste sur deux) |
 | `mouvement` | le geste contient `tourne` et l'immobilité MESURÉE manque ou est périmée (`Bugs.pret`) |
 | `trop_tot` | moins de `geste.intervalle_min_s` = 8 s depuis la fin de son geste précédent (bras reposés compris) |
 

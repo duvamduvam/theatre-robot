@@ -18,6 +18,7 @@ import pytest
 from conftest import MONO, SEQUENCES, fabriquer
 from didier_jeu import repertoire
 from didier_jeu.relais import RelaisSeul
+from didier_jeu.selecteur import Candidat, Engagement
 from test_bug import ARME, AVANCER, EN_ROUTE, VERROU, curseur, lancer_node, repos
 from theatre_contrats import donnees, geste_libre
 from theatre_contrats.objets import Objet, Tableau
@@ -219,6 +220,54 @@ def test_une_action_a_lui_l_occupe():
     ticks(sel, 10.0, 14.0)
     assert sel.en_cours.candidat.action == "bug" and not sel.en_cours.lance         # annoncé
     assert codes(proposer(sel, t=14.0)) == [(7, "occupe")]
+
+
+def ennui(origine="didier", action="spontanee", vue=True, en_scene="spont-a"):
+    """Une expression à lui, partie à 9,0 s, que son corps joue à 10,0 s (sauf mention contraire)."""
+    sel = pret()
+    sel.en_cours = Engagement(Candidat(action, None, None, "ennui", {"sequence": "spont-a"}), 9.0, 15.0, origine, lance=True)
+    sel._sa_sequence = "spont-a"
+    if vue:
+        sel.sur_animation_state(en_scene, 9.1)
+    sel.vider_sorties()
+    return sel
+
+
+def test_son_mouvement_d_ennui_cede_la_place():
+    """Essai sim du 30/12 : une expression de 5 s toutes les 9 s refusait un geste sur deux."""
+    sel = ennui()
+    assert ordres(proposer(sel)) == [("animation", {"geste_libre": SEQ_TETE})]     # animations_node la remplace seul
+    assert sel.en_cours.candidat.action == "geste"
+    sel.sur_animation_state("geste-libre", 10.1)
+    assert jeu(sel, 10.2) == ("geste", "il cherche quelqu'un", "en_cours", 7, None)
+    sel.sur_animation_state("", 13.3)
+    assert jeu(sel, 13.3) == ("geste", "il cherche quelqu'un", "fini", 7, None)
+
+
+def test_l_ennui_qui_finit_pendant_le_depart_ne_finit_pas_le_geste():
+    sel = ennui()
+    proposer(sel)
+    sel.sur_animation_state("", 10.05)
+    sel.sur_animation_state("geste-libre", 10.1)
+    assert jeu(sel, 10.2)[2:4] == ("en_cours", 7)
+
+
+def test_un_stop_juste_apres_le_remplacement_coupe_tout():
+    sel = ennui()
+    proposer(sel)
+    sel.sur_console({"cmd": "stop"}, 10.02)
+    sel.tick(10.1)
+    assert ("animation", False) in ordres(sel.vider_sorties())
+    sel.sur_animation_state("geste-libre", 10.12)            # croisé : paru après l'ordre de coupure, recoupé
+    assert ("animation", False) in ordres(sel.vider_sorties())
+
+
+@pytest.mark.parametrize("cas", [{"origine": "david"}, {"action": "accueil"}, {"vue": False}, {"en_scene": "moon-walk"}],
+                         ids=["ordre", "accueil", "pas_encore_vue", "spectacle"])
+def test_le_reste_ne_cede_pas(cas):
+    sel = ennui(**cas)
+    sorties = proposer(sel)
+    assert ordres(sorties) == [] and codes(sorties) == [(7, "ordre_david" if "origine" in cas else "occupe")]
 
 
 @pytest.mark.parametrize("mesure", [(0.031, 0.0), (0.0, 0.051), (float("nan"), 0.0), None],
