@@ -380,6 +380,10 @@ Sim : pivot mesuré, retour sur la route, STOP pendant l'attente. **Vrai robot**
 **Banc en marche (30/12, vrai LLM, 6 passes)** : sur les cinq cas de L4a, 0 `tourne` sur 30 appels. Sur deux cas neufs qui
 l'appellent (C27 des enfants crient derrière lui, C28 on veut le voir de dos) : 10 pivots sur 12.
 
+**Vu en simulation (30/12, propositions écrites, bugs coupés, 45 s entre deux arrêts)** : en roulant il s'arrête en 0,25 s, pivote de
+161° pour 180 demandés, et repart seul. Un second pivot trop tôt se joue en roulant, sans halte. STOP IMPRO en plein pivot : coupé, il reste
+arrêté jusqu'au « go » de David. STOP pendant la halte : le geste tombe, aucun pivot, aucune reprise.
+
 ### R4. Ce qui ne se négocie pas
 
 STOP, arrêt d'urgence, corps sûr et STOP IMPRO coupent tout geste inventé. Impro éteinte au démarrage.
