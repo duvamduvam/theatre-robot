@@ -157,11 +157,11 @@ class Boucle:
             abonnements={"ground_truth/odom": types.SimpleNamespace(rappel=lambda _: None)}, publishers={},
             _tick=lambda: None, goto_policy=types.SimpleNamespace(_pivot_lubie=False))
 
-    def renaitre_le_regisseur(self):
-        """Un neuf, qui relit les topics latchés du pilote."""
+    def renaitre_le_regisseur(self, latches=("route_speed_state", "route_state_cause", "route_state")):
+        """Un neuf, qui relit les topics latchés du pilote, dans cet ordre."""
         self.noeuds["regisseur"] = self.director_node.DirectorNode()
         self.lus = {cle: n for cle, n in self.lus.items() if cle[0] != "regisseur"}
-        for topic in ("route_state_cause", "route_state"):
+        for topic in latches:
             t, texte = self.de("pilote", topic)[-1]
             message = Texte(texte)
             message.emis, message.arrive = t, self.t        # latché : reçu à la naissance

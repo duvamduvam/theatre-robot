@@ -68,7 +68,7 @@ from theatre_contrats import qos, stringtime, topics
 from didier_rehearsal.contracts import (CAUSE_MUET, CMD_VEL_TOPIC, HEARTBEAT_TIMEOUT_MS, HEARTBEAT_TOPIC, ODOM_TOPIC,
                                        ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL, ROUTE_GOTO_RESULT_TOPIC,
                                        ROUTE_GOTO_TOPIC,
-                                       ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
+                                       ROUTE_SPEED_STATE_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, check_domain)
 from didier_rehearsal.goto import (ARRIVED, ForwardOrder, GotoConfig, GotoError, GotoManeuver, GotoOrder,
                                    HaltOrder, OrbitOrder, TurnOrder, parse_order)
@@ -148,6 +148,8 @@ class RouteDriverNode(Node):
         self.poi_pub = self.create_publisher(StringTime, topics.REHEARSAL_POI_EVENT, 10)
         self.state_pub = self.create_publisher(StringTime, ROUTE_STATE_TOPIC, LATCHED)
         self.cause_pub = self.create_publisher(StringTime, ROUTE_STATE_CAUSE_TOPIC, LATCHED)
+        self.speed_pub = self.create_publisher(StringTime, ROUTE_SPEED_STATE_TOPIC, LATCHED)
+        self._derniere = 0.0        # dernière vitesse non nulle (T280)
         self.goto_result_pub = self.create_publisher(StringTime, ROUTE_GOTO_RESULT_TOPIC, 10)
         # Manœuvre : jamais plus vite que la croisière CONFIGURÉE du suivi
         # (max_lin / max_ang du node), en plus de ses propres plafonds.
@@ -169,6 +171,7 @@ class RouteDriverNode(Node):
         # Cause AVANT l'état : un abonné qui lit l'état « off » doit déjà
         # trouver sa cause. "boot" même si enabled=True (la cause ne sert
         # qu'à qualifier un état OFF).
+        self._publish_speed()
         self._publish_cause("boot")
         self._publish_state()
         self.create_timer(1.0 / tick_hz, self._tick)
@@ -190,6 +193,11 @@ class RouteDriverNode(Node):
 
     def _publish_cause(self, cause: str):
         self.cause_pub.publish(StringTime(msg=json.dumps(cause), time=0, anim=False))
+
+    def _publish_speed(self):
+        self._derniere = self.follower.speed or self._derniere
+        self.speed_pub.publish(StringTime(msg=json.dumps({"vitesse": self.follower.speed, "derniere": self._derniere}),
+                                          time=0, anim=False))
 
     def _on_odom(self, msg: Odometry):
         p = msg.pose.pose.position
@@ -332,6 +340,7 @@ class RouteDriverNode(Node):
         before = self.follower.speed
         self.follower.set_speed(_decode(msg.msg))
         if self.follower.speed != before:
+            self._publish_speed()
             self.get_logger().info(f"route_speed = {self.follower.speed:.2f}")
 
     def _on_battement(self, _msg):

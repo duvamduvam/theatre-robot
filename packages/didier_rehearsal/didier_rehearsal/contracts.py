@@ -18,6 +18,9 @@ ROUTE_CMD_TOPIC = "route"
 # Facteur de vitesse 0..1 (StringTime, payload nombre) : c'est le fader de la
 # télécommande (profil « répétition », étude §4.5). Hors bornes -> borné.
 ROUTE_SPEED_TOPIC = "route_speed"
+# Vitesse EN VIGUEUR du pilote, latchée (T280) : JSON {"vitesse": 0..1, "derniere": la dernière non nulle}. Lue une
+# seule fois, par un régisseur qui naît : relancé seul, il a oublié le curseur, et si un « stop » tenait Didier.
+ROUTE_SPEED_STATE_TOPIC = "route_speed_state"
 # ÉTAT de la route, publié par route_driver en TRANSIENT_LOCAL (latché) :
 # à chaque changement et au démarrage. C'est la SOURCE DE VÉRITÉ du
 # régisseur (bug vécu le 2026-10-08 : il déduisait l'état d'un unique

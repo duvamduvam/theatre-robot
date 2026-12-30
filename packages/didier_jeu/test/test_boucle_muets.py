@@ -8,6 +8,8 @@ Mutations (doivent rougir) :
     test_aucun_bug_joue_apres_la_coupure ; pas par le régisseur -> test_selecteur_mort_aussi_…
   - « muet » relu à sa naissance par le sélecteur -> test_selecteur_relance_apres_le_go_il_roule_encore
   - relance réservée à la séance -> test_hors_seance_un_seul_go
+  - T280 : vitesse du pilote non lue à la naissance -> test_regisseur_relance_rend_la_vitesse_du_curseur ; lue, mais
+    pas son arrêt -> test_stop_puis_regisseur_relance_il_attend_le_go ; relue ensuite -> …_n_est_lue_qu_a_la_naissance
   - un « stop » déjà relayé est réobéi en direct -> test_stop_direct_relu_apres_le_go
 """
 import json
@@ -220,6 +222,55 @@ def test_deux_stops_relus_apres_le_go(scene):  # noqa: F811
     s.a(20.6, s.console, "go")
     s.jusqu_a(30.0)
     assert s.pilote._state() == "on" and s.roule(29.0)
+
+
+LATCHES = [("route_speed_state", "route_state_cause", "route_state"),
+           ("route_state_cause", "route_state", "route_speed_state")]
+
+
+@pytest.mark.parametrize("latches", LATCHES, ids=["vitesse_d_abord", "vitesse_en_dernier"])
+def test_regisseur_relance_rend_la_vitesse_du_curseur(scene, latches):  # noqa: F811
+    """T280 : David avait réglé 0,3 ; relancé seul, le régisseur rendait les 0,5 du launch."""
+    s = scene
+    s.a(20.0, s.david, "route_speed", "0.3")
+    s.jusqu_a(23.0)
+    s.tuer_le_regisseur()
+    s.jusqu_a(28.0)
+    s.renaitre_le_regisseur(latches)
+    s.jusqu_a(40.0)
+    assert s.roule(24.3) == [] and s.pilote.follower.speed == 0
+    s.console("go")
+    s.jusqu_a(50.0)
+    assert s.roule(48.0) and s.pilote.follower.speed == 0.3
+
+
+@pytest.mark.parametrize("latches", LATCHES, ids=["vitesse_d_abord", "vitesse_en_dernier"])
+@pytest.mark.parametrize("seance", [False, True], ids=["sans_start", "start"])
+def test_stop_puis_regisseur_relance_il_attend_le_go(scene, latches, seance):  # noqa: F811
+    """Sous un « stop » le pilote est à 0, route allumée : la vitesse rétablie à la renaissance ne le fait pas
+    repartir, et UN go suffit (avant T280 : « déjà en marche », planté)."""
+    s = scene
+    s.a(20.0, s.david, "route_speed", "0.3")
+    s.a(22.0, s.console, "stop")
+    s.jusqu_a(23.0)
+    s.tuer_le_regisseur()
+    s.jusqu_a(28.0)
+    s.renaitre_le_regisseur(latches)
+    if seance:
+        s.david("rehearsal/cmd", "start")
+    s.jusqu_a(60.0)
+    assert s.roule(22.5) == [] and s.pilote._state() == "on"
+    s.console("go")
+    s.jusqu_a(70.0)
+    assert s.roule(68.0) and s.pilote.follower.speed == 0.3
+
+
+def test_la_vitesse_du_pilote_n_est_lue_qu_a_la_naissance(scene):  # noqa: F811
+    """Le 0 que le régisseur vient lui-même de demander n'est pas un « stop » de David."""
+    s = scene
+    s.a(20.0, s.publier, "selecteur", "jeu/chat_move", json.dumps({"cmd": "stop", "origine": "didier"}))
+    s.jusqu_a(25.0)
+    assert s.pilote.follower.speed == 0 and s.regisseur.voice.hold_origine == "didier"
 
 
 def test_mode_degrade_meme_regle():

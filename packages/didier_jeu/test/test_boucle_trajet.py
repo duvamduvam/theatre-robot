@@ -22,7 +22,7 @@ RECULER = {"cmd": "avancer", "metres": -2.0, "origine": "david"}
 AVANCER = {"cmd": "avancer", "metres": 0.5, "origine": "david"}
 TOURNER = {"cmd": "tourner", "angle_deg": 60.0, "origine": "david"}
 VOIR = {"cmd": "aller_voir", "objet": BANC, "id": "carte/banc", "origine": "david"}
-LATCHES = ("rehearsal/state", "route_state_cause", "route_state")
+LATCHES = ("rehearsal/state", "route_speed_state", "route_state_cause", "route_state")
 
 
 class Scene(Boucle):

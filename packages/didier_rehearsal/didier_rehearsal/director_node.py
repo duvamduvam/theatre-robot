@@ -144,7 +144,7 @@ from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_FORWARD
                                         CHAT_MOVE_HALTE_CMD, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
                                         CHAT_MOVE_REPLY_HALTE_REFUSEE, CHAT_MOVE_REPLY_VALEUR,
                                         CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_DEJA_LA, CHAT_MOVE_DEJA_LA_MODES,
-                                        CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_TOUR_CMD,
+                                        CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_STOP, CHAT_MOVE_TOUR_CMD,
                                         CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD, CHAT_MOVE_DIT_A, Dates, dates,
                                         lire_chat_move, lire_dit_a)
 from theatre_contrats.journal import JournalWriter, make_event
@@ -154,7 +154,7 @@ from didier_rehearsal.contracts import (CAUSE_MUET, CHAT_FAULT_TOPIC, HEARTBEAT_
                                        OBJECTS_TOPIC, ODOM_TOPIC,
                                        RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL, ROUTE_GOTO_HALTE,
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
-                                       ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
+                                       ROUTE_SPEED_STATE_TOPIC, ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
 from didier_rehearsal.decisions_gestes import (DERNIERE, ETAPE, GotoDecision, cap_odometrie, decide_forward, decide_goto,
                                               decide_tour, decide_turn, decide_turn_to, arret_aller_voir, objet_en_travers,
                                               flanc_corps_sur_m, garde_corps_sur_m, goto_order, move_reply, objects_payload,
@@ -170,6 +170,8 @@ from didier_rehearsal.scenario import ScenarioError, load_scenario
 
 # Route OFF de David reçue moins de ce délai après un « on » que NOUS avons envoyé : les deux ont pu se croiser.
 OFF_CROISE_S = 0.5
+# Ce que le pilote nous apprend d'arrêté (coupure « muet », vitesse 0 à notre naissance) : un « stop » de David.
+STOP_DE_DAVID = json.dumps({"cmd": CHAT_MOVE_STOP, "origine": CHAT_MOVE_ORIGINE_DAVID})
 
 
 def _mono_ms() -> int:
@@ -327,6 +329,8 @@ class DirectorNode(Node):
         # On ÉCOUTE route_speed : la vitesse en vigueur (rendue à la fin d'un
         # speed) et le geste de David au fader qui lève un arrêt vocal.
         self.create_subscription(StringTime, ROUTE_SPEED_TOPIC, self._on_route_speed, 10)
+        self._speed_state_lu = False
+        self.create_subscription(StringTime, ROUTE_SPEED_STATE_TOPIC, self._on_route_speed_state, qos.latched())
         # État LATCHÉ publié par route_driver : la source de vérité pour armer
         # une relance (QoS TRANSIENT_LOCAL des DEUX côtés, sinon pas de latch).
         self.create_subscription(StringTime, ROUTE_STATE_TOPIC, self._on_route_state,
@@ -491,8 +495,7 @@ class DirectorNode(Node):
         if cause == CAUSE_MUET:
             # Notre silence a fait couper la route : un « stop » de David, daté de la coupure (ordres d'avant périmés),
             # ou sans date s'il est lu à notre naissance : aucun ordre ne nous attendait, l'horloge de David peut retarder.
-            self._on_stop_direct(StringTime(msg=json.dumps({"cmd": "stop", "origine": CHAT_MOVE_ORIGINE_DAVID}),
-                                            time=0, anim=False), {} if naissance else info)
+            self._on_stop_direct(StringTime(msg=STOP_DE_DAVID, time=0, anim=False), {} if naissance else info)
         if cause == "boot":
             # route_driver (re)né : il reçoit de nouveau les gestes (_corps_indisponible).
             self._route_driver_mort = False
@@ -596,6 +599,24 @@ class DirectorNode(Node):
             self.log("goto_rejoin", {"by": "fader", "value": value})
             self.voice.arm_relaunch(time.monotonic())
             self._voice_relaunch_step(time.monotonic())
+
+    def _on_route_speed_state(self, msg: StringTime):
+        """La vitesse du pilote, lue UNE fois, à notre naissance (T280) : relancé seul, nous avons oublié le curseur
+        de David. Pilote à 0 : un « stop » le tenait, il est repris ; sinon la vitesse rétablie le ferait repartir."""
+        if self._speed_state_lu:
+            return
+        self._speed_state_lu = True
+        try:
+            etat = stringtime.loads(msg.msg)
+            vitesse, derniere = speed_factor(etat["vitesse"]), speed_factor(etat["derniere"])
+        except (ValueError, TypeError, KeyError) as e:
+            self.get_logger().warning(f"{ROUTE_SPEED_STATE_TOPIC} illisible : {msg.msg!r} ({e!r})")
+            return
+        if not derniere or self._external_speed is not None:
+            return      # launch à 0, ou David a déjà redit sa vitesse
+        self._external_speed = self._curseur = derniere
+        if vitesse == 0:
+            self._on_stop_direct(StringTime(msg=STOP_DE_DAVID, time=0, anim=False), {})
 
     def _on_poi_event(self, msg: StringTime):
         """Contrat route_driver : JSON {"poi", "event": enter|exit, "distance"}.
