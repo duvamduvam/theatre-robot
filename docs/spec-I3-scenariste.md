@@ -303,6 +303,12 @@ donc plus, et ne la coupe plus. Tout le reste de R2 ter vaut tel quel (STOP, cor
   route est à `on`, une ligne suit la palette : « Il est sur sa route : pas de "tourne" dans ce geste, le reste se joue en
   roulant. » `BLOC_JEU` ne change pas d'un caractère.
 
+**Précisé en codant (30/12)** : refus choisi là où la spec ne disait rien.
+- **Envoi en roulant** : le geste compte comme un tour spontané (R2 quater), donc la règle du 31/10 s'applique : route `on` et
+  vitesse non nulle, il ne part que dans une réflexion née d'un objet croisé, une fois par objet. L'offre, elle, est faite à
+  chaque réflexion. L'ouvrir à tout moment en roulant, au moins pour un geste muet, est à David (T258).
+- **Halte demandée pour un bug** : refus `en_route`, même si la route est encore `on`.
+
 **Preuves** : chaque case du tableau et chaque cause de coupure, attendus en dur ; un geste joué en route ne publie
 **aucun** message vers le régisseur ni la route (`chat_move`) ; STOP pendant un geste en roulant : coupé ET arrêté ; mutants.
 Banc rejoué sur des cas en marche. Essai en sim : vitesse de la route mesurée avec et sans geste (les bras devant le

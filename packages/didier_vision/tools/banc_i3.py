@@ -7,8 +7,8 @@ avec les vraies références, la bouche (`StreamingBrain`, tour spontané, `dire
 historique (T141), le vérificateur. Tout passe par OPENROUTER (T125), au modèle et au réglage de la réflexion ordinaire.
 
 23 situations (tools/banc_i3_cas.json), dont 5 témoins d'origine et 3 témoins neufs où rien n'appelle un geste ; 3 passes.
-« Joué récemment » s'enchaîne d'un cas au suivant dans une passe. Didier en route : le jeu n'est pas offert, comme en
-prod (lot L4). Mesures et portes : `portes()`. La variété se juge sur 60 gestes au moins : `--passes 12`.
+« Joué récemment » s'enchaîne d'un cas au suivant dans une passe. Didier en route : le jeu n'est pas offert ici ; la
+prod l'offre depuis L4a, cas en marche à ajouter. Mesures et portes : `portes()`. La variété se juge sur 60 gestes au moins : `--passes 12`.
 Une porte manquée ne se rattrape pas par du code : on change le texte (reflection.BLOC_JEU, FORMULAIRE_ACTION_JEU,
 jeu_section, palette), on rejoue.
 

@@ -208,7 +208,7 @@ def build_messages(transcript, perception: str, mission_summary: str,
                    camera_is_partner: bool = False,
                    passing_poi: Optional[str] = None, objets: Optional[str] = None,
                    memoire: Optional[str] = None, palette=None,
-                   corps: Optional[str] = None) -> list:
+                   corps: Optional[str] = None, sur_sa_route: bool = False) -> list:
     """Messages `system` + `user` de l'appel. `transcript` : liste de
     {"role": "david"|"didier", "text"[, "faux": <ce qui est vrai>]} (les TRANSCRIPT_MAX_LINES
     dernières sont gardées ; « faux », lot S4-g, ajoute MARQUE_FAUX à la ligne).
@@ -233,7 +233,8 @@ def build_messages(transcript, perception: str, mission_summary: str,
     MemoireDirections.texte) : objets déjà commentés et directions fermées, section « Ta
     mémoire ». `palette` (lot L3, theatre_contrats.impro.Palette ; None = le jeu n'est pas
     offert, messages inchangés à l'octet) : prompt en variante « jeu » et section « Ce que ton corps
-    peut faire maintenant » sous la perception. `corps` (T156 : la phrase FRAÎCHE de corps/etat,
+    peut faire maintenant » sous la perception ; `sur_sa_route` (L4a) y ajoute JEU_EN_ROUTE.
+    `corps` (T156 : la phrase FRAÎCHE de corps/etat,
     None = absente ou périmée, messages d'avant inchangés) : section CORPS_TITRE sous la perception,
     pour que le metteur en scène ne contredise pas un geste en cours. Image jointe en data-URL JPEG base64."""
     lines = []
@@ -259,7 +260,7 @@ def build_messages(transcript, perception: str, mission_summary: str,
     if corps:
         sections.append(CORPS_TITRE + "\n" + corps)
     if palette is not None:
-        sections.append(jeu_section(palette))
+        sections.append(jeu_section(palette, sur_sa_route))
     sections.append("Mission :\n" + (mission_summary or "(aucune)"))
     if memoire:
         sections.append("Ta mémoire :\n" + memoire)
@@ -289,13 +290,14 @@ def build_messages(transcript, perception: str, mission_summary: str,
 
 # Lot L3 : ce que le scénariste lit du corps. Textes EXACTS gravés en test.
 JEU_TITRE = "Ce que ton corps peut faire maintenant :"
+JEU_EN_ROUTE = 'Il est sur sa route : pas de "tourne" dans ce geste, le reste se joue en roulant.'     # L4a
 
 
-def jeu_section(palette) -> str:
+def jeu_section(palette, sur_sa_route: bool = False) -> str:
     """Une ligne par famille de la palette publiée par le sélecteur : chaque nom, et ce qu'on en voit."""
     return "\n".join([JEU_TITRE] + [
         f"- {famille} : " + " ; ".join(f'"{nom}" ({desc})' for nom, desc in noms.items())
-        for famille, noms in palette.items()])
+        for famille, noms in palette.items()] + ([JEU_EN_ROUTE] if sur_sa_route else []))
 
 
 def jeu_memoire(joues) -> str:

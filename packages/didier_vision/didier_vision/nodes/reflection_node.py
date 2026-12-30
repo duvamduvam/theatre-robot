@@ -25,7 +25,8 @@ THREADS : les appels LLM tournent dans UN thread de travail unique, jamais
        Lot S4-g : le vérificateur de répliques a SON thread (un seul, jamais derrière une
        réflexion de 5-7 s : un démenti passé 6 s ne sert plus à la bouche).
 GESTE COMPOSÉ (lot L3, spec I3 R2 quater) : le jeu n'est offert au LLM que palette reçue (jeu/repertoire), impro
-       allumée, route quittée et corps libre de jouer (SituationBoard.peut_jouer), aucun geste en attente ni
+       allumée, sur sa route ou route quittée (jamais en manœuvre) et corps libre de jouer
+       (SituationBoard.peut_jouer), aucun geste en attente ni
        refus récent. Le geste d'abord, la parole ensuite : la direction part à la bouche quand `corps/etat.jeu` dit ce geste-là FINI (reflection_policy.AttenteJeu). D'ici là, une
        réflexion ordinaire ne donne que la situation et la mission.
 STOP IMPRO (lot L1) : `jeu/impro_state` éteint, illisible, jamais reçu ou muet depuis
@@ -477,6 +478,7 @@ class ReflectionNode(Node):
             memoire = "\n".join(filter(None, (memoire, reflection.jeu_memoire(self._attente.joues(now)))))
         return dict(
             corps=corps, objets=objets, tableau=tableau, memoire=memoire, palette=palette,
+            sur_sa_route=self._board.sur_sa_route(),
             transcript=list(self._transcript), perception=self._board.perception_text(now),
             mission_summary=self._mission.summary(), instruction=self._instruction,
             demande=demande, demande_retry=demande_retry, image=image, used_image=used_image,
@@ -493,6 +495,7 @@ class ReflectionNode(Node):
                 partner=self._partner, destination=self._destination,
                 persona=inputs["persona"], passing_poi=inputs["passing_poi"], objets=inputs["objets"],
                 memoire=inputs["memoire"], corps=inputs["corps"], palette=inputs["palette"],
+                sur_sa_route=inputs["sur_sa_route"],
                 camera_is_partner=camera_is_partner_effective(
                     self._camera_is_partner, self._camera_source))
             if job.deep:
@@ -603,9 +606,10 @@ class ReflectionNode(Node):
                 self._last_spontaneous_s = now
                 if numero is not None:
                     self._directions.servie(numero)
+            # En roulant, un geste suit la règle du tour spontané : à l'objet croisé seulement, une fois (31/10).
             if joue and meme_persona and initiative and self._policy.allow(
                     True, False, self._chat_state, now, self._last_transcript_s, self._last_spontaneous_s,
-                    moving=self._board.moving()):
+                    moving=self._board.moving(), passing_poi=inputs["passing_poi"]):
                 try:
                     payload = impro.encoder_proposition(impro.PROPOSITION_JOUER, None, result.raison,
                                                         self._attente.prochain, result.geste)

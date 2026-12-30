@@ -140,18 +140,18 @@ def test_offert_palette_recue_impro_allumee_a_l_arret(pret):
 
 
 @pytest.mark.parametrize("gene", [
-    lambda n: n._on_palette(msg("{}")), lambda n: _etat(n, ETEINTE), lambda n: n._on_route_state(msg("on")),
+    lambda n: n._on_palette(msg("{}")), lambda n: _etat(n, ETEINTE),
     lambda n: n._on_route_state(msg("goto")), lambda n: n._on_route_state(msg("?")),
     lambda n: n._attente.proposer(None, None, "", time.monotonic()), lambda n: refuse(n),
-], ids=["palette_illisible", "impro_eteinte", "route_on", "goto", "route_illisible", "geste_en_attente", "refus_recent"])
+], ids=["palette_illisible", "impro_eteinte", "goto", "route_illisible", "geste_en_attente", "refus_recent"])
 def test_pas_offert(pret, gene):
     gene(pret)
     assert offert(pret) is None
 
 
 @pytest.mark.parametrize("cause", ["aucune", "didier_lubie", "didier_pause", "didier_stop", "geste_fini"])
-@pytest.mark.parametrize("route", ["off", "arrived"])
-def test_offert_route_quittee_arrete_sans_raison_ou_de_lui_meme(pret, route, cause):
+@pytest.mark.parametrize("route", ["off", "arrived", "on"])
+def test_offert_route_quittee_ou_sur_sa_route_sans_raison_ou_de_lui_meme(pret, route, cause):
     pret._on_route_state(msg(route))
     corps(pret, cause)
     assert offert(pret) is not None
@@ -162,7 +162,9 @@ def test_offert_route_quittee_arrete_sans_raison_ou_de_lui_meme(pret, route, cau
     ("corps_sur_verrou", "empeche"), ("corps_sur_zone", "empeche"), ("corps_sur_attente", "empeche"),
     ("corps_sur_coince", "empeche"), ("corps_sur_pause", "empeche"), ("seance_non_lancee", "arrete"),
     ("aucune", "empeche"), ("cause_neuve", "arrete")])
-def test_pas_offert_sous_un_verrou_le_corps_sur_hors_seance_ou_corps_inconnu(pret, cause, marche):
+@pytest.mark.parametrize("route", ["off", "on"])
+def test_pas_offert_sous_un_verrou_le_corps_sur_hors_seance_ou_corps_inconnu(pret, cause, marche, route):
+    pret._on_route_state(msg(route))
     corps(pret, cause, marche)
     assert offert(pret) is None
 
@@ -206,7 +208,7 @@ def test_joue_recemment_dans_la_memoire_seulement_si_le_jeu_est_offert(pret):
     pret._attente.proposer(None, None, "", time.monotonic())
     pret._attente.recevoir(jeu("fini"), time.monotonic())
     assert pret._snapshot(time.monotonic(), Job(False, "david"))["memoire"] == "Joué récemment : il salue."
-    pret._on_route_state(msg("on"))
+    pret._on_route_state(msg("goto"))
     assert pret._snapshot(time.monotonic(), Job(False, "david"))["memoire"] == ""
 
 
@@ -214,13 +216,13 @@ def test_l_appel_dit_au_lecteur_si_le_jeu_etait_offert(pret, reflection_node, mo
     appels = []
     pret._partner, pret._destination, pret._camera_is_partner, pret._camera_source = "David", "le paradis", False, "webcam"
     pret._reflector = types.SimpleNamespace(reflect=lambda messages, jeu=False: appels.append(
-        ("Ce que ton corps peut faire" in messages[1]["content"], jeu)))
-    for route in ("off", "on"):
+        ("Ce que ton corps peut faire" in messages[1]["content"], 'pas de "tourne"' in messages[1]["content"], jeu)))
+    for route in ("off", "arrived", "on", "goto"):
         pret._on_route_state(msg(route))
         job = Job(False, "david")
         jeton = pret._flights.start(job)
         pret._run_job(job, dict(pret._snapshot(time.monotonic(), job), flight_token=jeton))
-    assert appels == [(True, True), (False, False)]
+    assert appels == [(True, False, True), (True, False, True), (True, True, True), (False, False, False)]
 
 
 def test_au_demarrage_palette_latchee_et_numero_pris_a_l_heure(reflection_node, monkeypatch):  # noqa: F811
@@ -244,12 +246,12 @@ def test_au_demarrage_palette_latchee_et_numero_pris_a_l_heure(reflection_node, 
 
 
 # ---------------------------------------------------------------- le nœud : ce qui part
-def revient(n, *, deep=False, persona=None, tableau=None, **resultat):
+def revient(n, *, deep=False, persona=None, tableau=None, passing_poi=None, **resultat):
     """Une réflexion revient."""
     n._flights = Flights()
     job = Job(deep=deep, reason="david")
     jeton = n._flights.start(job)
-    n._apply_result(job, dict(flight_token=jeton, persona=persona, tableau=tableau, passing_poi=None, used_image=False),
+    n._apply_result(job, dict(flight_token=jeton, persona=persona, tableau=tableau, passing_poi=passing_poi, used_image=False),
                     ReflectionResult(**resultat), 1.0)
 
 
@@ -289,6 +291,23 @@ def test_la_direction_servie_garde_ce_qu_il_sait_de_son_objet(pret):
     assert envois(pret)[1][0]["direction"] == (
         "Parle de la flaque. (flaque, à 9 m : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le vois pas, "
         "et lui ne te regarde pas.) (Ton corps vient de jouer : il salue.)")
+
+
+def test_en_roulant_un_geste_ne_part_qu_a_l_objet_croise_une_fois(pret):
+    """La règle du tour spontané en marche (31/10) ; tenu à zéro par son propre arrêt, il ne roule pas."""
+    pret._on_route_state(msg("on"))
+    pret._board.set_speed(0.5)
+    joue(pret)
+    assert envois(pret) == ([], []) and not pret._attente.en_attente(time.monotonic())
+    joue(pret, passing_poi="flaque")
+    assert [p["n"] for p in envois(pret)[0]] == [100]
+    repond(pret, "coupe")
+    pret._last_spontaneous_s = None
+    joue(pret, passing_poi="flaque")
+    assert len(envois(pret)[0]) == 1
+    pret._board.set_speed(0.0)
+    joue(pret)
+    assert [p["n"] for p in envois(pret)[0]] == [100, 101]
 
 
 def test_un_geste_muet_ne_fait_rien_dire(pret):
