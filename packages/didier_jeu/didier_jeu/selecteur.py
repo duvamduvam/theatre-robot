@@ -1351,6 +1351,7 @@ class Selecteur:
         coupe = self.gestes.arret(now, self.bugs, self._faits_bug(), self.impro.allumee) if action == geste.ACTION else None
         if coupe is not None:
             self._annuler(now, f"{geste.MARQUEUR} coupé : {coupe[1]}")
+            self._sa_sequence = None if coupe[0] == impro.COUPE_SANS_SUITE else self._sa_sequence   # jamais paru : rien à couper
             return
         if action == "lubie" and not e.stop_envoye and now - e.t_debut >= self.r.get("lubie.delai_refus_s") - EPS:
             # Ni ignore ni va_la pendant le délai de refus (ils auraient annulé
@@ -1709,8 +1710,7 @@ class Selecteur:
         elif self.en_cours.lance:       # une autre séquence est en scène : ne pas la couper à l'aveugle
             self.bugs.annule_en_vol(fini.cible, now)
         self._issue_geste(corps_etat.GESTE_ABANDONNE, "annule", None, now)
-        self.en_cours = None
-        self.courante = (RIEN, None)
+        self.en_cours, self.courante = None, (RIEN, None)
         phrase = f"{pourquoi} → il arrête de {phrases.action(fini.action, fini.cible, fini.detail)}"
         self.pourquoi_courant = phrase
         self._journal("annulation", phrase, action=fini.action, cible=fini.cible, **code)

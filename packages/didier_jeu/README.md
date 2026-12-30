@@ -50,7 +50,8 @@ lui-même, propositions du scénariste (`s_arreter` compris, code `impro_coupee`
   verrouillé (`corps_sur`), ou page muette depuis 3 s (`sans_superviseur` ; `superviseur.impro_silence_max_s`, quel que
   soit `superviseur.mode`). Un « on » est refusé, et journalisé, tant qu'une de ces causes dure. Elle ne se rallume
   jamais seule.
-- **Éteindre coupe** tout de suite l'expression ou le bug qu'il a lancé, et annule une lubie pas encore arrêtée. Restent
+- **Éteindre coupe** tout de suite l'expression, le bug ou le geste composé qu'il a lancé, et annule une lubie pas encore
+  arrêtée. Un « off » reçu, même déjà éteinte, coupe aussi un geste composé venu d'ailleurs. Restent
   les ordres de David (« joue avec » compris), les gestes de la bouche, stop et go, le regard vers une personne, et la
   séquence que David a lancée.
 - **Les roues : un seul stop**, d'origine `didier`, celui du pivot de sa lubie (il roule, ou vient d'être demandé) ; jamais
@@ -193,11 +194,14 @@ de `bug.py` ; tests dans `test/test_geste.py`. Rien n'en propose avant le lot L3
   `parole` (4 s), `en_route`, `occupe` (regard demandé compris), `mouvement` (un pivot sans immobilité mesurée),
   `trop_tot` (8 s depuis la fin de son geste précédent, coupé compris).
 - **Coupé** par tout ce qui coupe un bug qu'il a choisi, et par STOP IMPRO, sans attendre le tick. Pas encore vu en
-  scène : le `false` part, et il est recoupé s'il paraît dans les 2 s. Jamais vu en 2 s (`animations_node` l'a
+  scène : le `false` part, et il est recoupé s'il paraît dans les 2 s (plus tard, il est
+  surveillé comme venu d'ailleurs). Jamais vu en 2 s (`animations_node` l'a
   refusé) : `sans_suite`.
 - **Réponse** : `corps/etat.jeu`, genre `geste`, avec `n` et `raison`. Un refus ne remplace jamais un jeu en cours.
 - **Venu d'ailleurs** (page, sélecteur relancé) : `geste-libre` est surveillé comme un bug lancé à la main, mode
-  dégradé et dossier de données illisible compris.
+  dégradé et dossier de données illisible compris : en route, la halte est demandée dès qu'il est vu, sans attendre
+  l'immobilité mesurée (le mode dégradé, lui, le coupe). STOP IMPRO le coupe, à la différence d'un bug de la page :
+  le sélecteur relancé pendant son geste ne le reconnaît plus.
 - La reprise de la route attend sa fin ; il ne compte pas dans la fréquence des bugs.
 
 ## Ce qui décide (dans l'ordre de l'arbre)

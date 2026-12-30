@@ -5,7 +5,9 @@ séquences attendus écrits EN DUR.
 Mutations contrôlées (30/12), chacune vue rouge : STOP IMPRO ignoré à la proposition, puis pendant le geste ; corps sûr,
 ordre de David (suspendu compris), calme, parole, route, occupation, regard demandé, immobilité ou 8 s oubliés ;
 `geste-libre` retiré de `surveilles`, puis du mode dégradé ; coupure sans `false` ; recoupe en vol oubliée ; avance
-ignorée ; reprise qui n'attend pas ; geste compté parmi les bugs ; refus écrasant un jeu en cours."""
+ignorée ; reprise qui n'attend pas ; geste compté parmi les bugs ; refus écrasant un jeu en cours. Relecture adverse
+(30/12) : marque « en vol » jamais périmée, ou périmée mais surveillance désarmée ; STOP IMPRO sans effet sur un geste
+d'ailleurs, ou seulement impro allumée, ou coupant aussi un bug de David, ou deux `false` ; nom gardé après sans_suite."""
 import json
 import shutil
 import time
@@ -527,6 +529,90 @@ def test_geste_de_la_page_il_avance_il_est_coupe():
     sel = ailleurs()
     sel.sur_animation_state("geste-libre", 10.0)
     assert [(s[0], s[2]) for s in ticks(sel, 10.1, 10.5, (0.5, 0.0, 0.5)) if s[1] == "animation"] == [(10.1, False)]
+
+
+def jamais_paru():
+    """Le sien, parti à 10,0 s, déclaré « sans_suite » à 12,0 s : sa marque « en vol » a plus de 2 s à 15 s."""
+    sel = lance(vu=False)
+    assert [(s[0], s[2]) for s in ticks(sel, 10.1, 14.9) if s[1] == "animation"] == [(12.0, False)]
+    return sel
+
+
+def test_apres_un_geste_jamais_paru_celui_de_la_page_en_route_demande_la_halte():
+    sel = jamais_paru()
+    sel.sur_seance(EN_ROUTE, 14.9)
+    sel.sur_route_state("on", 14.9)
+    sel.vider_sorties()
+    sel.sur_animation_state("geste-libre", 15.0)
+    assert ordres(sel.vider_sorties()) == [("chat_move", {"cmd": "halte", "origine": "didier"})]
+
+
+def test_apres_un_geste_jamais_paru_celui_de_la_page_sous_un_stop_est_coupe():
+    sel = jamais_paru()
+    sel.sur_console({"cmd": "stop"}, 13.0)
+    sel.vider_sorties()
+    sel.sur_animation_state("geste-libre", 15.0)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+
+
+@pytest.mark.parametrize("pose", [lambda s, t: curseur(s, t, valeur=0.0), lambda s, t: s.sur_route_off(t)],
+                         ids=["curseur_a_0", "route_off"])
+def test_apres_un_geste_jamais_paru_celui_de_la_page_reste_surveille(pose):
+    sel = jamais_paru()
+    sel.sur_animation_state("geste-libre", 15.0)
+    assert ordres(ticks(sel, 15.1, 16.0)) == []
+    pose(sel, 16.1)
+    sel.tick(16.2)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+
+
+def test_le_sien_annule_par_un_stop_et_vu_plus_de_deux_secondes_apres_est_coupe():
+    sel = lance(vu=False)
+    sel.sur_console({"cmd": "stop"}, 10.02)
+    sel.tick(10.1)
+    sel.vider_sorties()
+    sel.sur_animation_state("geste-libre", 13.0)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+
+
+def test_apres_un_geste_jamais_paru_regarde_n_a_rien_a_couper():
+    sel = jamais_paru()
+    sel.sur_chat_move_bouche({"cmd": "pause", "cote": "gauche", "origine": "david"}, 15.0)
+    assert [s[0] for s in ordres(sel.vider_sorties())] == ["look"]
+
+
+# ================================================================ STOP IMPRO coupe tout geste, jamais un bug de David
+def test_stop_impro_coupe_un_geste_venu_d_ailleurs_une_seule_fois():
+    """jeu_node relancé pendant son geste : impro déjà éteinte, et le geste passe pour celui de la page."""
+    for sel in (ailleurs(allume=False), ailleurs(), jamais_paru()):
+        sel.sur_animation_state("geste-libre", 15.0)
+        sel.vider_sorties()
+        sel.sur_impro("off", 15.5)
+        assert ordres(sel.vider_sorties()) == [("animation", False)]
+        sel.sur_impro("off", 15.6)
+        assert ordres(sel.vider_sorties()) == [] and ordres(ticks(sel, 15.7, 16.5)) == []
+
+
+def test_stop_impro_un_seul_faux_quand_la_page_a_relance_par_dessus_le_sien():
+    sel = lance()
+    sel.sur_animation_state("geste-libre", 11.0)            # le sien encore engagé
+    sel.sur_impro("off", 11.5)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+    sel = lance()
+    sel.sur_parole("dis donc", 11.0)
+    sel.tick(11.0)                                          # le sien coupé, puis celui de la page sans repos entre eux
+    sel.sur_animation_state("geste-libre", 11.1)
+    sel.vider_sorties()
+    sel.sur_impro("off", 11.5)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+
+
+@pytest.mark.parametrize("allume", [False, True], ids=["deja_eteinte", "allumee"])
+def test_stop_impro_ne_coupe_pas_un_bug_lance_par_david(allume):
+    sel = pret(allume=allume)
+    sel.sur_animation_state("coupure", 10.0)
+    sel.sur_impro("off", 10.5)
+    assert ordres(sel.vider_sorties()) == [] and ordres(ticks(sel, 10.6, 11.5)) == []
 
 
 @pytest.mark.parametrize("pose", [

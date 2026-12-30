@@ -62,6 +62,7 @@ _suivre_bug, _suivre_bug_a_la_main).
   reprise automatique déjà armée (il ne la retarde pas).
 - GESTE COMPOSÉ (L2b, didier_jeu.geste) : celui d'ailleurs (page, sélecteur relancé) est surveillé ici comme un bug
   lancé à la main, sous son nom réservé, dossier des bugs lu ou pas. Il ne compte pas dans la fréquence des bugs.
+  STOP IMPRO, lui, le coupe (didier_jeu.impro) : relancé, le sélecteur ne sait plus si c'était le sien.
 - DANSE (27/12) : surveillée et coupée comme un bug, jamais choisie ici : David la lance de la page.
 - AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,
   posé par le node), jamais mis en mémoire. Registre illisible = aucun bug seul : on ne sait plus lesquels
@@ -308,12 +309,15 @@ class Bugs:
 
     def a_couper(self, nom: str, now: float) -> bool:
         """La séquence d'un bug annulé avant d'avoir été vue paraît enfin (un autre état avait croisé
-        son lancement) : à couper, une fois. Au-delà de FIN_ATTENDUE_S, ce n'est plus la sienne."""
+        son lancement) : à couper, une fois. Au-delà de FIN_ATTENDUE_S, ce n'est plus la sienne : elle reste
+        surveillée comme venue d'ailleurs."""
         if self._en_vol is None or self._en_vol[0] != nom:
             return False
         t, self._en_vol = self._en_vol[1], None
+        if now - t >= FIN_ATTENDUE_S:
+            return False
         self.coupe()
-        return now - t < FIN_ATTENDUE_S
+        return True
 
     # ---------------------------------------------------------------- ce qui est permis
     def arret(self, now: float, f: Faits, depuis: Optional[float] = None) -> Optional[str]:

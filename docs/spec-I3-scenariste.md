@@ -95,7 +95,8 @@ coupent comme pour un bug ; mutants.
 
 Un client web peut déjà envoyer un geste composé (commande `animation`), sans passer par le sélecteur. Le
 sélecteur **et** le mode dégradé surveillent donc `geste-libre` dans `animation_state` comme un bug joué, d'où
-qu'il vienne : halte s'il part en route, coupure sous un arrêt posé par David, immobilité mesurée avant tout pivot.
+qu'il vienne : halte s'il part en route (mode dégradé : coupé dès qu'il est vu en route), coupure sous un arrêt posé par
+David. L'immobilité mesurée avant un pivot ne vaut que pour le geste du sélecteur (amendé le 30/12, R2 ter).
 
 #### R2 ter. Lot L2b, spec fermée (le sélecteur accepte, joue et coupe)
 
@@ -126,6 +127,10 @@ Une reprise de route armée attend la fin du geste, comme pour un bug.
 
 **Geste venu d'ailleurs** (page, sélecteur relancé) : `geste-libre` est surveillé comme un bug lancé à la main, par le
 sélecteur (`surveilles`) ET par le mode dégradé (`bugs_connus`), dès le démarrage, dossier de données illisible compris.
+Amendé le 30/12 (relecture adverse) : **pas d'immobilité mesurée avant son pivot**, il est déjà parti quand on le voit.
+Même règle que le bug de la page : halte dès qu'il est vu en route, pivot jamais avant 1 s (contrat), la route garde la
+priorité sur les roues, coupé s'il avance encore après `bug.arret_max_s`. Mode dégradé : coupé dès qu'il est vu en route.
+Un STOP IMPRO reçu le coupe, même impro déjà éteinte (sélecteur relancé pendant son geste) ; jamais un bug lancé par David.
 
 **Réponse** : `corps/etat.jeu` (§3.3) gagne le genre `geste`, `n`, `raison`, et l'état `refuse` ; un refus ne remplace
 jamais un jeu en cours. Phrase dite : celle d'une expression. Refus et coupures au journal, avec le code.

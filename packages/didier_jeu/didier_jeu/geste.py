@@ -12,8 +12,8 @@ theatre_contrats.geste_libre ; le sélecteur ne garde que le branchement (Select
 - SUSPENDU : un geste de David que Didier a suspendu (R4 du lot S1) est un ordre en attente, il passe d'abord.
 - COUPÉ (`arret`) par tout ce qui coupe un bug qu'il a choisi, par STOP IMPRO, et s'il n'est jamais vu en scène
   (animations_node l'a refusé) : le scénariste sait alors qu'il n'a pas eu lieu.
-- Un geste venu d'AILLEURS (page, sélecteur relancé) est surveillé par Bugs, comme un bug lancé à la main. On n'en
-  connaît ni la description ni la durée : il est dit en cours, jamais fini.
+- Un geste venu d'AILLEURS (page, sélecteur relancé) est surveillé par Bugs, comme un bug lancé à la main, et coupé
+  par un STOP IMPRO reçu (didier_jeu.impro). On n'en connaît ni la description ni la durée : il est dit en cours, jamais fini.
 - `references` (posé par le node, relu à chaque geste) rend None si les données sont illisibles : tout est refusé.
 """
 from dataclasses import dataclass, replace

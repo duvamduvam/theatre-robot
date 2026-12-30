@@ -410,13 +410,19 @@ def test_une_autre_sequence_en_scene_n_est_pas_coupee_a_l_aveugle():
     assert anims(sel) == [False]
 
 
-def test_un_bug_lance_a_la_main_apres_l_annulation_n_est_pas_coupe():
+@pytest.mark.parametrize("go,attendu", [(False, [False]), (True, [])], ids=["sans_go", "apres_son_go"])
+def test_un_bug_lance_a_la_main_apres_l_annulation_attend_le_go_de_david(go, attendu):
+    """Plus de 2 s après l'annulation, c'est celui de la page : surveillé comme tel, donc coupé sous le STOP de David."""
     sel = lancer(repos())
     sel.sur_animation_state("parle", 6.01)
     sel.sur_console({"cmd": "stop"}, 6.02)
     sel.tick(6.1)
-    sel.sur_animation_state("begaiement", 8.1)         # 2 s après : celui de la page
+    if go:
+        sel.sur_console({"cmd": "go"}, 6.5)
     assert anims(sel) == []
+    sel.sur_animation_state("begaiement", 8.5)
+    sel.tick(8.6)
+    assert anims(sel) == attendu
 
 
 def test_un_etat_croise_au_lancement_n_empeche_pas_la_coupure():
