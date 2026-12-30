@@ -124,6 +124,7 @@ test/test_ordres_propositions.py pour le lot S1) :
 - BUGS JOUÉS (I1b, 25/12 ; B5b, 26/12) : l'ennui peut servir un faux bug, annoncé 2 s puis joué ; s'il roule sur sa
   route, il l'arrête d'abord et la reprise attend la fin du bug ; tout stop, ordre ou parole le coupe ; règles dans didier_jeu/bug.py, tests dans test/test_bug.py ;
 - GESTE COMPOSÉ (L2b, 30/12) : « jouer » du scénariste, joué tout de suite, ou une fois arrêté s'il pivote en route (L4b), ou refusé ; règles dans didier_jeu/geste.py, tests dans test/test_geste.py ;
+- TRAJET PROPOSÉ (L4c, 30/12) : « aller_voir » du scénariste, un objet à portée ou la personne vue ; règles dans didier_jeu/trajet.py, tests dans test/test_trajet.py ;
 SÉCURITÉ : ce module ne produit AUCUN Twist ; ses seuls effets sur les roues
 sont des DEMANDES au régisseur (jeu/chat_move), qui arbitre (spec-aller-voir §3).
 """
@@ -131,7 +132,7 @@ import random
 from dataclasses import dataclass, field, replace
 from typing import Dict, List, Optional
 
-from didier_jeu import approche, arbre, bug, geste, phrases, regard, retenue
+from didier_jeu import approche, arbre, bug, geste, phrases, regard, retenue, trajet
 from theatre_contrats import corps_etat, geste_libre, impro, seance
 from didier_jeu.impro import COUPEE, MARQUEURS, Impro
 from theatre_contrats import objets as tableau_objets
@@ -1013,6 +1014,17 @@ class Selecteur:
             self.pourquoi_courant = f"Didier « stop » : arrêté{reste or ', il repartira seul'}"
         self._publier_intention(now)
 
+    def _son_trajet(self) -> bool:
+        """Un déplacement de SON initiative est engagé, sa demande à peine partie comprise."""
+        e = self.en_cours
+        return e is not None and e.origine == DIDIER and e.candidat.deplacement and e.candidat.action != "repartir"
+
+    def _arreter_son_trajet(self, now: float, pourquoi: str) -> None:
+        """Stop, et aucune reprise : il reste là jusqu'au go de David."""
+        self.sorties.append(("chat_move", marche(STOP, DIDIER)))
+        self._annuler(now, pourquoi)
+        self._desarmer_reprise(pourquoi)
+
     def pause_regard(self, origine: str, now: float, look: dict) -> None:
         """« Regarde ça » de la bouche (cf. docstring de module) : en marche, « stop » relayé tout de suite SANS
         verrou (ce n'est pas un ordre d'arrêt : il repartira seul), puis la reprise s'arme. Le stop part d'origine
@@ -1026,12 +1038,13 @@ class Selecteur:
             self.sorties.append(("look", look))
         if self.gestes.attend is not None:
             self._annuler(now, "« regarde » : son geste laisse la place")
-        if self.verrou_david or self.reprise is not None:
+        trajet_en_cours = self._son_trajet()    # parti d'un arrêt, il garde sa reprise armée : il n'est pas arrêté
+        if not trajet_en_cours and (self.verrou_david or self.reprise is not None):
             self._journal("pause_regard", "« regarde » : il est déjà arrêté → il regarde sans repartir "
                           "de lui-même", arrete=True)
             return
         loin = self.loin_de_sa_route     # point 3 (relecture Fable T115) : il ne repartira pas seul
-        if self.route_state not in ("on", "goto"):
+        if not trajet_en_cours and self.route_state not in ("on", "goto"):
             self._journal("pause_regard", f"« regarde » : il n'est pas en route ({self.route_state or 'inconnu'})"
                           " → il regarde sur place", arrete=True)
             return
@@ -1048,7 +1061,8 @@ class Selecteur:
         self._publier_intention(now)
 
     def sur_proposition(self, raw, now: float) -> None:
-        """jeu/proposition du régisseur : « jouer » (geste composé, L2b) va à _proposer_geste. « s_arreter »
+        """jeu/proposition du régisseur : « jouer » (geste composé, L2b) va à _proposer_geste, « aller_voir » numéroté
+        (L4c) à _proposer_trajet. « s_arreter »
         (S4-d, T111, décision du 09/12 sur E5) est relayée comme un « stop » d'origine « didier » (sans verrou, LA reprise s'arme)
         si la route ROULE, en séance, sans arrêt déjà posé ni ordre de David engagé (une idée du
         régisseur ne coupe jamais une demande d'un humain, étude improvisation §3.2). T161 / T130 : le
@@ -1061,6 +1075,9 @@ class Selecteur:
             return
         if p.quoi == impro.PROPOSITION_JOUER:
             self._proposer_geste(p, now)
+            return
+        if p.quoi == impro.PROPOSITION_ALLER_VOIR and p.n is not None:
+            self._proposer_trajet(p, now)
             return
         if not self.impro.allumee or p.quoi != impro.PROPOSITION_ARRET:
             non, code = (COUPEE, impro.REFUS_IMPRO_COUPEE) if not self.impro.allumee else (
@@ -1092,23 +1109,50 @@ class Selecteur:
         self._journal("arret_didier", f"le régisseur l'arrête ({p.pourquoi or 'sans raison'})", cible=p.cible,
                       kind="regisseur")
 
+    def _ordre_de_david(self) -> bool:
+        """Un ordre de David est engagé, suspendu ou en attente."""
+        return (self.ordre is not None or self.joue_avec is not None
+                or (self.en_cours is not None and self.en_cours.origine == DAVID)
+                or (self.reprise is not None and self.reprise["ordre"] is not None))
+
+    def _go_recent(self, now: float) -> bool:
+        """Un « go » est parti : route_state est en retard sur lui."""
+        return self._t_go is not None and now - self._t_go < self.r.get("durees_s.relais") - EPS
+
+    def _proposer_trajet(self, p: impro.Proposition, now: float) -> None:
+        """« aller_voir » du scénariste (L4c ; règles dans didier_jeu/trajet.py) : refusé avec un code, au journal seul, ou
+        parti comme tout déplacement de son initiative (_executer), compté au départ, rendu si le régisseur refuse."""
+        c, code, texte = trajet.juger(self, p, now)
+        if c is None:
+            self._journal("refus", f"trajet proposé (« {p.cible} ») : {texte}", source="scenariste", code=code, n=p.n)
+            return
+        self._executer(c, now, DIDIER)
+        self.en_cours.derniers_avant = {cat: self.derniers.get(cat) for cat in ("deplacement", ARRET_DIDIER)}
+        self.pulsions.sur_action(True)
+        self.derniers["deplacement"] = now
+        self._noter_arret_didier(c, now)
+        self.leader, self.courante = None, (c.action, c.cible)
+        self.pourquoi_courant = f"{trajet.MARQUEUR} : {phrases.action(c.action, c.cible, c.detail)}"
+        self._journal("trajet_propose", self.pourquoi_courant, n=p.n, motif=p.pourquoi)
+        self._publier_intention(now)
+
     def _proposer_geste(self, p: impro.Proposition, now: float) -> None:
         """Geste composé par le scénariste (L2b ; règles dans didier_jeu/geste.py) : refusé avec un code, parti, ou en attente de sa
         halte (L4b) : _suivre_engagement le lance alors, ou le fait tomber."""
-        e, rep, faits, remplacee = self.en_cours, self.reprise, self._faits_bug(), None
+        e, faits, remplacee = self.en_cours, self._faits_bug(), None
         if e is not None and e.candidat.action == "spontanee" and e.origine == DIDIER \
                 and self.animation_state == e.candidat.detail["sequence"] and e.anim_vue == 1:
             # Son petit mouvement d'ennui cède la place ; redit, c'est David qui vient de le lancer.
             e, faits, remplacee = None, replace(faits, occupe=False, sequence=""), self.animation_state
-        go_recent = self._t_go is not None and now - self._t_go < self.r.get("durees_s.relais") - EPS
+        go_recent = self._go_recent(now)
         if go_recent:
-            faits = replace(faits, a_l_arret=False)      # un « go » est parti : route_state est en retard sur lui
-        v = self.gestes.juger(p, now, self.bugs, faits, allumee=self.impro.allumee, ordre_david=(
-            self.ordre is not None or self.joue_avec is not None or (e is not None and e.origine == DAVID)
-            or (rep is not None and rep["ordre"] is not None)), occupe=e is not None or self._attente_regard.tient(now),
+            faits = replace(faits, a_l_arret=False)
+        v = self.gestes.juger(
+            p, now, self.bugs, faits, allumee=self.impro.allumee, ordre_david=self._ordre_de_david(),
+            occupe=e is not None or self._attente_regard.tient(now),
             # Reprise armée : il est déjà arrêté, ou va l'être ; la halte serait refusée et cette reprise perdue.
             # Dit loin de sa route alors qu'il y roule (ordre resté sans effet) : la halte n'aurait pas de reprise.
-            arret_permis=self.seance_connue and not go_recent and rep is None and not self.loin_de_sa_route
+            arret_permis=self.seance_connue and not go_recent and self.reprise is None and not self.loin_de_sa_route
             and not self._arret_recent(now))
         if v.sequence is None:
             self.gestes.refuser(p, v, now, self.bugs)
@@ -1176,7 +1220,7 @@ class Selecteur:
             self.offres.tuer_cible(cible)
         e = self.en_cours
         if e is not None and (cible is None or e.candidat.cible == cible):
-            self._annuler(now, f"David dit d'ignorer {cible or 'ça'}")
+            (self._arreter_son_trajet if self._son_trajet() else self._annuler)(now, f"David dit d'ignorer {cible or 'ça'}")
         # Reprise armée : « ignore » (sans cible, ou sur la cible de l'arrêt) la coupe.
         if self.reprise is not None and cible in (None, self.reprise["cible"]):
             self._desarmer_reprise("David dit d'ignorer")
@@ -2057,7 +2101,8 @@ class Selecteur:
             return False
         if c.action != "bouche":
             # Lot S1 : la demande au régisseur porte l'origine de qui la fait.
-            etapes = [dict(etape, origine=origine) for etape in etapes]
+            n = {CHAT_MOVE_NUMERO: c.detail[trajet.PROPOSE]} if trajet.PROPOSE in c.detail else {}
+            etapes = [dict(etape, origine=origine, **n) for etape in etapes]
         # Un « aller voir » de DAVID (bouche, ou va_la de la console depuis T158) vers un objet par_etapes.
         loin = self._objet_par_etapes(etapes[-1], now) if origine == DAVID else None
         if loin is not None:
