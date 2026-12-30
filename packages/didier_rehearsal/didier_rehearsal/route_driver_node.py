@@ -12,9 +12,9 @@ SÉCURITÉ (cf. CLAUDE.md — ce node publie une consigne roues) :
    REBOOT, jamais par David (revue adversariale I1, 22/10).
  - Zéro FRANC dès qu'une condition manque (désactivé, odométrie périmée,
    arrivé), puis silence : le mux retombe sur les autres entrées.
- - Le suivi de personne (person_follower) doit être OFF pendant la route :
-   même créneau du mux. Rien ici ne le force — c'est une règle de séance,
-   écrite dans le README et l'étude §12.
+ - Le suivi de personne (person_follower) partage ce créneau du mux, jamais en
+   même temps : c'est LUI qui se coupe dès que `route_state` dit "on" ou "goto"
+   (docs/spec-suiveur-sim.md §3). Rien ici ne le force.
  - Ce package n'est JAMAIS dans didier_bringup (test anti-fuite). La pose
    consommée ici (/ground_truth/odom, vérité terrain gz) n'existe que dans
    Gazebo : sur le vrai robot, ce node n'aurait aucune pose et resterait à zéro.

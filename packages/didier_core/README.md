@@ -14,7 +14,7 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
   `audios/`, `robot_config.py`, `robot_static.py`). Tests hôte dans `test/` (jamais installés).
 - **Exécutables** (gravés par `test/unit/test_arborescence.py`) : `animations_node`,
   `audio_node`, `face_sim` (SIM-ONLY), `gaze_follower`, `lights_node`, `person_follower`
-  (SIM-ONLY, lancé à la main), `relays_node`, `servo_node`, `system_node`, `wheels_node`.
+  (SIM-ONLY, lancé désactivé par `complement_sim.launch.py`), `relays_node`, `servo_node`, `system_node`, `wheels_node`.
   Lancés par `didier_bringup/launch/robot_app.launch.py` (robot, et conteneur robot de la sim depuis
   L2b ; `face_sim` par `complement_sim.launch.py`, sim seulement) ; à la main : `ros2 run didier_core <exécutable>
   --ros-args -r __ns:=/didier`.

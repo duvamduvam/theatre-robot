@@ -42,7 +42,9 @@ def test_sortie_sur_le_creneau_du_suivi_jamais_cmd_vel_final():
     assert contracts.CMD_VEL_TOPIC != "cmd_vel"
     # RELATIF depuis L1b (namespace par robot) ; le topic gz reste absolu, cf. ci-dessous.
     assert contracts.ODOM_TOPIC == "ground_truth/odom"
-    assert contracts.ROUTE_STATE_TOPIC == "route_state"
+    assert contracts.ROUTE_CMD_TOPIC == topics.ROUTE == "route"      # « suis-moi » dit ou tapé la coupe
+    assert contracts.ROUTE_STATE_TOPIC == topics.ROUTE_STATE == "route_state"
+    assert contracts.ROUTE_STATES == ("on", "off", "goto", "arrived")   # person_follower ne suit que sur off/arrived
     # Revue I1 (22/10) : cause latchée de l'état, "boot" | "cmd".
     assert contracts.ROUTE_STATE_CAUSE_TOPIC == "route_state_cause"
     assert contracts.ROUTE_SPEED_STATE_TOPIC == "route_speed_state"

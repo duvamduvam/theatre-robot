@@ -140,6 +140,7 @@ class TargetPicker:
         # le commentaire détaillé sur ce point précis.
         self._designated = False
         self._designation_pending = False
+        self._azimut_demande: Optional[float] = None   # lu seulement tant que la désignation est en attente
         self._reset_state()
 
     def _reset_state(self) -> None:
@@ -172,11 +173,14 @@ class TargetPicker:
         par cette méthode — cf. update()."""
         self._reset_state()
 
-    def designate(self) -> None:
+    def designate(self, azimut: Optional[float] = None) -> None:
         """Arme une désignation (appui bouton du gant, cf. person_tracker_node) :
         la PROCHAINE frame comportant au moins une détection choisira la
         personne la plus CENTRÉE (cf. update(), régime a), sans égard au
         score/à l'aire ni à l'adhérence historique.
+        `azimut` (T241, person_follower) : là où cette personne doit être.
+        Ce n'est plus la plus centrée mais la plus proche de cet azimut, à
+        designated_radius au plus ; tant qu'il n'y a personne là, l'attente dure.
         Remet à zéro le lissage EMA pour la MÊME raison que reset() : la
         personne désignée ne doit pas hériter du fantôme EMA de la cible
         précédente. MAIS le drapeau _designation_pending posé juste après
@@ -186,6 +190,7 @@ class TargetPicker:
         s'appliquer à la prochaine frame."""
         self._reset_state()
         self._designation_pending = True
+        self._azimut_demande = azimut
 
     def release(self) -> None:
         """Annule la désignation et revient au comportement historique
@@ -195,6 +200,7 @@ class TargetPicker:
         CRITÈRE de sélection change à la prochaine frame."""
         self._designated = False
         self._designation_pending = False
+        self._azimut_demande = None
 
     def update(self, detections: list, image_width: float,
                image_height: float) -> Optional[Target]:
@@ -209,9 +215,10 @@ class TargetPicker:
               encore de frame avec du monde depuis) : la détection la plus
               CENTRÉE gagne — c'est le seul critère que l'opérateur contrôle
               en se plaçant face au robot avant d'appuyer.
-          (b) cible déjà désignée : seule compte la proximité en azimut brut
-              avec la dernière position connue de CETTE personne (fenêtre
-              designated_radius) — score/aire/adhérence n'entrent plus en jeu.
+          (b) cible déjà désignée, ou en attente à un azimut demandé (qui
+              tient alors lieu de dernière position connue) : seule compte
+              la proximité en azimut brut avec la dernière position connue de
+              CETTE personne (fenêtre designated_radius) — score/aire/adhérence n'entrent plus en jeu.
           (c) aucune désignation : comportement historique, inchangé.
         """
         if not detections:
@@ -252,7 +259,7 @@ class TargetPicker:
             height = _height_ratio(det.y1, det.y2, image_height)
             return azimuth, elevation, det.score, height
 
-        if self._designation_pending:
+        if self._designation_pending and self._azimut_demande is None:
             # (a) Désignation en attente : la détection la plus CENTRÉE
             # gagne, quels que soient son score/son aire (cf. docstring
             # ci-dessus — POURQUOI : c'est le seul signal que l'opérateur
@@ -264,17 +271,18 @@ class TargetPicker:
             self._designation_pending = False
             self._designated = True
 
-        elif self._designated:
+        elif self._designation_pending or self._designated:
             # (b) Cible déjà désignée : on cherche, parmi les détections de
             # cette frame, celle dont l'azimut BRUT est le plus proche de
             # _last_raw_azimuth (l'identité de la personne, pas la qualité de
-            # sa boîte) — et on l'accepte seulement si l'écart reste dans la
+            # sa boîte), ou de l'azimut demandé si on l'attend encore — et on l'accepte seulement si l'écart reste dans la
             # fenêtre designated_radius.
+            repere = self._azimut_demande if self._designation_pending else self._last_raw_azimuth
             candidate = None
             candidate_gap = None
             for det in detections:
                 azimuth_candidate = _azimuth(det.x1, det.x2, image_width)
-                gap = abs(azimuth_candidate - self._last_raw_azimuth)
+                gap = abs(azimuth_candidate - repere)
                 if gap <= self._designated_radius and (
                         candidate_gap is None or gap < candidate_gap):
                     candidate = det
@@ -288,6 +296,8 @@ class TargetPicker:
                 # cf. contrat du régime (b) dans la docstring de la méthode.
                 return None
             azimuth, elevation, confidence, height = _components(candidate)
+            self._designation_pending = False
+            self._designated = True
 
         else:
             # (c) Comportement historique, STRICTEMENT inchangé.

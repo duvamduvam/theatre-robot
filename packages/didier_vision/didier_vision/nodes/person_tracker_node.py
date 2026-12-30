@@ -32,7 +32,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from theatre_interfaces.msg import StringTime
 from sensor_msgs.msg import CompressedImage, Image
-from theatre_contrats import qos, topics
+from theatre_contrats import designation, qos, topics
 
 from didier_vision.tracking.detector import MediaPipeDetector, open_camera
 from didier_vision.tracking.camera_source import (
@@ -267,7 +267,8 @@ class PersonTrackerNode(Node):
     def _on_designate(self, ros_msg) -> None:
         """Active/désactive la désignation par bouton — même contrat que
         chat_node._on_chat_cmd (packages/didier_vision/didier_vision/nodes/chat_node.py) :
-        "on"/"off", JSON ou brut. PIÈGE ÉVITÉ : le décodage StringTime commun
+        "on"/"off", JSON ou brut, plus {"azimut": x} du suiveur (T241, lu par
+        theatre_contrats.designation). PIÈGE ÉVITÉ : le décodage StringTime commun
         du dépôt frère (dadou_robot_ros/robot/nodes/payload.py::decode) n'est
         PAS réutilisable ici — il importe didier_core.robot_static, un paquet ROS
         que vision n'a et ne doit PAS dépendre (dépôts frères indépendants).
@@ -286,7 +287,13 @@ class PersonTrackerNode(Node):
             self._picker.release()
             self.get_logger().info("désignation OFF : retour au choix historique (score * aire)")
         else:
-            self.get_logger().warning(f"commande designate inconnue : {raw!r}")
+            try:
+                azimut = designation.lire_azimut(raw)
+            except ValueError:
+                self.get_logger().warning(f"commande designate inconnue : {raw!r}")
+                return
+            self._picker.designate(azimut)
+            self.get_logger().info(f"désignation ON : verrouillage sur la personne à l'azimut {azimut:+.2f}")
 
     def _on_camera_enable(self, ros_msg) -> None:
         """Pose la CONSIGNE caméra ; l'ouverture/fermeture réelle se fait dans
