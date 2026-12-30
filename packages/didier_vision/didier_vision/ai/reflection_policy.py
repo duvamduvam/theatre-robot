@@ -389,6 +389,7 @@ class MemoireDirections:
 
 # ---------------------------------------------------------------- le geste proposé (lot L3)
 REPONSE_MAX_S = 5.0         # le sélecteur répond dans la seconde ; au-delà, il est mort ou n'a rien reçu
+ARRET_MAX_S = 5.0           # « annonce » (L4b) : il s'arrête d'abord, 3 s au plus, puis pivote
 SUITE_MAX_S = 12.0          # depuis « en cours » : un geste dure 10 s au plus
 REFUS_PAUSE_S = 20.0        # refusé : Didier parle au lieu d'insister
 JOUES_MAX = 4
@@ -416,6 +417,7 @@ class AttenteJeu:
         self.dernier_depart: Optional[float] = None
         self._geste: Optional[GestePropose] = None
         self._limite = 0.0
+        self._annonce = False
         self._en_cours: Optional[str] = None        # sa description, dès que le corps l'a dit en cours
         self._refus: Optional[float] = None
         self._joues: list = []                      # [(heure, description)]
@@ -433,7 +435,7 @@ class AttenteJeu:
         """Le geste numéro `prochain` part."""
         self._geste = GestePropose(self.prochain, direction, objet, raison, croise)
         self.dernier_depart = now_s
-        self._limite = now_s + REPONSE_MAX_S
+        self._limite, self._annonce = now_s + REPONSE_MAX_S, False
         self.prochain += 1
 
     def fermer(self, now_s: float) -> None:
@@ -445,6 +447,10 @@ class AttenteJeu:
     def recevoir(self, jeu: Optional[corps_etat.Jeu], now_s: float) -> Optional[GestePropose]:
         """`corps/etat.jeu`, redit toutes les 2 s -> le geste FINI dont la direction est à servir, une seule fois."""
         if not self.en_attente(now_s) or jeu is None or jeu.genre != corps_etat.JEU_GESTE or jeu.n != self._geste.n:
+            return None
+        if jeu.etat == corps_etat.JEU_ANNONCE:
+            if not self._annonce:                   # redit, il ne repousse pas la limite
+                self._annonce, self._limite = True, self._limite + ARRET_MAX_S
             return None
         if jeu.etat == corps_etat.JEU_EN_COURS:
             if self._en_cours is None:              # redit, il ne repousse pas la limite

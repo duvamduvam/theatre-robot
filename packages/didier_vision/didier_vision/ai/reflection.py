@@ -233,7 +233,7 @@ def build_messages(transcript, perception: str, mission_summary: str,
     MemoireDirections.texte) : objets déjà commentés et directions fermées, section « Ta
     mémoire ». `palette` (lot L3, theatre_contrats.impro.Palette ; None = le jeu n'est pas
     offert, messages inchangés à l'octet) : prompt en variante « jeu » et section « Ce que ton corps
-    peut faire maintenant » sous la perception ; `sur_sa_route` (L4a) y ajoute JEU_EN_ROUTE.
+    peut faire maintenant » sous la perception ; `sur_sa_route` (L4a, L4b) y ajoute JEU_EN_ROUTE.
     `corps` (T156 : la phrase FRAÎCHE de corps/etat,
     None = absente ou périmée, messages d'avant inchangés) : section CORPS_TITRE sous la perception,
     pour que le metteur en scène ne contredise pas un geste en cours. Image jointe en data-URL JPEG base64."""
@@ -290,7 +290,8 @@ def build_messages(transcript, perception: str, mission_summary: str,
 
 # Lot L3 : ce que le scénariste lit du corps. Textes EXACTS gravés en test.
 JEU_TITRE = "Ce que ton corps peut faire maintenant :"
-JEU_EN_ROUTE = 'Il est sur sa route : pas de "tourne" dans ce geste, le reste se joue en roulant.'     # L4a
+JEU_EN_ROUTE = ('Il est sur sa route : un "tourne" l\'arrête le temps du geste, garde-le pour ce qui le mérite ; '
+                'le reste se joue en roulant.')     # L4b
 
 
 def jeu_section(palette, sur_sa_route: bool = False) -> str:
