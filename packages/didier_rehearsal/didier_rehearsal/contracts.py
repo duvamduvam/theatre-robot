@@ -36,7 +36,10 @@ ROUTE_STATES = ("on", "off", "goto", "arrived")
 # route est OFF « par David » — la voix ne relance que sur state "off" ET
 # cause "boot" ; cause jamais reçue = refus.
 ROUTE_STATE_CAUSE_TOPIC = "route_state_cause"
-ROUTE_STATE_CAUSES = ("boot", "cmd")
+# "muet" (T274, 30/12) : le pilote a coupé ce qui roulait, faute de battement du régisseur. Vaut un « stop » de David
+# pour le régisseur et le sélecteur : seul SON go relance (« boot », lui, laisse Didier repartir de lui-même).
+CAUSE_MUET = "muet"
+ROUTE_STATE_CAUSES = ("boot", "cmd", CAUSE_MUET)
 # Sortie roues : créneau du suivi de personne dans le twist_mux (prio 20).
 # Le suivi de personne doit être OFF quand la route est ON (même créneau).
 CMD_VEL_TOPIC = "cmd_vel_follow"

@@ -1580,8 +1580,9 @@ n'affiche **pas** les pannes tirées : David joue sans savoir.
   relance pas non plus (politique du régisseur : jamais contre une route OFF).
   Tué **en plein geste** (ou pendant le pivot d'une lubie), le pilote de route ne dit jamais l'issue : à sa renaissance (cause
   « boot ») le jeu déclare le geste abandonné (« ton corps redémarrait ») et n'arme aucune reprise (T160).
-  Régisseur mort ou figé plus de 1 s : le pilote coupe de lui-même (« régisseur muet » dans son journal), même suite, GO relance
-  une fois le régisseur revenu (T274).
+  Régisseur mort ou figé plus de 1 s : le pilote coupe de lui-même (« régisseur muet » dans son journal, cause
+  « muet »). C'est comme un STOP de David : rien ne repart sans son GO, même au retour du régisseur. Figé, il revient de
+  lui-même ; **mort, il ne renaît pas seul** : relancer la répétition, puis GO (T274).
   Un arrêt vocal se lève en **bougeant** le fader/slider (une valeur identique ne
   lève rien), ou par « go ».
 

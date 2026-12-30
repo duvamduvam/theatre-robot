@@ -150,7 +150,7 @@ from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_FORWARD
 from theatre_contrats.journal import JournalWriter, make_event
 
 from didier_corps_sur.reglages import ReglagesError, charger_reglages
-from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
+from didier_rehearsal.contracts import (CAUSE_MUET, CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
                                        OBJECTS_TOPIC, ODOM_TOPIC,
                                        RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL, ROUTE_GOTO_HALTE,
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
@@ -478,8 +478,8 @@ class DirectorNode(Node):
         except Exception as e:   # un callback qui lève tue le node : jamais ici
             self.get_logger().error(f"route off redit : {e!r}")
 
-    def _on_route_cause(self, msg: StringTime):
-        """Contrat route_driver : json.dumps("boot"|"cmd") ; brut toléré."""
+    def _on_route_cause(self, msg: StringTime, info: dict):
+        """Contrat route_driver : json.dumps de ROUTE_STATE_CAUSES ; brut toléré."""
         try:
             cause = stringtime.loads(msg.msg)
         except (ValueError, TypeError):
@@ -487,6 +487,10 @@ class DirectorNode(Node):
         self.reenable.note_cause(cause)
         # Boot ou `off` par commande : la manœuvre n'est plus la nôtre (GotoPolicy).
         self.goto_policy.note_cause(cause)
+        if cause == CAUSE_MUET:
+            # Notre silence a fait couper la route : un « stop » de David, daté de la coupure (ordres d'avant périmés).
+            self._on_stop_direct(StringTime(msg=json.dumps({"cmd": "stop", "origine": CHAT_MOVE_ORIGINE_DAVID}),
+                                            time=0, anim=False), info)
         if cause == "boot":
             # route_driver (re)né : il reçoit de nouveau les gestes (_corps_indisponible).
             self._route_driver_mort = False
@@ -626,6 +630,8 @@ class DirectorNode(Node):
             return
         if effet is not None and dit is not None:
             self._stop_david = stop
+        if effet is not None and stop.emis is not None and stop.emis == self._stop_relaye:
+            return      # déjà obéi, relayé : relu après un go, il l'annulerait
         if effet == "arret":
             self._on_chat_move(msg, info)
         elif effet == "perime":

@@ -8,7 +8,7 @@ SÉCURITÉ (cf. CLAUDE.md — ce node publie une consigne roues) :
  - Démarre DÉSACTIVÉ ; activation à chaud par le topic `route` ("on"/"off").
  - Publie, latchés, l'ÉTAT de la route (`route_state`) et sa CAUSE
    (`route_state_cause` : "boot" au démarrage, "cmd" à chaque extinction par
-   commande) : le régisseur ne relance à la voix qu'une route éteinte par un
+   commande, "muet" faute de régisseur) : le régisseur ne relance à la voix qu'une route éteinte par un
    REBOOT, jamais par David (revue adversariale I1, 22/10).
  - Zéro FRANC dès qu'une condition manque (désactivé, odométrie périmée,
    arrivé), puis silence : le mux retombe sur les autres entrées.
@@ -42,9 +42,9 @@ SÉCURITÉ (cf. CLAUDE.md — ce node publie une consigne roues) :
    Ensuite ce node se TAIT : les roues d'une séquence passent, ce que le zéro
    continu d'un arrêt posé (« held ») ne permet pas, exprès.
  - RÉGISSEUR MUET (T274, 30/12) : les « stop » de David arrivent ici par le régisseur. Sans son battement
-   (rehearsal/heartbeat) depuis HEARTBEAT_TIMEOUT_MS, rien ne roule : route et manœuvre tombent comme à une
-   renaissance de ce node (zéro franc, cause "boot", état "off"), et ne repartent JAMAIS seules au retour du
-   régisseur : un go ou une Route ON de David. Compté en ticks de ce node, pas à l'horloge : figé puis réveillé,
+   (rehearsal/heartbeat) depuis HEARTBEAT_TIMEOUT_MS, rien ne roule : route et manœuvre tombent
+   (zéro franc, cause "muet", état "off"). Pour le sélecteur et le régisseur, c'est un « stop » de David : rien ne
+   repart sans son go, même au retour du régisseur. Compté en ticks de ce node, pas à l'horloge : figé puis réveillé,
    il lit d'abord les battements qui l'attendent au lieu d'accuser le régisseur.
 
 Node volontairement FIN : I/O seulement, toute la logique est dans
@@ -65,7 +65,7 @@ from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import qos, stringtime, topics
 
-from didier_rehearsal.contracts import (CMD_VEL_TOPIC, HEARTBEAT_TIMEOUT_MS, HEARTBEAT_TOPIC, ODOM_TOPIC,
+from didier_rehearsal.contracts import (CAUSE_MUET, CMD_VEL_TOPIC, HEARTBEAT_TIMEOUT_MS, HEARTBEAT_TOPIC, ODOM_TOPIC,
                                        ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL, ROUTE_GOTO_RESULT_TOPIC,
                                        ROUTE_GOTO_TOPIC,
                                        ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
@@ -338,8 +338,8 @@ class RouteDriverNode(Node):
         self._muet = 0
 
     def _couper_sans_regisseur(self):
-        """Régisseur muet : personne ne pourrait plus arrêter ce qui roule. Même trace qu'une renaissance du
-        node, que sélecteur et régisseur savent lire (T160, T275). Arrêté (vitesse 0, arrivé, éteint) : rien, le
+        """Régisseur muet : personne ne pourrait plus arrêter ce qui roule. La cause « muet » vaut un
+        « stop » de David pour le sélecteur et le régisseur. Arrêté (vitesse 0, arrivé, éteint) : rien, le
         zéro continu d'un « stop » reste posé."""
         if self._muet <= self._muet_max or (
                 self.goto is None and not (self.follower.enabled and self.follower.speed > 0)):
@@ -348,7 +348,7 @@ class RouteDriverNode(Node):
         self.goto = None
         self.follower.set_enabled(False)
         self._halt("regisseur_muet")
-        self._publish_cause("boot")
+        self._publish_cause(CAUSE_MUET)
         self._publish_state()
 
     def _tick(self):

@@ -190,7 +190,7 @@ class RelaisSeul:
         if cmd is not None:
             self._relayer(marche(cmd, DAVID), "console", dates.dit)
 
-    def sur_route_cause(self, cause, now):
+    def sur_route_cause(self, cause, now, dates=Dates()):
         if cause == "cmd":      # David a coupé la route ; son état dit la suite (lue après un « on », elle date)
             self._route_coupee()
 

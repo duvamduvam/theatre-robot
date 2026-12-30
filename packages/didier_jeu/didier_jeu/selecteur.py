@@ -741,16 +741,20 @@ class Selecteur:
         """chat_state (latché, chat_node) : listening | thinking | speaking | off (bugs joués, I1b)."""
         self.bugs.chat_state = etat if isinstance(etat, str) else None
 
-    def sur_route_cause(self, cause, now: float) -> None:
+    def sur_route_cause(self, cause, now: float, dates: Dates = Dates()) -> None:
         """route_state_cause (latché, régisseur) : « cmd » = David a coupé la
         route — verrou « route » (R3, seconde relecture du 26/11 : route_driver publie
         la cause à chaque `off` et RIEN au `on`, un verrou « console » restait donc
         posé après OFF/ON), levé quand la route revient à « on » ; un STOP console
         posé avant garde le sien. Reprise désarmée, lubie en attente annulée (revue
         A1, bloquant 3). « boot » : route_driver renaît, le geste qu'il roulait est mort avec
-        lui (_manoeuvre_morte, T160) ; hors manœuvre, rien."""
+        lui (_manoeuvre_morte, T160) ; hors manœuvre, rien. « muet » : le pilote a coupé faute de régisseur (T274) ; un « stop » de David,
+        sinon un geste ou une reprise le feraient repartir seul."""
         self.manoeuvre.cause(cause)
         self._manoeuvre_morte(now)
+        if cause == "muet":
+            self._journal("verrou", "le régisseur s'est tu, la route est coupée → comme un « stop » de David")
+            self.relayer_stop(DAVID, "pilote", now, dates.emis)
         if cause == "cmd":
             self._route_coupee(now)
 

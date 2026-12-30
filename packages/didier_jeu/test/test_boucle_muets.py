@@ -4,12 +4,27 @@ même, et rien ne repart sans lui. Sélecteur, régisseur et pilote de route ré
 Mutations (doivent rougir) :
   - pilote qui n'écoute pas le battement -> test_regisseur_mort_il_s_arrete…
   - le régisseur ne lit plus jeu/console -> test_selecteur_mort_le_stop_rouge_arrete
-  - stop relayé sans son heure -> test_stop_puis_go_de_la_console_il_repart
+  - le sélecteur ou le régisseur ne lit pas « muet » -> test_fige_rien_ne_repart_sans_david, test_mort_…
+  - un « stop » déjà relayé est réobéi en direct -> test_stop_direct_relu_apres_le_go
 """
 import json
 
 import pytest
-from test_boucle_trajet import BANC, Scene, scene  # noqa: F401 (fixture)
+from conftest import SEQUENCES
+from didier_jeu.repertoire import bugs_joues
+from test_boucle_trajet import AVANCER, BANC, Scene, scene  # noqa: F401 (fixture)
+
+# Ce qui arrive entre le dernier battement et la coupure : chacun finissait en départ sans David (relecture du 30/12).
+JUSTE_AVANT = {
+    "rien": lambda s: None,
+    "trajet": lambda s: s.va_voir(),
+    "s_arreter": lambda s: s.publier("scenariste", "jeu/proposition", json.dumps({"quoi": "s_arreter", "pourquoi": ""})),
+    "regarde": lambda s: s.dit({"cmd": "pause", "origine": "david", "cote": "gauche"}),
+    "geste": lambda s: s.proposer(),
+    "avancer": lambda s: s.dit(AVANCER),
+    "go_console": lambda s: s.console("go"),
+    "go_dit": lambda s: s.dit({"cmd": "go", "origine": "david"}),
+}
 
 
 @pytest.mark.parametrize("trajet", [False, True], ids=["sur_sa_route", "va_voir"])
@@ -72,3 +87,71 @@ def test_stop_puis_go_de_la_console_il_repart(scene, ecart):  # noqa: F811
     s.a(20.0 + ecart, s.console, "go")
     s.jusqu_a(30.0)
     assert s.pilote._state() == "on" and s.roule(29.0) and s.sel.verrou is None
+
+
+@pytest.mark.parametrize("par_tour", [False, True], ids=["ordre_d_arrivee", "un_par_topic"])
+@pytest.mark.parametrize("gel", [1.5, 2.5, 4.0, 5.0, 12.0])
+@pytest.mark.parametrize("quoi", JUSTE_AVANT)
+def test_fige_rien_ne_repart_sans_david(scene, quoi, gel, par_tour):  # noqa: F811
+    s = scene
+    s.occupe, s.par_tour = 20.0 + gel, par_tour
+    s.a(20.5, JUSTE_AVANT[quoi], s)
+    s.jusqu_a(90.0)
+    assert s.roule(21.2) == [] and s.pilote._state() != "goto"
+    s.console("go")
+    s.jusqu_a(100.0)
+    assert s.pilote._state() == "on" and s.roule(99.0)
+
+
+@pytest.mark.parametrize("quoi", JUSTE_AVANT)
+def test_mort_puis_relance_rien_ne_repart_sans_david(scene, quoi):  # noqa: F811
+    s = scene
+    s.tuer_le_regisseur()
+    s.a(20.5, JUSTE_AVANT[quoi], s)
+    s.a(28.0, s.renaitre_le_regisseur)
+    s.a(28.1, s.david, "rehearsal/cmd", "start")
+    s.jusqu_a(90.0)
+    assert s.roule(21.2) == []
+    s.dit({"cmd": "go", "origine": "david"})       # dit à Didier, il suffit : ce n'est pas un STOP de la console
+    s.jusqu_a(100.0)
+    assert s.pilote._state() == "on" and s.roule(99.0)
+
+
+def test_selecteur_mort_aussi_le_regisseur_fige_garde_l_arret(scene):  # noqa: F811
+    """Un « go » du sélecteur, encore en file quand il meurt, est d'avant la coupure."""
+    s = scene
+    s.occupe, s.par_tour = 25.0, True
+    s.a(20.3, s.console, "go")
+    s.a(20.6, s.tuer_le_selecteur)
+    s.jusqu_a(90.0)
+    assert s.roule(21.2) == []
+
+
+def test_aucun_bug_joue_apres_la_coupure(scene):  # noqa: F811
+    s = scene
+    s.tuer_le_regisseur()
+    s.sel.bugs.inventaire = tuple(bugs_joues(SEQUENCES, "/absent").acceptes)
+    s.jusqu_a(200.0)
+    assert [x for t, _, topic, x in s.partis if topic == "animation_state" and t > 21.0] == []
+
+
+@pytest.mark.parametrize("presences", [0, 6])
+def test_stop_direct_relu_apres_le_go(scene, presences):  # noqa: F811
+    """Régisseur occupé 0,9 s, des « présence » en file : le STOP direct est lu après le go qui l'a suivi."""
+    s = scene
+    s.occupe, s.par_tour = 20.9, True
+    for i in range(presences):
+        s.a(20.01 + i / 100, s.david, "jeu/console", '{"presence": true}')
+    s.a(20.3, s.console, "stop")
+    s.a(20.6, s.console, "go")
+    s.jusqu_a(30.0)
+    assert s.pilote._state() == "on" and s.roule(29.0)
+
+
+@pytest.mark.parametrize("ecart", [-3.0, 3.0])
+def test_apres_la_coupure_une_horloge_decalee_ne_perd_pas_son_go(scene, ecart):  # noqa: F811
+    s = scene
+    s.occupe, s.horloge_david = 21.5, ecart
+    s.a(22.0, s.console, "go")
+    s.jusqu_a(30.0)
+    assert s.pilote._state() == "on" and s.roule(29.0)

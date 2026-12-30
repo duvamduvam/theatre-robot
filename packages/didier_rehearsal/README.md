@@ -95,7 +95,7 @@ ordres de David, son `stop` est toujours relayé). De `rehearsal/chat_move`, il 
 direct que le **`stop` de David** (T190, 27/12, `director.stop_direct`), pour que la route
 s'arrête même si `jeu_node` est mort ; tout le reste y est ignoré, stop de Didier compris. Même chose pour le STOP des
 pages et de la télécommande, lu sur `jeu/console` (T279, 30/12). **Régisseur mort ou figé** (T274) : le pilote de route
-n'entend plus son battement (`rehearsal/heartbeat`) et coupe ce qui roule en 1 s ; Didier attend alors un go de David.
+n'entend plus son battement (`rehearsal/heartbeat`) et coupe ce qui roule en 1 s ; cause `muet`, qui vaut un « stop » de David.
 Reçu deux fois (direct puis relayé), c'est le même arrêt redit (deux lignes `voice_move`) ; lu
 en retard, arrivé plus de 1 s avant un `go` de David déjà traité, il est `ignored`
 (`go_plus_recent`), sauf si ce `go` avait été **dit** avant lui ou moins de 1 s après (T207 : `dit_a`, posé par le
@@ -169,8 +169,8 @@ agit par `route` / `route_speed`. Tout ordre est journalisé
   kill et l'arrêt vocal restent tels quels (accepté, l'ordre partait dans le vide et
   annulait la relance).
 
-`route_driver` publie `route_state_cause` (latché, JSON `"boot"` | `"cmd"`) :
-`boot` au démarrage, `cmd` à chaque extinction par commande, tout format.
+`route_driver` publie `route_state_cause` (latché, JSON `"boot"` | `"cmd"` | `"muet"`) :
+`boot` au démarrage, `cmd` à chaque extinction par commande, tout format, `muet` quand il coupe faute de régisseur (T274).
 
 Tests : `test_director.py` (logique pure) et `test_director_node.py` (node), section I1.
 

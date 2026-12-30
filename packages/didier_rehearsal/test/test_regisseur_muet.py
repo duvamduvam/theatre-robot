@@ -39,8 +39,8 @@ def test_ce_qui_roule_est_coupe(pilote, scene):  # noqa: F811
     _seul(pilote, 1, 9)
     assert _etats(pilote) == [] and len(_twists(pilote)) == 9 and _twists(pilote)[-1] != (0.0, 0.0)
     _seul(pilote, 10, 10)      # 1,0 s sans battement
-    assert _twists(pilote)[9:] == [(0.0, 0.0)] and _causes(pilote) == ['"boot"'] and _etats(pilote) == ["off"]
-    assert pilote.publies[-2:] == [("route_state_cause", '"boot"'), ("route_state", "off")]
+    assert _twists(pilote)[9:] == [(0.0, 0.0)] and _causes(pilote) == ['"muet"'] and _etats(pilote) == ["off"]
+    assert pilote.publies[-2:] == [("route_state_cause", '"muet"'), ("route_state", "off")]
     _seul(pilote, 11, 40)
     assert len(_twists(pilote)) == 10 and _etats(pilote) == ["off"]      # dit une fois, puis silence
 

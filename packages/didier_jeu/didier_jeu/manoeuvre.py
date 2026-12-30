@@ -172,7 +172,7 @@ class Manoeuvre:
 
     def cause(self, cause) -> None:
         """route_state_cause reçue."""
-        self._boot = cause == "boot"
+        self._boot = cause in ("boot", "muet")
 
     def issue(self) -> None:
         """L'issue est dite : la manœuvre n'est pas morte sans un mot."""
