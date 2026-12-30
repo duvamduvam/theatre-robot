@@ -989,6 +989,7 @@ class Selecteur:
         l'ordre en attente tombent (sens sûr : rien ne repart derrière un arrêt). Origine
         « david » : verrou jusqu'à SON go, reprise désarmée (jamais de « go » automatique
         après un stop de David, 31/10). « didier » (§8.1) : la reprise s'arme, hors ce verrou. `emis` : son heure (T207)."""
+        tenu = self._attend_un_go(now)      # avant ce stop-ci (T268) : aucune reprise ne s'arme derrière lui
         self.envoyer_stop(origine, now, emis if origine == DAVID else None)
         coupee_plus_bas = self.bugs.a_la_main(now) or (self.en_cours and self.en_cours.lance and self._sa_sequence)
         self.sorties += suites_du_stop(origine, source, bool(self.animation_state) and not coupee_plus_bas)
@@ -1026,10 +1027,11 @@ class Selecteur:
         else:
             reste = " ; David a déjà posé le verrou : il attend son go" if self.verrou_david else (
                 " ; loin de sa route après une approche par étapes : il attend le go de David"
-                if self.loin_de_sa_route else "")
+                if self.loin_de_sa_route else " ; il attendait déjà un go de David" if tenu else "")
             self._journal("relais_stop", f"Didier « stop » → il s'arrête tout de suite, sans verrou{reste}",
                           source=source, origine=origine)
-            self._armer_reprise(now, "il s'est arrêté de lui-même", genre=corps_etat.DIDIER_STOP, sienne=source != "bouche")
+            if not tenu:
+                self._armer_reprise(now, "il s'est arrêté de lui-même", genre=corps_etat.DIDIER_STOP, sienne=source != "bouche")
             if self.reprise is not None and (suspendu or garde) is not None:
                 self.reprise["ordre"] = suspendu or garde
                 if suspendu is not None:

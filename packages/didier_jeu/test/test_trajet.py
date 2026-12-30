@@ -479,6 +479,26 @@ def test_t264_regarde_ca_ne_relance_pas_un_didier_tenu_arrete():
     assert ordres(sel.vider_sorties()) == []
 
 
+@pytest.mark.parametrize("retard", [0.5, 1.9, 2.1, 30.0])
+def test_t268_stop_de_la_bouche_ne_relance_pas_un_didier_qui_attend_un_go(retard):
+    """STOP IMPRO l'a arrêté en plein trajet ; « stop » compris par la bouche ensuite : le stop part, aucune reprise."""
+    sel = pret()
+    sel.sur_seance(dict(EN_ROUTE, arret_vocal=True), 201.0)
+    bouche(sel, {"cmd": "stop", "origine": "didier"}, 201.0 + retard)
+    assert [o["cmd"] for o in ordres(sel.vider_sorties())] == ["stop"] and sel.reprise is None
+    for t in range(1, 61):
+        sel.tick(201.0 + retard + t)
+    assert ordres(sel.vider_sorties()) == []
+
+
+def test_t268_stop_de_la_bouche_en_roulant_il_repart_toujours():
+    sel = pret()
+    bouche(sel, {"cmd": "stop", "origine": "didier"}, 202.0)
+    assert sel.reprise is not None
+    bouche(sel, {"cmd": "stop", "origine": "didier"}, 202.5)       # redit : la reprise d'avant reste
+    assert sel.reprise is not None
+
+
 def test_t264_regarde_ca_juste_apres_un_go_l_arrete_encore():
     """Le go est parti, l'état du régisseur dit encore « tenu » : il va rouler, le regard l'arrête et il repartira."""
     sel = pret()
