@@ -178,7 +178,8 @@ def test_4_ordre_de_la_bouche_jamais_refuse_pour_fatigue_trop_tot_pas_retenu():
     sel = fabriquer(pools={})
     out = jouer(sel, 0.0, 8.0, [(0.0, marche), (1.0, bouche(av[0])), (2.0, bouche(av[1])), (3.0, bouche(av[2]))],
                 continu=_pulsions_au_maximum)
-    assert moves(out) == [(1.0, av[0]), (2.0, av[1]), (3.0, av[2])]      # chacun À LA RÉCEPTION
+    assert moves(out)[:3] == [(1.0, av[0]), (2.0, av[1]), (3.0, av[2])]      # chacun À LA RÉCEPTION
+    assert moves(out)[3:] == [(6.1, STOP_DIDIER)]                        # régisseur muet (7 quinquies)
     # Aucun refus du sélecteur : chaque ordre est « accepted » à la réception (lot S2a) ; le
     # « no_reply » de 6,1 s vient du régisseur absent du banc.
     assert [(t, r["effect"]) for t, r in reponses(out)] == [(1.0, "accepted"), (2.0, "accepted"), (3.0, "accepted"),
@@ -215,7 +216,8 @@ def test_r6_ordre_de_la_console_pendant_une_expression_spontanee_part_au_tick():
                                          (5.0, lambda s, t: s.sur_console({"cmd": "va_la", "cible": "p1"}, t))],
                 continu=boite(4.6, 20.0))
     assert decisions(out)[0] == (4.0, "spontanee", None)                 # l'initiative en cours
-    assert moves(out) == [(5.0, {"cmd": "tourner", "angle_deg": -9.0, "origine": "david"})]   # azimut +0,3
+    assert moves(out) == [(5.0, {"cmd": "tourner", "angle_deg": -9.0, "origine": "david"}),   # azimut +0,3
+                          (8.1, STOP_DIDIER)]                            # régisseur muet (7 quinquies)
     assert [(t, p["pourquoi"]) for t, p in journal(out, "annulation")] == [
         (5.0, "David : va vers p1 → il arrête de une expression spontanée")]
     assert journal(out, "refus") == []
@@ -446,7 +448,8 @@ def test_m1_un_geste_relatif_n_est_jamais_rejoue():
     av = {"cmd": "avancer", "metres": 3.0, "origine": "david"}
     out = jouer(fabriquer(pools={}), 0.0, 25.0, [(0.0, marche), (1.0, bouche(av)),
                                                  (2.0, lambda s, t: s.sur_route_state("goto", t)),
-                                                 (3.0, bouche(STOP_DIDIER))])
+                                                 (3.0, bouche(STOP_DIDIER)),
+                                                 (3.1, lambda s, t: s.sur_route_state("off", t))])
     assert moves(out) == [(1.0, av), (3.0, STOP_DIDIER), (20.1, GO_DIDIER)]
     assert [(t, p["pourquoi"]) for t, p in journal(out, "ordre_suspendu")] == [
         (3.0, "geste relatif non repris (avancer de 3,0 m) : il ne mènerait plus au même endroit")]
@@ -553,7 +556,7 @@ def test_3r_toute_action_de_david_efface_l_ordre_suspendu_meme_refusee(evenement
 def test_3r_le_off_d_une_annulation_n_efface_pas_l_ordre_suspendu():
     """Le « off » qui suit l'annulation de la manœuvre par le stop de Didier n'est pas David."""
     out = _suspendu_puis([(3.5, lambda s, t: s.sur_route_state("off", t))])
-    assert [(t, m) for t, m in moves(out) if t >= 20.0] == [(20.1, AV_ELEPHANT_DAVID)]
+    assert [(t, m) for t, m in moves(out) if t >= 20.0] == [(20.1, AV_ELEPHANT_DAVID), (23.2, STOP_DIDIER)]
 
 
 def test_3r_l_age_compte_depuis_l_ordre_d_origine():

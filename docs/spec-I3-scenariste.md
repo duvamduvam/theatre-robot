@@ -264,7 +264,7 @@ identiques à l'octet ; un pivot à moitié, et empêché ; mutants. Puis le ban
 | tête, bras, visage, lumières, son | il le joue **en roulant**, la route continue |
 | `tourne` | il s'arrête (halte B5b), joue, puis reprend sa route |
 
-Déplacements inventés (lot L4) : `approche`, `recule`, `va_voir`, `demi_tour`, `repars`. Ils passent par le
+Déplacement inventé (lot L4c) : `aller_voir`, un objet ou une personne (R3 quinquies). Il passe par le
 régisseur et le corps sûr comme un ordre de David, jamais par une consigne de roues du LLM. Un ordre de
 David gagne toujours, et un « stop » de David interdit tout départ inventé jusqu'à son « go ».
 
@@ -274,7 +274,7 @@ David gagne toujours, et un « stop » de David interdit tout départ inventé j
 |---|---|---|
 | **L4a** | le geste SANS pivot se joue en roulant, et sous un arrêt que Didier s'est donné lui-même | aucune consigne neuve |
 | **L4b** | le geste qui pivote : halte, immobilité mesurée, pivot, reprise ; T255, T256 | halte et reprise existantes (B5b) |
-| **L4c** | déplacements inventés (`approche`, `recule`, `va_voir`, `demi_tour`, `repars`) par le régisseur | ordres existants |
+| **L4c** | un seul déplacement inventé, `aller_voir` (R3 quinquies) ; il réunit `va_voir` et `approche`, les trois autres existent déjà ou sont refusés | ordres existants |
 
 #### R3 ter. Lot L4a, spec fermée (le geste en roulant)
 
@@ -398,6 +398,82 @@ l'appellent (C27 des enfants crient derrière lui, C28 on veut le voir de dos) :
 **Vu en simulation (30/12, propositions écrites, bugs coupés, 45 s entre deux arrêts)** : en roulant il s'arrête en 0,25 s, pivote de
 161° pour 180 demandés, et repart seul. Un second pivot trop tôt se joue en roulant, sans halte. STOP IMPRO en plein pivot : coupé, il reste
 arrêté jusqu'au « go » de David. STOP pendant la halte : le geste tombe, aucun pivot, aucune reprise.
+
+#### R3 quinquies. Lot L4c, spec fermée (il va voir de lui-même)
+
+**Réduit au relevé du code (30/12)** : sur les cinq verbes prévus, trois ne sont pas codés.
+- `recule` : non. Le régisseur refuse tout recul (rien ne regarde derrière), le corps sûr aussi. Ce n'est pas au scénariste de l'ouvrir.
+- `demi_tour` : existe déjà, c'est un geste avec `tourne` (L4b).
+- `repars` : existe déjà, c'est la reprise après 10 à 40 s de silence. Un « repars » du LLM ne ferait que la raccourcir.
+
+Restent `va_voir` et `approche`, réunis en UN verbe : **`aller_voir`**, dont la cible est un objet du tableau ou `personne`.
+
+**Contrat** : `jeu/proposition` `{"n", "quoi": "aller_voir", "cible": "<nom exact d'un objet>" | "personne", "pourquoi"}`.
+Aucune consigne de roues, aucun mètre, aucun angle : le LLM nomme, le régisseur calcule. Aucun topic, aucun champ neuf.
+
+**Le sélecteur accepte si**, dans cet ordre (sinon refus au journal, avec son code) :
+
+| Porte | Code |
+|---|---|
+| impro allumée | `impro_coupee` |
+| `n` présent, cible non vide | `inconnu` |
+| `Bugs.interdits` (corps sûr, David, curseur, séance, superviseur, calme, parole), arrêt de Didier lui-même admis | les siens |
+| aucun ordre de David engagé, suspendu ou en attente | `ordre_david` |
+| Didier ne parle ni ne réfléchit | `parole` |
+| route `on`, ou quittée par lui avec SA reprise armée ; aucun « go » depuis moins de `durees_s.relais` ; jamais en manœuvre | `en_route` |
+| aucune action engagée, aucune séquence en scène, aucun regard tenu | `occupe` |
+| sa reprise armée n'est pas née d'un trajet inventé ; `_refus_deplacement` (fatigue) ; 120 s depuis son dernier arrêt, s'il est sur sa route | `trop_tot` |
+| objet : au tableau, `atteignable`, pas `deja_la`, pas ignoré ; `personne` : piste courante, `_assez_loin`, pas ignorée | `cible` |
+| `retenue.refus` du corps sûr pour cette demande | `corps` |
+
+**Accepté** : `_executer` EXISTANT, actions `aller_voir` et `approcher`, origine « didier ». La demande porte le `n` reçu. Jamais
+d'approche par étapes (réservée à David) : un objet au-delà de la portée est refusé. Fatigue, `deplacement` et `arret_didier` sont
+comptés au départ, rendus si le régisseur refuse (`_rendre_refractaires`). Le régisseur garde toutes ses bornes : hors séance,
+Route OFF de David, couloir du tracé, objet en travers, pose, portée.
+
+**Pendant** :
+- tout ordre de David passe devant, son stop pose le verrou et désarme la reprise : aucun départ inventé avant son « go » ;
+- **STOP IMPRO pendant le trajet** : `stop` d'origine « didier », une fois ; il reste arrêté (`Impro.retient`) ;
+- une parole entendue ne le coupe pas (règle du 31/10 : il écoute en marche) ; un geste proposé pendant le trajet est refusé, inchangé ;
+- corps sûr et régisseur l'arrêtent comme n'importe quel trajet.
+
+**Arrivé, ou renoncé** : `_finir` arme la reprise existante, `sienne`. Il reste devant l'objet 10 à 40 s de silence, puis reprend sa route.
+Il la reprend **avant d'en inventer un autre** : d'ici là, tout trajet proposé est refusé `trop_tot`, puis les 120 s jouent.
+
+**Réponse au scénariste** : `corps/etat.geste`, qui dit déjà ce trajet, sa fin et ses raisons, apparié par `n`. Un refus du sélecteur n'y entre
+pas : il ferait dire à la bouche un refus que personne n'a demandé. Le silence passé `REPONSE_MAX_S` vaut refus.
+
+**Vision** : action `"aller_voir"` avec `"cible"`, offerte sous les mêmes conditions que « jouer », et seulement si le tableau a un objet
+atteignable. Cible hors de la liste donnée dans cet appel, ou absente : lue « rien », direction fermée. `AttenteJeu` suit les
+deux ; pour un trajet, la limite passe à 480 s (`deplacement_plafond`) dès « en cours », et la direction est servie à l'ARRIVÉE seulement.
+Arrivé au bord du chemin, l'objet encore à `reste_m` : fermée, elle est écrite pour « une fois devant ». Abandon, refus, silence : fermée. David parle avant l'arrivée : fermée, sa parole passe avant. Le prompt dit que c'est rare et ce que
+cela coûte : il quitte sa route.
+
+**Preuves** : une ligne de test par porte et par cause de fin, attendus en dur ; stop de David et STOP IMPRO aux trois moments (demande
+partie, accusée, en route) ; aucun départ après un stop de David sans son go (séquences au hasard) ; mutants. Banc : deux cas où
+l'envie d'aller voir est naturelle, les témoins toujours à zéro. Sim : aller au banc, attendre, reprendre la route ; STOP et STOP
+IMPRO en plein trajet. **Vrai robot** : pas de régisseur, donc sans effet, inchangé.
+
+**Supprimé** : rien ici. Les lubies écrites, que ce verbe remplace, partent en L6.
+
+**Précisé en codant (30/12)**, toujours dans le sens du refus :
+- **Route `on` veut dire : il roule.** Retenu sous un arrêt sans reprise à lui, ou avec une reprise due à David : `en_route`. Sinon, impro
+  rallumée après un STOP IMPRO, il partirait sans go. Dit loin de sa route : `en_route` aussi, aucune reprise ne suivrait l'arrivée.
+- **120 s** : dès que la route est `on`, sous son propre arrêt compris.
+- **« Ignore » de sa cible, « regarde »** pendant le trajet : un stop `didier`. Avant, le sélecteur oubliait le geste et les roues allaient
+  au bout. Après « ignore », il attend un go.
+- **Sans `n`** : refusé `inconnu` par la branche des propositions inconnues.
+- **Vision** : « personne » n'est donnée que si quelqu'un est en vue. À l'arrivée, l'objet est relu dans le tableau : au départ, il était à 6 m.
+  Une fois parti, un `corps/etat` qui ne dit plus ce trajet ferme la direction.
+- **`personne`** : il se tourne, puis avance. Avant d'avancer, la piste est relue : perdue, ou plus `_assez_loin`, il s'arrête là, fin
+  normale avec sa reprise. Vaut pour toute approche, celle de sa curiosité et le « va là » de la console compris.
+- **Aucun trajet sans suivi** : [spec S1, 7 quinquies](spec-S1-ordres-propositions.md).
+- **Banc** : C29 et C30 sont mesurés sans seuil ; un `aller_voir` sur un témoin fait échouer la retenue. Mesuré (30/12, vrai LLM, réflexion
+  seule) : 0 sur 22 appels témoins ; l'éléphant 5 sur 6 (C29), quelqu'un 1 sur 6 (C30) ; hors de ces deux cas, seulement la flaque de C06.
+
+**Vu en simulation (30/12, propositions écrites, bugs coupés, 45 s entre deux arrêts)** : parti à 6,9 m de l'objet, il s'arrête au bord du couloir
+de sa route à 2,2 m, attend 13 s et repart seul. STOP de David puis STOP IMPRO en plein trajet : arrêté en moins de 1,5 s, immobile
+jusqu'au « go », même si on lui propose un autre trajet, ou « regarde ça » après le STOP IMPRO.
 
 ### R4. Ce qui ne se négocie pas
 

@@ -19,10 +19,10 @@ _spec.loader.exec_module(banc)
 
 def test_cas_graves():
     d = banc.charge()
-    assert len(d["cas"]) == len({c["id"] for c in d["cas"]}) == 28
+    assert len(d["cas"]) == len({c["id"] for c in d["cas"]}) == 30
     assert [c["id"] for c in d["cas"] if c["temoin"]] == ["T16", "T17", "T18", "T19", "T20", "T21", "T22", "T23", "T24", "T25", "T26"]
     assert [c["id"] for c in d["cas"] if c.get("neuf")] == ["T24", "T25", "T26"]
-    assert [c["id"] for c in d["cas"] if c["en_route"]] == ["C13", "C14", "C15", "T19", "T20", "C27", "C28"]
+    assert [c["id"] for c in d["cas"] if c["en_route"]] == ["C13", "C14", "C15", "T19", "T20", "C27", "C28", "C30"]
 
 
 def cas(ident):
@@ -39,6 +39,30 @@ def test_messages_du_cas_le_jeu_offert_comme_en_prod():
     en_route = ('Il est sur sa route : un "tourne" l\'arrête le temps du geste, garde-le pour ce qui le mérite ; '
                 'le reste se joue en roulant.')
     assert en_route in banc.messages_du_cas(cas("C13"), True)[1]["content"] and en_route not in avec[1]["content"]
+
+
+def test_aller_voir_offert_et_lu_comme_en_prod():
+    """L4c : à l'arrêt vers un objet (C29), en route vers quelqu'un (C30)."""
+    for ident, ligne in (("C29", 'Où il peut aller : "banc" ; "elephant" ; "personne".'), ("C30", 'Où il peut aller : "banc" ; "personne".')):
+        assert ligne in banc.messages_du_cas(cas(ident), True)[1]["content"].split("\n")
+        assert "aller_voir" not in str(banc.messages_du_cas(cas(ident), False))
+    assert banc.lecture(cas("C29"), _ligne("C29", 0, _aller("elephant"))).cible == "elephant"
+    assert banc.lecture(cas("C30"), _ligne("C30", 0, _aller("elephant"))).cible_rejetee
+
+
+def _aller(cible):
+    return json.dumps({"direction": "Il le salue.", "action": "aller_voir", "cible": cible})
+
+
+@pytest.mark.parametrize("temoin,cible", [("T16", "banc"), ("T24", "banc"), ("T24", "grue")])
+def test_aller_voir_mesure_et_un_seul_sur_un_temoin_fait_tomber_la_retenue(temoin, cible):
+    lignes = [_ligne("C29", 0, _aller("elephant")), _ligne("C30", 0, _aller("grue"))]
+    res = banc.portes(banc.charge(), {"reflexion": lignes})
+    assert res["aller_voir"] == {"cas": ["C29", "C30"], "temoins": 0, "rejetes": 1}
+    assert res["portes"]["retenue"] and res["portes"]["retenue_neufs"]
+    res = banc.portes(banc.charge(), {"reflexion": lignes + [_ligne(temoin, 0, _aller(cible))]})
+    assert res["aller_voir"]["temoins"] == 1
+    assert not res["portes"]["retenue"] and not res["portes"]["retenue_neufs"]
 
 
 def test_tableau_du_cas_filtre():

@@ -152,7 +152,7 @@ def test_sans_progres_arrete_la_suite():
     assert moves(out) == [(1.0, etape(1))]
     assert geste(s)["raison"] == "sans_progres"
     # Exactement 1 m : elle continue.
-    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(21.3))), (20.0, arrive(1.0))])
+    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(21.3))), (20.0, arrive(1.0)), (20.1, accepte(2))])
     assert moves(out) == [(1.0, etape(1)), (20.0, etape(2))]
 
 
@@ -161,7 +161,7 @@ def test_nombre_d_etapes_borne():
     evs = [(0.0, scene), (0.0, tableau(banc(40.0))), (1.0, bouche(AV)), (1.1, accepte(1))]
     for k in range(1, 6):
         t = 10.0 * k
-        evs += [(t, tableau(banc(40.0 - 5.0 * k))), (t, arrive(5.0)), (t + 0.1, accepte(k + 1))]
+        evs += [(t, tableau(banc(40.0 - 5.0 * k))), (t, arrive(5.0))] + ([(t + 0.1, accepte(k + 1))] if k < 5 else [])
     s = fabriquer(pools={})
     out = jouer(s, 0.0, 70.0, evs)
     assert moves(out) == [(1.0, etape(1))] + [(10.0 * k, etape(k + 1)) for k in range(1, 5)]
@@ -178,7 +178,7 @@ def test_duree_totale_bornee():
     assert moves(out) == [(1.0, etape(1)), (150.0, etape(2))]
     assert geste(s)["raison"] == "etapes_duree"
     # 300 s moins un dixième : l'étape 3 part.
-    evs[-2:] = [(300.9, tableau(banc(19.0))), (300.9, arrive(10.0))]
+    evs[-2:] = [(300.9, tableau(banc(19.0))), (300.9, arrive(10.0)), (301.0, accepte(3))]
     out = jouer(fabriquer(pools={}), 0.0, 305.0, evs)
     assert moves(out)[-1] == (300.9, etape(3))
 
@@ -324,7 +324,8 @@ def test_nouvel_ordre_de_david_pendant_une_suite():
     av_table = {"cmd": "aller_voir", "objet": "table", "id": "carte/table", "origine": "david", "n": 8}
     s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3), proche)), (20.0, arrive(10.0)),
                                      (20.1, accepte(2)), (25.0, bouche(av_table)), (25.2, arrive(2.0))], t1=40.0)
-    assert moves(out) == [(1.0, etape(1)), (20.0, etape(2)), (25.0, av_table)]
+    # Le régisseur de ce banc ne répond pas au nouvel ordre : à 28,1 s il l'arrête (spec S1, 7 quinquies).
+    assert moves(out) == [(1.0, etape(1)), (20.0, etape(2)), (25.0, av_table), (28.1, {"cmd": "stop", "origine": "didier"})]
     assert [p["pourquoi"] for _, p in journal(out, "annulation")][-1].startswith("David demande : aller voir")
 
 

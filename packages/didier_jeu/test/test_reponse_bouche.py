@@ -24,7 +24,7 @@ import pytest
 
 from conftest import fabriquer
 
-from test_selecteur import STOP_DAVID, journal, jouer, marche, moves
+from test_selecteur import STOP_DAVID, STOP_DIDIER, journal, jouer, marche, moves
 
 GRUE = {"cmd": "tour_de", "objet": "grue_jaune", "sens": "gauche"}
 ELEPHANT = {"cmd": "tour_de", "objet": "elephant", "sens": "gauche"}
@@ -128,7 +128,7 @@ def test_proposition_de_geste_de_didier_non_retenue_et_dite_au_chat():
 def test_regisseur_muet_repond_no_reply_a_4_1_s():
     sel = fabriquer(pools={})
     out = jouer_regisseur(sel, 6.0, [(0.0, marche), (1.0, bouche(ELEPHANT))], lambda d: None)
-    assert moves(out) == [(1.0, ELEPHANT)]
+    assert moves(out) == [(1.0, ELEPHANT), (4.1, STOP_DIDIER)]     # il le lira peut-être encore (spec S1, 7 quinquies)
     # Parti à 1,0 s (« accepted » du jeu, lot S2a) ; muet au-delà de durees_s.deplacement_accuse
     # (3 s) -> 4,1 s.
     assert reponses(out) == [(1.0, {"demande": ELEPHANT, "effect": "accepted", "reason": None, "source": "jeu"}),
@@ -221,7 +221,7 @@ def test_seance_2121_tour_pendant_aller_voir_puis_arrivee_de_l_ancien():
         (13.0, lambda s, t: s.sur_goto_result({"name": "elephant", "result": "arrived", "reason": "arrived",
                                                "travelled": 3.17}, t)),
     ], regisseur_2121)
-    assert moves(out) == [(1.0, AV_ELEPHANT), (11.0, ELEPHANT)]
+    assert moves(out) == [(1.0, AV_ELEPHANT), (11.0, ELEPHANT), (11.1, STOP_DIDIER)]     # le tour refusé, l'ancien roulait
     assert [(t, p["pourquoi"]) for t, p in journal(out, "annulation")] == [
         (11.0, "David demande : faire le tour de « elephant » → il arrête de faire ce "
                "qu'il a dit (aller voir « elephant »)")]

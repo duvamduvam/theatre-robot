@@ -4,7 +4,8 @@ Le code qui tourne sur le Pi 5 « vision » : suivi de personne (webcam → Medi
 conversation temps réel (micro → VAD → STT → LLM streamé → voix Piper + expressions du visage),
 metteur en scène intérieur (réflexion LLM asynchrone) et heartbeat `vision/status`. Il PUBLIE des
 perceptions et des demandes d'animation ; il ne commande jamais les moteurs (la sécurité mouvement
-reste dans `didier_drive`/`didier_core`). Package ament_python depuis le lot **L1e-3d** (08/11) :
+reste dans `didier_drive`/`didier_core`). Le metteur en scène PROPOSE au sélecteur, qui décide (`jeu/proposition`) :
+s'arrêter, jouer un geste, aller voir un objet ou quelqu'un (il le nomme, jamais une distance). Package ament_python depuis le lot **L1e-3d** (08/11) :
 c'était le package `vision`, code dans `legacy/dadou_vision_ros/vision/` et `setup.py`/`package.xml`
 dans `legacy/dadou_vision_ros/conf/ros2/`, assemblés à plat dans `ros2_ws/src/vision/` par Docker
 et Ansible. Seul le CODE a bougé ; noms de nœuds, de topics et d'exécutables sont inchangés.

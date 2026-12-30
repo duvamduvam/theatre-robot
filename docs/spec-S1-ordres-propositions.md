@@ -214,4 +214,35 @@ rapprochés laissaient Didier sans verrou, et un geste pivotait sous la Route OF
 - **Mode dégradé** : aucun verrou de route, inchangé ; il lit aussi l'ordre « on », et la cause ne lui dit plus l'état de la route.
 
 Tests : `test_verrou_route.py`, tous les ordres d'arrivée ; `test_boucle_route.py`, sélecteur, régisseur et pilote en boucle fermée.
+
+### 7 quinquies. Rien ne roule sans suivi (seconde relecture de L4c, 30/12) — FAIT FOI
+
+**Aucun déplacement ne roule sans que le sélecteur le suive.** Il retient chaque ordre parti au régisseur jusqu'à son refus ou
+son issue (`manoeuvre.Ordres`). Un « stop » suit les ordres sur le même topic : il les couvre tous, même lus après lui.
+
+- **Le dernier ordre parti n'est plus l'engagement en cours** (abandonné, ou remplacé par un ordre refusé) : « stop » `didier`
+  au tick suivant (0,1 s). Un ordre de David suivi a remplacé celui d'avant, ou le remplacera : jamais de « stop ».
+- **Demande sans réponse** (3 s) : « stop » aussi, le régisseur la lira peut-être encore. Avant, il était dit immobile. Arrêtée
+  et toujours sans réponse 10 s après son départ (`PERDU_S`), elle est oubliée : elle prenait la réponse du même ordre redit plus
+  tard. Redit avant : T273.
+- **Ensuite** : sa reprise, si le déplacement arrêté était de son initiative ou de la bouche. Impro éteinte ou verrou de David : il
+  reste là, jusqu'au go.
+- **« Va là » de la console** : arrivé, refusé ou ignoré, David relance. Resté **sans réponse**, il a une reprise, parce que ce
+  « stop » arrête alors sa route, ou le go donné par David entre-temps. Jamais en plein autre « va là » (un « va là » n'est pas un
+  go), ni impro éteinte, ni sous un verrou, ni s'il attendait déjà un go, ni loin de sa route (objet par étapes).
+- **Pilote de route mort en plein trajet** (T160, T275) : ce trajet, et l'ordre accepté pendant qu'il était mort, sont abandonnés.
+  Aucune reprise : David relance.
+- **L'issue de l'ordre remplacé ne clôt jamais le neuf.** Elle va au plus ancien ordre accepté de ce nom, et ferme aussi tous ceux
+  d'avant : le pilote n'a qu'une manœuvre à la fois. Lue avant l'accord du sien, elle l'attend. Même objet redemandé pendant qu'il y
+  va, une ou plusieurs fois : le pilote continue, une issue pour tous.
+- **Manœuvre qu'aucun ordre n'explique** depuis plus de 1 s (`INCONNU_S` ; sélecteur relancé pendant un trajet, T270) : un seul
+  « stop » `didier`, sans reprise, le go de David relance. Il coupe peut-être un ordre de David : sens sûr. Tous les `route_goto`
+  viennent de demandes du sélecteur ; une halte, sans ordre retenu, ne dure qu'un tick du pilote.
+- **« Attend un go »** (T264, `_attend_un_go`) : route « on », tenu par un « stop » sans reprise. Ni « regarde », ni
+  `s_arreter`, ni lubie, ni trajet proposé, ni « va là » sans réponse n'arment alors une reprise. Un « stop » compte dès qu'il part.
+- **Halte lue trop tard** : jugée quand l'état de la route arrive. « arrived » rend la reprise ; « on » qui dure, rien.
+- **« Stop » compris par la bouche** : même garde (T268).
+- **Limites** : T273, T274, T276 à T278 (`docs/tickets.md`).
+
+Tests : `test_boucle_trajet.py`, en boucle fermée, avec une suite au hasard.
 | Fin de séance | Efface l'ordre suspendu. | `test_3r_toute_action…[evenement3]` |

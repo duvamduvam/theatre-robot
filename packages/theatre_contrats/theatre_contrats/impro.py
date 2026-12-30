@@ -148,6 +148,11 @@ PROPOSITION_ARRET = "s_arreter"
 # Lot L2b (30/12, spec I3 R2 ter) : « jouer » le geste composé `geste` (theatre_contrats.geste_libre.composer) ; le
 # sélecteur répond par corps/etat.jeu, avec le `n` reçu.
 PROPOSITION_JOUER = "jouer"
+# Lot L4c (30/12, spec I3 R3 quinquies) : « aller_voir » l'objet du tableau dont `cible` est le nom exact, ou la personne
+# qu'il voit. Ni mètre ni angle : le régisseur calcule. La réponse est corps/etat.geste, dont la demande porte `n` ; un refus
+# du sélecteur n'y est pas dit (la bouche le raconterait), son silence en tient lieu.
+PROPOSITION_ALLER_VOIR = "aller_voir"
+CIBLE_PERSONNE = "personne"
 PROPOSITION_MAX_OCTETS = 16 * 1024      # au-delà : illisible, sans être décodée
 
 @dataclass(frozen=True)
@@ -241,6 +246,7 @@ REFUS_CORPS, REFUS_ORDRE_DAVID, REFUS_CALME, REFUS_PAROLE = "corps", "ordre_davi
 REFUS_EN_ROUTE, REFUS_OCCUPE, REFUS_MOUVEMENT, REFUS_TROP_TOT = "en_route", "occupe", "mouvement", "trop_tot"
 REFUS_GESTE = (REFUS_IMPRO_COUPEE, REFUS_INCONNU, REFUS_CORPS, REFUS_ORDRE_DAVID, REFUS_CALME, REFUS_PAROLE,
                REFUS_EN_ROUTE, REFUS_OCCUPE, REFUS_MOUVEMENT, REFUS_TROP_TOT)
+REFUS_CIBLE = "cible"           # « aller_voir » seul : pas au tableau, hors d'atteinte, déjà là, ignorée, trop près
 # Coupure d'un geste parti : un code ci-dessus, ou un stop ou un ordre reçu depuis (toute origine), jamais vu en
 # scène, ou arrêté ailleurs que chez le sélecteur (page, autre séquence, arrêt d'urgence).
 COUPE_ORDRE, COUPE_SANS_SUITE, COUPE_INTERROMPU = "ordre", "sans_suite", "interrompu"

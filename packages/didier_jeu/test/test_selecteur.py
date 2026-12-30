@@ -429,10 +429,21 @@ def test_s2c_stop_de_david_pendant_le_pivot_ni_reprise_ni_go():
 def test_lubie_refusee_par_la_console_dans_les_3_s(ordre):
     out = jouer(fabriquer(), 0.0, 8.0, [(0.0, marche), (1.0, _poi("anneaux")),
                                         (2.5, lambda s, t: s.sur_console(ordre, t))])
-    assert STOP_DIDIER not in [m for _, m in moves(out)]
+    # À 5,6 s, c'est « va là » que le régisseur de ce banc laisse sans réponse (spec S1, 7 quinquies) : il roulait, il
+    # repartira après 17,1 s de silence.
+    va_la = ordre["cmd"] == "va_la"
+    assert [t for t, m in moves(out) if m == STOP_DIDIER] == ([5.6] if va_la else [])
+    assert [(t, p["delai_s"]) for t, p in journal(out, "reprise_armee")] == ([(5.6, 17.1)] if va_la else [])
     assert journal(out, "arret_didier") == []
     # Refusée À L'INSTANT de l'ordre (pas au choix suivant, 2 s plus tard).
     assert [(t, p["action"]) for t, p in journal(out, "annulation")] == [(2.5, "lubie")]
+
+
+def test_pas_de_lubie_tenu_arrete_sur_sa_route():
+    """STOP IMPRO puis impro rallumée : la route est « on », tenue, sans reprise. Une lubie en armerait une."""
+    tenu = {"seance": "en_cours", "arret_vocal": True}
+    out = jouer(fabriquer(pools={}), 0.0, 60.0, [(0.0, marche), (0.5, lambda s, t: s.sur_seance(tenu, t)), (1.0, _poi("anneaux"))])
+    assert moves(out) == [] and journal(out, "arret_didier") == []
 
 
 def test_pas_de_lubie_hors_route_ni_sous_verrou():
@@ -543,7 +554,7 @@ def _trois_deplacements(sel):
     for i, t0 in enumerate((1.0, 13.0, 25.0, 37.0)):
         evs.append((t0, lambda s, t: s.sur_chat_move_bouche({"cmd": "avancer", "metres": 1.0}, t)))
         evs.append((t0 + 1.0, lambda s, t: s.sur_route_state("goto", t)))
-        evs.append((t0 + 2.0, lambda s, t: s.sur_goto_result({"result": "arrived"}, t)))
+        evs.append((t0 + 2.0, lambda s, t: (s.sur_goto_result({"result": "arrived"}, t), s.sur_route_state("arrived", t))))
     return jouer(sel, 0.0, 45.0, evs)
 
 
@@ -735,7 +746,11 @@ def test_sans_parole_le_go_part_au_silence_tire():
 # ================================================================== approches bornées (David, 02/11)
 def jouer_avec_regisseur(sel, t1, evenements=(), continu=None):
     """Comme jouer(), mais chaque demande de manœuvre (chat_move objet) est
-    accusée (route_state goto) au tick suivant et arrivée 1 s après."""
+    accusée (route_state goto) au tick suivant et arrivée 1 s après : l'issue, puis l'état, comme le pilote."""
+    def arrive(t):
+        sel.sur_goto_result({"result": "arrived"}, t)
+        if sel.route_state == "goto":
+            sel.sur_route_state("arrived", t)
     evs = sorted(evenements, key=lambda e: e[0])
     out, a_faire = [], []
     for i in range(int(round(t1 / 0.1)) + 1):
@@ -753,7 +768,7 @@ def jouer_avec_regisseur(sel, t1, evenements=(), continu=None):
             out.append((t,) + so)
             if so[0] == "chat_move" and isinstance(so[1], dict):
                 a_faire.append((t + 0.1, lambda tt: sel.sur_route_state("goto", tt)))
-                a_faire.append((t + 1.0, lambda tt: sel.sur_goto_result({"result": "arrived"}, tt)))
+                a_faire.append((t + 1.0, arrive))
     return out
 
 
@@ -798,8 +813,8 @@ def _bouche_puis_lubie(**surcharges):
         (0.0, marche),
         (1.0, lambda s, t: s.sur_chat_move_bouche({"cmd": "aller_voir", "objet": "banc"}, t)),
         # David relance (go console) : la reprise armée tombe, seul le réfractaire commun reste.
-        (20.0, lambda s, t: s.sur_console({"cmd": "go"}, t)),
-        (20.5, lambda s, t: s.sur_route_state("on", t)),
+        (15.0, lambda s, t: s.sur_console({"cmd": "go"}, t)),       # avant la reprise de Didier, due à 19,1 s
+        (15.5, lambda s, t: s.sur_route_state("on", t)),
         (30.0, _poi("anneaux")),
         (45.0, lambda s, t: s.sur_chat_move_bouche({"cmd": "avancer", "metres": 1.0}, t)),
     ])
@@ -815,7 +830,7 @@ def test_demande_de_la_bouche_n_est_pas_un_arret_de_didier():
     out = _bouche_puis_lubie()
     assert [(t, p["kind"]) for t, p in journal(out, "arret_didier")] == [(33.3, "lubie")]
     assert decisions(out) == [(30.3, "lubie", "anneaux")]
-    assert moves(out) == [(1.0, {"cmd": "aller_voir", "objet": "banc"}), (20.0, GO_DAVID),
+    assert moves(out) == [(1.0, {"cmd": "aller_voir", "objet": "banc"}), (15.0, GO_DAVID),
                           (33.3, PIVOT_LUBIE("anneaux")), (45.0, {"cmd": "avancer", "metres": 1.0})]
 
 

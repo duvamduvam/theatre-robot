@@ -12,15 +12,15 @@ Contrat : theatre_contrats.impro ; pourquoi : docs/etudes/etude-improvisation.md
   Restent : les ordres de David (« joue avec » compris), les gestes de la bouche, le stop et le go relayés, le regard
   vers une personne, la séquence que David a lancée.
 - LES ROUES : ni go ni verrou d'ici, et un seul stop, d'origine « didier » : celui du pivot de SA lubie, qui roule ou
-  vient d'être demandé (`_pivot_de_lubie` ; jamais un ordre de David). Une route en cours continue ; une étape
-  d'approche déjà confiée au régisseur va à son terme, sans la suivante. S'il s'est arrêté de lui-même, il RESTE
-  arrêté : sa reprise tombe (`retient`), c'est David qui dit go.
+  vient d'être demandé (`_pivot_de_lubie` ; jamais un ordre de David), ou celui du trajet proposé par le scénariste
+  (didier_jeu.trajet, dès sa demande). Une route en cours continue ; une étape d'approche née de sa curiosité et déjà
+  confiée au régisseur va à son terme, sans la suivante. S'il s'est arrêté de lui-même, il RESTE arrêté : sa reprise tombe (`retient`), c'est David qui dit go.
 """
 from theatre_contrats import corps_etat
 from theatre_contrats import impro as contrat
 
-from didier_jeu import bug, geste
-from didier_jeu.relais import DAVID, DIDIER, STOP, marche
+from didier_jeu import bug, geste, trajet
+from didier_jeu.relais import DAVID, DIDIER
 from didier_jeu.scores import RIEN
 
 EXPRESSIONS = ("accueil", "spontanee")
@@ -126,13 +126,16 @@ class Impro:
     def _couper(self, now: float) -> None:
         sel, e = self.sel, self.sel.en_cours
         if self._pivot_de_lubie():        # d'abord : un arrêt ne passe derrière rien
-            sel.sorties.append(("chat_move", marche(STOP, DIDIER)))
+            sel.envoyer_stop(DIDIER, now)
             sel._journal("relais_stop", f"{COUPEE} : le pivot de sa lubie s'arrête", source="impro", origine=DIDIER)
         sien = e is not None and e.origine == DIDIER
         sequence = sel._sa_sequence       # même si un ordre de David a pris la place de son engagement
         if e is not None and e.candidat.action in EXPRESSIONS:
             sequence = e.candidat.detail["sequence"] if sien else None
-        if sien and e.candidat.deplacement:
+        if sien and trajet.PROPOSE in e.candidat.detail:
+            sel._arreter_son_trajet(now, COUPEE)
+            sel.pourquoi_courant = f"{COUPEE} — dis go"
+        elif sien and e.candidat.deplacement:
             e.etapes.clear()
         elif sien and e.candidat.action != "regarder":
             raison = COUPEE

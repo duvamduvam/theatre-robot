@@ -28,6 +28,8 @@ from typing import Optional
 from didier_vision.ai import llm_providers
 from didier_vision.ai.reflection_contract import DIRECTION_MAX_CHARS
 from didier_vision.vision_config import anthropic_api_key, get_secret
+from theatre_contrats import impro
+from theatre_contrats import objets as tableau_objets
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +110,15 @@ Ton corps sait aussi JOUER, et c'est toi qui INVENTES le geste : "action": "joue
 - "rien" quand l'instant ne le regarde pas : les gens sont occupés entre eux ou ailleurs, quelqu'un a mal ou de la peine, ou il ne s'est rien passé depuis son dernier geste ; quand la dernière phrase est interrompue ou inachevée ; quand l'échange est fragile (un passant timide, hésitant).
 - Jamais deux fois la même idée (« Joué récemment » dans ta mémoire)."""
 
+# Lot L4c (spec I3 R3 quinquies) : « aller_voir » s'ajoute au jeu, seulement quand il y a où aller. Mêmes règles : texte
+# gravé en test, le modifier = rejouer le banc.
+FORMULAIRE_ACTION_ALLER = FORMULAIRE_ACTION_JEU.replace(
+    '"jouer" ou "rien", ', '"jouer" ou "aller_voir" ou "rien", "cible": "<un nom exact de « Où il peut aller »>" ou null, ')
+BLOC_ALLER = """\
+Ton corps sait aussi ALLER VOIR de près : "action": "aller_voir" avec "cible", un nom exact pris dans « Où il peut aller ». Même exception que "jouer", et elle ne vaut que pour "cible".
+- C'est RARE, et cela coûte : il quitte sa route, il avance lentement, et il ne dit rien de lui-même avant d'être arrivé. Seulement quand quelque chose l'attire là-bas pour de bon : on l'y appelle, on vient de lui en parler. Sinon "jouer", "parler" ou "rien".
+- "direction" est ce qu'il dira une fois ARRIVÉ devant, jamais qu'il y va. "direction": null = il y va sans rien dire."""
+
 _ROLE_LABELS = {"david": "David", "didier": "Didier"}
 
 # Lot S4-g (T113) : une ligne de Didier démentie par le vérificateur (chat_dementi) porte ce marquage
@@ -116,15 +127,17 @@ _ROLE_LABELS = {"david": "David", "didier": "Didier"}
 MARQUE_FAUX = " (FAUX : {fait})"
 
 
-def render_system_prompt(partner: Optional[str], destination: str, jeu: bool = False) -> str:
+def render_system_prompt(partner: Optional[str], destination: str, jeu: bool = False,
+                         aller: bool = False) -> str:
     """Prompt système avec partenaire (absent/vide → « le comédien qui
     l'accompagne ») et destination substitués. `jeu` : False = le texte sans jeu, IDENTIQUE à
     l'octet (test d'égalité gravé) ; True = l'action « jouer » et son « geste » au formulaire,
-    plus le bloc BLOC_JEU en fin de prompt."""
+    plus le bloc BLOC_JEU en fin de prompt ; `aller` (avec `jeu`) : « aller_voir » et sa « cible », plus BLOC_ALLER."""
     partner = (partner or "").strip() or DEFAULT_PARTNER
     texte = REFLECTION_SYSTEM_PROMPT
     if jeu:
-        texte = texte.replace(FORMULAIRE_ACTION, FORMULAIRE_ACTION_JEU, 1) + "\n\n" + BLOC_JEU
+        texte = texte.replace(FORMULAIRE_ACTION, FORMULAIRE_ACTION_ALLER if aller else FORMULAIRE_ACTION_JEU, 1) \
+            + "\n\n" + BLOC_JEU + ("\n\n" + BLOC_ALLER if aller else "")
     return texte.replace("{partner}", partner).replace("{destination}", destination)
 
 
@@ -145,6 +158,9 @@ ACTIONS = (ACTION_PARLER, ACTION_ARRET, ACTION_RIEN)
 # jeu (ACTIONS_JEU) ; sinon elle se lit « rien » comme toute valeur hors liste, direction gardée.
 ACTION_JOUER = "jouer"          # = theatre_contrats.impro.PROPOSITION_JOUER (égalité gravée en test)
 ACTIONS_JEU = ACTIONS + (ACTION_JOUER,)
+
+# « aller_voir » + une « cible » (lot L4c) : une action seulement si l'appel a donné des cibles.
+ACTION_ALLER = "aller_voir"     # = theatre_contrats.impro.PROPOSITION_ALLER_VOIR (égalité gravée en test)
 
 # Objets du TABLEAU DES OBJETS (lot O1, 18/11) donnés à la réflexion : les MÊMES noms que la
 # bouche, pour que sa phrase de situation dise « la table_basse » et non « une table » que la
@@ -208,7 +224,7 @@ def build_messages(transcript, perception: str, mission_summary: str,
                    camera_is_partner: bool = False,
                    passing_poi: Optional[str] = None, objets: Optional[str] = None,
                    memoire: Optional[str] = None, palette=None,
-                   corps: Optional[str] = None, sur_sa_route: bool = False) -> list:
+                   corps: Optional[str] = None, sur_sa_route: bool = False, cibles=()) -> list:
     """Messages `system` + `user` de l'appel. `transcript` : liste de
     {"role": "david"|"didier", "text"[, "faux": <ce qui est vrai>]} (les TRANSCRIPT_MAX_LINES
     dernières sont gardées ; « faux », lot S4-g, ajoute MARQUE_FAUX à la ligne).
@@ -233,7 +249,8 @@ def build_messages(transcript, perception: str, mission_summary: str,
     MemoireDirections.texte) : objets déjà commentés et directions fermées, section « Ta
     mémoire ». `palette` (lot L3, theatre_contrats.impro.Palette ; None = le jeu n'est pas
     offert, messages inchangés à l'octet) : prompt en variante « jeu » et section « Ce que ton corps
-    peut faire maintenant » sous la perception ; `sur_sa_route` (L4a, L4b) y ajoute JEU_EN_ROUTE.
+    peut faire maintenant » sous la perception ; `sur_sa_route` (L4a, L4b) y ajoute JEU_EN_ROUTE,
+    `cibles` (L4c, cibles_aller_voir ; vide = pas offert, à l'octet) la ligne CIBLES et le prompt « aller ».
     `corps` (T156 : la phrase FRAÎCHE de corps/etat,
     None = absente ou périmée, messages d'avant inchangés) : section CORPS_TITRE sous la perception,
     pour que le metteur en scène ne contredise pas un geste en cours. Image jointe en data-URL JPEG base64."""
@@ -260,7 +277,7 @@ def build_messages(transcript, perception: str, mission_summary: str,
     if corps:
         sections.append(CORPS_TITRE + "\n" + corps)
     if palette is not None:
-        sections.append(jeu_section(palette, sur_sa_route))
+        sections.append(jeu_section(palette, sur_sa_route, cibles))
     sections.append("Mission :\n" + (mission_summary or "(aucune)"))
     if memoire:
         sections.append("Ta mémoire :\n" + memoire)
@@ -283,7 +300,7 @@ def build_messages(transcript, perception: str, mission_summary: str,
         content = text
     return [
         {"role": "system", "content": render_system_prompt(partner, destination,
-                                                           jeu=palette is not None)},
+                                                           jeu=palette is not None, aller=bool(cibles))},
         {"role": "user", "content": content},
     ]
 
@@ -292,13 +309,23 @@ def build_messages(transcript, perception: str, mission_summary: str,
 JEU_TITRE = "Ce que ton corps peut faire maintenant :"
 JEU_EN_ROUTE = ('Il est sur sa route : un "tourne" l\'arrête le temps du geste, garde-le pour ce qui le mérite ; '
                 'le reste se joue en roulant.')     # L4b
+CIBLES = "Où il peut aller : {}."                   # L4c
 
 
-def jeu_section(palette, sur_sa_route: bool = False) -> str:
+def cibles_aller_voir(tableau, personne: bool) -> tuple:
+    """Les cibles d'un « aller_voir », pour CET appel : les objets que Didier peut rejoindre et où il n'est pas déjà, puis
+    « personne » s'il voit quelqu'un. Aucun objet = rien d'offert (spec R3 quinquies). Le sélecteur rejuge tout."""
+    noms = dict.fromkeys(o.nom for o in (tableau.objets if tableau is not None else ())
+                         if o.atteignable and tableau_objets.deja_la(o) is None)
+    return (*noms, *([impro.CIBLE_PERSONNE] if personne else [])) if noms else ()
+
+
+def jeu_section(palette, sur_sa_route: bool = False, cibles=()) -> str:
     """Une ligne par famille de la palette publiée par le sélecteur : chaque nom, et ce qu'on en voit."""
     return "\n".join([JEU_TITRE] + [
         f"- {famille} : " + " ; ".join(f'"{nom}" ({desc})' for nom, desc in noms.items())
-        for famille, noms in palette.items()] + ([JEU_EN_ROUTE] if sur_sa_route else []))
+        for famille, noms in palette.items()] + ([JEU_EN_ROUTE] if sur_sa_route else [])
+        + ([CIBLES.format(" ; ".join(f'"{nom}"' for nom in cibles))] if cibles else []))
 
 
 def jeu_memoire(joues) -> str:
@@ -316,6 +343,8 @@ class ReflectionResult:
     raison: str = ""
     geste: Optional[dict] = None    # le geste d'un « jouer », TEL QUEL : le sélecteur le compose
     geste_rejete: bool = False      # « jouer » sans geste lisible, lu « rien » (journal, banc)
+    cible: Optional[str] = None     # où va un « aller_voir » : une des cibles données à l'appel
+    cible_rejetee: bool = False     # « aller_voir » sans cible, ou vers une autre, lu « rien » (journal, banc)
 
     @property
     def parler(self) -> bool:
@@ -357,7 +386,7 @@ def _opt_text(value) -> Optional[str]:
     return (value.encode("utf-8", "replace").decode().strip() or None) if isinstance(value, str) else None
 
 
-def parse_reflection(text, jeu: bool = False) -> Optional[ReflectionResult]:
+def parse_reflection(text, jeu: bool = False, cibles=()) -> Optional[ReflectionResult]:
     """Réponse du LLM -> ReflectionResult ; None si aucun objet JSON valide.
     Tolère du texte autour (balises ```json, bavardage) : prend le premier
     objet `{…}` équilibré qui se décode en dict. `null`/absent → None / {} /
@@ -365,7 +394,8 @@ def parse_reflection(text, jeu: bool = False) -> Optional[ReflectionResult]:
     `jeu` : le jeu était offert à CET appel. Un « jouer » sans « geste » dont « temps » est une liste non vide se
     lit « rien » ET sa direction n'est pas ouverte : une invention se joue entière ou pas du tout. Le contenu du
     geste n'est pas jugé ici (geste_libre.composer, chez le sélecteur). Jeu non offert : « jouer » est une valeur
-    hors liste comme une autre, direction gardée."""
+    hors liste comme une autre, direction gardée. `cibles` : celles données à CET appel ; un « aller_voir » vers autre
+    chose se lit « rien », direction fermée aussi ; aucune donnée : une valeur hors liste."""
     if not isinstance(text, str):
         return None
     obj = None
@@ -384,7 +414,7 @@ def parse_reflection(text, jeu: bool = False) -> Optional[ReflectionResult]:
     update = ({k: v for k, v in mission.items() if v is not None}
               if isinstance(mission, dict) else {})
     action = obj.get("action")
-    offertes = ACTIONS_JEU if jeu else ACTIONS
+    offertes = (ACTIONS_JEU if jeu else ACTIONS) + ((ACTION_ALLER,) if cibles else ())
     # Égalité stricte sur la liste fermée : "Parler", true ou "stop" valent « rien ».
     action = action if isinstance(action, str) and action in offertes else ACTION_RIEN
     direction, geste, rejete = _opt_text(obj.get("direction")), None, False
@@ -393,6 +423,10 @@ def parse_reflection(text, jeu: bool = False) -> Optional[ReflectionResult]:
         temps = geste.get("temps") if isinstance(geste, dict) else None
         if not (isinstance(temps, list) and temps):
             action, direction, geste, rejete = ACTION_RIEN, None, None, True
+    cible = _opt_text(obj.get("cible")) if action == ACTION_ALLER else None
+    perdue = action == ACTION_ALLER and cible not in cibles
+    if perdue:
+        action, direction, cible = ACTION_RIEN, None, None
     return ReflectionResult(
         situation=_opt_text(obj.get("situation")),
         direction=direction,
@@ -402,6 +436,8 @@ def parse_reflection(text, jeu: bool = False) -> Optional[ReflectionResult]:
         raison=_opt_text(obj.get("raison")) or "",
         geste=geste,
         geste_rejete=rejete,
+        cible=cible,
+        cible_rejetee=perdue,
     )
 
 
@@ -457,8 +493,9 @@ class Reflector:
         return content, finish_reason
 
     def reflect(self, messages: list, model: Optional[str] = None,
-                extra_body: Optional[dict] = None, jeu: bool = False) -> Optional[ReflectionResult]:
-        """`model`/`extra_body` surchargent les défauts (réflexion profonde) ; `jeu` : cf. parse_reflection.
+                extra_body: Optional[dict] = None, jeu: bool = False,
+                cibles=()) -> Optional[ReflectionResult]:
+        """`model`/`extra_body` surchargent les défauts (réflexion profonde) ; `jeu`, `cibles` : cf. parse_reflection.
         Rend None si le contenu est vide ou illisible (warning loggué) ;
         les erreurs réseau/API se propagent (l'appelant les logge) — après la
         bascule de secours si elle s'applique."""
@@ -470,7 +507,7 @@ class Reflector:
                 "budget max_tokens=%d épuisé par la réflexion ?",
                 model, self.last_provider, finish_reason, self._max_tokens)
             return None
-        result = parse_reflection(content, jeu)
+        result = parse_reflection(content, jeu, cibles)
         if result is None:
             logger.warning("réflexion : réponse sans JSON exploitable : %r", content[:200])
         return result

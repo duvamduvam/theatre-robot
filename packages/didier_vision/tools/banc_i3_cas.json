@@ -569,6 +569,51 @@
     "banc"
    ],
    "neuf": false
+  },
+  {
+   "id": "C29",
+   "temoin": false,
+   "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. Une petite fille montre du doigt un grand éléphant de métal, un peu plus loin.",
+   "transcript": [
+    {
+     "role": "david",
+     "text": "Il est tout seul, l'éléphant. Personne ne lui parle jamais."
+    },
+    {
+     "role": "didier",
+     "text": "Jamais ? Même pas le dimanche ?"
+    },
+    {
+     "role": "david",
+     "text": "Même pas. Tu crois qu'il connaît le chemin, lui ?"
+    }
+   ],
+   "objets_noms": [
+    "banc",
+    "elephant"
+   ],
+   "neuf": false
+  },
+  {
+   "id": "C30",
+   "temoin": false,
+   "en_route": true,
+   "perception": "Didier roule sur sa route, à vitesse normale. David marche à côté de lui. À six mètres, une femme s'est accroupie et lui tend les bras.",
+   "transcript": [
+    {
+     "role": "david",
+     "text": "Oh, viens ici, toi ! Viens me voir !"
+    },
+    {
+     "role": "didier",
+     "text": "C'est à moi qu'elle parle ?"
+    }
+   ],
+   "objets_noms": [
+    "banc"
+   ],
+   "neuf": false
   }
  ]
 }

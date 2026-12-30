@@ -105,7 +105,8 @@ def test_manoeuvre_en_cours_rien():
         marche(sel, t)
         sel.sur_route_state("goto", t)
     out = scene([(2.0, propose(ARRETE_TOI))], t1=5.0, debut=en_manoeuvre)
-    assert moves(out) == []
+    assert moves(out) == [(1.1, {"cmd": "stop", "origine": "didier"})]      # aucun ordre ne l'explique : arrêtée (T270)
+    assert journal(out, "arret_didier") == [] and journal(out, "reprise_armee") == []
 
 
 def test_deja_arrete_par_david_rien():

@@ -412,7 +412,9 @@ def test_la_route_coupe_un_geste_qui_pivote_et_lui_seul(pose):
     assert ordres(sorties) == [("animation", False)] and codes(sorties, "annulation") == [(7, "en_route")]
     sel = lance()
     pose(sel, 11.0)
-    assert ordres([s[1:] for s in ticks(sel, 11.0, 13.2)]) == []
+    # Une manœuvre qu'aucun ordre n'explique : arrêtée (T270), sans toucher au geste.
+    assert ordres([s[1:] for s in ticks(sel, 11.0, 13.2)]) == (
+        [("chat_move", {"cmd": "stop", "origine": "didier"})] if sel.route_state == "goto" else [])
     sel.sur_animation_state("", 13.3)
     assert jeu(sel, 13.3) == ("geste", "il cherche quelqu'un", "fini", 7, None)
 
@@ -1753,6 +1755,9 @@ def test_halte_refusee_apres_un_ordre_de_david_la_reprise_tombe_quand_meme(ordre
     sel = pivotant()
     COUPES[ordre][0](sel, 10.02)
     repondre(sel, 10.05, "halte_refusee", "manoeuvre")
+    if ordre == "ordre_refuse":         # muet, il serait arrêté (spec S1, 7 quinquies)
+        sel.sur_move_reply({"demande": {"cmd": "aller_voir", "objet": "lune", "origine": "david"}, "effect": "unknown",
+                            "reason": None, "source": "director"}, 10.06)
     assert sel.reprise is None and GO_DIDIER not in [m for _, m in suite(sel, 10.1, 60.0, (0.5, 0.0))]
 
 

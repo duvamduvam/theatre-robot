@@ -30,7 +30,7 @@ par des demandes au régisseur (`jeu/chat_move`), qui les arbitre, puis par
 | `corps/etat` | sélecteur → page scène (S2b : bouche, réflexion) | **latché**, profondeur 1 : l'état du corps (`theatre_contrats.corps_etat`, spec-S2 §2) — `marche`, UNE `cause`, `qui_relance`, `repart_dans_s`, `geste`, `ici`, `jeu` (facultatif : le bug joué ou le geste composé en cours, ou fini / coupé / refusé depuis moins de 20 s), `phrase` (≤ 300 car.). Republié à chaque changement et au plus tard toutes les 2 s (`Selecteur.rafraichir_corps`, appelé par le node avant chaque vidage) ; rien en mode dégradé |
 | `jeu/journal` | sélecteur → page (+ fichier) | une ligne JSONL (format boîte noire `theatre_contrats.journal`) par message |
 | `jeu/repertoire` | sélecteur → réflexion | **latché**, une fois au démarrage : la palette du geste composé, `{"visage": {nom: ce qu'on voit}, "lumieres", "son"}` ; contrat `theatre_contrats.impro` |
-| `jeu/proposition` | réflexion → sélecteur | **volatile** : « s_arreter » (T111) ou « jouer » un geste composé (§ Geste composé) ; contrat `theatre_contrats.impro` |
+| `jeu/proposition` | réflexion → sélecteur | **volatile** : « s_arreter » (T111), « jouer » un geste composé (§ Geste composé) ou « aller_voir » (§ Trajet proposé) ; contrat `theatre_contrats.impro` |
 | `animation` | sélecteur → animations_node | nom de séquence (JSON chaîne) ; `{"geste_libre": …}` : geste composé ; `false` : sa séquence coupée, ou celle d'un autre (danse, spectacle) sur un « stop » dit par David |
 | `audio` | sélecteur → audio_node | « stop » seulement, derrière le « stop » que David DIT (jamais celui de la console, qui envoie le sien) : un son déborde parfois de sa séquence déjà finie (T175) |
 | `look` | sélecteur → gaze_follower | `{"angle_deg", "hold_ms"}` (« regarder », spec-aller-voir §7.1) |
@@ -55,8 +55,8 @@ lui-même, propositions du scénariste (`s_arreter` compris, code `impro_coupee`
   arrêtée. Un « off » reçu, même déjà éteinte, coupe aussi un geste composé venu d'ailleurs. Restent
   les ordres de David (« joue avec » compris), les gestes de la bouche, stop et go, le regard vers une personne, et la
   séquence que David a lancée.
-- **Les roues : un seul stop**, d'origine `didier`, celui du pivot de sa lubie (il roule, ou vient d'être demandé) ; jamais
-  sur un ordre de David. Ni go, ni verrou. La route continue ; une étape d'approche ou la halte d'un bug, déjà confiée au
+- **Les roues : un seul stop**, d'origine `didier`, celui du pivot de sa lubie, ou du trajet proposé par le scénariste (il roule,
+  ou vient d'être demandé) ; jamais sur un ordre de David. Ni go, ni verrou. La route continue ; une étape d'approche née de sa curiosité ou la halte d'un bug, déjà confiée au
   régisseur, va à son terme, sans suite. S'il s'était arrêté de lui-même, il
   reste arrêté, sans reprise : la page dit « impro coupée — dis go ». Après « regarde » ou un geste demandé par
   David, il repart seul comme avant.
@@ -223,7 +223,32 @@ de `bug.py` ; tests dans `test/test_geste.py`.
   l'immobilité mesurée (le mode dégradé, lui, le coupe). STOP IMPRO le coupe, à la différence d'un bug de la page :
   le sélecteur relancé pendant son geste ne le reconnaît plus. En mode dégradé, un « off » de `jeu/impro` le coupe aussi,
   jamais un bug (T256).
+
+## Trajet proposé (lot L4c, 30/12)
+
+Spec : `docs/spec-I3-scenariste.md`, R3 quinquies. Le scénariste propose `{"n", "quoi": "aller_voir", "cible", …}` : le nom
+exact d'un objet du tableau, ou `personne`. Il nomme, le régisseur calcule le trajet et garde toutes ses bornes. Les portes
+sont dans `trajet.py` ; l'exécution est celle des déplacements de son initiative (`aller_voir`, `approcher`, origine `didier`),
+la demande `jeu/chat_move` portant le `n` reçu. Tests dans `test/test_trajet.py`.
+
+- **Refus**, au journal seul, le premier qui s'applique : `impro_coupee`, `inconnu` (sans `n` ou sans cible), ceux de `Bugs.interdits`
+  (`corps`, `calme`, `parole`), `ordre_david`, `parole` (il parle ou réfléchit), `en_route`, `occupe`, `trop_tot` (il n'a pas repris sa route
+  depuis le trajet d'avant ; fatigue ; 120 s depuis son dernier arrêt tant que la route est « on »), `cible` (absente, hors de portée, déjà là, ignorée), `corps` (le corps sûr
+  refuserait cette demande).
+- **`en_route`** : il ne part que de sa route, ou d'un arrêt dont il repartirait seul. Arrêté sans reprise à lui (stop de David, STOP
+  IMPRO, geste de David), en manœuvre, à peine relancé, ou dit loin de sa route : non.
+- **Compté au départ** (fatigue, dernier arrêt), rendu si le régisseur refuse ou se tait 3 s (il s'arrête alors).
+- **Arrivé ou abandonné** : la reprise existante le ramène à sa route, avant tout autre trajet proposé. Une parole entendue ne le coupe pas.
+- **Arrêté sans reprise** par STOP IMPRO, ou par un « ignore » de sa cible : un stop `didier`, puis il attend un go. « Regarde » l'arrête
+  aussi, et il repart après, comme en route. Ces deux derniers valent pour tout déplacement de son initiative.
+- **Réponse** : `corps/etat.geste`, dont la demande porte `n`.
 - La reprise de la route attend sa fin ; il ne compte pas dans la fréquence des bugs.
+
+## Rien ne roule sans suivi (30/12)
+
+`manoeuvre.Ordres` retient chaque déplacement parti au régisseur jusqu'à son refus ou son issue. Le dernier parti n'est plus
+l'engagement en cours, ou reste sans réponse : un stop `didier`, puis sa reprise si rien ne l'interdit. Tout stop part de
+`Selecteur.envoyer_stop`. Règles : `docs/spec-S1-ordres-propositions.md`, 7 quinquies ; tests : `test/test_boucle_trajet.py`.
 
 ## Ce qui décide (dans l'ordre de l'arbre)
 
