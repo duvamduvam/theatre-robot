@@ -520,9 +520,11 @@ config = {
     # boucle LENTE, asynchrone, jamais sur le chemin de la parole. Chiffres
     # du banc du 23/10 (image 640×480) : Haiku 5.5 effort medium 5,9-6,8 s,
     # ~0,0003 $ l'appel ; Sonnet 5.5 effort medium 5,0-6,5 s, ~0,005 $.
-    # Réflexion ordinaire (événements + battement de fond) : Haiku, peu cher.
-    "reflection_model": "anthropic/claude-haiku-5.5",
-    "reflection_extra_body": {"reasoning": {"effort": "medium"}},
+    # Réflexion ordinaire (événements + battement de fond) : Sonnet, réflexion courte (banc i3 du 30/12, texte court,
+    # 30 situations) : 2,2 s contre 4,9 s pour Haiku, tous ses gestes engagent les bras ou le corps (Haiku 73 %), il joue
+    # moins souvent (16/38 contre 40/76). Prix lu ce jour-là chez OpenRouter : ~0,011 $ l'appel contre ~0,0009 $.
+    "reflection_model": "anthropic/claude-sonnet-5.5",
+    "reflection_extra_body": {"reasoning": {"effort": "low"}},
     # Demande explicite de Didier (`demande_au_regisseur` = instruction complexe de
     # David) : rare, c'est là que l'intelligence compte → Sonnet.
     "reflection_deep_model": "anthropic/claude-sonnet-5.5",
