@@ -32,7 +32,7 @@ GESTE COMPOSÉ (lot L3, spec I3 R2 quater) : le jeu n'est offert au LLM que pale
        Sa parole se décide à ce moment-là (_direction_a_servir), jamais au départ. D'ici là, une
        réflexion ordinaire ne donne que la situation et la mission.
 TRAJET PROPOSÉ (lot L4c, spec I3 R3 quinquies) : « aller_voir » n'est offert qu'avec le jeu, et s'il y a un objet où
-       aller (reflection.cibles_aller_voir). Même attente ; la direction part quand `corps/etat.geste` dit ce trajet-là ARRIVÉ.
+       aller (reflection.cibles_aller_voir). Même attente ; la direction part quand `corps/etat.geste` dit ce trajet-là ARRIVÉ, devant.
 STOP IMPRO (lot L1) : `jeu/impro_state` éteint, illisible, jamais reçu ou muet depuis
        impro.PEREMPTION_S = ni tour spontané, ni proposition, ni battement de fond. Le tableau de situation continue, et la réponse à une
        demande de Didier (profonde) est toujours servie.

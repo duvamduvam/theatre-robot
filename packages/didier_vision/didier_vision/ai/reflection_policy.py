@@ -474,7 +474,8 @@ class AttenteJeu:
 
     def recevoir_trajet(self, geste: Optional[corps_etat.Geste], now_s: float) -> Optional[GestePropose]:
         """`corps/etat.geste` -> le trajet ARRIVÉ dont la direction est à servir, une seule fois. Parti, puis plus dit par
-        le corps (un ordre de David l'a remplacé, le sélecteur a redémarré) : fermé."""
+        le corps (un ordre de David l'a remplacé, le sélecteur a redémarré) : fermé. Arrivé au bord du chemin, l'objet
+        encore à `reste_m` : fermé aussi, elle est écrite pour « une fois devant »."""
         if not self.en_attente(now_s) or not self._geste.trajet:
             return None
         demande = geste.demande if geste is not None else None
@@ -486,7 +487,7 @@ class AttenteJeu:
             if not self._parti:                     # redit, il ne repousse pas la limite
                 self._parti, self._limite = True, now_s + TRAJET_MAX_S
             return None
-        arrive = self._geste if geste.etat == corps_etat.GESTE_ARRIVE else None
+        arrive = self._geste if geste.etat == corps_etat.GESTE_ARRIVE and not geste.reste_m else None
         if geste.etat == corps_etat.GESTE_REFUSE:
             self._refus = now_s
         self.fermer(now_s)

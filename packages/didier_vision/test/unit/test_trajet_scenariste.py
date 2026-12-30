@@ -120,6 +120,13 @@ def test_servi_a_l_arrivee_une_seule_fois():
     assert a.offrable(301.0) and a.joues(301.0) == []       # un trajet n'est pas un geste joué
 
 
+@pytest.mark.parametrize("reste_m, servie", [(3.6, False), (0.1, False), (0.0, True), (None, True)])
+def test_arrive_au_bord_du_chemin_il_n_est_pas_devant_direction_fermee(reste_m, servie):
+    a = attente(10.1)
+    assert (a.recevoir_trajet(replace(geste("arrive"), reste_m=reste_m), 20.0) is not None) is servie
+    assert not a.en_attente(20.0) and a.offrable(20.0)      # il y est allé : ce n'est pas un refus
+
+
 def test_en_cours_a_pu_se_perdre():
     assert attente().recevoir_trajet(geste("arrive"), 12.0).n == 100
 
@@ -255,6 +262,14 @@ def test_il_y_va_d_abord_il_parle_a_l_arrivee(pret):  # noqa: F811
     trajet(pret, "arrive")
     assert [(m["direction"], m["raison"]) for m in envois(pret)[1]] == [("Salue-le.", "seul")]
     assert pret._directions.ouverte == 1 and "Salue-le." in pret._board.compose(time.monotonic(), "")
+
+
+def test_arrive_a_3_6_m_du_banc_rien_n_est_dit(pret):  # noqa: F811
+    va(pret)
+    trajet(pret, "en_cours")
+    pret._on_corps_etat(msg(corps_etat.encoder(replace(corps_etat.INCONNU, geste=replace(geste("arrive"), reste_m=3.6)), 1)))
+    trajet(pret, "arrive")
+    assert envois(pret)[1] == [] and pret._directions.ouverte is None
 
 
 def test_a_l_arrivee_l_objet_est_relu(pret):  # noqa: F811
