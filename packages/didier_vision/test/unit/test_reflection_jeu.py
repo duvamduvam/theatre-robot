@@ -99,6 +99,23 @@ def test_messages_avec_palette_section_sous_la_perception():
         "Mission :\nMission : x.")
 
 
+def test_sur_sa_route_une_ligne_suit_la_palette():
+    user = build_messages([], "Personne en vue.", "Mission : x.", None, None, None, partner="David",
+                          destination="le paradis", palette=PALETTE, sur_sa_route=True)[1]["content"]
+    assert user == (
+        "Transcription récente :\n(rien de dit pour l'instant)\n\n"
+        "Perception :\nPersonne en vue.\n\n"
+        "Ce que ton corps peut faire maintenant :\n"
+        '- visage : "joie" (il rit) ; "gros mot" (il jure)\n'
+        '- lumieres : "fete" (arc-en-ciel)\n'
+        '- son : "a/b.wav" (un bip)\n'
+        'Il est sur sa route : pas de "tourne" dans ce geste, le reste se joue en roulant.\n\n'
+        "Mission :\nMission : x.")
+    sans = [build_messages([], "x", "y", None, None, None, partner="David", destination="z", sur_sa_route=r)
+            for r in (False, True)]
+    assert sans[0] == sans[1]                           # jeu pas offert : rien de plus
+
+
 def test_memoire_du_jeu_texte_grave():
     assert reflection.jeu_memoire(["il salue", "il boude"]) == "Joué récemment : il salue ; il boude."
     assert reflection.jeu_memoire([]) == ""

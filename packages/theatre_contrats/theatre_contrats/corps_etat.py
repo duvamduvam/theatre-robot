@@ -19,7 +19,8 @@ Encodage : StringTime LATCHÉ (qos.latched() des DEUX côtés, profondeur 1), ms
 `jeu` (lot I1b, spec I3 §3.3) est FACULTATIF, sans changement de version (comme `reste_m`) : absent ou
 null = rien de joué ces JEU_MEMOIRE_S dernières secondes ; un lecteur ancien l'ignore. Genre « geste » (geste
 composé, lot L2b) : c'est aussi la RÉPONSE au scénariste, avec `n` (sa proposition ; null si elle vient d'ailleurs),
-`raison` (code de theatre_contrats.impro, null sinon) et l'état « refuse », jamais dit dans la phrase.
+`raison` (code de theatre_contrats.impro, null sinon) et l'état « refuse », jamais dit dans la phrase ; `ampute`: true si
+le corps en a retiré une part, absent sinon.
 republié à chaque changement (`cle`) et AU PLUS TARD toutes les PERIODE_MAX_S : un lecteur qui
 n'a rien reçu depuis PEREMPTION_S tient l'état pour INCONNU (`lire`), jamais pour le dernier vu.
 
@@ -192,6 +193,7 @@ class Jeu:
     n: Optional[int] = None         # geste : la proposition à laquelle il répond
     raison: Optional[str] = None    # geste : code du refus ou de la coupure
     vu_en_scene: bool = True        # geste coupé sans avoir paru : aucune phrase (pas sur le fil, la phrase y est)
+    ampute: bool = False            # geste joué sans une part demandée : la parole qui l'accompagnait ne vaut plus
 
 
 @dataclass(frozen=True)
@@ -263,7 +265,8 @@ class EtatCorps:
                 **({} if self.jeu is None else {"jeu": {"genre": self.jeu.genre, "quoi": self.jeu.quoi,
                                                         "desc": self.jeu.desc, "etat": self.jeu.etat,
                                                         **({} if self.jeu.genre == JEU_BUG else
-                                                           {"n": self.jeu.n, "raison": self.jeu.raison})}}),
+                                                           {"n": self.jeu.n, "raison": self.jeu.raison}),
+                                                        **({"ampute": True} if self.jeu.ampute else {})}}),
                 "phrase": self.phrase}
 
 
@@ -619,7 +622,7 @@ def _jeu_lu(d) -> Optional[Jeu]:
         return None
     n, raison = d.get("n"), d.get("raison")
     return Jeu(d["genre"], quoi, desc[:DESC_MAX_CHARS], d["etat"], n if type(n) is int else None,
-               raison if isinstance(raison, str) else None)
+               raison if isinstance(raison, str) else None, ampute=d.get("ampute") is True)
 
 
 def _ici_lu(d) -> Ici:

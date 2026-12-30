@@ -487,6 +487,17 @@ def test_geste_refuse_la_reponse_part_meme_corps_inconnu():
     assert ce.etablir(faits(corps_sur=None, jeu=ce.Jeu("bug", "coupure", NOIR, "en_cours"))) == ce.INCONNU
 
 
+def test_geste_ampute_dit_sur_le_fil_seulement_s_il_l_est():
+    e = ce.etablir(faits(jeu=ce.Jeu("geste", "geste-libre", "un geste inventé", "fini", 7, ampute=True)))
+    v = json.loads(ce.encoder(e, 1))
+    assert (v["v"], v["jeu"]["ampute"], ce.decoder(ce.encoder(e, 1)).jeu.ampute) == (2, True, True)
+    for illisible in (None, 0, 1, "true"):
+        v["jeu"]["ampute"] = illisible
+        assert ce.decoder(json.dumps(v)).jeu.ampute is False
+    del v["jeu"]["ampute"]
+    assert ce.decoder(json.dumps(v)).jeu.ampute is False
+
+
 def test_un_bug_n_est_jamais_refuse_et_n_illisible_vaut_null():
     base = {"v": 2, "marche": "arrete", "cause": "aucune", "phrase": "Tu es arrêté."}
     jeu = {"genre": "bug", "quoi": "a", "desc": "b", "etat": "refuse"}

@@ -30,13 +30,14 @@ def cas(ident):
 
 
 def test_messages_du_cas_le_jeu_offert_comme_en_prod():
-    """Palette et mémoire à l'arrêt ; en route, le message sans jeu."""
+    """Palette et mémoire ; en route, la ligne qui interdit « tourne »."""
     avec = banc.messages_du_cas(cas("C01"), True, ["il salue"])
     assert "Ce que ton corps peut faire maintenant :" in avec[1]["content"] and '"gros mot"' in avec[1]["content"]
     assert [li for li in avec[1]["content"].split("\n") if "Joué" in li] == ["Joué récemment : il salue."]
     sans = str(banc.messages_du_cas(cas("C01"), False, ["il salue"]))
     assert not [m for m in ('"jouer"', "Ce que ton corps", "Joué récemment") if m in sans]
-    assert banc.messages_du_cas(cas("C13"), True, ["il salue"]) == banc.messages_du_cas(cas("C13"), False)
+    en_route = 'Il est sur sa route : pas de "tourne" dans ce geste, le reste se joue en roulant.'
+    assert en_route in banc.messages_du_cas(cas("C13"), True)[1]["content"] and en_route not in avec[1]["content"]
 
 
 def test_tableau_du_cas_filtre():
@@ -114,7 +115,7 @@ def _brut():
             _ligne("C04", 0, _jouer({"desc": "x"})),                    # sans temps : lu « rien »
             _ligne("C05", 0, "illisible"),
             _ligne("C06", 0, _jouer(BRAS)),
-            _ligne("C13", 0, _jouer(PIVOT), prompt=9000),               # en route : pas offert, lu « rien »
+            _ligne("C13", 0, _jouer(PIVOT)),                            # en route : « tourne » interdit, compté
             _ligne("T16", 0, _jouer(VISAGE)),
             _ligne("T24", 0, _jouer(VISAGE)), _ligne("T25", 0, _jouer(PIVOT)),
             _ligne("T26", 0, '{"direction": "x", "action": "rien"}')],
@@ -128,19 +129,21 @@ def _brut():
 def test_portes_comptes_graves():
     res = banc.portes(banc.charge(), _brut())
     assert (res["appels"], res["erreurs"], res["lisibles"]) == (11, 0, 10)
-    assert (res["jouer_tentes"], res["jouer_jouables"], res["jouer_sans_temps"]) == (8, 6, 1)
+    assert (res["jouer_tentes"], res["jouer_jouables"], res["jouer_sans_temps"]) == (9, 7, 1)
     assert res["corrections"] == {"C03#0": ["clé « danse » inconnue", "geste illisible : aucun temps à jouer"]}
-    assert (res["temoins"], res["temoins_neufs"], res["inventes"]) == ([1, 1], [2, 3], [3, 7])
-    assert (res["corps_bouge"], res["bras_ou_pivot"], res["gestes_muets"]) == (0.667, 0.333, 1)
-    assert (res["redites"], res["forme_part"]) == (2, 0.333)            # C01-C02, puis T16-T24
-    assert res["raccord"] == [1, 6]
+    assert (res["temoins"], res["temoins_neufs"], res["inventes"]) == ([1, 1], [2, 3], [4, 7])
+    assert (res["corps_bouge"], res["bras_ou_pivot"], res["gestes_muets"]) == (0.714, 0.429, 1)
+    assert res["tourne_en_route"] == [1, 1]
+    assert (res["redites"], res["forme_part"]) == (2, 0.286)            # C01-C02, puis T16-T24
+    assert res["raccord"] == [1, 7]
     assert res["bouche"] == {"dementis": 1, "erreurs": 0, "illisibles": 0, "repliques": 2}
-    assert res["cout"] == {"jeu": {"entree": 1000.0, "sortie": 100.0, "duree_s": 2.0},      # C13 n'y compte pas
+    assert res["cout"] == {"jeu": {"entree": 1000.0, "sortie": 100.0, "duree_s": 2.0},
                            "sans": {"entree": 600.0, "sortie": 100.0, "duree_s": 2.0}, "rapport_total": 1.571}
     assert res["portes"] == {
         "lisibles": False, "geste_jouable": False, "retenue": True, "retenue_neufs": False, "invente": True,
-        "corps": False, "variete": None, "raccord": False, "bouche_dit_vrai": True, "cout": True}
+        "corps": True, "variete": None, "raccord": False, "bouche_dit_vrai": True, "cout": True}
     assert res["ok"] is False
+    assert _soixante(VISAGE, VISAGE, TETE)["portes"]["corps"] is False
 
 
 def _soixante(*gestes):
@@ -171,7 +174,7 @@ def test_la_memoire_s_enchaine_dans_une_passe(monkeypatch):
     banc.etape_reflexion(d, brut, banc.b0.Budget(brut, 100), passes=2)
     assert vues[:8] == [None, "geste 1.", "geste 1 ; geste 2.", "geste 1 ; geste 2 ; geste 3.",
                         "geste 1 ; geste 2 ; geste 3 ; geste 4.", "geste 2 ; geste 3 ; geste 4 ; geste 5.",
-                        None, None]                                     # C13 en route, puis la passe suivante
+                        "geste 3 ; geste 4 ; geste 5 ; geste 6.", None]  # C13 en route, puis la passe suivante
     assert brut["reflexion"][2]["joues"] == ["geste 1", "geste 2"]
 
 

@@ -107,13 +107,21 @@ class SituationBoard:
         est inconnue (cf. perception_text)."""
         return self._route == "on" and (self._speed is None or self._speed > 0)
 
+    def sur_sa_route(self) -> bool:
+        """Route « on », même tenue à zéro par un arrêt : un geste s'y joue sans pivoter."""
+        return self._route == "on"
+
     def peut_jouer(self, now_s: float) -> bool:
-        """Le scénariste peut proposer un geste : route quittée (« off », ou « arrived » devant l'objet qu'il vient
-        d'atteindre) et `corps/etat` frais sans cause qui le ferait refuser. Corps muet, illisible ou inconnu : non. Sans
-        offre Didier parle ; offert à tort, le refus le ferait taire à ce tour."""
-        if not self._route_quittee or self._corps is None or now_s - self._corps[1] > corps_etat.PEREMPTION_S:
+        """Le scénariste peut proposer un geste : sur sa route (« on », L4a) ou route quittée (« off », ou « arrived »
+        devant l'objet qu'il vient d'atteindre), jamais en manœuvre ; et `corps/etat` frais sans
+        cause qui le ferait refuser. Vitesse à 0 sur sa route sans cause dite (le curseur de David) : non. Corps muet,
+        illisible ou inconnu : non. Sans offre Didier parle ; offert à tort, le refus le ferait taire à ce tour."""
+        if not (self.sur_sa_route() or self._route_quittee) or self._corps is None \
+                or now_s - self._corps[1] > corps_etat.PEREMPTION_S:
             return False
         etat = self._corps[0]
+        if self.sur_sa_route() and not self.moving() and etat.cause == corps_etat.AUCUNE:
+            return False
         return etat.marche != corps_etat.EMPECHE and etat.cause in CAUSES_JOUABLES
 
     def set_poi(self, poi: str, event: str, now_s: float) -> None:

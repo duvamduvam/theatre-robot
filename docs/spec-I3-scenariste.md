@@ -179,7 +179,7 @@ le plus souvent « rien ». Un exemple de forme, sans idée réutilisable. Texte
 (`geste_rejete`). Le contenu n'est PAS jugé ici : `composer` s'en charge chez le sélecteur.
 
 **Envoi** : seulement si `SpontaneousPolicy.allow` l'accorde (bouche à l'écoute, silence, écart) et l'impro est encore
-allumée au retour de l'appel ; il compte alors comme un tour spontané. `n` part de l'heure (secondes) au démarrage du node, puis +1 :
+allumée au retour de l'appel ; il compte alors comme un tour spontané (sa parole : R3 ter). `n` part de l'heure (secondes) au démarrage du node, puis +1 :
 `corps/etat` est latché et porte peut-être la réponse d'une vie précédente. Payload au-delà de 16 Ko : pas envoyé, journal.
 
 **`AttenteJeu`** (pur, `reflection_policy.py`), un seul geste à la fois ; la direction n'est ouverte dans la mémoire et le tableau
@@ -303,11 +303,69 @@ donc plus, et ne la coupe plus. Tout le reste de R2 ter vaut tel quel (STOP, cor
   route est à `on`, une ligne suit la palette : « Il est sur sa route : pas de "tourne" dans ce geste, le reste se joue en
   roulant. » `BLOC_JEU` ne change pas d'un caractère.
 
+**Précisé en codant (30/12)** : refus choisi là où la spec ne disait rien.
+- **Envoi en roulant** : la règle du 31/10 (en marche, il ne parle de lui-même que de l'objet croisé, une fois par objet)
+  borne sa PAROLE, jamais son corps (David, 28/12 : liberté d'action, en marche aussi). Le geste part à tout moment, avec le
+  silence et l'écart d'un tour spontané. Sa parole se décide quand il est FINI : à l'arrêt elle est servie, même s'il était
+  parti en roulant ; en marche, seulement si un objet croisé la permettait au départ ; jamais s'il a été amputé (`ampute` dans
+  `corps/etat.jeu`). Seule une parole servie marque l'objet et relance l'écart de parole ; le geste a son propre écart, de même durée.
+- **Halte demandée pour un bug** : refus `en_route`, même si la route est encore `on`.
+
 **Preuves** : chaque case du tableau et chaque cause de coupure, attendus en dur ; un geste joué en route ne publie
 **aucun** message vers le régisseur ni la route (`chat_move`) ; STOP pendant un geste en roulant : coupé ET arrêté ; mutants.
-Banc rejoué sur des cas en marche. Essai en sim : vitesse de la route mesurée avec et sans geste (les bras devant le
-lidar ne doivent pas faire ralentir le corps sûr), STOP et STOP IMPRO en plein geste en roulant.
+Banc rejoué sur des cas en marche (fait le 30/12, 5 cas, 6 fois chacun : aucun « tourne » en 30 appels ; il salue le passant
+qui lui fait signe 6 fois sur 6, joue 1 fois sur 12 quand rien ne l'appelle). Essai en sim (fait le 30/12, vert) :
+0,200 m/s avant et pendant trois gestes de bras amples, corps sûr LIBRE tout du long ; « tourne » retiré ; STOP IMPRO coupe le
+geste et laisse la route ; STOP coupe et arrête, la proposition suivante est refusée `corps`. Avec le vrai LLM : 2 gestes
+inventés en 5 minutes, joués en entier à 0,200 m/s.
 **Vrai robot** : refusé en entier, inchangé (R4, T181, T254).
+
+#### R3 quater. Lot L4b, spec fermée (il s'arrête pour pivoter)
+
+**Principe** : la halte, l'immobilité mesurée et la reprise sont celles des bugs joués (B5b), **appelées**, jamais
+recopiées. Seule nouveauté : un geste ACCEPTÉ peut attendre la halte avant de partir.
+
+**À la proposition**, geste avec `tourne` et Didier sur sa route :
+
+| Situation | Effet |
+|---|---|
+| il roule, et la halte est PERMISE | accepté : halte demandée tout de suite, état `annonce` ; immobile d'après la mesure, il part en entier |
+| il roule, halte pas permise | L4a : joué en roulant, sans son pivot |
+| retenu sous un arrêt de Didier | L4a, inchangé : la route tient ses roues à zéro |
+| `goto`, route inconnue, halte déjà en cours | refus `en_route`, inchangé |
+
+**Halte permise** : tout ce que `juger` exige déjà, plus : `seance_connue`, vitesse mesurée non périmée, aucun « go » parti
+depuis moins de `durees_s.relais`, et `refractaire_s.arret_didier` (120 s, au tempo) écoulé depuis son dernier arrêt de
+lui-même. Un geste compte donc parmi ses arrêts, comme un bug : il ne hache pas sa route.
+
+**Pendant l'attente** (engagement posé, `lance` faux, séquence composée gardée) :
+- Tombe pour tout ce qui couperait le geste (stop, ordre de David même refusé, corps sûr, curseur, parole entendue, impro
+  coupée, fin de séance), pour Didier qui parle ou réfléchit, et pour une séquence venue d'ailleurs. Halte refusée, ou pas
+  immobile au bout de `bug.arret_max_s` : il tombe aussi, et la route continue (`_halte_sans_effet`).
+- Tombé avant d'être parti : réponse `refuse` avec le code (`mouvement` pour une halte sans effet), jamais `coupe` :
+  aucun `animation` n'est sorti, ni vrai ni faux. L'écart de 8 s ne repart pas.
+- Aucune autre action, aucune autre proposition (`occupe`). La reprise armée par la halte attend la fin du geste.
+- Il est jugé sur `Bugs.pret` à chaque tick ; route revenue à « on » pendant l'attente : il tombe, jamais un pivot en roulant.
+
+**Une fois parti** : c'est un geste L2b avec pivot, sans exception. La rotation (T253) se compte depuis le DÉPART, pas
+depuis la halte. La reprise le ramène à sa route après son silence habituel ; un stop de David la désarme ; STOP IMPRO
+le laisse arrêté (règle existante de `Impro.retient`).
+
+**Contrat** : `JEU_ANNONCE` = `"annonce"` (prévu au §3.3) dans `corps_etat`, phrase « Tu t'arrêtes pour jouer : {desc}. »
+
+**Vision** : `annonce` donne `ARRET_MAX_S` = 5 s de plus à `AttenteJeu`, une seule fois ; il n'entre pas dans les gestes
+joués. `JEU_EN_ROUTE` devient « Il est sur sa route : un "tourne" l'arrête le temps du geste, garde-le pour ce qui le mérite ;
+le reste se joue en roulant. » La direction, muette au départ parce qu'il roulait sans objet croisé, est servie s'il est
+ARRÊTÉ à la fin du geste : la règle du 31/10 borne la parole en marche.
+
+**Tickets réglés ici** : T256 a (le nom d'un bug annulé sans avoir paru ne reste plus dans `_sa_sequence`) ; T256 b (mode
+dégradé : un « off » de `jeu/impro` coupe `geste-libre` en scène, jamais un bug) ; T255 fermé sans code (10 ms, coupé au tick
+suivant).
+
+**Preuves** : chaque ligne du tableau et chaque cause de chute, attendus en dur ; ordre publié halte → immobile → `animation` →
+fin → `go` ; STOP et STOP IMPRO aux trois moments (avant la halte faite, entre halte et départ, en plein pivot) ; aucun
+`animation` après une chute ; mutants. Banc rejoué en marche : un `tourne` quand la scène l'appelle, pas à chaque geste.
+Sim : pivot mesuré, retour sur la route, STOP pendant l'attente. **Vrai robot** : refusé en entier, inchangé.
 
 ### R4. Ce qui ne se négocie pas
 
