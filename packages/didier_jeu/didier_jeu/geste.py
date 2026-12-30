@@ -16,7 +16,8 @@ theatre_contrats.geste_libre ; le sélecteur ne garde que le branchement (Select
 - SUSPENDU : un geste de David que Didier a suspendu (R4 du lot S1) est un ordre en attente, il passe d'abord.
 - COUPÉ (`arret`) par tout ce qui coupe un bug qu'il a choisi, par STOP IMPRO, et s'il n'est jamais vu en scène
   (animations_node l'a refusé) : le scénariste sait alors qu'il n'a pas eu lieu.
-- DESCRIPTION HONNÊTE : amputé par la composition (geste_libre.ampute), il joue, mais dit SANS_DESC.
+- DESCRIPTION HONNÊTE : amputé par la composition (geste_libre.ampute), il joue, mais dit SANS_DESC, et
+  corps/etat.jeu porte `ampute` : le scénariste tait la direction qui l'accompagnait.
 - FINI SEULEMENT S'IL A QUITTÉ LA SCÈNE (`fini`, Bugs.sortie_du_sien), sa durée comptée depuis qu'il y a PARU : encore
   vu à l'échéance (sa durée et 2 s de marge), ou remplacé avant son terme par un geste de la page, il est coupé, `interrompu`.
 - JAMAIS PARU (`paru`) : la réponse part (état, raison), mais Didier n'en dit rien (Jeu.vu_en_scene).
@@ -61,6 +62,7 @@ class Verdict:
     sequence: Optional[Dict[str, Any]] = None
     corrections: Tuple[str, ...] = ()
     rotation_deg: float = 0.0       # ce dont il doit avoir tourné, à TOURNE_MIN près
+    ampute: bool = False
 
 
 def desc(geste: object) -> str:
@@ -124,10 +126,12 @@ class Gestes:
         assert sequence is not None
         if pivot_retire:
             corrections = ["sur sa route : « tourne » retiré"] + corrections
-        if geste_libre.ampute(p.geste, sequence):
+        ampute = geste_libre.ampute(p.geste, sequence)
+        if ampute:
             rotation_deg = geste_libre.rotation_demandee(sequence)
             dit, corrections = SANS_DESC, [f"description tue, le geste est amputé : {dit}"] + corrections
-        return Verdict(dit, sequence=sequence, corrections=tuple(corrections), rotation_deg=rotation_deg)
+        return Verdict(dit, sequence=sequence, corrections=tuple(corrections), rotation_deg=rotation_deg,
+                       ampute=ampute)
 
     def refuser(self, p: impro.Proposition, v: Verdict, now: float, bugs: bug.Bugs) -> None:
         """La réponse au scénariste, qui ne remplace jamais un jeu en cours."""
@@ -138,7 +142,8 @@ class Gestes:
         """Le geste accepté part : -> sa durée (s)."""
         assert v.sequence is not None
         duree_s = v.sequence["duration"] / 1000.0
-        self._sien = Sien(self._jeu(v.desc, corps_etat.JEU_EN_COURS, p.n), "wheels" in v.sequence, duree_s, now,
+        jeu = replace(self._jeu(v.desc, corps_etat.JEU_EN_COURS, p.n), ampute=v.ampute)
+        self._sien = Sien(jeu, "wheels" in v.sequence, duree_s, now,
                           bugs.tourne_deg + TOURNE_MIN * v.rotation_deg)
         return duree_s
 

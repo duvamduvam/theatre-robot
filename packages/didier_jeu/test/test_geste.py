@@ -1053,6 +1053,15 @@ def test_ampute_il_joue_mais_ne_raconte_pas_ce_qui_a_ete_retire():
     assert jeu(sel, 10.1) == ("geste", "un geste inventé", "en_cours", 7, None)
 
 
+@pytest.mark.parametrize("geste,attendu", [(TETE, None), (TETE_ET_PIVOT, True)])
+def test_ampute_le_scenariste_le_sait_jusqu_a_la_fin(geste, attendu):
+    sel = roule(geste)
+    assert sel.etat_corps(10.1).en_dict()["jeu"].get("ampute") is attendu
+    sel.sur_animation_state("", 13.3)
+    fini = sel.etat_corps(13.3).en_dict()["jeu"]
+    assert (fini["etat"], fini.get("ampute")) == ("fini", attendu)
+
+
 def test_encore_en_scene_a_l_echeance_il_est_coupe_jamais_fini():
     """Échéance à 15,2 s : 3,2 s de geste et 2 s de marge. animations_node est mort, ou figé."""
     sel = lance()
