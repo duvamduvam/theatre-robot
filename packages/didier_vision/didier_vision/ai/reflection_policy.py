@@ -211,6 +211,9 @@ class DeepRequests:
         return True
 
 
+SILENCE_INSTALLE_S = 12.0   # sans un mot de personne
+
+
 class SpontaneousPolicy:
     """Autorise (ou non) un tour de parole spontané après une réflexion. Le
     contrôle « personne ne parle EN CE MOMENT » est refait côté parole (P3) :
@@ -231,9 +234,9 @@ class SpontaneousPolicy:
     def remarquer(self, poi: str) -> None:
         self._remarked.add(poi)
 
-    def muet_en_marche(self, moving: bool, passing_poi: Optional[str]) -> bool:
+    def muet_en_marche(self, moving: bool, passing_poi: Optional[str], personne: bool = False) -> bool:
         """En roulant, il ne parle de lui-même que de l'objet qu'il croise, une fois par objet (31/10)."""
-        return moving and (passing_poi is None or passing_poi in self._remarked)
+        return moving and not personne and (passing_poi is None or passing_poi in self._remarked)
 
     def reset_remarks(self) -> None:
         """Nouvelle traversée (route restart) : chaque objet redevient neuf."""
@@ -242,10 +245,11 @@ class SpontaneousPolicy:
     def allow(self, result_parler: bool, deep: bool, chat_state: str, now_s: float,
               last_transcript_s: Optional[float],
               last_spontaneous_s: Optional[float], *, moving: bool,
-              passing_poi: Optional[str] = None) -> bool:
+              passing_poi: Optional[str] = None, personne: bool = False) -> bool:
         """`moving` : Didier roule VRAIMENT (SituationBoard.moving : route on
         ET vitesse > 0). `passing_poi` : objet dont l'ENTRÉE a déclenché cette
-        réflexion (None = autre déclencheur, battement compris).
+        réflexion (None = autre déclencheur, battement compris). `personne` : quelqu'un est en vue ;
+        il lui parle aussi en roulant (T297, 31/12 : la route l'avait fait taire trois minutes).
         EFFET DE BORD : un tour accordé en marche CONSOMME l'objet (plus
         jamais de remarque en marche dessus) — l'appelant ne doit donc
         appeler allow() que s'il a de quoi envoyer."""
@@ -261,24 +265,31 @@ class SpontaneousPolicy:
             return True
         if not result_parler:
             return False
-        if self.muet_en_marche(moving, passing_poi):
+        if self.muet_en_marche(moving, passing_poi, personne):
             # Décision de David du 31/10 (dadou_robot_ros docs/etude-
             # interaction.md §10.2 « En marche ») : en roulant, Didier ne
             # parle de lui-même QUE pour une remarque sur l'objet qu'il
             # croise, une seule par objet. Lève la règle « micro à l'arrêt »
             # du 23/10 (revue I2/M3 : un « stop » crié pendant la réplique
             # était perdu) — l'écoute garde l'entend désormais (c392f12).
-            # Battement, personne apparue, consigne : toujours muets en marche.
+            # Personne en vue : muet en marche, il parlerait à une rue vide.
             return False
-        if chat_state != "listening":
+        # « thinking » : le micro vient d'attraper un bruit, le plus souvent (39 fois en 7 min le 31/12). Si c'était
+        # David, la bouche jette l'initiative et lui répond.
+        if chat_state not in ("listening", "thinking"):
             return False
         if last_transcript_s is not None and now_s - last_transcript_s < self._min_silence_s:
             return False
         if last_spontaneous_s is not None and now_s - last_spontaneous_s < self._min_gap_s:
             return False
-        if moving:
+        if moving and passing_poi is not None:
             self.remarquer(passing_poi)
         return True
+
+    def silence_installe(self, now_s: float, last_transcript_s: Optional[float], personne: bool) -> bool:
+        """Une direction gardée pour la prochaine réplique (« rien ») n'attend plus : quelqu'un est là et
+        personne ne parle depuis SILENCE_INSTALLE_S (T297 : le 31/12, elles se perdaient toutes)."""
+        return personne and (last_transcript_s is None or now_s - last_transcript_s >= SILENCE_INSTALLE_S)
 
 
 # ---------------------------------------------------------------- mémoire des directions (S4-d)
@@ -337,6 +348,11 @@ class MemoireDirections:
         """La direction est partie en tour spontané : la prochaine réplique de Didier la joue."""
         if self._ouverte is not None and self._ouverte["n"] == numero:
             self._ouverte["servie"] = True
+
+    def a_dire(self) -> Optional[tuple]:
+        """(numéro, texte) de la direction ouverte que Didier n'a pas encore jouée, ou None."""
+        o = self._ouverte
+        return (o["n"], o["texte"]) if o is not None and not o["servie"] else None
 
     def replique_didier(self) -> Optional[tuple]:
         """Didier vient de dire une réplique -> (numéro, comment) de la direction qu'elle ferme,

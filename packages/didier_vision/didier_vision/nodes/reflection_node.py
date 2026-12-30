@@ -246,7 +246,7 @@ class ReflectionNode(Node):
         fait. À l'arrêt oui, même parti en roulant ; en marche, seulement de l'objet croisé au départ. Un trajet arrivé
         suit la même règle."""
         return bool(geste.direction) and (geste.trajet or not jeu.ampute) and impro.encore_allumee(self._impro, now) \
-            and not self._policy.muet_en_marche(self._board.moving(), geste.croise)
+            and not self._policy.muet_en_marche(self._board.moving(), geste.croise, self._board.personne_en_vue(now))
 
     def _on_corps_etat(self, msg):
         """Phrase de `corps/etat`, avec l'heure de réception locale (sa péremption se compte ici,
@@ -617,19 +617,24 @@ class ReflectionNode(Node):
                         direction, redonnee = None, True    # déjà donnée (même texte) : « rien ne change »
                 self._board.set_reflection(result.situation, direction, now)
             changes = self._mission.apply(result.mission_update)
-            text = direction or result.situation
+            # La direction encore à jouer vaut mieux que la situation : l'IA vient de dire qu'elle tient toujours.
+            en_attente = self._directions.a_dire() if meme_persona and not (gele or joue) else None
+            text = direction or (en_attente[1] if en_attente else result.situation)
+            personne = self._board.personne_en_vue(now)
+            parler = result.parler or (result.action == reflection.ACTION_RIEN and en_attente is not None
+                                       and self._policy.silence_installe(now, self._last_transcript_s, personne))
             # `text` D'ABORD : allow() consomme l'objet croisé quand il accorde
             # un tour en marche — un résultat sans texte ne doit pas le brûler, ni STOP IMPRO.
             # L'impro se relit ICI : elle a pu s'éteindre pendant l'appel (4-7 s).
             initiative = not gele and impro.encore_allumee(self._impro, now)
             speak = bool(text) and (initiative or job.deep) and self._policy.allow(
-                result.parler, job.deep, self._chat_state, now,
+                parler, job.deep, self._chat_state, now,
                 self._last_transcript_s, self._last_spontaneous_s,
-                moving=self._board.moving(), passing_poi=inputs["passing_poi"])
+                moving=self._board.moving(), passing_poi=inputs["passing_poi"], personne=personne)
             if speak:
                 self._last_spontaneous_s = now
-                if numero is not None:
-                    self._directions.servie(numero)
+                if en_attente is not None:
+                    self._directions.servie(en_attente[0])
             # moving=False : la règle du 31/10 (en roulant, seulement l'objet croisé) borne la PAROLE, jamais le corps
             # (28/12). Elle s'applique quand la direction est servie, comme l'écart de parole ; le geste a le sien.
             ecart_depuis = max((t for t in (self._last_spontaneous_s, self._attente.dernier_depart) if t is not None),
@@ -671,7 +676,7 @@ class ReflectionNode(Node):
             self._publish_mission()
         self.get_logger().info(
             f"réflexion ({job.reason}) : {'profonde' if job.deep else 'ordinaire'}, "
-            f"{duration:.1f} s, image={'oui' if inputs['used_image'] else 'non'}, "
+            f"{duration:.1f} s, image={'oui' if inputs['used_image'] else 'non'}, geste offert={'oui' if inputs.get('palette') is not None else 'non'}, "
             f"objet croisé={inputs['passing_poi']!r}, "
             f"direction={result.direction!r}, action={result.action} "
             f"(envoyé={speak}, raison={result.raison!r})")

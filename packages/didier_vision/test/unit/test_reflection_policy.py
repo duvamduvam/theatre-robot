@@ -1,7 +1,7 @@
 """Tests de didier_vision/ai/reflection_policy.py — horloge injectée, valeurs gravées."""
 import pytest
 
-from didier_vision.ai.reflection_policy import (DeepRequests, Job, ReflectionScheduler,
+from didier_vision.ai.reflection_policy import (MemoireDirections, DeepRequests, Job, ReflectionScheduler,
                                          SpontaneousPolicy)
 
 
@@ -191,7 +191,7 @@ def test_politique_parler_faux():
     assert _allow(result_parler=False) is False
 
 
-@pytest.mark.parametrize("state", ["thinking", "speaking", "off", "", "Listening"])
+@pytest.mark.parametrize("state", ["speaking", "off", "", "Listening"])
 def test_politique_etat_du_chat(state):
     assert _allow(chat_state=state) is False
 
@@ -275,7 +275,7 @@ def test_politique_a_l_arret_inchange_et_sans_memoire():
     assert _allow(moving=False, chat_state="speaking", passing_poi="anneaux") is False
 
 
-@pytest.mark.parametrize("state", ["thinking", "speaking", "off", ""])
+@pytest.mark.parametrize("state", ["speaking", "off", ""])
 def test_politique_en_marche_etat_du_chat(state):
     assert _allow(moving=True, passing_poi="anneaux", chat_state=state) is False
 
@@ -284,6 +284,40 @@ def test_politique_en_marche_garde_silence_et_ecart():
     assert _allow(moving=True, passing_poi="anneaux", last_transcript_s=96.1) is False
     assert _allow(moving=True, passing_poi="anneaux", last_spontaneous_s=88.1) is False
     assert _allow(moving=True, passing_poi="anneaux", result_parler=False) is False
+
+
+# T297 (séance du 31/12) : ses idées se perdaient toutes avant d'être dites.
+
+def test_politique_en_marche_il_parle_a_qui_est_la():
+    policy = SpontaneousPolicy()
+    args = dict(result_parler=True, deep=False, chat_state="listening", now_s=100.0,
+                last_transcript_s=90.0, last_spontaneous_s=80.0, moving=True)
+    assert policy.allow(**args, personne=True) is True
+    assert policy.allow(**args, personne=False) is False
+    assert policy.already_remarked(None) is False           # rien à retenir sans objet
+
+
+def test_politique_un_bruit_en_transcription_ne_retient_pas_l_initiative():
+    assert _allow(chat_state="thinking") is True
+
+
+def test_politique_silence_installe():
+    p = SpontaneousPolicy()
+    assert p.silence_installe(100.0, 88.1, True) is False       # 11,9 s
+    assert p.silence_installe(100.0, 88.0, True) is True        # 12 s pile
+    assert p.silence_installe(100.0, None, True) is True
+    assert p.silence_installe(100.0, 50.0, False) is False      # personne : il ne parle pas à la rue vide
+
+
+def test_direction_a_dire_jusqu_a_ce_qu_elle_soit_servie():
+    m = MemoireDirections()
+    assert m.a_dire() is None
+    n, _ = m.ouvrir("Il exige un matricule.", None)
+    assert m.a_dire() == (n, "Il exige un matricule.")
+    assert m.ouvrir("Il exige un matricule.", None) == (None, None)
+    assert m.a_dire() == (n, "Il exige un matricule.")      # redonnée telle quelle : toujours à dire
+    m.servie(n)
+    assert m.a_dire() is None
 
 
 # -- DeepRequests -----------------------------------------------------------

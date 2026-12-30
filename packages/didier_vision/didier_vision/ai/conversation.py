@@ -423,6 +423,7 @@ class ConversationEngine:
         # Début du dernier tour spontané servi (horloge monotone), cf.
         # SPONTANEOUS_MIN_GAP_S ; None = aucun encore.
         self._last_spontaneous_at: Optional[float] = None
+        self._calme_depuis, self._apres_bruit = 0.0, False      # T297 : un bruit sans parole ne rompt pas le silence
         # Début du dernier tour de RATTRAPAGE servi (horloge monotone) ; None = aucun encore.
         self._last_rattrapage_at: Optional[float] = None
         # Vrai en rattrapage, bug joué ou départ de « suis-moi » : lignes de transcript marquées (_notify_transcript).
@@ -1022,6 +1023,7 @@ class ConversationEngine:
             # S0 (25/11) : avec la durée et la crête de l'énoncé, qui
             # départagent micro plat (crête ~0), bruit, ou voix incomprise.
             self._jetes_de_suite += 1
+            self._apres_bruit = True
             niveau = utterance_level(speech_bytes, self._mic.sample_rate)
             logger.info("Tour abandonné, STT inexploitable : %r (%d ms, crête %d, %d de suite)",
                         text, niveau["duree_ms"], niveau["crete"], self._jetes_de_suite)
@@ -1308,6 +1310,9 @@ class ConversationEngine:
         in_speech = False
         # Début d'écoute : base du silence minimal du tour spontané.
         listen_started_at = time.monotonic()
+        if not self._apres_bruit:
+            self._calme_depuis = listen_started_at
+        self._apres_bruit = False
         libre_depuis = listen_started_at        # base de l'âge d'une réponse promise ; repart à la fin d'une séquence
 
         while True:
@@ -1376,7 +1381,8 @@ class ConversationEngine:
             gap_ok = (self._last_spontaneous_at is None
                       or now - self._last_spontaneous_at >= SPONTANEOUS_MIN_GAP_S)
             if (self._stage is not None and not in_speech and not show_audio_now and gap_ok
-                    and now - listen_started_at >= SPONTANEOUS_MIN_SILENCE_S):
+                    and now - listen_started_at >= TASK_MIN_SILENCE_S
+                    and now - self._calme_depuis >= SPONTANEOUS_MIN_SILENCE_S):
                 for due in (True, False):       # la réponse promise d'abord
                     direction = self._stage.pop_prompt(time.monotonic(), due, libre_depuis)
                     if direction is not None:
