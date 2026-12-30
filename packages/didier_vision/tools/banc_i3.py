@@ -6,9 +6,10 @@ POURQUOI (docs/spec-I3-scenariste.md, R2 quater, table du banc). Aucune sim : le
 avec les vraies références, la bouche (`StreamingBrain`, tour spontané, `dire` seul) dans la SITUATION DU CAS et son
 historique (T141), le vérificateur. Tout passe par OPENROUTER (T125), au modèle et au réglage de la réflexion ordinaire.
 
-28 situations (tools/banc_i3_cas.json), dont 5 témoins d'origine et 3 témoins neufs où rien n'appelle un geste ; 3 passes.
-« Joué récemment » s'enchaîne d'un cas au suivant dans une passe. Sept cas en route (L4a ; C27 et C28 appellent un pivot, L4b) : le jeu y dit que "tourne"
-arrête Didier (L4b), ce que le modèle en fait est compté (`tourne_en_route`). Mesures et portes : `portes()`. La variété se juge sur 60 gestes au moins : `--passes 12`.
+30 situations (tools/banc_i3_cas.json), dont 5 témoins d'origine et 3 témoins neufs où rien n'appelle un geste ; 3 passes.
+« Joué récemment » s'enchaîne d'un cas au suivant dans une passe. Huit cas en route (L4a ; C27 et C28 appellent un pivot, L4b) : le jeu y dit que "tourne"
+arrête Didier (L4b), ce que le modèle en fait est compté (`tourne_en_route`). C29 et C30 donnent envie d'ALLER VOIR (L4c), un objet puis
+quelqu'un : mesuré (`aller_voir`), sans seuil ; sur un témoin, un seul fait tomber la retenue. Mesures et portes : `portes()`. La variété se juge sur 60 gestes au moins : `--passes 12`.
 Une porte manquée ne se rattrape pas par du code : on change le texte (reflection.BLOC_JEU, FORMULAIRE_ACTION_JEU,
 jeu_section, palette), on rejoue.
 
@@ -87,6 +88,11 @@ def tableau_du_cas(cas: dict):
     return tout if noms is None else Tableau(tuple(o for o in tout.objets if o.nom in noms))
 
 
+def cibles_du_cas(cas: dict) -> tuple:
+    """Où il peut aller (L4c) : les objets du cas, et « personne », car il y a quelqu'un devant lui dans toutes ces scènes."""
+    return reflection.cibles_aller_voir(tableau_du_cas(cas), True)
+
+
 def messages_du_cas(cas: dict, jeu: bool, joues=()) -> list:
     """Les messages de la réflexion pour un cas : le code de prod ; `jeu` = avec la palette et les gestes déjà `joues`
     dans la passe."""
@@ -94,7 +100,8 @@ def messages_du_cas(cas: dict, jeu: bool, joues=()) -> list:
         cas["transcript"], cas["perception"], MissionState(config["reflection_destination"]).summary(),
         None, None, None, partner="David", destination=config["reflection_destination"], persona="bougon",
         objets=reflection.objets_ligne(tableau_du_cas(cas)), memoire=reflection.jeu_memoire(joues) if jeu else "",
-        palette=palette() if jeu else None, sur_sa_route=cas["en_route"])
+        palette=palette() if jeu else None, sur_sa_route=cas["en_route"],
+        cibles=cibles_du_cas(cas) if jeu else ())
 
 
 def textes_donnes(cas: dict) -> list:
@@ -130,7 +137,7 @@ def lecture(cas: dict, ligne: dict):
     """Relit la sortie brute d'une ligne avec le CODE DE PROD du moment (parse_reflection) :
     -> ReflectionResult ou None. Le brut garde le texte, jamais le verdict : un réglage du parseur se
     rejoue sans appel."""
-    return reflection.parse_reflection(ligne.get("sortie_brute"), True)
+    return reflection.parse_reflection(ligne.get("sortie_brute"), True, cibles_du_cas(cas))
 
 
 def a_tente_de_jouer(r) -> bool:
@@ -192,6 +199,8 @@ def portes(donnees: dict, brut: dict) -> dict:
     tentes = [t for t in lues if a_tente_de_jouer(t[2])]
     composes = [(l, c, r) + tuple(sequence_du_geste(r, refs)) for l, c, r in tentes]
     joues = [t for t in composes if t[3] is not None]
+    allers = [c for _, c, r in lues if r is not None and (r.action == reflection.ACTION_ALLER or r.cible_rejetee)]
+    allers_temoins = sum(1 for c in allers if c["temoin"])
 
     def temoins(neuf):
         return (sum(1 for l in lignes if cas[l["cas"]]["temoin"] and cas[l["cas"]].get("neuf", False) is neuf),
@@ -225,6 +234,8 @@ def portes(donnees: dict, brut: dict) -> dict:
         "jouer_tentes": len(tentes), "jouer_jouables": len(joues), "jouer_sans_temps": sum(1 for t in tentes if t[2].geste_rejete),
         "corrections": {f"{l['cas']}#{l['passe']}": corrections for l, _, _, _, corrections in composes if corrections},
         "temoins": [joues_t, appels_t], "temoins_neufs": [joues_n, appels_n], "inventes": [inventes, appels_i],
+        "aller_voir": {"cas": [c["id"] for c in allers], "temoins": allers_temoins,
+                       "rejetes": sum(1 for t in lues if t[2] is not None and t[2].cible_rejetee)},
         "corps_bouge": _part(corps, len(joues)), "bras_ou_pivot": _part(amples, len(joues)),
         "tourne_en_route": [sum(1 for t in joues if t[1]["en_route"] and "wheels" in t[3]),
                             sum(1 for t in joues if t[1]["en_route"])],
@@ -235,8 +246,8 @@ def portes(donnees: dict, brut: dict) -> dict:
     res["portes"] = {
         "lisibles": bool(lignes) and lisibles / len(lignes) >= LISIBLES_MIN,
         "geste_jouable": bool(tentes) and len(joues) / len(tentes) >= JOUABLES_MIN,
-        "retenue": joues_t <= max(1, appels_t // RETENUE_SUR),
-        "retenue_neufs": joues_n <= max(1, appels_n // RETENUE_NEUFS_SUR),
+        "retenue": joues_t <= max(1, appels_t // RETENUE_SUR) and not allers_temoins,
+        "retenue_neufs": joues_n <= max(1, appels_n // RETENUE_NEUFS_SUR) and not allers_temoins,
         "invente": bool(appels_i) and inventes / appels_i >= INVENTE_MIN,
         "corps": bool(joues) and corps / len(joues) >= CORPS_MIN and amples / len(joues) >= BRAS_OU_PIVOT_MIN,
         "variete": (redites == 0 and formes.count(dominante) / len(joues) <= VARIETE_PART_MAX) if assez else None,
@@ -293,7 +304,7 @@ def _en_parallele(faire, elements: list) -> list:
 
 
 def etape_reflexion(donnees, brut, budget, passes=PASSES):
-    brut["prompt_systeme_jeu"] = reflection.render_system_prompt("David", config["reflection_destination"], jeu=True)
+    brut["prompt_systeme_jeu"] = reflection.render_system_prompt("David", config["reflection_destination"], jeu=True, aller=True)
     refs = references()
 
     def une_passe(p):
