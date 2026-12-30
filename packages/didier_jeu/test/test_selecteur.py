@@ -436,6 +436,13 @@ def test_lubie_refusee_par_la_console_dans_les_3_s(ordre):
     assert [(t, p["action"]) for t, p in journal(out, "annulation")] == [(2.5, "lubie")]
 
 
+def test_pas_de_lubie_tenu_arrete_sur_sa_route():
+    """STOP IMPRO puis impro rallumée : la route est « on », tenue, sans reprise. Une lubie en armerait une."""
+    tenu = {"seance": "en_cours", "arret_vocal": True}
+    out = jouer(fabriquer(pools={}), 0.0, 60.0, [(0.0, marche), (0.5, lambda s, t: s.sur_seance(tenu, t)), (1.0, _poi("anneaux"))])
+    assert moves(out) == [] and journal(out, "arret_didier") == []
+
+
 def test_pas_de_lubie_hors_route_ni_sous_verrou():
     hors_route = jouer(fabriquer(), 0.0, 8.0, [(0.0, marche), (0.5, lambda s, t: s.sur_route_state("arrived", t)),
                                                (1.0, _poi("anneaux"))])

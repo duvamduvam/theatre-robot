@@ -3,7 +3,10 @@ réels, reliés par le bus à retards de test_boucle_route, avec un cap, un tabl
 et le scénariste sont joués. Instants et ordres EN DUR.
 
 L'invariant (spec S1, 7 quinquies) : aucun déplacement ne roule sans que le sélecteur le suive ; et Didier n'est jamais planté
-sans reprise si David ne l'a pas arrêté."""
+sans reprise si David ne l'a pas arrêté.
+
+Mutations contrôlées (30/12) : chaque règle retirée fait rougir un test (suivi des ordres, issues, « stop » qui couvre,
+reprises, relecture de la piste, sa route entre deux trajets, garde « attend un go », halte tardive)."""
 import json
 import math
 import random
@@ -173,6 +176,16 @@ def test_1_un_ordre_de_david_sans_reponse_s_arrete_aussi_et_reprend(scene):
     assert [m for _, m in s.marche()] == ["avancer", "stop", "go"] and s.en_route()
 
 
+def test_1_un_va_la_de_la_console_sans_reponse_sur_un_trajet_c_est_le_trajet_qu_il_reprend(scene):
+    """« Va là » n'a pas de reprise à lui ; le trajet qu'il remplaçait, si."""
+    scene.objets["flaque"] = (scene.x + 7.0, 1.0)
+    propose(scene)
+    scene.a(22.0, setattr, scene, "occupe", 26.0)
+    scene.a(22.1, lambda: scene.console("va_la", cible="flaque"))
+    s = scene.jusqu_a(100.0)
+    assert [m for _, m in s.marche()] == ["aller_voir", "aller_voir", "stop", "go"] and s.en_route()
+
+
 # ================================================================ 2. accepté alors que David l'a remplacé, son ordre refusé
 @pytest.mark.parametrize("retard", [0.01, 0.03, 0.2])
 @pytest.mark.parametrize("eteinte", [False, True])
@@ -197,6 +210,16 @@ def test_2_l_ordre_de_david_accepte_n_est_jamais_coupe(scene, retard):
     s = scene.jusqu_a(100.0)
     assert [m for _, m in s.marche()] == ["aller_voir", "avancer", "go"]
     assert [(n, r) for _, n, r in s.issues()] == [("banc", "aborted"), ("avancer 0.5 m", "arrived")] and s.en_route()
+
+
+def test_2_la_route_du_trajet_lue_en_retard_n_accuse_pas_l_ordre_de_david(scene):
+    """« goto » du trajet lu alors que l'ordre de David attend : occupé, le régisseur ne lui répond pas."""
+    scene.retards["route_state", "selecteur"] = 0.3
+    propose(scene)
+    scene.a(20.55, setattr, scene, "occupe", 25.0)
+    scene.a(20.6, scene.dit, AVANCER)
+    s = scene.jusqu_a(100.0)
+    assert s.marche()[:3] == [(20.51, "aller_voir"), (20.61, "avancer"), (23.7, "stop")] and s.en_route()
 
 
 # ================================================================ 6. l'issue de l'ordre remplacé
@@ -224,6 +247,17 @@ def test_6_l_issue_du_trajet_ne_clot_pas_l_ordre_de_david(scene, avant, retard, 
     assert s.pilote._state() == "goto" and s.geste() == ("avancer", "en_cours")
     s.jusqu_a(100.0)
     assert s.sans_suivi == [] and s.en_route() and [m for _, m in s.marche()] == ["aller_voir", "avancer", "go"]
+
+
+@pytest.mark.parametrize("retard", [0.3, 0.7])
+def test_6_l_issue_lue_avant_l_accord_vaut_des_l_accord(scene, retard):
+    """L'ordre de David remplace le trajet, puis il coupe la route : tout est fini avant que l'accord soit lu."""
+    scene.retards["rehearsal/chat_move_reply", "selecteur"] = retard
+    propose(scene, 20.5)
+    scene.a(20.6, scene.dit, AVANCER)
+    scene.a(20.7, scene.david, "route", "off")
+    s = scene.jusqu_a(22.0)
+    assert s.sel.en_cours is None and s.geste() == ("avancer", "abandonne")
 
 
 @pytest.mark.parametrize("avant", [0.005, 0.015, 0.05, 0.2])
@@ -272,6 +306,18 @@ def test_7_tenu_arrete_un_arret_propose_n_arme_aucune_reprise(scene, retard, att
     assert [m for _, m in s.marche()] == ["aller_voir", "stop"] and s.sel.reprise is None and s.roule(21.5) == []
 
 
+@pytest.mark.parametrize("attend", [0.05, 0.3, 5.0])
+def test_7_tenu_arrete_aucun_trajet_ne_part(scene, attend):
+    scene.retards.update({("rehearsal/state", "selecteur"): 0.7, ("route_state", "selecteur"): 0.7})
+    propose(scene)
+    scene.a(20.515, scene.impro, "off")
+    scene.a(20.54, scene.impro, "on")
+    scene.a(20.52 + attend, lambda: scene.sel.derniers.clear())
+    scene.a(20.52 + attend, scene.va_voir)
+    s = scene.jusqu_a(100.0)
+    assert [m for _, m in s.marche()] == ["aller_voir", "stop"]
+
+
 # ================================================================ 8. halte lue trop tard
 @pytest.mark.parametrize("retard", [0.05, 0.21, 0.4, 0.75])
 def test_8_halte_en_retard_l_etat_de_la_route_encore_apres_elle(scene, retard):
@@ -282,6 +328,18 @@ def test_8_halte_en_retard_l_etat_de_la_route_encore_apres_elle(scene, retard):
     assert s.pilote._state() == "arrived" and s.sel.reprise is not None
     s.retards.clear()
     assert s.jusqu_a(80.0).en_route()
+
+
+def test_8_halte_en_retard_oubliee_l_arrivee_d_un_ordre_de_david_n_arme_rien(scene):
+    """Il roulait quand l'issue de la halte est venue : rien à reprendre, ni alors, ni quand David l'arrête plus tard."""
+    s = scene
+    s.retards.update({("route_goto", "pilote"): 5.0, ("route_goto_result", "selecteur"): 1.0})
+    s.a(20.5, s.proposer)
+    s.a(25.9, s.david, "route", "on")
+    s.jusqu_a(29.0)
+    assert s.sel.route_state == "on" and s.sel.reprise is None and s.sel._t_halte_tardive is not None
+    s.sel.sur_route_state("arrived", 29.1)
+    assert s.sel.reprise is None
 
 
 # ================================================================ 3. sa route avant un autre trajet
@@ -314,6 +372,19 @@ def test_5_la_piste_est_relue_avant_d_avancer(scene, vue, de_david):
     s.jusqu_a(90.0)
     assert [m for _, m in s.marche()][:2] == ["tourner"] + ([] if de_david else ["go"])
     assert s.en_route() is not de_david                         # après un « va là » de la console, David relance (inchangé)
+
+
+def test_5_quelqu_un_d_autre_a_pris_sa_place_il_n_avance_pas(scene):
+    s = scene
+    s.sel.pistes.perte_s, s.sel.pistes.nouvelle_apres_s = 0.3, 0.0
+    s.personne = (0.8, 0.3)
+    s.jusqu_a(20.4)
+    s.sel.en_cours = None
+    s.a(20.5, s.va_voir, "personne")
+    s.a(20.6, setattr, s, "personne", None)
+    s.a(21.1, setattr, s, "personne", (-0.8, 0.3))
+    s.jusqu_a(40.0)
+    assert [m for _, m in s.marche()][:2] == ["tourner", "go"]
 
 
 def test_5_toujours_loin_il_avance(scene):

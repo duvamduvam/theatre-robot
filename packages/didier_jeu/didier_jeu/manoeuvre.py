@@ -66,7 +66,7 @@ class Ordres:
         """La route entre en manœuvre, une fois par ordre et dans leur ordre ; -> celui de cet engagement ?"""
         o = next((o for o in self._file if not o.roule), None)
         if o is not None:
-            o.roule, o.fin = True, None
+            o.roule = True
         return o is None or o.engagement is engagement
 
     def repondu(self, demande: dict, accepte: bool, nom: Optional[str]) -> Tuple[Any, Optional[dict]]:

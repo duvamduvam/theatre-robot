@@ -925,7 +925,6 @@ class Selecteur:
                 self._arret_lubie_sans_pivot(e, f"pivot refusé par le régisseur ({effet})", now)
             return
         if e is None or a_qui is not e:
-            self._arreter_sans_suivi(now)
             return
         if effet == "accepted":
             e.accuse = True
@@ -1542,7 +1541,7 @@ class Selecteur:
             self._arret_lubie_sans_pivot(e, "le régisseur n'a pas répondu au pivot", now)
         if e.candidat.deplacement and e.candidat.action != "repartir" and not e.accuse \
                 and now - e.t_etape > self.r.get("durees_s.deplacement_accuse") + EPS:
-            arrete = self._arreter_precedent("ordre sans réponse du régisseur", now, e)
+            arrete = self._arreter_precedent("ordre sans réponse du régisseur", now)
             if e.approche is not None:
                 self._abandonner_approche(e, "sans_suite", now, f"le régisseur n'a pas donné suite à l'étape "
                                           f"{e.approche['rang']}", arrete)
@@ -2195,20 +2194,21 @@ class Selecteur:
         e.fin_prevue = now + self.r.get("durees_s.deplacement_max")    # borne de CETTE étape
         self._envoyer_ordre(e, etape)
 
-    def _arreter_precedent(self, pourquoi: str, now: float, muet: Optional[Engagement] = None) -> Optional[Engagement]:
-        """T166 : l'ordre sans effet en remplaçait un autre, qui roule encore, ou va rouler : stop. Resté sans réponse
-        (`muet`), stop toujours : le régisseur le lira peut-être encore. -> l'engagement arrêté, que _finir reprend."""
+    def _arreter_precedent(self, pourquoi: str, now: float) -> Optional[Engagement]:
+        """T166 : l'ordre sans effet en remplaçait un autre, qui roule encore, ou va rouler : stop. -> l'engagement
+        arrêté, que _finir reprend."""
         o = self.ordres.precedent(self.en_cours)
-        if o is None and muet is None and self.route_state != "goto":
+        if o is None and self.route_state != "goto":
             return None
         self.envoyer_stop(DIDIER, now)
-        self._journal("relais_stop", pourquoi + ("" if o is None and self.route_state != "goto" else
-                      " alors que le précédent roulait encore") + " → il s'arrête", source="refus", origine=DIDIER)
-        return muet if o is None else o.engagement
+        self._journal("relais_stop", f"{pourquoi} alors que le précédent roulait encore → il s'arrête",
+                      source="refus", origine=DIDIER)
+        return None if o is None else o.engagement
 
     def _arreter_sans_suivi(self, now: float) -> None:
-        """RIEN NE ROULE SANS SUIVI (règle dans didier_jeu/manoeuvre.py) : à chaque tick et à chaque réponse du régisseur, le dernier
-        ordre parti n'est plus l'engagement en cours → stop, et la reprise de ce qui est arrêté."""
+        """RIEN NE ROULE SANS SUIVI (règle dans didier_jeu/manoeuvre.py) : à chaque tick, le dernier ordre parti n'est plus
+        l'engagement en cours (abandonné, ignoré, resté sans réponse : le régisseur le lira peut-être encore) → stop, et la reprise de
+        ce qui est arrêté."""
         o = self.ordres.sans_suivi(self.en_cours)
         if o is None:
             return

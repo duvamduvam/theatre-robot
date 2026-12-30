@@ -489,6 +489,16 @@ def test_t264_regarde_ca_juste_apres_un_go_l_arrete_encore():
     assert [o["cmd"] for o in ordres(sel.vider_sorties())] == ["stop"] and sel.reprise is not None
 
 
+def test_t264_stop_puis_go_puis_regarde_ca_dans_la_seconde():
+    """Le go a suivi le stop : il va rouler, le regard l'arrête et il repartira."""
+    sel = pret()
+    sel.sur_console({"cmd": "stop"}, 201.8)
+    sel.sur_console({"cmd": "go"}, 202.0)
+    sel.vider_sorties()
+    bouche(sel, {"cmd": "pause", "origine": "david", "cote": "gauche"}, 202.1)
+    assert [o["cmd"] for o in ordres(sel.vider_sorties())] == ["stop"] and sel.reprise is not None
+
+
 # ================================================================ au hasard
 ACTES = (["propose"] * 8 + ["fin"] * 3 + ["tick"] * 6 + ["go", "allume"] * 2
          + ["stop", "voix", "off", "on", "impro", "parole", "regarde", "ignore"])
