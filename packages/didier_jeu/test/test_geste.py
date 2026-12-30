@@ -741,6 +741,73 @@ def test_rotation_mesuree_trou_et_valeur_illisible_non_comptes():
     assert round(bugs.tourne_deg, 1) == 28.6
 
 
+# ---------------------------------------------------------------- relecture adverse de L3 (30/12)
+# Mutations contrôlées, chacune vue rouge : `ampute` ignoré ; « encore en scène » ou « remplacé » oublié à la fin.
+def test_ampute_il_joue_mais_ne_raconte_pas_ce_qui_a_ete_retire():
+    sel = pret()
+    sorties = proposer(sel, {"desc": "il fait un tour complet", "temps": [{"a": 0, "tete": 50}, {"a": 1, "tourne": "360"}]})
+    assert ordres(sorties)[0][0] == "animation" and "wheels" not in ordres(sorties)[0][1]["geste_libre"]
+    journal = [s[2] for s in sorties if s[:2] == ("journal", "geste_joue")]
+    assert [(j["pourquoi"], j["corrections"][0]) for j in journal] == [
+        ("GESTE INVENTÉ : un geste inventé", "description tue, le geste est amputé : il fait un tour complet")]
+    sel.sur_animation_state("geste-libre", 10.1)
+    assert jeu(sel, 10.1) == ("geste", "un geste inventé", "en_cours", 7, None)
+
+
+def test_encore_en_scene_a_l_echeance_il_est_coupe_jamais_fini():
+    """Échéance à 15,2 s : 3,2 s de geste et 2 s de marge. animations_node est mort, ou figé."""
+    sel = lance()
+    assert ordres([s[1:] for s in ticks(sel, 10.2, 15.1)]) == [] and jeu(sel, 15.1)[2] == "en_cours"
+    ticks(sel, 15.2, 15.2)
+    assert sel.en_cours is None and jeu(sel, 15.2) == ("geste", "il cherche quelqu'un", "coupe", 7, "interrompu")
+
+
+def test_le_plus_long_geste_jamais_sorti_est_coupe_aussi_par_un_tick_en_retard():
+    """10 s : Bugs.en_scene se périme 12 s après l'avoir vu, à 22,1 s ; l'échéance est à 22,0 s."""
+    sel = lance({"desc": "il hoche", "temps": [{"a": 0, "tete": 50}, {"a": 9.4, "tete": -50}]})
+    assert sel.en_cours.fin_prevue == 22.0
+    ticks(sel, 10.2, 21.9)
+    ticks(sel, 22.2, 22.2)
+    assert jeu(sel, 22.2)[2:] == ("coupe", 7, "sans_suite")
+
+
+@pytest.mark.parametrize("fin", [12.8, 13.3, 15.1])
+def test_sorti_avant_l_echeance_il_est_fini_que_le_tick_passe_avant_ou_apres(fin):
+    for tick_d_abord in (True, False):
+        sel = lance()
+        ticks(sel, 10.2, round(fin - 0.1, 1))
+        if tick_d_abord:
+            ticks(sel, fin, fin)
+        sel.sur_animation_state("", fin)
+        ticks(sel, fin, 16.0)
+        assert jeu(sel, 16.0) == ("geste", "il cherche quelqu'un", "fini", 7, None)
+
+
+@pytest.mark.parametrize("releve,sortie,attendu", [
+    ((11.0,), 14.5, ("coupe", 7, "interrompu")),            # la page relance un geste par-dessus le sien
+    ((11.0, 14.0), 14.5, ("coupe", 7, "interrompu")),       # deux fois : c'est la première qui compte
+    ((13.4,), 14.5, ("fini", 7, None)),                     # le « "" » s'est perdu : le sien était allé au bout
+])
+def test_remplace_par_un_geste_de_la_page_sous_le_meme_nom(releve, sortie, attendu):
+    sel = lance()
+    for t in releve:
+        sel.bugs.mesurer(0.0, 0.0, t)
+        sel.sur_animation_state("geste-libre", t)
+    sel.sur_animation_state("", sortie)
+    assert jeu(sel, sortie)[2:] == attendu
+
+
+def test_un_geste_neuf_oublie_qu_on_avait_remplace_le_precedent():
+    sel = lance()
+    sel.sur_animation_state("geste-libre", 11.0)
+    sel.sur_animation_state("", 14.0)
+    sel.vider_sorties()
+    assert ordres(proposer(sel, t=22.0, n=8))[0][0] == "animation"
+    sel.sur_animation_state("geste-libre", 22.1)
+    sel.sur_animation_state("", 25.3)
+    assert jeu(sel, 25.3)[2:] == ("fini", 8, None)
+
+
 # ---------------------------------------------------------------- la palette du scénariste (lot L3)
 PALETTE = json.loads(open(MONO + "/data/json/palette-geste.json", encoding="utf-8").read())
 

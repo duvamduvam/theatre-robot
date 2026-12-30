@@ -140,6 +140,7 @@ class Bugs:
         self._dernier: Optional[Tuple[corps_etat.Jeu, float]] = None   # ce qui est dit de fini, coupé ou refusé, et t
         self._consigne: Optional[Tuple[BugJoue, float]] = None      # celle du bug en scène, et quand l'envoyer
         self._a_la_main = False                     # celui en scène ne vient pas du sélecteur, et n'est pas coupé
+        self._remplace: Optional[float] = None      # premier venu d'ailleurs depuis le dernier lancé par le sélecteur
         self._roulait: Optional[bool] = None        # bug lancé à la main : roulait-il (None : à son lancement)
         self._freine: Optional[float] = None        # le même : t de l'arrêt demandé, tant qu'il n'est pas arrêté
         self._halte: Optional[float] = None         # t de la halte demandée, tant que la route n'est pas quittée
@@ -224,7 +225,7 @@ class Bugs:
 
     def lancer(self, id_: str, now: float) -> None:
         self._compter(id_, now)
-        self._lance = (id_, now)
+        self._lance, self._remplace = (id_, now), None
 
     def _compter(self, id_: str, now: float) -> None:
         if id_ != geste_libre.NOM:
@@ -255,6 +256,7 @@ class Bugs:
         self._a_la_main, self._roulait, self._freine = not le_sien, None, None
         if self._a_la_main:
             self._compter(nom, now)
+            self._remplace = now if self._remplace is None else self._remplace
         self._lance = None
 
     def en_scene(self, now: float) -> bool:
@@ -263,6 +265,13 @@ class Bugs:
 
     def geste_en_scene(self, now: float) -> bool:
         return self._en_scene is not None and self._en_scene[0].id == geste_libre.NOM and self.en_scene(now)
+
+    def sortie_du_sien(self, now: float) -> Optional[float]:
+        """Quand le geste composé qu'il a lancé a quitté la scène : remplacé (la page le relance sous le même nom),
+        sinon à l'instant ; None : il y est encore, sans péremption (animations_node mort ne finit rien)."""
+        if self._remplace is not None:
+            return self._remplace
+        return None if self._en_scene is not None and self._en_scene[0].id == geste_libre.NOM else now
 
     def a_la_main(self, now: float) -> Optional[BugJoue]:
         return self._en_scene[0] if self._a_la_main and self._en_scene is not None and self.en_scene(now) else None

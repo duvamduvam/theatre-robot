@@ -12,6 +12,9 @@ theatre_contrats.geste_libre ; le sélecteur ne garde que le branchement (Select
 - SUSPENDU : un geste de David que Didier a suspendu (R4 du lot S1) est un ordre en attente, il passe d'abord.
 - COUPÉ (`arret`) par tout ce qui coupe un bug qu'il a choisi, par STOP IMPRO, et s'il n'est jamais vu en scène
   (animations_node l'a refusé) : le scénariste sait alors qu'il n'a pas eu lieu.
+- DESCRIPTION HONNÊTE : amputé par la composition (geste_libre.ampute), il joue, mais dit SANS_DESC.
+- FINI SEULEMENT S'IL A QUITTÉ LA SCÈNE (`fini`, Bugs.sortie_du_sien) : encore vu à l'échéance (sa durée et 2 s de
+  marge), ou remplacé avant son terme par un geste de la page, il est coupé, `interrompu`.
 - PIVOT EMPÊCHÉ (T253) : allé à son terme mais tourné, d'après la mesure, de moins de TOURNE_MIN de ce qu'il demandait
   (corps sûr, curseur) : dit coupé, `empeche`, jamais « fini ». Un compte rendu : rien n'est coupé de plus.
 - Un geste venu d'AILLEURS (page, sélecteur relancé) est surveillé par Bugs, comme un bug lancé à la main, et coupé
@@ -93,6 +96,8 @@ class Gestes:
         if causes:
             code, texte = min(causes, key=lambda c: impro.REFUS_GESTE.index(c[0]))
             return Verdict(dit, code, texte)
+        if geste_libre.ampute(p.geste, sequence):
+            dit, corrections = SANS_DESC, [f"description tue, le geste est amputé : {dit}"] + corrections
         return Verdict(dit, sequence=sequence, corrections=tuple(corrections))
 
     def refuser(self, p: impro.Proposition, v: Verdict, now: float, bugs: bug.Bugs) -> None:
@@ -139,9 +144,11 @@ class Gestes:
         return self._clore(now, bugs, corps_etat.JEU_COUPE, impro.COUPE_INTERROMPU if raison is None else raison[0])
 
     def fini(self, now: float, bugs: bug.Bugs) -> Dict[str, Any]:
-        """Il a quitté la scène : à son heure, ou arrêté par un autre que le sélecteur."""
-        if self._sien is not None and now - self._sien.t < self._sien.duree_s - bug.FIN_TOLERANCE_S:
-            return self._clore(now, bugs, corps_etat.JEU_COUPE, impro.COUPE_INTERROMPU)
+        """Il a quitté la scène, à son heure ou arrêté par un autre que le sélecteur ; ou son échéance est passée."""
+        if self._sien is not None:
+            sortie = bugs.sortie_du_sien(now)
+            if sortie is None or sortie - self._sien.t < self._sien.duree_s - bug.FIN_TOLERANCE_S:
+                return self._clore(now, bugs, corps_etat.JEU_COUPE, impro.COUPE_INTERROMPU)
         if self._sien is not None and self._sien.pivote and bugs.tourne_deg < self._sien.tourne_min_deg:
             return self._clore(now, bugs, corps_etat.JEU_COUPE, impro.COUPE_EMPECHE)
         return self._clore(now, bugs, corps_etat.JEU_FINI, None)

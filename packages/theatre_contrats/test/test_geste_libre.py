@@ -505,3 +505,27 @@ def test_la_seconde_mesure_mord():
 def test_rotation_demandee_tous_sens_ajoutes(temps, degres):
     sequence, _ = composer(*temps)
     assert geste_libre.rotation_demandee(sequence) == pytest.approx(degres, abs=0.2)
+
+
+# ================================================================ geste amputé (lot L3, relecture adverse du 30/12)
+@pytest.mark.parametrize("temps,attendu", [
+    ([{"a": 0, "tete": 50}, {"a": 1, "tourne": "360"}], True),              # nombre en texte : aucun pivot
+    ([{"a": 0, "tete": 50}, {"a": 1, "tourne": "demi-tour"}], True),
+    ([{"a": 0, "tete": 50, "bras": 100}], True),                             # clé inconnue : aucun bras
+    ([{"a": 0, "tete": 50}, {"a": 9.9, "tourne": 180}], True),               # plus de place : aucun pivot
+    ([{"a": 0, "tete": 50}, {"a": 8.5, "tourne": 180}], True),               # raccourci à 74 degrés
+    ([{"a": 0, "tete": 50}, {"a": 7.8, "tourne": 180}], False),              # à 114
+    ([{"a": 0, "tourne": 20}, {"a": 2, "tourne": "300"}], True),             # un pivot sur deux, 20 degrés sur 320
+    ([{"a": 0, "tete": 50, "son": "inconnu.wav"}], True),
+    ([{"a": "x", "bras_g": 100}, {"a": 0, "tete": 50}], True),               # temps illisible, le bras avec
+    ([{"a": n / 2, "tete": 50 - n} for n in range(8)] + [{"a": 5, "bras_g": 100}], True),       # neuvième temps
+    ([{"a": 0, "son": "bref.wav"}, {"a": 1, "son": "inconnu.wav"}], False),  # la famille reste
+    ([{"a": 0, "bras_g": 100}], False),                                      # rabaissé, mais levé
+    ([{"a": 0, "bras_g": 100, "bras_d": "haut"}], False),
+    ([{"a": 0, "tete": 50, "visage": "inconnu", "lumieres": "inconnue", "yeux_g": "x"}], False),
+    ([{"a": 0, "tete": 50, "tourne": 0, "bras_g": 0, "bras_d": None, "son": None}], False),     # rien demandé
+    ([{"a": 1, "tourne": -90}, {"a": 5, "tourne": 90}], False)])
+def test_ampute_une_famille_perdue_ou_la_rotation_sous_la_moitie(temps, attendu):
+    geste = {"desc": "il cherche", "temps": temps}
+    sequence, _ = geste_libre.composer(geste, REFS)
+    assert geste_libre.ampute(geste, sequence) is attendu

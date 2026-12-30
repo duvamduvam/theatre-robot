@@ -201,6 +201,10 @@ de `bug.py` ; tests dans `test/test_geste.py`.
 - **Réponse** : `corps/etat.jeu`, genre `geste`, avec `n` et `raison`. Un refus ne remplace jamais un jeu en cours.
 - **Pivot empêché** (lot L3, T253) : allé à son terme, mais tourné, d'après la mesure, de moins de la moitié de ce
   qu'il demandait (corps sûr, curseur) : `coupe`, raison `empeche`. Un compte rendu : rien n'est coupé de plus.
+- **Fini seulement s'il a quitté la scène** : encore vu à son échéance (sa durée et 2 s de marge), ou remplacé avant
+  son terme par un geste de la page sous le même nom : `coupe`, raison `interrompu`.
+- **Description honnête** : si la composition a retiré tout `tourne`, tout bras ou tout son demandé, ou ramené la
+  rotation sous la moitié de la demande, il joue, mais se dit « un geste inventé » ; la description tue va au journal.
 - **Palette** (lot L3) : les seuls visages, lumières et sons que le scénariste connaisse, avec ce qu'on en voit ;
   `data/json/palette-geste.json`, écrit à la main, publié tel quel au démarrage. Illisible : aucun geste n'est offert.
 - **Venu d'ailleurs** (page, sélecteur relancé) : `geste-libre` est surveillé comme un bug lancé à la main, mode

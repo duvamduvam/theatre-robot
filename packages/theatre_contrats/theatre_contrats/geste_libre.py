@@ -231,6 +231,25 @@ def rotation_demandee(sequence: Dict[str, Any]) -> float:
                for (t, consigne), suivante in zip(roues, roues[1:]))
 
 
+def ampute(geste: Dict[str, Any], sequence: Dict[str, Any]) -> bool:
+    """`composer` a-t-il retiré toute une famille demandée (tourne, bras, son), ou ramené la rotation sous la moitié
+    de la demande ? La description du LLM raconterait alors ce que le corps ne fait pas. Lu dans le formulaire brut :
+    « "tourne": "360" » ou une clé « bras » demandaient bien quelque chose ; 0, null et vide ne demandent rien."""
+    demandes = [(cle.lower(), valeur) for t in geste["temps"] if isinstance(t, dict) for cle, valeur in t.items() if valeur]
+    bras = any(bugs_joues.bouge(v) for piste in bugs_joues.PISTES_BRAS for _, v in sequence.get(piste, []))
+    rotation = sum(_degres(valeur) for cle, valeur in demandes if cle.startswith("tourne"))
+    return (any(cle.startswith("bras") for cle, _ in demandes) and not bras
+            or any(cle.startswith("son") for cle, _ in demandes) and not sequence.get("audios")
+            or not rotation_demandee(sequence) >= rotation / 2)         # NaN (illisible) : amputé
+
+
+def _degres(valeur: Any) -> float:
+    try:
+        return abs(float(valeur))
+    except (TypeError, ValueError, OverflowError):
+        return math.nan
+
+
 # ================================================================ vérifier
 def verifier(sequence: object, references: Dict[str, Any]) -> List[str]:
     """Toutes les fautes d'un geste composé reçu (liste vide = jouable) ; la forme d'abord, seule."""
