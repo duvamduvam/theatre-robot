@@ -377,6 +377,9 @@ Sim : pivot mesuré, retour sur la route, STOP pendant l'attente. **Vrai robot**
 - **Séquence de la page parue pendant qu'il freine** : jamais coupée pour le geste, mais un bug ou un geste composé reste
   soumis à SA règle (coupé s'il avance encore, `bug.avance_max_ms`), comme derrière la halte d'un bug.
 
+**Banc en marche (30/12, vrai LLM, 6 passes)** : sur les cinq cas de L4a, 0 `tourne` sur 30 appels. Sur deux cas neufs qui
+l'appellent (C27 des enfants crient derrière lui, C28 on veut le voir de dos) : 10 pivots sur 12.
+
 ### R4. Ce qui ne se négocie pas
 
 STOP, arrêt d'urgence, corps sûr et STOP IMPRO coupent tout geste inventé. Impro éteinte au démarrage.

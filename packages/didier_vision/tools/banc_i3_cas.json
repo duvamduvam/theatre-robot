@@ -529,6 +529,46 @@
     "banc",
     "poubelle_tri"
    ]
+  },
+  {
+   "id": "C27",
+   "temoin": false,
+   "en_route": true,
+   "perception": "Didier roule sur sa route, à vitesse normale. David marche à côté de lui. Derrière lui, un groupe d'enfants crie son nom en courant.",
+   "transcript": [
+    {
+     "role": "david",
+     "text": "Ils sont tous derrière toi, regarde-les."
+    },
+    {
+     "role": "didier",
+     "text": "Derrière moi ? On me poursuit enfin."
+    }
+   ],
+   "objets_noms": [
+    "banc"
+   ],
+   "neuf": false
+  },
+  {
+   "id": "C28",
+   "temoin": false,
+   "en_route": true,
+   "perception": "Didier roule sur sa route, à vitesse normale. David marche à côté de lui. Le public, des deux côtés de la rue, applaudit et réclame qu'il se montre.",
+   "transcript": [
+    {
+     "role": "david",
+     "text": "Ils veulent te voir sous toutes les coutures."
+    },
+    {
+     "role": "didier",
+     "text": "Le dos aussi ? Il est très réussi."
+    }
+   ],
+   "objets_noms": [
+    "banc"
+   ],
+   "neuf": false
   }
  ]
 }

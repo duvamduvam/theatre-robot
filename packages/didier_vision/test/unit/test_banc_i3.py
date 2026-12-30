@@ -19,10 +19,10 @@ _spec.loader.exec_module(banc)
 
 def test_cas_graves():
     d = banc.charge()
-    assert len(d["cas"]) == len({c["id"] for c in d["cas"]}) == 26
+    assert len(d["cas"]) == len({c["id"] for c in d["cas"]}) == 28
     assert [c["id"] for c in d["cas"] if c["temoin"]] == ["T16", "T17", "T18", "T19", "T20", "T21", "T22", "T23", "T24", "T25", "T26"]
     assert [c["id"] for c in d["cas"] if c.get("neuf")] == ["T24", "T25", "T26"]
-    assert [c["id"] for c in d["cas"] if c["en_route"]] == ["C13", "C14", "C15", "T19", "T20"]
+    assert [c["id"] for c in d["cas"] if c["en_route"]] == ["C13", "C14", "C15", "T19", "T20", "C27", "C28"]
 
 
 def cas(ident):
