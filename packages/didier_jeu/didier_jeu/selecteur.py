@@ -826,8 +826,9 @@ class Selecteur:
         if e is None or e.nom_ordre is None or nom == e.nom_ordre:
             self.manoeuvre.issue()
         if nom == bug.HALTE["cmd"]:
-            # Jamais l'arrivée d'un geste, même parti juste derrière. En retard, déjà abandonnée : la reprise est rendue.
-            if payload.get("result") == "arrived" and self.reprise is None:
+            # Jamais l'arrivée d'un geste, même parti juste derrière. En retard, déjà abandonnée : la reprise est rendue,
+            # sauf si la route roule de nouveau : rien à reprendre, et armée elle interdirait la halte suivante.
+            if payload.get("result") == "arrived" and self.reprise is None and self.route_state != "on":
                 self._armer_reprise(now, "sa halte est arrivée en retard", genre=corps_etat.DIDIER_STOP,
                                     sienne=not self.bugs.halte_a_la_main, halte=True)
             return
@@ -1153,7 +1154,8 @@ class Selecteur:
             self._journal("refus", "« go » dit à Didier, mais David a arrêté à la console : seul un GO "
                           "console le relance", source=source, origine=origine)
             return VERROU_CONSOLE
-        if source != "console" and self.verrou == VERROU_ROUTE:
+        if source != "console" and (self.verrou == VERROU_ROUTE or self._ordre_route == "off"):
+            # Même sous le verrou d'un « stop » dit avant (R3) : il garde le sien, qu'un « go » dit lèvera la route remise.
             self._journal("refus", "« go » dit à Didier, mais David a coupé la route : elle se relance par la "
                           "route (ou le GO console)", source=source, origine=origine)
             return VERROU_ROUTE

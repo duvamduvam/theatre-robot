@@ -485,7 +485,7 @@ class DirectorNode(Node):
             cause = msg.msg.strip()
         self.reenable.note_cause(cause)
         # Boot ou `off` par commande : la manœuvre n'est plus la nôtre (GotoPolicy).
-        self.goto_policy.note_cause()
+        self.goto_policy.note_cause(cause)
         if cause == "boot":
             # route_driver (re)né : il reçoit de nouveau les gestes (_corps_indisponible).
             self._route_driver_mort = False
