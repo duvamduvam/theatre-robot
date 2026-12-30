@@ -33,7 +33,7 @@ def test_messages_du_cas_le_jeu_offert_comme_en_prod():
     """Palette et mémoire à l'arrêt ; en route, le message sans jeu."""
     avec = banc.messages_du_cas(cas("C01"), True, ["il salue"])
     assert "Ce que ton corps peut faire maintenant :" in avec[1]["content"] and '"gros mot"' in avec[1]["content"]
-    assert "Joué récemment : il salue." in avec[1]["content"]
+    assert [li for li in avec[1]["content"].split("\n") if "Joué" in li] == ["Joué récemment : il salue."]
     sans = str(banc.messages_du_cas(cas("C01"), False, ["il salue"]))
     assert not [m for m in ('"jouer"', "Ce que ton corps", "Joué récemment") if m in sans]
     assert banc.messages_du_cas(cas("C13"), True, ["il salue"]) == banc.messages_du_cas(cas("C13"), False)

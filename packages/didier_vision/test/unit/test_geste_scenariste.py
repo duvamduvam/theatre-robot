@@ -5,7 +5,6 @@ et textes attendus écrits EN DUR.
 Mutations contrôlées (30/12), chacune vue rouge : servir au lieu d'attendre « fini » ; « en cours » redit qui repousse la
 limite ; autre `n` ou autre genre accepté ; David, STOP IMPRO ou un personnage neuf qui ne ferment pas ; pause après refus
 oubliée ; réflexion pendant l'attente qui parle, s'arrête ou ouvre sa direction ; chaque condition d'offre retirée."""
-import ast
 import json
 import time
 import types
@@ -179,12 +178,24 @@ def test_l_appel_dit_au_lecteur_si_le_jeu_etait_offert(pret, reflection_node, mo
     assert appels == [(True, True), (False, False)]
 
 
-def test_le_noeud_est_abonne_a_la_palette_latchee(reflection_node):  # noqa: F811
-    arbre = ast.parse(open(reflection_node.__file__, encoding="utf-8").read())
-    abonnements = [[ast.unparse(a) for a in n.args] for n in ast.walk(arbre) if isinstance(n, ast.Call)
-                   and ast.unparse(n.func) == "self.create_subscription"]
-    assert ["StringTime", "topics.JEU_REPERTOIRE", "self._on_palette", "LATCHED"] in abonnements
-    assert "AttenteJeu(int(time.time()))" in ast.unparse(arbre)
+def test_au_demarrage_palette_latchee_et_numero_pris_a_l_heure(reflection_node, monkeypatch):  # noqa: F811
+    """Le vrai __init__, ROS en coquille : `corps/etat` latché peut porter la réponse d'une vie d'avant."""
+    abonnements = {}
+    classe = reflection_node.ReflectionNode
+    for nom, faux in {
+            "declare_parameter": lambda self, nom, valeur: None,
+            "get_parameter": lambda self, nom: types.SimpleNamespace(value="x"),
+            "create_publisher": lambda self, *a: types.SimpleNamespace(publish=lambda m: None),
+            "create_subscription": lambda self, _type, topic, rappel, qos: abonnements.update({topic: (rappel, qos)}),
+            "create_timer": lambda self, *a: None, "_publish_mission": lambda self: None,
+            "get_logger": lambda self: types.SimpleNamespace(info=lambda *a: None)}.items():
+        monkeypatch.setattr(classe, nom, faux, raising=False)
+    monkeypatch.setattr(reflection_node.llm_providers, "resolve_provider", lambda *a: "openrouter")
+    monkeypatch.setattr(reflection_node.reflection, "Reflector", lambda **k: None)
+    monkeypatch.setattr(reflection_node.time, "time", lambda: 1767100000.7)
+    n = classe()
+    assert abonnements["jeu/repertoire"] == (n._on_palette, reflection_node.LATCHED)
+    assert n._attente.prochain == 1767100000
 
 
 # ---------------------------------------------------------------- le nœud : ce qui part
