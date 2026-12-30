@@ -471,6 +471,10 @@ IMPRO en plein trajet. **Vrai robot** : pas de régisseur, donc sans effet, inch
 - **Banc** : C29 et C30 sont mesurés sans seuil ; un `aller_voir` sur un témoin fait échouer la retenue. Mesuré (30/12, vrai LLM, réflexion
   seule) : 0 sur 22 appels témoins ; l'éléphant 5 sur 6 (C29), quelqu'un 1 sur 6 (C30) ; hors de ces deux cas, seulement la flaque de C06.
 
+**Vu en simulation (30/12, propositions écrites, bugs coupés, 45 s entre deux arrêts)** : parti à 6,9 m de l'objet, il s'arrête au bord du couloir
+de sa route à 2,2 m, attend 13 s et repart seul. STOP de David puis STOP IMPRO en plein trajet : arrêté en moins de 1,5 s, immobile
+jusqu'au « go », même si on lui propose un autre trajet, ou « regarde ça » après le STOP IMPRO.
+
 ### R4. Ce qui ne se négocie pas
 
 STOP, arrêt d'urgence, corps sûr et STOP IMPRO coupent tout geste inventé. Impro éteinte au démarrage.
