@@ -2439,7 +2439,7 @@ ne tourne pas (`chat_enabled` défaut false côté vision).
 
 Panneau Technique → « Personnalité » : trois boutons (Bougon / Naïf /
 Vantard) publient le nom de variante sur le topic `persona`, consommé par
-`chat_node` (Pi vision, cf. `vision/ai/personas.py` — brouillons d'atelier à
+`chat_node` (Pi vision, cf. `packages/didier_vision/didier_vision/textes/personnalites.md` — brouillons d'atelier à
 valider avec David). Chaque changement recompose le system prompt et ouvre
 une **nouvelle session de conversation** (l'historique de l'ancien
 personnage est abandonné — sinon Didier serait schizophrène) ; re-cliquer la

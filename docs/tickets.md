@@ -23,6 +23,13 @@ Rien ne les bloque.
 
 | # | Ouvert le | Origine | Quoi | Lot | État |
 |---|---|---|---|---|---|
+| T282 | 30/12 | [séance du 30/12](seances/2026-12-30-seance-echanges.md) | **« Va voir les gens » : aucun geste ne le permet.** `aller_voir` ne connaît que les objets de la carte et David. La bouche se rabat sur « avancer » à l'aveugle ou se tourne vers David. Les personnes suivies par la caméra (`p1`, `p2`…) existent pourtant dans le sélecteur : lui donner « se tourner vers » et « s'approcher de » une personne vue, arrêt à distance de politesse. | échanges | ouvert |
+| T283 | 30/12 | [séance du 30/12](seances/2026-12-30-seance-echanges.md) | **[sécurité] Gestes abandonnés au délai alors qu'ils avançaient bien** (3 sur 9) : demi-tour coupé à 15 s (corps sûr en RALENTI, vitesse divisée par deux), « avance de 3 m » coupé à 1,7 m (RALENTI) puis à 2,9 m (zone libre, cause à trouver). Le délai ne tient compte ni du ralenti, ni de la vitesse réelle ; le calage, lui, est déjà détecté à part. | échanges | ouvert |
+| T284 | 30/12 | [séance du 30/12](seances/2026-12-30-seance-echanges.md) | **Seize énoncés captés, transcription vide, tour jeté**, dont onze de suite à la fin (crête 76 à 2 172) : voix trop faible du micro Bluetooth, bruit, ou transcription en défaut, pas encore départagés. Didier n'en montre rien : seul le journal le dit. | échanges | ouvert |
+| T285 | 30/12 | [séance du 30/12](seances/2026-12-30-seance-echanges.md) | **Bloqué devant quelqu'un, il reste muet et immobile** (plus d'une minute devant David, corps sûr en `ARRET`). Vu avec IMPRO éteint : dire si parler à celui qui barre la route est une initiative (donc coupée) ou une réponse normale. | échanges | ouvert |
+| T286 | 30/12 | [séance du 30/12](seances/2026-12-30-seance-echanges.md) | **Trop de commentaire de ses propres gestes** : il annonce le pivot, puis annonce qu'il l'a fini, avec une plaisanterie à chaque fois, et décrit un décor qu'il ne voit pas (un démenti relevé). Un geste simple demandé et réussi : une phrase au plus, rien à la fin. | échanges | ouvert |
+| T287 | 30/12 | [séance du 30/12](seances/2026-12-30-seance-echanges.md) | **Angle demandé non respecté** : « 45 degrés » donne 30 (`outils.PIVOT_DEG` : 30, 90, 180). Le régisseur accepte déjà tout angle jusqu'à 180°. | échanges | ouvert |
+| T288 | 30/12 | [séance du 30/12](seances/2026-12-30-seance-echanges.md) | **IMPRO éteint, rien ne le signale après GO** : David a joué huit minutes sans aucun geste inventé. La page doit le dire à côté de GO. | échanges | ouvert |
 
 ### Écrit ou intermittent, à vérifier en fumée
 

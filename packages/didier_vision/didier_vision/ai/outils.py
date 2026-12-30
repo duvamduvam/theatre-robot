@@ -29,6 +29,7 @@ import math
 import re
 from dataclasses import dataclass
 from typing import Optional
+from didier_vision.textes import texte
 
 # Visages de `dire` (ai_static : la liste du personnage ; performance : leur traduction).
 EMOTIONS = ("happy", "love", "surprise", "neutral", "sad", "disgust", "anger")
@@ -64,9 +65,7 @@ SPONTANE = "spontane"    # tour spontané du metteur en scène : `dire` seul (lo
 MODES = (HUMAIN, SUITE, SPONTANE)
 
 _OBJET = {"type": "string", "description": (
-    "nom exact d'un objet de « ce qui t'entoure ». Une chose absente de cette liste : écris son "
-    "nom tel qu'on te l'a dit (« le tabouret » -> tabouret), ne la remplace JAMAIS par un autre "
-    "objet ; ton corps te dira qu'il ne la connaît pas.")}
+    texte("gestes", "nom-d-un-objet"))}
 
 
 def _outil(nom, description, proprietes=None, requis=()):
@@ -76,49 +75,22 @@ def _outil(nom, description, proprietes=None, requis=()):
 
 
 OUTILS_GESTES = [
-    _outil("aller_voir", "Aller jusqu'à un objet nommé, te tourner face à lui et t'arrêter, quand on "
-           "te demande d'Y ALLER ou de t'en approcher (« va voir les anneaux »). « Viens par ici », "
-           "« rejoins-moi » : c'est ton partenaire qui t'appelle, va jusqu'à LUI (son nom dans ce qui "
-           "t'entoure), pas jusqu'à un objet près de toi. Une question sur une "
-           "chose (« c'est quoi ce panneau ? ») n'est pas un ordre d'y aller, « regarde » non plus. Un "
-           "objet loin : demande-le quand même, ton corps te dira s'il le trouve.",
+    _outil("aller_voir", texte("gestes", "aller_voir"),
            {"objet": _OBJET}, ("objet",)),
-    _outil("faire_le_tour", "Faire le tour complet d'un objet puis t'arrêter face à lui (« fais le "
-           "tour des poubelles par la droite »). Sens : celui qu'on te précise, sinon gauche. Ne "
-           "décide jamais toi-même que c'est impossible : ton corps te dira s'il y a la place.",
+    _outil("faire_le_tour", texte("gestes", "faire_le_tour"),
            {"objet": _OBJET, "sens": {"type": "string", "enum": ["gauche", "droite"]}},
            ("objet", "sens")),
-    _outil("tourner_vers", "Pivoter sur place pour FAIRE FACE à un objet nommé, quand on te DEMANDE "
-           "de te tourner vers lui, de le regarder ou de le trouver (ta caméra est sur ton buste : c'est ce qui te le "
-           "fait voir). Objet nommé : cet outil, jamais `tourner` avec un côté deviné. Une question "
-           "(« qu'est-ce que tu vois ? », « tu la vois, la flaque ? ») n'est pas cette demande.",
+    _outil("tourner_vers", texte("gestes", "tourner_vers"),
            {"objet": _OBJET}, ("objet",)),
-    _outil("tourner", "Pivoter sur place, côté à choisir selon ce qu'on te dit : `un_peu_gauche` / "
-           "`un_peu_droite` (30°) pour « un peu », « encore un peu », « légèrement » ; `gauche` / `droite` "
-           "(quart de tour, 90°) seulement si on te le demande (« tourne à droite », « quart de tour ») ; "
-           "`demi_tour` seulement sur « demi-tour » ou « retourne-toi ». « Tourne tes roues » n'est pas "
-           "un demi-tour. C'est ce qui te fait VOIR ailleurs (« jette un œil sur ta droite ») ; tu en "
-           "parleras quand tu l'auras vu.",
+    _outil("tourner", texte("gestes", "tourner"),
            {"cote": {"type": "string", "enum": list(PIVOT_DEG)}}, ("cote",)),
-    _outil("avancer", "Marcher tout droit de quelques mètres (plus de 0, au plus 5) puis t'arrêter : "
-           "« avance un peu » ou « approche-toi un peu » -> 1 ; « avance » -> 3 ; « avance encore » ou « continue » -> 3 à 5. Tu "
-           "ne sais pas reculer : « recule » n'est PAS ce geste, dis-le avec `dire`.",
+    _outil("avancer", texte("gestes", "avancer"),
            {"metres": {"type": "number"}}, ("metres",)),
-    _outil("regarder", "T'arrêter un instant pour regarder un objet nommé, un côté ou la personne "
-           "qui te parle, puis repartir tout seul : « regarde ça », « il y a une lettre sur le banc, "
-           "tu pourrais regarder » (cible : banc), « regarde-moi » (cible : moi). Tu n'y vas PAS. "
-           "C'est ta tête qui tourne, pour jouer : ta caméra reste sur ton buste ; si la chose est "
-           "derrière toi, ton corps pivote et te le dira. Une chose qu'on t'invente (une lettre, un "
-           "oiseau) : tu regardes, sans jamais dire que tu l'as vue, prise ou lue.",
+    _outil("regarder", texte("gestes", "regarder"),
            {"cible": {"type": "string", "description": (
-               "nom exact d'un objet de « ce qui t'entoure », ou gauche, droite, devant, ou moi (la "
-               "personne qui te parle). Une chose absente de cette liste : écris son nom tel qu'on te "
-               "l'a dit (« regarde le tabouret » -> tabouret), ne la remplace JAMAIS par un autre "
-               "objet ni par un côté ; ton corps te dira qu'il ne la connaît pas.")}}, ("cible",)),
-    _outil("s_arreter", "T'arrêter sur ta route : quand on te demande de t'arrêter ou d'attendre, ou "
-           "pour une chose qui mérite VRAIMENT que tu t'arrêtes ; jamais par simple prudence ni pour "
-           "commenter ce que tu vois."),
-    _outil("repartir", "Reprendre ta route, quand on te demande de repartir ou de continuer."),
+               texte("gestes", "regarder-cible"))}}, ("cible",)),
+    _outil("s_arreter", texte("gestes", "s_arreter")),
+    _outil("repartir", texte("gestes", "repartir")),
 ]
 
 
@@ -128,12 +100,11 @@ def outil_dire(regisseur: bool) -> dict:
     venait jamais)."""
     proprietes = {
         "emotion": {"type": "string", "enum": list(EMOTIONS)},
-        "texte": {"type": "string", "description": "1 ou 2 phrases courtes, 25 mots au plus, en "
-                  "personnage ; didascalies entre *astérisques* permises"}}
+        "texte": {"type": "string", "description": texte("gestes", "dire-texte")}}
     if regisseur:
         proprietes["demande_au_regisseur"] = {"type": "string", "description": (
-            "facultatif : une demande qui réclame de regarder ou de réfléchir, en une phrase")}
-    return _outil(DIRE, "Ta réplique, dite à voix haute telle quelle, et ton visage.", proprietes,
+            texte("gestes", "dire-demande"))}
+    return _outil(DIRE, texte("gestes", "dire"), proprietes,
                   ("emotion", "texte"))
 
 
@@ -142,28 +113,12 @@ def outil_dire(regisseur: bool) -> dict:
 # ordre pour moi, donc je réponds »... et il se taisait). Son silence est donc vérifié par une question à part,
 # hors personnage, qui raisonne puis tranche. Se trompe-t-il ? On corrige CES TEXTES (banc_t202.py), jamais une
 # liste de mots dans le code.
-OUTIL_SE_TAIRE = _outil(SE_TAIRE, "Te taire, parce que la phrase s'adresse à une AUTRE personne que toi et que "
-    "tu peux dire laquelle : quelqu'un appelé par un autre prénom (« Paul, tu viens ? » : son « tu » est pour "
-    "Paul, ne réplique pas que ce n'est pas ton nom), quelqu'un au téléphone, un passant ou un collègue à qui on "
-    "répond, avec qui on règle une affaire (rendez-vous, argent, papiers, repas, matériel, chemin à indiquer, au "
-    "revoir). Tu ne dis rien et tu ne joues rien. JAMAIS cet outil quand la phrase te donne un ordre, même s'il "
-    "parle de quelqu'un d'autre (« dis bonjour à la dame », « attends », « écoute-moi ») ; quand elle te pose une "
-    "question ou te dit « tu » sans appeler personne d'autre ; quand elle répond à ce que tu viens de dire ; quand "
-    "elle parle de toi. Tu n'arrives pas à nommer l'autre personne, ou tu hésites : tu réponds.",
-    {"a_qui": {"type": "string", "description": "la personne à qui la phrase s'adresse, et le mot qui le prouve"}},
+OUTIL_SE_TAIRE = _outil(SE_TAIRE, texte("gestes", "se_taire"),
+    {"a_qui": {"type": "string", "description": texte("gestes", "se_taire-a-qui")}},
     ("a_qui",))
 VERDICT = "verdict"
 JUGE_CONSIGNE = (
-    "Tu juges à qui s'adresse une phrase captée par le micro de Didier, un robot de théâtre de rue qui parle, se "
-    "déplace et joue avec David, son partenaire. Celui qui parle est David, parfois un passant : ce n'est donc "
-    "jamais à David que la phrase s'adresse. Demande-toi QUI doit y répondre ou y obéir.\n"
-    "- Pour Didier : un ordre sans autre prénom, même s'il parle de quelqu'un (« remercie le monsieur » : c'est "
-    "Didier qui remercie ; « dis-lui bonjour », « demande-lui son nom ») ; une question ou un « tu » sans autre "
-    "prénom ; une réponse à ce que Didier vient de dire, ou quelqu'un qui l'interrompt ou le fait patienter "
-    "(« attends », « laisse-moi parler », « je cherche ») ; un passant qui s'adresse au robot ; une question rapportée à Didier.\n"
-    "- Pour un autre : un autre prénom appelé (« Paul, tu viens ? ») ; un appel téléphonique ; un renseignement, un "
-    "prix, un horaire, un merci ou un au revoir donnés à un passant ; une affaire entre personnes.\n"
-    "- Un doute : pour Didier.")
+    texte("gestes", "juge-a-qui-on-parle"))
 OUTIL_VERDICT = _outil(VERDICT, "Ton verdict.", {
     "qui_repond_ou_obeit": {"type": "string", "description": "en dix mots au plus : qui, et pourquoi"},
     "pour_didier": {"type": "boolean"}}, ("qui_repond_ou_obeit", "pour_didier"))
@@ -174,27 +129,16 @@ OUTIL_VERDICT = _outil(VERDICT, "Ton verdict.", {
 # sont des gestes muets), toutes deux « je le cherche toujours » (E7) en réponse 1 ; d'où « tu ne dis
 # jamais que tu le fais » (on change ce qu'on donne au LLM). Relecture Fable (C2) : les questions
 # (« qu'est-ce que tu vois ? ») rendaient tourner_vers 6 fois sur 6 ; d'où la ligne QUESTION.
-CONSIGNE_OUTILS = """
-Ton corps et ta voix passent par tes outils. À chaque réponse, tu appelles exactement UN outil :
-- un geste (aller_voir, faire_le_tour, tourner_vers, tourner, avancer, regarder, s_arreter, repartir) quand ce qu'on te dit demande que ton corps fasse quelque chose : tu ne dis rien encore, ton corps répondra (parti, fait, ou refusé avec la raison), puis tu parleras ;
-- sinon `dire` : ta réplique et ton émotion. Une QUESTION (« qu'est-ce que tu vois ? », « tu as vu la grue ? ») n'est pas une demande de geste : tu y réponds par `dire`, avec ce que tu sais.
-Tu marches seul sur un itinéraire. Tes yeux (ta caméra) sont sur ton buste : tourner la tête ne te montre rien ; pour VOIR de côté ou derrière toi, il faut pivoter.
-Ce que tu dis de ton corps vient UNIQUEMENT de ce qu'il t'a répondu et de « Ton corps ». Un geste « parti » n'est pas fini : ne dis jamais qu'il est fait. Après un refus, dis-le en personnage ; tu ne décides pas d'un autre geste toi-même.
-Une demande qu'aucun geste ne fait seul (« va aux anneaux puis reviens ») : fais le premier ; à la fin de chaque geste on te redonne la main et tu enchaînes le suivant.
-Chercher, lire, prendre, ouvrir, reculer : tu ne sais pas le faire, et tu ne dis jamais que tu le fais (« je le cherche toujours » est faux). N'annonce jamais un geste que tu n'as pas demandé par un outil.
-"""
+CONSIGNE_OUTILS = "\n" + texte("gestes", "consigne") + "\n"
 # Sans corps branché (vrai robot : pas de mouvement à la voix) : la voix seule.
-CONSIGNE_PAROLE = """
-Ta voix passe par ton outil `dire` : à chaque réponse, tu l'appelles avec ta réplique et ton émotion.
-"""
+CONSIGNE_PAROLE = "\n" + texte("parler", "sans-corps") + "\n"
 # Secours en PAROLE SEULE (étude §3.5, banc S4-0 conclusion 3 : le secours OpenRouter ne passe pas
 # les seuils des gestes) : la phrase gravée du refus « corps_indisponible », que Didier dit en
 # personnage si on lui demande un geste.
-PAROLE_SEULE = ("Ton corps redémarre : il ne peut pas bouger pour l'instant. Si on te demande un "
-                "geste, dis-le en personnage.")
+PAROLE_SEULE = texte("parler", "corps-indisponible")
 # Réponse qui suit la réponse du corps (Sonnet 5.5, qui refuse l'outil forcé) : le rappel du banc
 # S4-0 (variante Bb), ajouté au dernier tour, jamais historisé.
-RAPPEL_DIRE = "(Maintenant tu parles : réponds par l'outil `dire`, sans autre geste.)"
+RAPPEL_DIRE = texte("parler", "apres-le-geste")
 # Résultat de `se_taire` : la marque « pas pour toi » de la phrase entendue dans l'historique (T202).
 PAS_POUR_TOI = "Tu t'es tu : cette phrase n'était pas pour toi."
 # Résultat de `dire` quand l'historique continue (l'API veut un résultat pour chaque outil).

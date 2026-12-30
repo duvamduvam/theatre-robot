@@ -18,6 +18,8 @@ setup(
         # (cf. docker-compose-arm.yml et machines/vision/docker/Dockerfile) depuis conf/ros2/launch/.
         (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
     ],
+    # Les textes donnés à l'IA (didier_vision/textes/*.md) : lus à côté du code installé.
+    package_data={'didier_vision': ['textes/*.md']},
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='dadou',
