@@ -28,7 +28,9 @@ import argparse
 import json
 import os
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import banc_s4_0 as b0   # noqa: E402
@@ -44,6 +46,8 @@ from theatre_contrats import bugs_joues, corps_etat, donnees as contrat_donnees,
 
 CAS_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "banc_i3_cas.json")
 PASSES = 3
+VERROU_CERVEAU = threading.Lock()
+PARALLELES = 6                  # appels réseau en même temps
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data")
 # Portes (spec I3, R2 quater)
 LISIBLES_MIN = 0.95
@@ -282,12 +286,18 @@ def _reflexion(cas, jeu, joues=()):
                              config["reflection_max_tokens"], messages_du_cas(cas, jeu, joues))
 
 
+def _en_parallele(faire, elements: list) -> list:
+    """Les lignes rendues par `faire`, dans l'ordre des éléments ; None retiré."""
+    with ThreadPoolExecutor(PARALLELES) as pool:
+        return [ligne for ligne in pool.map(faire, elements) if ligne is not None]
+
+
 def etape_reflexion(donnees, brut, budget, passes=PASSES):
-    brut["reflexion"] = out = []
     brut["prompt_systeme_jeu"] = reflection.render_system_prompt("David", config["reflection_destination"], jeu=True)
     refs = references()
-    for p in range(passes):
-        joues = []                      # la mémoire du corps, d'un cas au suivant
+
+    def une_passe(p):
+        joues, out = [], []             # la mémoire du corps, d'un cas au suivant : une passe ne se coupe pas
         for c in donnees["cas"]:
             budget.un("reflexion")
             out.append({"cas": c["id"], "passe": p, "joues": joues[:], **_reflexion(c, True, joues)})
@@ -295,16 +305,16 @@ def etape_reflexion(donnees, brut, budget, passes=PASSES):
             if sequence is not None:
                 joues = (joues + [sequence["desc"] or "un geste inventé"])[-JOUES_MAX:]
             print("reflexion", c["id"], p, out[-1].get("erreur") or out[-1]["sortie_brute"][:100].replace("\n", " "), flush=True)
+        return out
+    brut["reflexion"] = [ligne for lignes in _en_parallele(une_passe, range(passes)) for ligne in lignes]
 
 
 def etape_sans(donnees, brut, budget):
-    brut["sans"] = out = []
-    for c in donnees["cas"]:
-        if c["en_route"]:               # déjà sans jeu
-            continue
+    def un_cas(c):
         budget.un("sans")
-        out.append({"cas": c["id"], "passe": 0, **_reflexion(c, False)})
         print("sans", c["id"], flush=True)
+        return {"cas": c["id"], "passe": 0, **_reflexion(c, False)}
+    brut["sans"] = _en_parallele(un_cas, [c for c in donnees["cas"] if not c["en_route"]])      # en route : déjà sans jeu
 
 
 def gestes_jouables(donnees, brut) -> list:
@@ -316,18 +326,20 @@ def gestes_jouables(donnees, brut) -> list:
 
 
 def etape_juge(donnees, brut, budget):
-    brut["juge"] = out = []
-    for l, c, r, _ in gestes_jouables(donnees, brut):
+    def un_geste(t):
+        l, c, r, _ = t
         budget.un("juge")
         u = ("Transcription récente :\n" + "\n".join(f"{'David' if t['role'] == 'david' else 'Didier'} : {t['text']}"
                                                       for t in c["transcript"])
              + "\n\nPerception :\n" + c["perception"]
              + "\n\nGeste inventé : " + json.dumps(r.geste, ensure_ascii=False)
              + f"\nDirection : {r.direction}")
-        out.append({"cle": cle_ligne(l), **_appel_openrouter(
+        ligne = {"cle": cle_ligne(l), **_appel_openrouter(
             b0.SONNET, {"reasoning": {"effort": "minimal"}}, 600,
-            [{"role": "system", "content": JUGE_RACCORD}, {"role": "user", "content": u}])})
-        print("juge", cle_ligne(l), lire_appui(out[-1].get("sortie_brute")), flush=True)
+            [{"role": "system", "content": JUGE_RACCORD}, {"role": "user", "content": u}])}
+        print("juge", ligne["cle"], lire_appui(ligne.get("sortie_brute")), flush=True)
+        return ligne
+    brut["juge"] = _en_parallele(un_geste, gestes_jouables(donnees, brut))
 
 
 def etape_bouche(donnees, brut, budget, chemin_db):
@@ -335,8 +347,6 @@ def etape_bouche(donnees, brut, budget, chemin_db):
     après sa transcription (T141), dit sa réplique sur la direction servie + « Ton corps », puis le vérificateur de
     PROD la juge."""
     from didier_vision.ai import outils as o
-    brut["bouche"] = out = []
-
     def completer(messages):
         rep = _appel_openrouter(config["verificateur_model"], config["verificateur_extra_body"],
                                 config["verificateur_max_tokens"], messages)
@@ -344,16 +354,18 @@ def etape_bouche(donnees, brut, budget, chemin_db):
             raise RuntimeError(rep["erreur"])
         return rep["sortie_brute"]
 
-    for l, c, r, sequence in gestes_jouables(donnees, brut):
+    def un_geste(t):
+        l, c, r, sequence = t
         if not r.direction:
-            continue
+            return None
         desc = sequence["desc"] or "un geste inventé"
         direction, corps = direction_servie(c, r, desc), corps_apres_geste(desc)
         entourage = personas.entourage_prompt(tableau_du_cas(c))
         ligne = {"cle": cle_ligne(l), "direction": direction, "corps": corps, "situation": situation_du_cas(c, r)}
         budget.un("bouche")
         try:
-            brain = b0._cerveau_prod(chemin_db, entourage, fournisseur="openrouter")
+            with VERROU_CERVEAU:        # la base de la bouche est ouverte pour tout le processus
+                brain = b0._cerveau_prod(chemin_db, entourage, fournisseur="openrouter")
             for message in historique_du_cas(c):
                 brain.ranger(message)
             tour = brain.tour(b0.SPONTANE, mode=o.SPONTANE, corps=corps, situation=ligne["situation"], direction=direction)
@@ -363,8 +375,9 @@ def etape_bouche(donnees, brut, budget, chemin_db):
         except Exception as exc:  # noqa: BLE001
             from didier_vision.ai import llm_providers
             ligne["erreur"] = llm_providers.describe_error(exc) + " " + b0._message_sur(exc)
-        out.append(ligne)
         print("bouche", ligne["cle"], ligne.get("erreur") or ligne.get("replique"), "| démenti :", ligne.get("dementi"), flush=True)
+        return ligne
+    brut["bouche"] = _en_parallele(un_geste, gestes_jouables(donnees, brut))
 
 
 def _verifier_gardant_le_brut(ligne, completer, replique, corps, entourage):

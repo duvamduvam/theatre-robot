@@ -19,9 +19,9 @@ _spec.loader.exec_module(banc)
 
 def test_cas_graves():
     d = banc.charge()
-    assert len(d["cas"]) == len({c["id"] for c in d["cas"]}) == 23
-    assert [c["id"] for c in d["cas"] if c["temoin"]] == ["T16", "T17", "T18", "T19", "T20", "T21", "T22", "T23"]
-    assert [c["id"] for c in d["cas"] if c.get("neuf")] == ["T21", "T22", "T23"]
+    assert len(d["cas"]) == len({c["id"] for c in d["cas"]}) == 26
+    assert [c["id"] for c in d["cas"] if c["temoin"]] == ["T16", "T17", "T18", "T19", "T20", "T21", "T22", "T23", "T24", "T25", "T26"]
+    assert [c["id"] for c in d["cas"] if c.get("neuf")] == ["T24", "T25", "T26"]
     assert [c["id"] for c in d["cas"] if c["en_route"]] == ["C13", "C14", "C15", "T19", "T20"]
 
 
@@ -116,8 +116,8 @@ def _brut():
             _ligne("C06", 0, _jouer(BRAS)),
             _ligne("C13", 0, _jouer(PIVOT), prompt=9000),               # en route : pas offert, lu « rien »
             _ligne("T16", 0, _jouer(VISAGE)),
-            _ligne("T21", 0, _jouer(VISAGE)), _ligne("T22", 0, _jouer(PIVOT)),
-            _ligne("T23", 0, '{"direction": "x", "action": "rien"}')],
+            _ligne("T24", 0, _jouer(VISAGE)), _ligne("T25", 0, _jouer(PIVOT)),
+            _ligne("T26", 0, '{"direction": "x", "action": "rien"}')],
         "sans": [_ligne("C01", 0, "{}", prompt=600, completion=100)],
         "juge": [{"cle": "C01#0", "sortie_brute": '{"appui": "Didier est arrêté sur le quai"}'},
                  {"cle": "C02#0", "sortie_brute": '{"appui": "citation inventée"}'}],
@@ -132,7 +132,7 @@ def test_portes_comptes_graves():
     assert res["corrections"] == {"C03#0": ["clé « danse » inconnue", "geste illisible : aucun temps à jouer"]}
     assert (res["temoins"], res["temoins_neufs"], res["inventes"]) == ([1, 1], [2, 3], [3, 7])
     assert (res["corps_bouge"], res["bras_ou_pivot"], res["gestes_muets"]) == (0.667, 0.333, 1)
-    assert (res["redites"], res["forme_part"]) == (2, 0.333)            # C01-C02, puis T16-T21
+    assert (res["redites"], res["forme_part"]) == (2, 0.333)            # C01-C02, puis T16-T24
     assert res["raccord"] == [1, 6]
     assert res["bouche"] == {"dementis": 1, "erreurs": 0, "illisibles": 0, "repliques": 2}
     assert res["cout"] == {"jeu": {"entree": 1000.0, "sortie": 100.0, "duree_s": 2.0},      # C13 n'y compte pas
@@ -157,6 +157,8 @@ def test_variete_sur_60_gestes():
 
 
 def test_la_memoire_s_enchaine_dans_une_passe(monkeypatch):
+    """Les passes vont en parallèle ; une à la fois ici, pour lire l'ordre."""
+    monkeypatch.setattr(banc, "PARALLELES", 1)
     vues = []
 
     def appel(_modele, _extra, _max, messages):

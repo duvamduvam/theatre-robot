@@ -212,6 +212,15 @@ passe. `composer` est appelé avec les vraies références.
 | la bouche dit vrai, dans la situation du cas (T141) | ≤ 1 démenti sur 20 |
 | coût total par rapport à l'appel sans jeu | publié, avec la durée d'appel ; porte ≤ 2 |
 
+**Résultat du 30/12** (Haiku 5.5, 7 passes, 182 appels, texte gravé, brut
+[`2026-12-30-l3-geste-compose.json`](seances/bancs/2026-12-30-l3-geste-compose.json)) : toutes les portes vertes. 72 gestes, tous
+jouables ; 71 inventions sur 105 appels ; retenue 1/56 (en route compris), témoins neufs 0/21 ; bras ou pivot 72 % ; aucune redite,
+forme dominante 3 % ; raccord 71/72 ; aucun démenti sur 72 répliques ; coût total ×2,0, durée d'appel 5,6 s au lieu de 4,5.
+Cinq textes essayés : le premier ne jouait jamais (« le plus souvent rien »), le deuxième ne bougeait que la tête, le troisième
+levait un bras seul, le quatrième écrivait « tourne 0 » pour revenir de face. Les trois premiers témoins neufs (T21 à T23) avaient
+inspiré une phrase du texte : ils comptent avec les anciens, et trois autres (T24 à T26) ont été écrits avant toute mesure du
+texte suivant. Limite : ils ont été rejoués à chaque réglage, et le banc ne dit rien de la beauté du geste, ni de sa fréquence en scène.
+
 T142 (aucun faux bug choisi) tombe : le scénariste ne nomme plus de bug, il compose.
 
 **Preuves** : la table d'`AttenteJeu` et chaque condition d'offre, une par test, attendus en dur ; messages sans jeu

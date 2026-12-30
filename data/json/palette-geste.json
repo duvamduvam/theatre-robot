@@ -12,7 +12,6 @@
     "tristesse": "yeux bleus tombants qui se ferment, bouche à l'envers",
     "ennui": "yeux à moitié fermés qui partent de côté, bouche plate",
     "dodo": "yeux fermés, petite bouche bleue qui souffle",
-    "zzz": "yeux fermés, des Z bleus qui montent",
     "etourdi": "des spirales à la place des yeux, bouche ronde",
     "ko": "des croix à la place des yeux, bouche à l'envers",
     "hein": "des points d'interrogation à la place des yeux",
@@ -21,10 +20,8 @@
     "idee": "grands yeux blancs, une ampoule s'allume à la place de la bouche",
     "chante": "yeux qui rient, des notes de musique roses à la place de la bouche",
     "bisou": "des cœurs à la place des yeux, des lèvres roses",
-    "amour neon": "des cœurs roses qui battent à la place des yeux, sourire rose",
     "grand amour": "des cœurs qui battent à la place des yeux et de la bouche",
     "fantome": "des croix à la place des yeux, un petit fantôme blanc flotte sur la bouche",
-    "nuage": "auréole au-dessus des yeux, un nuage blanc sur la bouche",
     "boussole": "des spirales à la place des yeux, une boussole dont l'aiguille s'affole",
     "porte": "des étoiles à la place des yeux, une porte dorée qui s'ouvre",
     "tout droit": "yeux qui rient, une flèche verte vers le haut qui clignote",
@@ -40,8 +37,7 @@
     "colere": "étincelles rouges, puis une lueur rouge qui bat",
     "devil": "une lueur rouge qui bat, puis des points rouges qui défilent",
     "triste": "une lueur bleue qui respire",
-    "ecoute": "une lueur verte qui respire",
-    "comet": "une comète cyan qui file"
+    "ecoute": "une lueur verte qui respire"
   },
   "son": {
     "bugs-joues/tic-bzzt.wav": "un « bzzt » électrique, sec",

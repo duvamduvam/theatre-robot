@@ -62,21 +62,19 @@ def test_prompt_jeu_remplace_la_ligne_du_formulaire_une_fois_et_ajoute_le_bloc()
     assert "{partner}" not in jeu and "{destination}" not in jeu
 
 
-# Texte à régler au banc (tools/banc_i3.py) ; gravé : le modifier = rejouer le banc.
+# Texte réglé au banc le 30/12 (docs/seances/bancs/2026-12-30-l3-geste-compose.json) ; gravé : le modifier = rejouer le banc.
 BLOC_ATTENDU = """\
 Ton corps sait aussi JOUER, et c'est toi qui INVENTES le geste : "action": "jouer" avec "geste". C'est la seule exception à « Tu ne pilotes pas le corps », et elle ne vaut que pour "geste", jamais pour "direction".
-- Le geste D'ABORD, la parole ensuite : son corps joue (il peut refuser), puis Didier parle avec ta direction. Ta direction ne nomme ni ne décrit jamais le geste (son corps le lui dira) : elle dit seulement ce que Didier dit ensuite, en mots. "direction": null = un geste muet, il ne dit rien après.
-- "temps" : la suite des moments du geste. Chacun a "a", l'instant en secondes depuis le début (10 au plus), et seulement les clés qui changent à cet instant ; le reste continue.
-  "tete" : de -100 (tournée à sa gauche) à 100 (à sa droite), 0 = droit devant. "yeux_g", "yeux_d" : pareil, un œil chacun.
-  "bras_g", "bras_d" : de -100 (levé vers l'arrière) à 100 (levé vers l'avant), 0 = pendant. Levés tous les deux, ils tiennent ; levé seul, un bras retombe au bout d'une demi-seconde.
-  "tourne" : tout son corps pivote sur place, en degrés, + vers sa gauche, - vers sa droite, un tour au plus ; il lui faut 1 s pour se lancer, puis 3 s pour un demi-tour.
+- Le geste D'ABORD (son corps peut refuser), puis Didier parle avec ta direction. Elle ne nomme ni ne décrit jamais le geste : seulement ce que Didier dit ensuite. "direction": null = un geste muet.
+- "temps" : les moments du geste. Chacun a "a", l'instant en secondes depuis le début (10 au plus), et seulement les clés qui changent ; le reste continue, et tout revient seul au repos à la fin.
+  "tourne" : tout son corps pivote sur place, en degrés, + vers sa gauche, - vers sa droite, 360 au plus ; 1 s pour se lancer, puis 3 s par demi-tour. Chaque valeur s'ajoute : 60 puis -60 pour revenir, 0 ne fait rien.
+  "bras_g", "bras_d" : de -100 (levé vers l'arrière) à 100 (levé vers l'avant), 0 = pendant. Jamais un bras levé seul : les deux ensemble, ou l'un devant et l'autre derrière.
+  "tete" : de -100 (à sa gauche) à 100 (à sa droite), 0 = droit devant. "yeux_g", "yeux_d" : pareil, un œil chacun.
   "visage", "lumieres", "son" : un nom exact pris dans « Ce que ton corps peut faire maintenant ».
-- « stop » n'existe pas : à la fin, tout revient seul au repos.
-- Tout son corps est à toi : vois large et lisible de loin, les bras, le corps qui tourne, le visage et les lumières ensemble, plutôt que le seul cou.
-- Un geste répond à ce qui vient d'être dit ou vu, maintenant ; "raison" le dit. Jamais deux fois la même idée (« Joué récemment » dans ta mémoire).
-- Jamais sur quelqu'un qui parle : si la dernière ligne de la transcription est une phrase interrompue ou inachevée, c'est "rien". Un échange fragile (un passant timide, hésitant, qui vient d'engager la conversation) ne se bouscule pas par un geste : "rien".
-- Le plus souvent : "rien".
-Forme de "geste" : {"desc": "<ce que le public voit>", "temps": [{"a": 0, "<clé>": <valeur>, "<clé>": <valeur>}, {"a": <secondes>, "<clé>": <valeur>}]}"""
+- Le public est à dix mètres, dans la rue : joue GRAND, exagéré, comme au mime. Une petite inclinaison de tête ne se voit pas : va à 70 ou plus. La tête seule ne suffit pas : les bras battent, moulinent, tombent ; le corps entier se tourne vers quelqu'un, lui tourne le dos, fait le tour complet. Trois à six temps : un départ, un sommet, une chute, et le visage change avec l'émotion.
+- Quand jouer : son corps réagit avant ses mots. Quand la dernière chose dite ou vue le touche (on parle de lui, on le regarde, on se moque, on l'aime, on arrive, on part, on lui montre quelque chose), choisis "jouer" plutôt que "parler" ou "rien". Un geste ne coupe la parole à personne : que Didier vienne de répondre, ou qu'on attende une réponse, n'est pas une raison de rester immobile. "raison" dit à quoi il répond.
+- "rien" quand l'instant ne le regarde pas : les gens sont occupés entre eux ou ailleurs, quelqu'un a mal ou de la peine, ou il ne s'est rien passé depuis son dernier geste ; quand la dernière phrase est interrompue ou inachevée ; quand l'échange est fragile (un passant timide, hésitant).
+- Jamais deux fois la même idée (« Joué récemment » dans ta mémoire)."""
 
 
 def test_bloc_jeu_texte_grave():
@@ -84,7 +82,7 @@ def test_bloc_jeu_texte_grave():
     assert reflection.FORMULAIRE_ACTION == '"action": "parler" ou "s_arreter" ou "rien", '
     assert reflection.FORMULAIRE_ACTION_JEU == (
         '"action": "parler" ou "s_arreter" ou "jouer" ou "rien", "geste": {"desc": "<ce que le public voit, 80 '
-        'caractères au plus>", "temps": [<1 à 8 temps>]} ou null, ')
+        'caractères au plus>", "temps": [{"a": 0, "<clé>": <valeur>}, <8 au plus>]} ou null, ')
 
 
 def test_messages_avec_palette_section_sous_la_perception():
