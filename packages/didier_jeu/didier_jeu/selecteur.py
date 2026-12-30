@@ -137,7 +137,7 @@ from theatre_contrats import corps_etat, geste_libre, impro, seance
 from didier_jeu.impro import COUPEE, MARQUEURS, Impro
 from theatre_contrats import objets as tableau_objets
 from didier_jeu.phrases import n as num
-from didier_jeu.manoeuvre import Manoeuvre
+from didier_jeu.manoeuvre import Manoeuvre, Ordres
 from didier_jeu.offres import Offre, Offres
 from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
@@ -235,7 +235,9 @@ class Selecteur:
         self._tableau_t: Optional[float] = None
         self.route_state: Optional[str] = None
         self._t_go: Optional[float] = None        # dernier « go » parti, tant que route_state n'a pas changé depuis
+        self._t_stop: Optional[float] = None      # dernier « stop » parti, tant qu'aucun « go » ne l'a suivi
         self.manoeuvre = Manoeuvre()
+        self.ordres = Ordres()                    # les déplacements partis au régisseur : rien ne roule sans suivi
         self.animation_state = ""
         self._sa_sequence: Optional[str] = None   # T110 : la séquence qu'IL a lancée, tant qu'animation_state la dit
         self.joues: Dict[str, float] = {}      # séquence -> dernier t joué (rotation)
@@ -290,6 +292,7 @@ class Selecteur:
         self.arret_vocal = False
         self.dit_a: Optional[float] = None              # heure où David a dit son dernier ordre de bouger (T207)
         self._stop_bouche_arrive: Optional[float] = None    # arrivée du dernier « stop » de David dit à la bouche
+        self._t_halte_tardive: Optional[float] = None   # halte abandonnée, arrivée quand même : son issue, l'état attendu
         self.bugs = bug.Bugs(reglages)                  # I1b : son inventaire est posé par le node
         self.gestes = geste.Gestes(reglages)            # L2b : ses références sont posées par le node
         self.impro = Impro(self)
@@ -702,12 +705,15 @@ class Selecteur:
         self.bugs.route(self.route_state, etat)
         self.route_state = etat
         e = self.en_cours
+        sien = etat == "goto" and self.ordres.goto(e)       # sinon c'est l'ordre qu'il remplace qui roule
         if e is not None and etat == "goto":
-            e.accuse = True
+            e.accuse = e.accuse or sien
             e.pivot = None             # le pivot d'une lubie roule : accusé, comme un déplacement
         if etat == "off":
             self._route_vue_off = True
         self._lever_verrou_route()
+        if etat == "arrived":
+            self._rendre_halte(now)
         self.manoeuvre.etat(etat, e)
         self._manoeuvre_morte(now)
 
@@ -787,7 +793,8 @@ class Selecteur:
             if e.approche is not None:      # distance de l'étape inconnue : ne pas dire « 0 m »
                 self._issue_geste(corps_etat.GESTE_ABANDONNE, corps_etat.raison_etape("corps_indisponible"),
                                   e.approche["parcouru"] or None, now)
-            self.sur_goto_result({"name": e.nom_ordre, "result": "aborted", "reason": "corps_indisponible"}, now)
+            self.ordres.clore(e)
+            self._issue(e, {"name": e.nom_ordre, "result": "aborted", "reason": "corps_indisponible"}, now)
         self._desarmer_reprise("la route a redémarré en pleine manœuvre")
 
     def sur_seance(self, etat, now: float) -> None:
@@ -828,22 +835,37 @@ class Selecteur:
             self.manoeuvre.issue()
         if nom == bug.HALTE["cmd"]:
             # Jamais l'arrivée d'un geste, même parti juste derrière. En retard, déjà abandonnée : la reprise est rendue,
-            # sauf si la route roule de nouveau : rien à reprendre, et armée elle interdirait la halte suivante.
-            if payload.get("result") == "arrived" and self.reprise is None and self.route_state != "on":
-                self._armer_reprise(now, "sa halte est arrivée en retard", genre=corps_etat.DIDIER_STOP,
-                                    sienne=not self.bugs.halte_a_la_main, halte=True)
+            # sauf si la route roule de nouveau : rien à reprendre, et armée elle interdirait la halte suivante. « on » peut
+            # être en retard sur l'issue : jugée quand « arrived » arrive (sur_route_state).
+            if payload.get("result") == "arrived" and self.reprise is None:
+                self._t_halte_tardive = now
+                if self.route_state != "on":
+                    self._rendre_halte(now)
             return
+        sienne = self.ordres.issue(payload, e)
         if e is None or not e.candidat.deplacement or e.candidat.action == "repartir":
             return
-        if e.nom_ordre is not None and nom != e.nom_ordre:
-            # Issue d'un ordre ANTÉRIEUR (séance du 15/11 21:21) : pas la nôtre.
-            self._journal("issue_ignoree", f"issue de « {nom} » ignorée : il attend celle de « {e.nom_ordre} »",
+        if not sienne:
+            # Issue d'un ordre ANTÉRIEUR (séance du 15/11 21:21) : pas la nôtre ; ou lue avant son accord, gardée jusque-là.
+            self._journal("issue_ignoree", f"issue de « {nom} » ignorée : il attend celle de « {e.nom_ordre or 'son ordre'} »",
                           nom=nom, attendu=e.nom_ordre)
             return
+        self._issue(e, payload, now)
+
+    def _rendre_halte(self, now: float) -> None:
+        if self.reprise is None and self._t_halte_tardive is not None and now - self._t_halte_tardive <= REPRISE_GOTO_MAX_S + EPS:
+            self._armer_reprise(now, "sa halte est arrivée en retard", genre=corps_etat.DIDIER_STOP,
+                                sienne=not self.bugs.halte_a_la_main, halte=True)
+        self._t_halte_tardive = None
+
+    def _issue(self, e: Engagement, payload, now: float) -> None:
+        """L'issue de l'étape engagée."""
         resultat = payload.get("result") if isinstance(payload, dict) else None
         if resultat == "arrived" and e.etapes:
-            self._etape_suivante(e, now)
-            return
+            piste = self.pistes.courante(now)       # il s'est tourné : la personne a pu venir à lui, ou partir
+            if piste is not None and piste.id == e.candidat.cible and self._assez_loin(piste):
+                self._etape_suivante(e, now)
+                return
         # La reprise après le déplacement (le sien ou un geste de la bouche) s'arme dans _finir.
         raison = payload.get("reason") if isinstance(payload, dict) else None
         parcouru = tableau_objets.nombre_fini(payload.get("travelled")) if isinstance(payload, dict) else None
@@ -879,7 +901,8 @@ class Selecteur:
         « director » ; nos propres réponses, source « jeu », reviennent aussi
         sur ce topic : ignorées). Appariée à l'étape EN COURS (égalité de la
         demande) : acceptée -> accusée (pas de faux « sans suite ») ; refusée
-        -> l'engagement finit tout de suite, réfractaires et fatigue rendus."""
+        -> l'engagement finit tout de suite, réfractaires et fatigue rendus. Celle d'un ordre qui n'est
+        plus l'engagement en cours : _arreter_sans_suivi."""
         if not isinstance(payload, dict) or payload.get("source") != "director":
             return
         if payload.get("demande") == bug.CURSEUR:
@@ -892,43 +915,45 @@ class Selecteur:
                 raison = payload.get("reason") or payload.get("effect")
                 self._halte_sans_effet(f"halte refusée par le régisseur ({raison})", now)
             return
-        e = self.en_cours
+        e, effet, nom = self.en_cours, payload.get("effect"), payload.get("name")
+        a_qui, issue = self.ordres.repondu(payload.get("demande"), effet == "accepted", nom)
         if e is not None and e.pivot is not None and payload.get("demande") == e.pivot:
             # Le pivot qui sert d'arrêt à la lubie (S2c) : accepté, il roule ; sinon repli.
-            effet = payload.get("effect")
             if effet == "accepted":
                 e.pivot = None
             else:
                 self._arret_lubie_sans_pivot(e, f"pivot refusé par le régisseur ({effet})", now)
             return
-        if e is None or not e.candidat.deplacement or e.etape is None or payload.get("demande") != e.etape:
+        if e is None or a_qui is not e:
+            self._arreter_sans_suivi(now)
             return
-        effet = payload.get("effect")
         if effet == "accepted":
             e.accuse = True
-            nom = payload.get("name")
             e.nom_ordre = nom if isinstance(nom, str) else None
             e.reste_m = tableau_objets.nombre_fini(payload.get(CHAT_MOVE_REPLY_BORD_DU_CHEMIN))
             if e.approche is not None:
                 derniere = payload.get(CHAT_MOVE_REPLY_DERNIERE)
                 e.approche["derniere"] = derniere if isinstance(derniere, bool) else None
+            if issue is not None:
+                self._issue(e, issue, now)
             return
         raison = payload.get("reason")
         if effet == CHAT_MOVE_REPLY_OBSTACLE and self.geste_corps is not None:
             self.geste_corps.update({c: payload.get(c) for c in (CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M)})
+        arrete = None
         if e.approche is None or e.approche["rang"] <= 1:    # étape suivante : la précédente est arrivée, rien ne roule
-            self._arreter_precedent("ordre refusé")
+            arrete = self._arreter_precedent("ordre refusé", now)
         if e.approche is not None:
             if e.approche["rang"] <= 1:       # T166 : jamais parti, il n'est pas plus loin de sa route qu'avant
                 self._rendre_depart(e, now)
             # Étape refusée : la suite, déjà « acceptée » pour la bouche, est ABANDONNÉE (elle a pu rouler).
             self._abandonner_approche(e, corps_etat.raison_etape(effet), now,
-                                      f"le régisseur refuse l'étape {e.approche['rang']} ({effet})")
+                                      f"le régisseur refuse l'étape {e.approche['rang']} ({effet})", arrete)
             return
         self._issue_geste(corps_etat.GESTE_REFUSE, effet if isinstance(effet, str) else None, 0.0, now)
         self._rendre_refractaires(e)
         self._finir(now, f"le régisseur refuse ({effet}{' : ' + raison if raison else ''}) : "
-                         "il n'a pas bougé")
+                         "il n'a pas bougé", arrete)
 
     def sur_animation_state(self, nom, now: float) -> None:
         self.animation_state = nom if isinstance(nom, str) else ""
@@ -965,7 +990,7 @@ class Selecteur:
         l'ordre en attente tombent (sens sûr : rien ne repart derrière un arrêt). Origine
         « david » : verrou jusqu'à SON go, reprise désarmée (jamais de « go » automatique
         après un stop de David, 31/10). « didier » (§8.1) : la reprise s'arme, hors ce verrou. `emis` : son heure (T207)."""
-        self.sorties.append(("chat_move", marche(STOP, origine, emis if origine == DAVID else None)))
+        self.envoyer_stop(origine, now, emis if origine == DAVID else None)
         coupee_plus_bas = self.bugs.a_la_main(now) or (self.en_cours and self.en_cours.lance and self._sa_sequence)
         self.sorties += suites_du_stop(origine, source, bool(self.animation_state) and not coupee_plus_bas)
         if source != bug.ACTION:        # l'arrêt demandé POUR un bug ne le coupe pas
@@ -1021,7 +1046,7 @@ class Selecteur:
 
     def _arreter_son_trajet(self, now: float, pourquoi: str) -> None:
         """Stop, et aucune reprise : il reste là jusqu'au go de David."""
-        self.sorties.append(("chat_move", marche(STOP, DIDIER)))
+        self.envoyer_stop(DIDIER, now)
         self._annuler(now, pourquoi)
         self._desarmer_reprise(pourquoi)
 
@@ -1039,9 +1064,7 @@ class Selecteur:
         if self.gestes.attend is not None:
             self._annuler(now, "« regarde » : son geste laisse la place")
         trajet_en_cours = self._son_trajet()    # parti d'un arrêt, il garde sa reprise armée : il n'est pas arrêté
-        # T264 : route « on » mais tenue par un arrêt sans reprise (STOP IMPRO, « ignore »), il attend un go.
-        tenu = self._faits_bug().retenu and not self._go_recent(now)
-        if not trajet_en_cours and (self.verrou_david or self.reprise is not None or tenu):
+        if not trajet_en_cours and (self.verrou_david or self.reprise is not None or self._attend_un_go(now)):
             self._journal("pause_regard", "« regarde » : il est déjà arrêté → il regarde sans repartir "
                           "de lui-même", arrete=True)
             return
@@ -1050,7 +1073,7 @@ class Selecteur:
             self._journal("pause_regard", f"« regarde » : il n'est pas en route ({self.route_state or 'inconnu'})"
                           " → il regarde sur place", arrete=True)
             return
-        self.sorties.append(("chat_move", marche(STOP, DIDIER)))
+        self.envoyer_stop(DIDIER, now)
         self.ordre = None
         e = self.en_cours
         if e is not None and (e.candidat.deplacement or e.candidat.action == "lubie"):
@@ -1090,7 +1113,7 @@ class Selecteur:
         raison = None
         if not self.en_seance:
             raison = "hors séance"
-        elif self.verrou_david or self.reprise is not None:
+        elif self.verrou_david or self.reprise is not None or self._attend_un_go(now):
             raison = "il est déjà arrêté"
         elif self.route_state != "on":
             raison = f"la route ne roule pas ({self.route_state or 'inconnue'})"
@@ -1120,6 +1143,13 @@ class Selecteur:
     def _go_recent(self, now: float) -> bool:
         """Un « go » est parti : route_state est en retard sur lui."""
         return self._t_go is not None and now - self._t_go < self.r.get("durees_s.relais") - EPS
+
+    def _attend_un_go(self, now: float) -> bool:
+        """T264 : sur sa route, tenu par un arrêt sans reprise (STOP IMPRO, « ignore ») : seul un go de David le relance. Rien de
+        ce qui l'arrête n'arme alors une reprise. L'état du régisseur est en retard sur un « stop » comme sur un « go »."""
+        stop_recent = self._t_stop is not None and now - self._t_stop < self.r.get("durees_s.relais") - EPS
+        return self.reprise is None and self.route_state == "on" and (
+            stop_recent or (self.arret_vocal and not self._go_recent(now)))
 
     def _proposer_trajet(self, p: impro.Proposition, now: float) -> None:
         """« aller_voir » du scénariste (L4c ; règles dans didier_jeu/trajet.py) : refusé avec un code, au journal seul, ou
@@ -1180,9 +1210,15 @@ class Selecteur:
         self._journal("geste_joue", self.pourquoi_courant, n=p.n, motif=p.pourquoi, corrections=v.corrections[:5])
         self._publier_intention(now)
 
+    def envoyer_stop(self, origine: str, now: float, emis: Optional[float] = None) -> None:
+        """TOUT « stop » part d'ici : il couvre les ordres partis avant lui (manoeuvre.Ordres), et rend un « go » caduc."""
+        self.sorties.append(("chat_move", marche(STOP, origine, emis)))
+        self.ordres.stop()
+        self._t_go, self._t_stop = None, now
+
     def _envoyer_go(self, origine: str, now: float) -> None:
         self.sorties.append(("chat_move", marche(GO, origine)))
-        self._t_go = now
+        self._t_go, self._t_stop = now, None
 
     def relayer_go(self, origine: str, source: str, now: float) -> Optional[str]:
         """« go » d'origine « david » (console, tour humain) : lève le verrou, repart tout de
@@ -1316,7 +1352,7 @@ class Selecteur:
                 return False
             # Un geste DEMANDÉ s'annule toujours, même si la route n'est pas encore « goto »
             # (le régisseur l'a peut-être accepté sans que l'état ait suivi : 3e relecture, m1).
-            self.sorties.append(("chat_move", marche(STOP, DAVID)))
+            self.envoyer_stop(DAVID, now)
             self._arret_reviens = True
             self._annuler(now, "David : reviens → la manœuvre en cours est annulée")
             o["annule_t"] = now
@@ -1434,6 +1470,10 @@ class Selecteur:
         if self.bugs.halte_sans_suite(now):
             self._halte_sans_effet("il ne s'est pas arrêté à temps", now)
         self._suivre_engagement(now)
+        issue = self.ordres.route(self.route_state, self.en_cours, now)
+        if issue is not None:
+            self._issue(self.en_cours, issue, now)
+        self._arreter_sans_suivi(now)
         self._suivre_bug_a_la_main(now)
         self._dire_le_bug(now)          # après les deux suivis : coupé à ce tick, il ne dit rien
         self._ordre_console(now)
@@ -1481,13 +1521,13 @@ class Selecteur:
             refus = self._refus_deplacement(now)
             e.pivot = None if refus else self._pivot_vers(e.candidat.cible, now)
             if e.pivot is None:
-                self.sorties.append(("chat_move", marche(STOP, DIDIER)))
+                self.envoyer_stop(DIDIER, now)
                 if refus:
                     self._journal("lubie_sans_pivot", f"lubie « {e.candidat.cible} » : pas de pivot, {refus} → "
                                   "il s'arrête sans se tourner", cible=e.candidat.cible, raison=refus)
             else:
                 e.t_pivot = now
-                self.sorties.append(("chat_move", e.pivot))
+                self._envoyer_ordre(e, e.pivot)
             regard = bool(e.candidat.detail.get("regard"))
             self._journal("arret_didier", f"lubie « {e.candidat.cible} » réclamée"
                           + (", regard tourné vers elle" if regard else " (sans regard : position inconnue)")
@@ -1502,10 +1542,10 @@ class Selecteur:
             self._arret_lubie_sans_pivot(e, "le régisseur n'a pas répondu au pivot", now)
         if e.candidat.deplacement and e.candidat.action != "repartir" and not e.accuse \
                 and now - e.t_etape > self.r.get("durees_s.deplacement_accuse") + EPS:
-            self._arreter_precedent("ordre sans réponse du régisseur")
+            arrete = self._arreter_precedent("ordre sans réponse du régisseur", now, e)
             if e.approche is not None:
                 self._abandonner_approche(e, "sans_suite", now, f"le régisseur n'a pas donné suite à l'étape "
-                                          f"{e.approche['rang']}")
+                                          f"{e.approche['rang']}", arrete)
                 return
             self._rendre_refractaires(e)
             if e.candidat.action == "bouche":
@@ -1513,7 +1553,7 @@ class Selecteur:
                 # chat doit le savoir, sinon Didier affirme le geste.
                 self.sorties.append(("chat_move_reply", reponse_bouche(e.etape, "no_reply", None)))
             self._issue_geste(corps_etat.GESTE_REFUSE, "sans_suite", 0.0, now)
-            self._finir(now, "le régisseur n'a pas donné suite (voir son journal) : il n'a pas bougé")
+            self._finir(now, "le régisseur n'a pas donné suite (voir son journal) : il s'arrête", arrete)
             return
         # Une lubie dont le pivot attend sa réponse ne finit pas : son repli sur « stop »
         # (refus, silence du régisseur) mourrait avec elle, et Didier ne s'arrêterait pas.
@@ -1661,7 +1701,11 @@ class Selecteur:
         etape = e.etapes.pop(0)
         e.accuse, e.t_etape, e.etape, e.nom_ordre = False, now, etape, None
         self._noter_geste(etape, corps_etat.GESTE_EN_COURS, None, None, now)
+        self._envoyer_ordre(e, etape)
+
+    def _envoyer_ordre(self, e: Engagement, etape: dict) -> None:
         self.sorties.append(("chat_move", etape))
+        self.ordres.parti(etape, e, lubie=e.candidat.action == "lubie")
 
     def _rendre_refractaires(self, e: Engagement) -> None:
         """Le déplacement n'a pas eu lieu (refus, régisseur muet) : ses périodes
@@ -1704,7 +1748,7 @@ class Selecteur:
             return
         delai = round(self.hasard.uniform(self.r.get("reprise.min_s"), self.r.get("reprise.max_s")), 1)
         self.reprise = {"t": now, "silence_depuis": now, "delai": delai, "pourquoi": pourquoi,
-                        "cible": cible, "apres_geste": apres_geste, "ordre": None, "genre": genre, "halte": halte,
+                        "cible": cible, "apres_geste": apres_geste, "ordre": None, "genre": genre, "halte": halte, "trajet": False,
                         "sienne": sienne and self.bugs.a_la_main(now) is None}
         self._journal("reprise_armee", f"{pourquoi} → il repartira après {phrases.s(delai)} de silence",
                       cause=pourquoi, delai_s=delai, cible=cible)
@@ -1795,16 +1839,23 @@ class Selecteur:
         self.pourquoi_courant = f"il repart de lui-même ({rep['pourquoi']})"
         self._publier_intention(now)
 
-    def _finir(self, now: float, pourquoi: str) -> None:
+    def _armer_fin(self, e: Engagement, now: float, pourquoi: str, arrete: bool = False) -> None:
+        """Geste de la bouche (15/11) ou déplacement de son initiative, fini OU échoué hors de sa route : il la reprendra
+        seul. Refusé sans l'avoir quittée (« on ») : rien n'a changé, une reprise déjà armée (lubie, stop de Didier)
+        reste. `arrete` : un « stop » vient de partir, « on » ne dit plus qu'il roule."""
+        c, en_route = e.candidat, self.route_state == "on"
+        if c.deplacement and c.action != "repartir" and (c.action == "bouche" or e.origine == DIDIER) and (arrete or not en_route):
+            self._armer_reprise(now, pourquoi, apres_geste=not en_route, sienne=e.origine == DIDIER,
+                                genre=corps_etat.DIDIER_STOP if en_route else corps_etat.GESTE_FINI)
+            if self.reprise is not None:
+                self.reprise["trajet"] = trajet.PROPOSE in c.detail      # sa route d'abord (trajet.juger)
+
+    def _finir(self, now: float, pourquoi: str, arrete: Optional[Engagement] = None) -> None:
+        """`arrete` : l'engagement que son échec vient de faire arrêter (_arreter_precedent), le sien ou celui qu'il remplaçait."""
         e = self.en_cours
         fini = e.candidat
-        if fini.deplacement and fini.action != "repartir" and (fini.action == "bouche" or e.origine == DIDIER) \
-                and self.route_state != "on":
-            # Geste de la bouche (15/11) ou déplacement de son initiative, fini OU échoué
-            # hors de sa route : il la reprendra seul. Refusé sans l'avoir quittée (« on ») :
-            # rien n'a changé, une reprise déjà armée (lubie, stop de Didier) reste.
-            self._armer_reprise(now, "geste terminé" if pourquoi == "il est arrivé" else "geste échoué",
-                                apres_geste=True, genre=corps_etat.GESTE_FINI, sienne=e.origine == DIDIER)
+        if fini.deplacement:
+            self._armer_fin(arrete or e, now, "geste terminé" if pourquoi == "il est arrivé" else "geste échoué", arrete is not None)
         # Fin sans issue dite (échéance du geste) : abandonné. Une issue déjà notée reste.
         self._issue_geste(corps_etat.GESTE_ABANDONNE, "timeout", None, now)
         self.en_cours = None
@@ -1887,7 +1938,8 @@ class Selecteur:
             cands.append(faux_bug)      # dû et permis : à la place de l'expression, qui passerait toujours avant
         elif self.pools.get("spontanee"):
             cands.append(Candidat("spontanee", None, None, "ennui"))
-        if self.en_seance and self.route_state == "on" and not self.verrou_david and self.reprise is None:
+        if self.en_seance and self.route_state == "on" and not self.verrou_david and self.reprise is None \
+                and not self._attend_un_go(now):
             for o in vivantes:
                 if o.kind == "objet":
                     cands.append(Candidat("lubie", o.piste, o, "lubie"))
@@ -2028,7 +2080,7 @@ class Selecteur:
         réponse) : Didier roule encore, il s'arrête comme avant S2c, par un « stop » « didier ».
         La reprise, déjà armée, reste celle de la lubie."""
         e.pivot = None
-        self.sorties.append(("chat_move", marche(STOP, DIDIER)))
+        self.envoyer_stop(DIDIER, now)
         self._journal("lubie_sans_pivot", f"lubie « {e.candidat.cible} » : {pourquoi} → il s'arrête sans se "
                       "tourner", cible=e.candidat.cible, raison=pourquoi)
 
@@ -2141,15 +2193,28 @@ class Selecteur:
         etape = approche.marquer_deja_la(approche.etape(a["demande"], a["rang"]), self.tableau(now))
         e.accuse, e.t_etape, e.etape, e.nom_ordre = False, now, etape, None
         e.fin_prevue = now + self.r.get("durees_s.deplacement_max")    # borne de CETTE étape
-        self.sorties.append(("chat_move", etape))
+        self._envoyer_ordre(e, etape)
 
-    def _arreter_precedent(self, pourquoi: str) -> None:
-        """T166 : l'ordre sans effet en remplaçait un autre, qui roule encore : stop. Rien ne roule sans
-        engagement suivi."""
-        if self.route_state == "goto":
-            self.sorties.append(("chat_move", marche(STOP, DIDIER)))
-            self._journal("relais_stop", f"{pourquoi} alors que le précédent roulait encore → il s'arrête",
-                          source="refus", origine=DIDIER)
+    def _arreter_precedent(self, pourquoi: str, now: float, muet: Optional[Engagement] = None) -> Optional[Engagement]:
+        """T166 : l'ordre sans effet en remplaçait un autre, qui roule encore, ou va rouler : stop. Resté sans réponse
+        (`muet`), stop toujours : le régisseur le lira peut-être encore. -> l'engagement arrêté, que _finir reprend."""
+        o = self.ordres.precedent(self.en_cours)
+        if o is None and muet is None and self.route_state != "goto":
+            return None
+        self.envoyer_stop(DIDIER, now)
+        self._journal("relais_stop", pourquoi + ("" if o is None and self.route_state != "goto" else
+                      " alors que le précédent roulait encore") + " → il s'arrête", source="refus", origine=DIDIER)
+        return muet if o is None else o.engagement
+
+    def _arreter_sans_suivi(self, now: float) -> None:
+        """RIEN NE ROULE SANS SUIVI (règle dans didier_jeu/manoeuvre.py) : à chaque tick et à chaque réponse du régisseur, le dernier
+        ordre parti n'est plus l'engagement en cours → stop, et la reprise de ce qui est arrêté."""
+        o = self.ordres.sans_suivi(self.en_cours)
+        if o is None:
+            return
+        self.envoyer_stop(DIDIER, now)
+        self._journal("relais_stop", f"{phrases.demande(o.demande)} : plus suivi → il s'arrête", source="suivi", origine=DIDIER)
+        self._armer_fin(o.engagement, now, "déplacement abandonné", arrete=True)
 
     def _rendre_depart(self, e: Engagement, now: float) -> None:
         """Première étape refusée par le régisseur (T166) : loin_de_sa_route et la reprise d'avant la suite
@@ -2176,7 +2241,8 @@ class Selecteur:
                       etape=a["rang"] + 1)
         self._envoyer_etape(e, o, now)
 
-    def _abandonner_approche(self, e: Engagement, raison: Optional[str], now: float, pourquoi: str) -> None:
+    def _abandonner_approche(self, e: Engagement, raison: Optional[str], now: float, pourquoi: str,
+                             arrete: Optional[Engagement] = None) -> None:
         """Fin d'une suite sans arriver : ABANDONNÉE (la bouche l'a crue partie, elle a pu rouler),
         avec ce qu'elle a parcouru ; réfractaires et fatigue rendus si rien n'a roulé (1re étape).
         `raison` ne poursuit JAMAIS la tâche de la bouche : codes de la suite (approche.raison_d_arret,
@@ -2186,7 +2252,7 @@ class Selecteur:
             self._rendre_refractaires(e)
         self._issue_geste(corps_etat.GESTE_ABANDONNE, raison, e.approche["parcouru"], now)
         self._journal("approche", pourquoi, raison=raison, etape=e.approche["rang"])
-        self._finir(now, f"il renonce en route ({raison})")
+        self._finir(now, f"il renonce en route ({raison})", arrete)
 
     def _prochaine_sequence(self, emploi: str):
         """Rotation déterministe : la séquence jouée il y a le plus longtemps

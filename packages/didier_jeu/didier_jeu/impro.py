@@ -20,7 +20,7 @@ from theatre_contrats import corps_etat
 from theatre_contrats import impro as contrat
 
 from didier_jeu import bug, geste, trajet
-from didier_jeu.relais import DAVID, DIDIER, STOP, marche
+from didier_jeu.relais import DAVID, DIDIER
 from didier_jeu.scores import RIEN
 
 EXPRESSIONS = ("accueil", "spontanee")
@@ -126,7 +126,7 @@ class Impro:
     def _couper(self, now: float) -> None:
         sel, e = self.sel, self.sel.en_cours
         if self._pivot_de_lubie():        # d'abord : un arrêt ne passe derrière rien
-            sel.sorties.append(("chat_move", marche(STOP, DIDIER)))
+            sel.envoyer_stop(DIDIER, now)
             sel._journal("relais_stop", f"{COUPEE} : le pivot de sa lubie s'arrête", source="impro", origine=DIDIER)
         sien = e is not None and e.origine == DIDIER
         sequence = sel._sa_sequence       # même si un ordre de David a pris la place de son engagement

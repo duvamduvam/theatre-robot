@@ -7,7 +7,8 @@ calcule le trajet et garde toutes ses bornes. L'exécution est celle qui existai
 - SA ROUTE, OU SA REPRISE : il roule sur sa route, ou il s'est arrêté de lui-même et repartirait seul (reprise `sienne`).
   Arrêté sans elle (stop de David, STOP IMPRO, geste de David fini), il attend un go : aucun départ d'ici. Dit loin de sa
   route alors qu'il y roule, non plus : aucune reprise ne suivrait l'arrivée, il resterait planté.
-- 120 S ENTRE DEUX ARRÊTS, seulement route « on », sous un arrêt compris : devant un objet, il peut en choisir un autre.
+- SA ROUTE ENTRE DEUX TRAJETS : arrivé, ou renoncé, il la reprend avant d'en inventer un autre ; puis 120 s entre deux
+  arrêts, dès que la route est « on », sous un arrêt compris.
 - PENDANT : tout ce qui arrête un déplacement l'arrête ; STOP IMPRO et un « ignore » de sa cible aussi
   (Selecteur._arreter_son_trajet). La parole entendue, non : il écoute en marche.
 - LA RÉPONSE au scénariste est corps/etat.geste, dont la demande porte `n` ; un refus d'ici n'est qu'au journal.
@@ -33,7 +34,7 @@ def juger(sel, p: impro.Proposition, now: float) -> Tuple[Optional[Candidat], st
         return None, impro.REFUS_INCONNU, "sans cible"
     faits, rep = sel._faits_bug(), sel.reprise
     if rep is None:
-        sur_sa_route = faits.en_route and not sel.loin_de_sa_route
+        sur_sa_route = faits.en_route and not sel.loin_de_sa_route and not sel._attend_un_go(now)
     else:
         sur_sa_route = rep["sienne"] and (faits.en_route or faits.a_l_arret)
     interdits = sel.bugs.interdits(now, replace(faits, retenu=False))      # son propre arrêt : jugé par sa reprise
@@ -46,6 +47,7 @@ def juger(sel, p: impro.Proposition, now: float) -> Tuple[Optional[Candidat], st
          "ni sur sa route ni arrêté de lui-même, ou il manœuvre"),
         (sel.en_cours is not None or bool(sel.animation_state) or sel._attente_regard.tient(now), impro.REFUS_OCCUPE,
          "il fait déjà autre chose"),
+        (rep is not None and rep["trajet"], impro.REFUS_TROP_TOT, "il reprend d'abord sa route"),
         (fatigue is not None, impro.REFUS_TROP_TOT, fatigue or ""),
         (sel.route_state == "on" and sel._arret_recent(now), impro.REFUS_TROP_TOT, "trop tôt après son dernier arrêt"),
     ) if vrai), None)

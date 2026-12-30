@@ -429,7 +429,8 @@ def test_s2c_stop_de_david_pendant_le_pivot_ni_reprise_ni_go():
 def test_lubie_refusee_par_la_console_dans_les_3_s(ordre):
     out = jouer(fabriquer(), 0.0, 8.0, [(0.0, marche), (1.0, _poi("anneaux")),
                                         (2.5, lambda s, t: s.sur_console(ordre, t))])
-    assert STOP_DIDIER not in [m for _, m in moves(out)]
+    # À 5,6 s, c'est « va là » que le régisseur de ce banc laisse sans réponse (spec S1, 7 quinquies).
+    assert [t for t, m in moves(out) if m == STOP_DIDIER] == ([5.6] if ordre["cmd"] == "va_la" else [])
     assert journal(out, "arret_didier") == []
     # Refusée À L'INSTANT de l'ordre (pas au choix suivant, 2 s plus tard).
     assert [(t, p["action"]) for t, p in journal(out, "annulation")] == [(2.5, "lubie")]

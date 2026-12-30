@@ -370,7 +370,8 @@ def test_un_ordre_de_david_suspendu_par_son_arret_lui_est_rendu():
     sel.relayer_stop("didier", "regisseur", 2.0)
     sel.vider_sorties()
     out = jouer(sel, 2.1, 30.0, [(3.0, off)])
-    assert [m for _, m in moves(out)] == [ordre]
+    # Rendu, puis arrêté : le régisseur de ce banc ne répond pas (spec S1, 7 quinquies).
+    assert [m for _, m in moves(out)] == [ordre, {"cmd": "stop", "origine": "didier"}]
     # Devenu trop ancien (on lui a parlé plus d'une minute), il tombe, et son arrêt à lui reste posé : pas de go.
     sel = fabriquer()
     marche(sel, 0.0)

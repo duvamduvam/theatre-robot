@@ -126,6 +126,8 @@ def test_vers_quelqu_un_il_se_tourne_puis_avance():
     assert ordres(proposer(sel, "personne")) == [TOURNER]
     repondre(sel, 200.1, demande=TOURNER, nom="tourner")
     sel.sur_route_state("goto", 200.2)
+    for t in (201.0, 202.0, 203.0):
+        sel.sur_person_box(0.0, 0.54, 0.9, t)               # relue avant d'avancer
     finir(sel, 203.0, nom="tourner")
     assert ordres(sel.vider_sorties()) == [AVANCER] and geste(sel, 203.0) == (7, "en_cours", None)
     repondre(sel, 203.1, demande=AVANCER, nom="avancer")
@@ -141,10 +143,23 @@ def test_arrete_de_lui_meme_il_peut_aller_voir(route):
     assert ordres(proposer(sel)) == [ALLER]
 
 
-def test_arrete_devant_un_objet_il_peut_en_choisir_un_autre_avant_120_s():
+def test_arrete_de_lui_meme_hors_de_sa_route_avant_120_s():
     sel = arrete("geste_fini")
     sel.derniers[ARRET_DIDIER] = 199.0
     assert ordres(proposer(sel)) == [ALLER]
+
+
+@pytest.mark.parametrize("resultat", ["arrived", "aborted"])
+def test_apres_un_trajet_il_reprend_sa_route_avant_d_en_inventer_un_autre(resultat):
+    """Arrivé ou renoncé à 210,0 : refusé jusqu'à son « go », puis jusqu'à 120 s de son départ (200,0)."""
+    sel = parti()
+    finir(sel, 210.0, resultat, "stalled" if resultat == "aborted" else "arrived", route="off" if resultat == "aborted" else "arrived")
+    assert codes(proposer(sel, t=211.0)) == ["trop_tot"]
+    assert ticks(sel, 211.1, 228.0) == [(227.1, GO_DIDIER)]
+    sel.sur_route_state("on", 228.0)
+    sel.en_cours = None                                     # son mouvement d'ennui
+    tableau(sel, 319.0)
+    assert codes(proposer(sel, t=319.9)) == ["trop_tot"] and ordres(proposer(sel, t=320.0)) == [ALLER]
 
 
 # ================================================================ refusé : une ligne par porte

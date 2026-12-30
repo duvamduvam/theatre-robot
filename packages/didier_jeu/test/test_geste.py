@@ -1753,6 +1753,9 @@ def test_halte_refusee_apres_un_ordre_de_david_la_reprise_tombe_quand_meme(ordre
     sel = pivotant()
     COUPES[ordre][0](sel, 10.02)
     repondre(sel, 10.05, "halte_refusee", "manoeuvre")
+    if ordre == "ordre_refuse":         # muet, il serait arrêté (spec S1, 7 quinquies)
+        sel.sur_move_reply({"demande": {"cmd": "aller_voir", "objet": "lune", "origine": "david"}, "effect": "unknown",
+                            "reason": None, "source": "director"}, 10.06)
     assert sel.reprise is None and GO_DIDIER not in [m for _, m in suite(sel, 10.1, 60.0, (0.5, 0.0))]
 
 
