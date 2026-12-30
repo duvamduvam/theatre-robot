@@ -158,6 +158,9 @@ Sûreté (tests gravés + mutation) :
   consigne, dans TOUTES les phases (ALIGN, DRIVE, entrée d'orbite, FACE) et pour tous les ordres
   (T132 lot B, 17/12 : un pivot d'ALIGN figé attendait les 60 s du délai, « en plein geste »).
   Un pivot sous 0,2 rad/s (fader bas, plancher 0,15) n'est pas jugé : le délai couvre.
+- Reprise (go), qui y a droit : `arrived` suffit, sans `off` de David depuis (T262, 30/12). Le régisseur ordonne seul les
+  manœuvres ; une Route ON de David lue en retard lui retirait celle-ci et Didier restait planté. Sur `off`, il faut
+  toujours que la manœuvre soit la nôtre. Le curseur, lui, ne relance que s'il connaît la vitesse à l'arrivée.
 - Reprise (go) : le suivi d'itinéraire repart vers le **waypoint le plus
   proche devant** la pose courante (pas vers l'ancien index s'il est
   derrière). **Depuis le 22/11 (A0-4, CONV D5), il rejoint D'ABORD le point du chemin le plus

@@ -166,7 +166,7 @@ casse et espaces (`" STOP"` est un stop) ; `pause` émise par le sélecteur en `
 | Mineur 1 | Tests ajoutés pour les mutations restées vertes : garde R3 de `RelaisSeul` (test d'origine de la revue A1 rétabli), reprise qui attend la fin d'un déplacement, `self.ordre = None` dans `relayer_stop`, désarmement R2 à la fin de séance, `_ordre_console` avant `_reprise_due`. | `test_relais_seul_go_de_la_bouche_ne_leve_pas_un_stop_de_david`, `test_mineur_*` |
 | Mineur 2 (rafale R6) | Un ordre console de déplacement IDENTIQUE (même commande, même cible) reçu moins de `console.rebond_s` = 1 s après le précédent est ignoré (journal `console`, `doublon`) : un double-clic ne nourrit pas la fatigue. | `test_mineur_r6_rafale_*` |
 | Mineur 3 (« reviens » pendant un geste) | Le régisseur n'annule une manœuvre que sur un `stop` (il publie `cancel` sur `route_goto`) et ne relance la route sur un `go` qu'une fois l'état sorti de `goto`. « reviens » pendant une manœuvre : le sélecteur envoie `stop` (origine `david`), puis le `go` de David quand `route_state` quitte `goto` (au plus 5 s). Le sélecteur ne publie toujours que des demandes. | `test_mineur_reviens_*` |
-| Mineur 4 (respawn de `jeu_node`) | **Limite connue, sens sûr, pas de code** : un `jeu_node` relancé (respawn) perd son verrou, sa reprise et son ordre suspendu ; il relit les topics latchés (`route_state`, `route_state_cause`, `rehearsal/state`). Une cause `cmd` latchée d'une Route OFF ancienne, déjà suivie d'un ON, repose un verrou `route` qui ne tombera qu'au prochain OFF/ON ou GO console ; hors séance il ne fait rien de lui-même ; le régisseur garde l'arrêt vocal (M2). Au pire Didier reste arrêté, jamais il ne repart seul. |
+| Mineur 4 (respawn de `jeu_node`) | **Limite connue, sens sûr, pas de code** : un `jeu_node` relancé (respawn) perd son verrou, sa reprise et son ordre suspendu ; il relit les topics latchés (`route_state`, `route_state_cause`, `rehearsal/state`). Une cause `cmd` latchée d'une Route OFF ancienne, déjà suivie d'un ON, repose un verrou `route` qui ne tombera qu'à la prochaine Route ON (T261) ou au GO console ; hors séance il ne fait rien de lui-même ; le régisseur garde l'arrêt vocal (M2). Au pire Didier reste arrêté, jamais il ne repart seul. |
 
 ### 7 ter. Troisième relecture adverse (26/11, sur a400aa15) — FAIT FOI
 
@@ -194,4 +194,21 @@ commande, avant l'état) ; le retour à `on` efface toujours.
 | m3 | `sur_route_cause` ne remplace jamais un verrou plus fort : seul un verrou absent devient `route`. | `test_3r_m3_la_route_ne_remplace_pas_un_verrou_plus_fort` |
 | m4 | Le rebond ne mémorise que les ordres acceptés. | `test_3r_m4_un_ordre_refuse_n_arme_pas_le_rebond` |
 | m5 | Âge depuis l'ordre d'origine. | `test_3r_l_age_compte_depuis_l_ordre_d_origine` |
+
+### 7 quater. Le verrou `route` suit l'ordre lui-même (T261, 30/12) — FAIT FOI
+
+`route`, `route_state` et `route_state_cause` sont trois topics : leur ordre d'arrivée n'est pas garanti. OFF, ON, OFF
+rapprochés laissaient Didier sans verrou, et un geste pivotait sous la Route OFF.
+
+- **Posé** par le premier lu : la cause `cmd`, ou l'ordre `route` « off ». Mêmes effets (reprise désarmée, lubie annulée,
+  bug et geste coupés), jamais au-dessus d'un verrou déjà posé. Pilote de route mort : l'ordre suffit.
+- **Levé** quand `route_state` vaut « on » après un état « off » ou un ordre « on » lus depuis la pose, et **jamais** si le
+  dernier ordre lu est « off ». L'ordre « on » seul ne lève rien tant que la route ne roule pas. Le GO console lève toujours.
+- **Qui publie « off »** : David (page scène, STOP de la régie), et le régisseur qui redit le sien (`_redire_off`). Personne
+  d'autre : `test_un_off_sur_route_ne_vient_jamais_de_didier`.
+- **Limite, sens sûr** : une cause lue après le « on » qui la suit et son état repose un verrou, Didier roule en refusant
+  tout. La Route ON suivante ou le GO console le lève.
+- **Mode dégradé** : aucun verrou de route, inchangé ; il lit aussi l'ordre « on », et la cause ne lui dit plus l'état de la route.
+
+Tests : `test_verrou_route.py`, tous les ordres d'arrivée.
 | Fin de séance | Efface l'ordre suspendu. | `test_3r_toute_action…[evenement3]` |
