@@ -1058,7 +1058,10 @@ def test_ampute_il_joue_mais_ne_raconte_pas_ce_qui_a_ete_retire():
 
 @pytest.mark.parametrize("geste,attendu", [(TETE, None), (TETE_ET_PIVOT, True)])
 def test_ampute_le_scenariste_le_sait_jusqu_a_la_fin(geste, attendu):
-    sel = roule(geste)
+    sel = roule()
+    sel.derniers["arret_didier"] = 9.0      # il ne s'arrêtera pas de nouveau : le pivot est retiré
+    proposer(sel, geste)
+    sel.sur_animation_state("geste-libre", 10.1)
     assert sel.etat_corps(10.1).en_dict()["jeu"].get("ampute") is attendu
     sel.sur_animation_state("", 13.3)
     fini = sel.etat_corps(13.3).en_dict()["jeu"]
