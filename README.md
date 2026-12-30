@@ -29,7 +29,7 @@ Ce dépôt contient tout ce qui le fait vivre.
 | 😳 **Montrer ce qu'il ressent** | Yeux et bouche en LED, rubans lumineux, bras et cou suivent son humeur. |
 | 🎭 **Improviser** | Il choisit seul quoi faire : aller voir un objet, faire une remarque, bouder. |
 | 💥 **Tomber en panne, pour rire** | Sept faux bugs joués : court-circuit, bégaiement, faux redémarrage… |
-| 👀 **Regarder** | Une caméra lui dit où sont les gens et ce qui l'entoure. |
+| 👀 **Regarder** | Une caméra lui dit où sont les gens et ce qui l'entoure. En simulation, il commente aussi ce qu'il voit : un pantalon bordeaux, un photographe. |
 | 🛑 **S'arrêter** | « Stop ! », télécommande ou arrêt d'urgence : la sécurité passe avant le jeu. |
 
 <div align="center">
