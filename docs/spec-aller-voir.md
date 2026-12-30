@@ -161,6 +161,10 @@ Sûreté (tests gravés + mutation) :
 - Reprise (go), qui y a droit : `arrived` suffit, sans `off` de David depuis (T262, 30/12). Le régisseur ordonne seul les
   manœuvres ; une Route ON de David lue en retard lui retirait celle-ci et Didier restait planté. Sur `off`, il faut
   toujours que la manœuvre soit la nôtre. Le curseur, lui, ne relance que s'il connaît la vitesse à l'arrivée.
+  Un `off` connu par sa seule cause (`cmd`, que route_driver publie avant l'état, et que le régisseur peut lire avant
+  l'ordre) interdit la reprise tout autant, jusqu'à la prochaine manœuvre acceptée ; la première cause lue au démarrage,
+  latchée donc peut-être ancienne, ne compte pas. Une Route ON relance la route elle-même et n'efface rien.
+  Limite, sens sûr : la cause d'une Route OFF ancienne lue après l'acceptation d'une manœuvre bloque sa reprise, jusqu'à une Route ON.
 - Reprise (go) : le suivi d'itinéraire repart vers le **waypoint le plus
   proche devant** la pose courante (pas vers l'ancien index s'il est
   derrière). **Depuis le 22/11 (A0-4, CONV D5), il rejoint D'ABORD le point du chemin le plus

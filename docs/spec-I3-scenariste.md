@@ -384,7 +384,10 @@ Sim : pivot mesuré, retour sur la route, STOP pendant l'attente. **Vrai robot**
   n'aurait pas de reprise et resterait planté.
 - **Route rallumée après une halte** : la reprise tombe, il roule déjà. Après un « stop », elle reste : la vitesse est
   tenue à 0, son « go » seul la rend. Une lubie finit par l'un ou par l'autre : inchangée, voir T263.
-- **Curseur à 0** : la reprise attend qu'il remonte, le silence déjà écoulé compte.
+- **Curseur à 0** : la reprise attend qu'il remonte, le silence déjà écoulé compte. Remonté d'un seul cran (0,05), il est dit
+  au sélecteur ; avant, il se croyait à 0 pour toujours.
+- **Halte arrivée en retard** (abandonnée après 3 s) : la reprise est rendue, sauf si la route est déjà « on » : il roule, et
+  armée elle interdirait la halte suivante.
 - **Halte refusée après un ordre de David** : la reprise tombe comme sans cet ordre.
 - La première seconde sans roues d'un geste (`ROUES_DEBUT_MS`) est une garde de sécurité : jamais plus courte que
   `bug.vitesse_perimee_s`.

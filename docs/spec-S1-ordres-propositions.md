@@ -204,11 +204,14 @@ rapprochés laissaient Didier sans verrou, et un geste pivotait sous la Route OF
   bug et geste coupés), jamais au-dessus d'un verrou déjà posé. Pilote de route mort : l'ordre suffit.
 - **Levé** quand `route_state` vaut « on » après un état « off » ou un ordre « on » lus depuis la pose, et **jamais** si le
   dernier ordre lu est « off ». L'ordre « on » seul ne lève rien tant que la route ne roule pas. Le GO console lève toujours.
+- **Un « go » DIT ne lève jamais une Route OFF** (R3, relecture du 30/12), même quand le verrou posé est celui d'un « stop »
+  dit avant elle : refusé, `arrete` / verrou `route`, tant que le dernier ordre lu est « off ». Le verrou `voix` reste. Route
+  remise, c'est lui qui tient encore Didier (route « on », vitesse à 0) : un « go » dit, ou le GO console, le lève.
 - **Qui publie « off »** : David (page scène, STOP de la régie), et le régisseur qui redit le sien (`_redire_off`). Personne
   d'autre : `test_un_off_sur_route_ne_vient_jamais_de_didier`.
 - **Limite, sens sûr** : une cause lue après le « on » qui la suit et son état repose un verrou, Didier roule en refusant
   tout. La Route ON suivante ou le GO console le lève.
 - **Mode dégradé** : aucun verrou de route, inchangé ; il lit aussi l'ordre « on », et la cause ne lui dit plus l'état de la route.
 
-Tests : `test_verrou_route.py`, tous les ordres d'arrivée.
+Tests : `test_verrou_route.py`, tous les ordres d'arrivée ; `test_boucle_route.py`, sélecteur, régisseur et pilote en boucle fermée.
 | Fin de séance | Efface l'ordre suspendu. | `test_3r_toute_action…[evenement3]` |

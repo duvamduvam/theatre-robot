@@ -136,7 +136,7 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     posé par Didier lui-même interdirait ses bugs. Exception (T207) : `arret_david`, l'arrêt posé par David, compte à
     chaque état ; tant que le dernier lu le dit, aucun bug, et celui en scène est coupé. Il tombe avec l'état.
   - *Halte en retard* (abandonnée après 3 s, exécutée ensuite) : la reprise désarmée est rendue, sauf verrou de
-    David ; sinon Didier resterait planté par sa propre halte.
+    David ou route déjà « on » (il roule) ; sinon Didier resterait planté par sa propre halte.
   - *Il le dit* (B5d) : la consigne du bug, le sien ou celui de la page, part sur `chat_prompt` (champ `bug`) 2 s
     (`avance_parole_s`) avant `direction_ms`, comptés depuis `animation_state` ; une fois ; pas s'il est coupé, fini,
     ou si on a parlé à Didier depuis son début. La bouche invente la phrase et ne la commence que pendant ce bug. Bouche
