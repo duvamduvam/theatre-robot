@@ -538,11 +538,19 @@ def test_ampute_une_famille_perdue_ou_la_rotation_sous_la_moitie(temps, attendu)
     ("  Didier\n salue ", "Didier salue"),
     ("Il se tourne, bras levés, visage d'idée.", "Il se tourne, bras levés, visage d'idée"),
     ("Didier se redresse, yeux écarquillés, bras qui s'ouvrent comme pour accueillir une foule.",
-     "Didier se redresse, yeux écarquillés, bras qui s'ouvrent comme pour accueillir"),
+     "Didier se redresse, yeux écarquillés"),
+    ("Didier lève les deux bras vers l'avant, tête tournée vers la grue, yeux qui brillent.",
+     "Didier lève les deux bras vers l'avant, tête tournée vers la grue"),
+    ("Il salue, " + "a" * 40 + " " + "b" * 40, "Il salue, " + "a" * 40),       # la virgule est trop tôt
+    ("a" * 29 + ", " + "b" * 9 + " " + "c" * 50, "a" * 29 + ", " + "b" * 9),    # 30e caractère : trop tôt
+    ("a" * 30 + ", " + "b" * 9 + " " + "c" * 50, "a" * 30),
+    ("a" * 40 + " ; " + "b" * 9 + " " + "c" * 50, "a" * 40), ("a" * 40 + " : " + "b" * 9 + " " + "c" * 50, "a" * 40),
+    ("a" * 40 + ". " + "b" * 9 + " " + "c" * 50, "a" * 40),
+    ("a" * 40 + " " + "b" * 39 + ", " + "c" * 9, "a" * 40 + " " + "b" * 39),    # la virgule juste après 80 : rien de perdu
     ("a" * 40 + " " + "b" * 39, "a" * 40 + " " + "b" * 39),     # 80 pile : entier
     ("a" * 40 + " " + "b" * 40, "a" * 40),
     ("x" * 81, "x" * 80), ("...", ""), (None, ""), (3, ""),
 ])
-def test_decrire_un_mot_entier_et_sans_point_final(dit, garde):
+def test_decrire_coupe_a_la_ponctuation_sinon_au_mot_et_sans_point_final(dit, garde):
     assert geste_libre.decrire({"desc": dit}) == garde
     assert geste_libre.decrire(None) == ""

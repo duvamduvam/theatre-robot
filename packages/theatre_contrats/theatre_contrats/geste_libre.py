@@ -49,6 +49,7 @@ COURSE = 0.49
 SERVOS = {"tete": "neck", "bras_g": "left_arm", "bras_d": "right_arm", "yeux_g": "left_eye", "yeux_d": "right_eye"}
 LUMIERES = {"visage": "faces", "lumieres": "robot_lights"}
 TABLES = {"faces": "expressions", "robot_lights": "robot_lights"}      # piste -> clé des références
+DESC_MIN_CHARS = 30                          # une description coupée à une ponctuation en garde au moins autant
 CLES_TEMPS = ("a", *SERVOS, *LUMIERES, "son", "tourne")
 CLES_SEQUENCE = ("name", "types", "duration", "desc", *bugs_joues.PISTES)
 
@@ -93,12 +94,13 @@ def composer(geste: object, references: Dict[str, Any]) -> Tuple[Optional[Dict[s
 
 def decrire(geste: object) -> str:
     """Ce que le public voit, sur une ligne, sans ponctuation finale (le texte est cité dans des phrases) ; trop long, il
-    s'arrête à un mot entier. "" si le LLM l'a oublié."""
+    s'arrête à la dernière ponctuation, ou à un mot entier s'il ne resterait presque rien. "" si le LLM l'a oublié."""
     texte = geste.get("desc") if isinstance(geste, dict) else None
     texte = " ".join(texte.split()) if isinstance(texte, str) else ""
     if len(texte) > bugs_joues.DESC_MAX_CHARS:
         debut = texte[:bugs_joues.DESC_MAX_CHARS + 1]
-        texte = debut.rpartition(" ")[0] or debut[:-1]
+        ponctuation = max(debut.rfind(signe) for signe in ",;:.")
+        texte = debut[:ponctuation] if ponctuation >= DESC_MIN_CHARS else debut.rpartition(" ")[0] or debut[:-1]
     return texte.rstrip(" .,;:…")
 
 
