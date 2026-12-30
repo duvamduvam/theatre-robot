@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from didier_vision.ai import llm_providers
+from didier_vision.ai.reflection_contract import DIRECTION_MAX_CHARS
 from didier_vision.vision_config import anthropic_api_key, get_secret
 
 logger = logging.getLogger(__name__)
@@ -88,20 +89,24 @@ Règles :
 
 DEFAULT_PARTNER = "le comédien qui l'accompagne"
 
-# Lot I3-0 : variante « jeu » du prompt (spec I3 §4.1). Deux pièces : la ligne du formulaire (remplacée
-# dans le gabarit ci-dessus, exactement une fois : un test le garantit) et un bloc ajouté en fin.
-# Texte RÉGLÉ au banc (tools/banc_i3.py, docs/seances/bancs/2026-12-17-i3-0*.json) puis gravé en test.
+# Variante « jeu » du prompt (lot L3, spec I3 R2 quater) : le scénariste COMPOSE un geste (theatre_contrats.geste_libre).
+# Deux pièces : la ligne du formulaire (remplacée dans le gabarit ci-dessus, exactement une fois : un test le garantit)
+# et un bloc ajouté en fin. Texte gravé en test : le modifier = rejouer le banc (tools/banc_i3.py).
 FORMULAIRE_ACTION = '"action": "parler" ou "s_arreter" ou "rien", '
-FORMULAIRE_ACTION_JEU = ('"action": "parler" ou "s_arreter" ou "jouer" ou "rien", "geste": {"quoi": "<nom exact pris '
-                         'dans « Ce que ton corps sait jouer maintenant », ou regarder>", "cible": "<seulement pour '
-                         'regarder : un objet de la liste, gauche, droite, devant ou moi>" ou null} ou null, ')
+FORMULAIRE_ACTION_JEU = ('"action": "parler" ou "s_arreter" ou "jouer" ou "rien", "geste": {"desc": "<ce que le public '
+                         'voit, 80 caractères au plus>", "temps": [{"a": 0, "<clé>": <valeur>}, <8 au plus>]} ou null, ')
 BLOC_JEU = """\
-Ton corps sait aussi JOUER, et c'est toi qui inventes quand. La section « Ce que ton corps sait jouer maintenant » donne ses gestes du moment : il n'en existe pas d'autre.
-- "action": "jouer" avec "geste": {"quoi": "<nom exact pris dans cette section>", "cible": null} : son corps joue le geste D'ABORD (il peut refuser), puis Didier parle avec ta direction. Ta direction ne nomme ni ne décrit jamais le geste (son corps le lui dira) : elle dit seulement ce que Didier dit ou fait ensuite, en mots.
-- "geste": {"quoi": "regarder", "cible": "<nom exact d'un objet de la liste, ou gauche, droite, devant, moi>"} : il tourne la tête, sans y aller. C'est la seule exception à « Jamais chercher, aller quelque part, se tourner, regarder une chose, lire, prendre, ouvrir, fouiller ni ramasser ». Quand on parle d'un objet de la liste, ou que du monde arrive d'un côté, regarder est souvent le geste juste.
-- Un geste ne se joue qu'à l'arrêt : s'il roule, la seule chose que tu peux lui faire faire est "s_arreter".
-- Un geste ne se joue jamais sur quelqu'un qui parle : si la dernière ligne de la transcription est une phrase interrompue ou inachevée, c'est "rien". Un échange fragile (un passant timide, hésitant, qui vient d'engager la conversation) ne se bouscule pas par un geste : "rien".
-- N'invente un geste que s'il répond à ce qui vient d'être dit ou vu, maintenant ; "raison" le dit. Choisis celui dont la description colle à CET instant, pas le plus neutre ni le même par habitude. Jamais deux fois la même idée (« joué récemment » dans ta mémoire). Le plus souvent : "rien"."""
+Ton corps sait aussi JOUER, et c'est toi qui INVENTES le geste : "action": "jouer" avec "geste". C'est la seule exception à « Tu ne pilotes pas le corps », et elle ne vaut que pour "geste", jamais pour "direction".
+- Le geste D'ABORD (son corps peut refuser), puis Didier parle avec ta direction. Elle ne nomme ni ne décrit jamais le geste : seulement ce que Didier dit ensuite. "direction": null = un geste muet.
+- "temps" : les moments du geste. Chacun a "a", l'instant en secondes depuis le début (10 au plus), et seulement les clés qui changent ; le reste continue, et tout revient seul au repos à la fin.
+  "tourne" : tout son corps pivote sur place, en degrés, + vers sa gauche, - vers sa droite, 360 au plus ; 1 s pour se lancer, puis 3 s par demi-tour. Chaque valeur s'ajoute : 60 puis -60 pour revenir, 0 ne fait rien.
+  "bras_g", "bras_d" : de -100 (levé vers l'arrière) à 100 (levé vers l'avant), 0 = pendant. Jamais un bras levé seul : les deux ensemble, ou l'un devant et l'autre derrière.
+  "tete" : de -100 (à sa gauche) à 100 (à sa droite), 0 = droit devant. "yeux_g", "yeux_d" : pareil, un œil chacun.
+  "visage", "lumieres", "son" : un nom exact pris dans « Ce que ton corps peut faire maintenant ».
+- Le public est à dix mètres, dans la rue : joue GRAND, exagéré, comme au mime. Une petite inclinaison de tête ne se voit pas : va à 70 ou plus. La tête seule ne suffit pas : les bras battent, moulinent, tombent ; le corps entier se tourne vers quelqu'un, lui tourne le dos, fait le tour complet. Trois à six temps : un départ, un sommet, une chute, et le visage change avec l'émotion.
+- Quand jouer : son corps réagit avant ses mots. Quand la dernière chose dite ou vue le touche (on parle de lui, on le regarde, on se moque, on l'aime, on arrive, on part, on lui montre quelque chose), choisis "jouer" plutôt que "parler" ou "rien". Un geste ne coupe la parole à personne : que Didier vienne de répondre, ou qu'on attende une réponse, n'est pas une raison de rester immobile. "raison" dit à quoi il répond.
+- "rien" quand l'instant ne le regarde pas : les gens sont occupés entre eux ou ailleurs, quelqu'un a mal ou de la peine, ou il ne s'est rien passé depuis son dernier geste ; quand la dernière phrase est interrompue ou inachevée ; quand l'échange est fragile (un passant timide, hésitant).
+- Jamais deux fois la même idée (« Joué récemment » dans ta mémoire)."""
 
 _ROLE_LABELS = {"david": "David", "didier": "Didier"}
 
@@ -113,9 +118,9 @@ MARQUE_FAUX = " (FAUX : {fait})"
 
 def render_system_prompt(partner: Optional[str], destination: str, jeu: bool = False) -> str:
     """Prompt système avec partenaire (absent/vide → « le comédien qui
-    l'accompagne ») et destination substitués. `jeu` (lot I3-0, spec I3 §4.1) : False = le texte
-    d'avant, IDENTIQUE à l'octet (test d'égalité gravé) ; True = l'action « jouer » et son
-    « geste » au formulaire, plus le bloc BLOC_JEU en fin de prompt."""
+    l'accompagne ») et destination substitués. `jeu` : False = le texte sans jeu, IDENTIQUE à
+    l'octet (test d'égalité gravé) ; True = l'action « jouer » et son « geste » au formulaire,
+    plus le bloc BLOC_JEU en fin de prompt."""
     partner = (partner or "").strip() or DEFAULT_PARTNER
     texte = REFLECTION_SYSTEM_PROMPT
     if jeu:
@@ -136,16 +141,10 @@ ACTION_ARRET = "s_arreter"      # = theatre_contrats.impro.PROPOSITION_ARRET (é
 ACTION_RIEN = "rien"
 ACTIONS = (ACTION_PARLER, ACTION_ARRET, ACTION_RIEN)
 
-# Lot I3-0 (spec I3 §4.1-4.2, 17/12) : la FORME de l'invention du scénariste, que le node n'emploie pas
-# encore (`jeu=False` partout : rien ne change en production). « jouer » + un « geste » {quoi, cible} :
-# `quoi` est « regarder » ou l'id d'une séquence du répertoire donné DANS CET APPEL ; `cible` ne sert
-# qu'à « regarder » (un côté, ou le nom d'un objet du tableau). ACTIONS ne change pas : « jouer » n'est
-# une action que si l'appel offre le jeu (ACTIONS_JEU) ; sans répertoire donné, elle se lit « rien »
-# comme toute valeur hors liste (le comportement d'avant, direction gardée).
-ACTION_JOUER = "jouer"
+# « jouer » + un « geste » composé (lot L3). ACTIONS ne change pas : « jouer » n'est une action que si l'appel offre le
+# jeu (ACTIONS_JEU) ; sinon elle se lit « rien » comme toute valeur hors liste, direction gardée.
+ACTION_JOUER = "jouer"          # = theatre_contrats.impro.PROPOSITION_JOUER (égalité gravée en test)
 ACTIONS_JEU = ACTIONS + (ACTION_JOUER,)
-GESTE_REGARDER = "regarder"
-COTES_REGARD = ("gauche", "droite", "devant", "moi")
 
 # Objets du TABLEAU DES OBJETS (lot O1, 18/11) donnés à la réflexion : les MÊMES noms que la
 # bouche, pour que sa phrase de situation dise « la table_basse » et non « une table » que la
@@ -208,7 +207,7 @@ def build_messages(transcript, perception: str, mission_summary: str,
                    destination: str, persona: Optional[str] = None,
                    camera_is_partner: bool = False,
                    passing_poi: Optional[str] = None, objets: Optional[str] = None,
-                   memoire: Optional[str] = None, repertoire=None,
+                   memoire: Optional[str] = None, palette=None,
                    corps: Optional[str] = None) -> list:
     """Messages `system` + `user` de l'appel. `transcript` : liste de
     {"role": "david"|"didier", "text"[, "faux": <ce qui est vrai>]} (les TRANSCRIPT_MAX_LINES
@@ -232,9 +231,9 @@ def build_messages(transcript, perception: str, mission_summary: str,
     qu'il s'arrête »), 2 sur 3 après. `objets` (objets_ligne, lot O1) : la ligne
     des objets du tableau, ajoutée sous la perception. `memoire` (lot S4-d,
     MemoireDirections.texte) : objets déjà commentés et directions fermées, section « Ta
-    mémoire ». `repertoire` (lot I3-0, liste d'impro.EntreeRepertoire ; None = le jeu n'est pas
-    offert, messages d'avant inchangés) : prompt en variante « jeu » et section « Ce que ton corps
-    sait jouer maintenant » sous la perception. `corps` (T156 : la phrase FRAÎCHE de corps/etat,
+    mémoire ». `palette` (lot L3, theatre_contrats.impro.Palette ; None = le jeu n'est pas
+    offert, messages inchangés à l'octet) : prompt en variante « jeu » et section « Ce que ton corps
+    peut faire maintenant » sous la perception. `corps` (T156 : la phrase FRAÎCHE de corps/etat,
     None = absente ou périmée, messages d'avant inchangés) : section CORPS_TITRE sous la perception,
     pour que le metteur en scène ne contredise pas un geste en cours. Image jointe en data-URL JPEG base64."""
     lines = []
@@ -259,8 +258,8 @@ def build_messages(transcript, perception: str, mission_summary: str,
     ]
     if corps:
         sections.append(CORPS_TITRE + "\n" + corps)
-    if repertoire is not None:
-        sections.append(jeu_section(repertoire))
+    if palette is not None:
+        sections.append(jeu_section(palette))
     sections.append("Mission :\n" + (mission_summary or "(aucune)"))
     if memoire:
         sections.append("Ta mémoire :\n" + memoire)
@@ -283,36 +282,25 @@ def build_messages(transcript, perception: str, mission_summary: str,
         content = text
     return [
         {"role": "system", "content": render_system_prompt(partner, destination,
-                                                           jeu=repertoire is not None)},
+                                                           jeu=palette is not None)},
         {"role": "user", "content": content},
     ]
 
 
-# Lot I3-0 (spec I3 §4.1) : ce que le scénariste lit du corps. Une ligne par entrée DISPONIBLE du
-# répertoire (publié par le sélecteur), plus le verbe « regarder ». Textes EXACTS gravés en test.
-JEU_TITRE = "Ce que ton corps sait jouer maintenant :"
-JEU_LIGNE_REGARDER = "- regarder : un objet de la liste, ou gauche, droite, devant, moi"
-JEU_GENRES_DITS = {"bug": "faux bug", "expression": "expression"}
+# Lot L3 : ce que le scénariste lit du corps. Textes EXACTS gravés en test.
+JEU_TITRE = "Ce que ton corps peut faire maintenant :"
 
 
-def jeu_section(repertoire) -> str:
-    """Section « Ce que ton corps sait jouer maintenant » : les entrées `dispo` de `repertoire`
-    (impro.EntreeRepertoire), puis la ligne fixe du regard."""
-    lignes = [f"- {e.id} ({JEU_GENRES_DITS.get(e.genre, e.genre)}) : {e.desc}"
-              for e in repertoire if e.dispo]
-    return "\n".join([JEU_TITRE] + lignes + [JEU_LIGNE_REGARDER])
+def jeu_section(palette) -> str:
+    """Une ligne par famille de la palette publiée par le sélecteur : chaque nom, et ce qu'on en voit."""
+    return "\n".join([JEU_TITRE] + [
+        f"- {famille} : " + " ; ".join(f'"{nom}" ({desc})' for nom, desc in noms.items())
+        for famille, noms in palette.items()])
 
 
-def jeu_memoire(joues, refus=None) -> str:
-    """Deux lignes de la section « Ta mémoire » (spec I3 §4.1) : `joues` = les derniers gestes
-    finis (ids ou noms, déjà bornés par l'appelant), `refus` = (quoi, raison dite) du dernier refus
-    ou None. "" si rien à dire."""
-    lignes = []
-    if joues:
-        lignes.append("Joué récemment : " + " ; ".join(joues) + ".")
-    if refus:
-        lignes.append(f"Refusé à l'instant : {refus[0]} ({refus[1]}).")
-    return "\n".join(lignes)
+def jeu_memoire(joues) -> str:
+    """Ligne de « Ta mémoire » : les descriptions des derniers gestes joués (déjà bornés par AttenteJeu) ; "" si aucun."""
+    return "Joué récemment : " + " ; ".join(joues) + "." if joues else ""
 
 
 @dataclass
@@ -323,8 +311,8 @@ class ReflectionResult:
     action: str = ACTION_RIEN       # une valeur de ACTIONS (lot S4-d)
     objet: Optional[str] = None     # nom donné par le LLM ; le node le valide contre le tableau
     raison: str = ""
-    geste: Optional[tuple] = None   # lot I3-0 : (quoi, cible) d'un « jouer » LISIBLE, sinon None
-    geste_rejete: Optional[str] = None   # « jouer » lu « rien » : "geste", "quoi" ou "cible" (journal, banc)
+    geste: Optional[dict] = None    # le geste d'un « jouer », TEL QUEL : le sélecteur le compose
+    geste_rejete: bool = False      # « jouer » sans geste lisible, lu « rien » (journal, banc)
 
     @property
     def parler(self) -> bool:
@@ -361,39 +349,20 @@ def _balanced_objects(text: str):
 
 
 def _opt_text(value) -> Optional[str]:
-    return (value.strip() or None) if isinstance(value, str) else None
+    """Texte rogné, None si vide. Un demi-caractère (« \\ud83d ») devient « ? » : dans un message ROS, il ferait
+    tomber le node."""
+    return (value.encode("utf-8", "replace").decode().strip() or None) if isinstance(value, str) else None
 
 
-def lire_geste(geste, repertoire, tableau) -> tuple:
-    """Lecture STRICTE du champ « geste » d'un « jouer » (spec I3 §4.2) -> ((quoi, cible), None) si
-    lisible, (None, motif) sinon. Lisible : `quoi` = « regarder » avec une cible qui est un côté
-    (COTES_REGARD) ou un nom exact du `tableau`, ou `quoi` = l'id d'une entrée `dispo` du `repertoire`
-    DONNÉ DANS CET APPEL (cible ignorée : toujours None). Motifs : "geste" (absent, pas un objet,
-    `quoi` vide), "quoi" (ni regarder ni une entrée dispo), "cible" (regarder sans cible valable)."""
-    if not isinstance(geste, dict):
-        return None, "geste"
-    quoi, cible = _opt_text(geste.get("quoi")), _opt_text(geste.get("cible"))
-    if quoi is None:
-        return None, "geste"
-    if quoi == GESTE_REGARDER:
-        if cible in COTES_REGARD or objet_du_tableau(tableau, cible) is not None:
-            return (quoi, cible), None
-        return None, "cible"
-    if any(e.dispo and e.id == quoi for e in repertoire):
-        return (quoi, None), None
-    return None, "quoi"
-
-
-def parse_reflection(text, repertoire=None, tableau=None) -> Optional[ReflectionResult]:
+def parse_reflection(text, jeu: bool = False) -> Optional[ReflectionResult]:
     """Réponse du LLM -> ReflectionResult ; None si aucun objet JSON valide.
     Tolère du texte autour (balises ```json, bavardage) : prend le premier
     objet `{…}` équilibré qui se décode en dict. `null`/absent → None / {} /
     False. `action` hors de ACTIONS (ou absente) = « rien ». Jamais d'exception.
-    Lot I3-0 : `repertoire` (liste d'EntreeRepertoire donnée à CET appel ; None = le jeu n'était pas
-    offert) et `tableau` (objets) ouvrent « jouer ». Un « jouer » sans geste lisible (lire_geste) se
-    lit « rien » ET sa direction n'est pas ouverte : une invention se joue entière ou pas du tout, sa
-    direction parlait d'un geste qui n'aura pas lieu (`geste_rejete` dit pourquoi). Sans répertoire,
-    « jouer » est une valeur hors liste comme une autre : « rien », direction gardée."""
+    `jeu` : le jeu était offert à CET appel. Un « jouer » sans « geste » dont « temps » est une liste non vide se
+    lit « rien » ET sa direction n'est pas ouverte : une invention se joue entière ou pas du tout. Le contenu du
+    geste n'est pas jugé ici (geste_libre.composer, chez le sélecteur). Jeu non offert : « jouer » est une valeur
+    hors liste comme une autre, direction gardée."""
     if not isinstance(text, str):
         return None
     obj = None
@@ -412,14 +381,15 @@ def parse_reflection(text, repertoire=None, tableau=None) -> Optional[Reflection
     update = ({k: v for k, v in mission.items() if v is not None}
               if isinstance(mission, dict) else {})
     action = obj.get("action")
-    offertes = ACTIONS if repertoire is None else ACTIONS_JEU
+    offertes = ACTIONS_JEU if jeu else ACTIONS
     # Égalité stricte sur la liste fermée : "Parler", true ou "stop" valent « rien ».
     action = action if isinstance(action, str) and action in offertes else ACTION_RIEN
-    direction, geste, rejete = _opt_text(obj.get("direction")), None, None
+    direction, geste, rejete = _opt_text(obj.get("direction")), None, False
     if action == ACTION_JOUER:
-        geste, rejete = lire_geste(obj.get("geste"), repertoire, tableau)
-        if geste is None:
-            action, direction = ACTION_RIEN, None
+        geste = obj.get("geste")
+        temps = geste.get("temps") if isinstance(geste, dict) else None
+        if not (isinstance(temps, list) and temps):
+            action, direction, geste, rejete = ACTION_RIEN, None, None, True
     return ReflectionResult(
         situation=_opt_text(obj.get("situation")),
         direction=direction,
@@ -484,8 +454,8 @@ class Reflector:
         return content, finish_reason
 
     def reflect(self, messages: list, model: Optional[str] = None,
-                extra_body: Optional[dict] = None) -> Optional[ReflectionResult]:
-        """`model`/`extra_body` surchargent les défauts (réflexion profonde).
+                extra_body: Optional[dict] = None, jeu: bool = False) -> Optional[ReflectionResult]:
+        """`model`/`extra_body` surchargent les défauts (réflexion profonde) ; `jeu` : cf. parse_reflection.
         Rend None si le contenu est vide ou illisible (warning loggué) ;
         les erreurs réseau/API se propagent (l'appelant les logge) — après la
         bascule de secours si elle s'applique."""
@@ -497,7 +467,7 @@ class Reflector:
                 "budget max_tokens=%d épuisé par la réflexion ?",
                 model, self.last_provider, finish_reason, self._max_tokens)
             return None
-        result = parse_reflection(content)
+        result = parse_reflection(content, jeu)
         if result is None:
             logger.warning("réflexion : réponse sans JSON exploitable : %r", content[:200])
         return result
@@ -532,16 +502,14 @@ def direction_pour_bouche(direction: str, objet) -> str:
     return direction + gabarit.format(nom=objet.nom, loin=loin)
 
 
-# Lot I3-0 (spec I3 §4.3) : la direction d'une invention, servie à la bouche APRÈS la réponse du corps,
-# suivie d'un fait posé par le CODE (comme DIRECTION_VU ci-dessus). Textes EXACTS gravés en test.
+# La direction d'un geste, servie à la bouche APRÈS la réponse du corps, suivie d'un fait posé par le CODE (comme
+# DIRECTION_VU ci-dessus). Texte EXACT gravé en test.
 DIRECTION_JOUE = " (Ton corps vient de jouer : {desc}.)"
-DIRECTION_REGARDE = " (Tu regardes : {cible}.)"
 
 
-def direction_jeu(direction: str, geste: tuple, desc: Optional[str] = None) -> str:
-    """Direction + ce que le corps a fait. `geste` = (quoi, cible) de ReflectionResult.geste ;
-    `desc` = la description du répertoire pour une séquence (ignorée pour « regarder »)."""
-    quoi, cible = geste
-    if quoi == GESTE_REGARDER:
-        return direction + DIRECTION_REGARDE.format(cible=cible)
-    return direction + DIRECTION_JOUE.format(desc=desc)
+def direction_du_geste(direction: str, objet, desc: str) -> str:
+    """Direction servie après un geste, à la taille de chat_prompt : c'est ELLE qui raccourcit, jamais ce que le corps a
+    joué ni ce que Didier sait de son objet (281 caractères au plus, d'après leurs contrats)."""
+    faits = direction_pour_bouche("", objet) + DIRECTION_JOUE.format(desc=desc)
+    place = DIRECTION_MAX_CHARS - len(faits)
+    return (direction if len(direction) <= place else direction[:place - 1].rstrip() + "…") + faits

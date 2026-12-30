@@ -191,6 +191,7 @@ class Jeu:
     etat: str                       # clés de PHRASES_JEU[genre]
     n: Optional[int] = None         # geste : la proposition à laquelle il répond
     raison: Optional[str] = None    # geste : code du refus ou de la coupure
+    vu_en_scene: bool = True        # geste coupé sans avoir paru : aucune phrase (pas sur le fil, la phrase y est)
 
 
 @dataclass(frozen=True)
@@ -579,7 +580,7 @@ def composer(marche: str, cause: str, repart_dans_s: Optional[float] = None, ges
     else:
         phrases = list(PHRASE_ARRETE)
     dit = phrase_geste(geste) if geste is not None and marche != GESTE else None
-    modele = None if jeu is None else PHRASES_JEU[jeu.genre][jeu.etat]
+    modele = None if jeu is None or not jeu.vu_en_scene else PHRASES_JEU[jeu.genre][jeu.etat]
     joue = None if jeu is None or modele is None else modele.format(desc=jeu.desc)
     # Pendant qu'il le joue, le bug passe avant le dernier geste (à l'arrêt, l'état prend déjà deux phrases).
     suite = (joue, dit) if jeu is not None and jeu.etat == JEU_EN_COURS else (dit, joue)

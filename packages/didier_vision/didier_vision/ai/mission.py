@@ -34,10 +34,10 @@ SIGNALEMENT_MAX_CHARS = 80
 
 def _text(value, max_chars: int) -> Optional[str]:
     """Chaîne rognée et tronquée à `max_chars` ; None si absente, vide ou
-    non-str (null/vide ignorés)."""
+    non-str (null/vide ignorés). Un demi-caractère devient « ? », comme dans reflection._opt_text."""
     if not isinstance(value, str):
         return None
-    value = value.strip()[:max_chars].rstrip()
+    value = value.encode("utf-8", "replace").decode().strip()[:max_chars].rstrip()
     return value or None
 
 

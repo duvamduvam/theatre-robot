@@ -2,8 +2,9 @@
 
 QUOI : `ReflectionScheduler` décide à quel moment lancer un appel de
       réflexion (événements, battement de fond) ; `SpontaneousPolicy` décide si
-      le résultat peut déclencher un tour de parole spontané. Modules PURS
-      (stdlib seule, horloge injectée par `now_s`) : testables sans ROS.
+      le résultat peut déclencher un tour de parole spontané ; `AttenteJeu`
+      suit le geste proposé jusqu'à la réponse du corps. Modules PURS
+      (stdlib et theatre_contrats, horloge injectée par `now_s`) : testables sans ROS.
 POURQUOI (cf. dadou_robot_ros/docs/etude-niveaux-reflexion.md §4 et §10) :
       un appel coûte 4-7 s et de l'argent ; la scène doit rester vivante sans
       que Didier interrompe quelqu'un ni parle dans le vide. Chaque garde-fou
@@ -13,6 +14,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Optional
+
+from theatre_contrats import corps_etat
 
 # Ordre de priorité pour le libellé de raison d'un job.
 _KINDS = ("david", "didier", "poi", "person_appeared", "instruction", "reflect")
@@ -375,3 +378,75 @@ class MemoireDirections:
             lignes.append("Directions fermées, ne les redonne pas : " + " ; ".join(
                 f"n°{n} « {t[:FERMEE_MAX_CHARS]} » ({c})" for n, t, c in self._fermees) + ".")
         return "\n".join(lignes)
+
+
+# ---------------------------------------------------------------- le geste proposé (lot L3)
+REPONSE_MAX_S = 5.0         # le sélecteur répond dans la seconde ; au-delà, il est mort ou n'a rien reçu
+SUITE_MAX_S = 12.0          # depuis « en cours » : un geste dure 10 s au plus
+REFUS_PAUSE_S = 20.0        # refusé : Didier parle au lieu d'insister
+JOUES_MAX = 4
+JOUES_MEMOIRE_S = 300.0
+
+
+@dataclass(frozen=True)
+class GestePropose:
+    """Un « jouer » parti au sélecteur ; sa direction n'est ouverte et dite que si le corps l'a joué."""
+    n: int
+    direction: Optional[str]
+    objet: object               # theatre_contrats.objets.Objet ou None
+    raison: str
+
+
+class AttenteJeu:
+    """Un seul geste à la fois, de la proposition à la réponse de `corps/etat.jeu` (spec I3 R2 quater) : le geste
+    d'abord, la parole ensuite. Tient aussi ce que le corps a joué récemment. Non thread-safe : le verrou est celui
+    du node."""
+
+    def __init__(self, n: int):
+        """`n` : l'heure (s) au démarrage. corps/etat est latché et porte peut-être la réponse d'une vie précédente."""
+        self.prochain = n
+        self._geste: Optional[GestePropose] = None
+        self._limite = 0.0
+        self._en_cours: Optional[str] = None        # sa description, dès que le corps l'a dit en cours
+        self._refus: Optional[float] = None
+        self._joues: list = []                      # [(heure, description)]
+
+    def en_attente(self, now_s: float) -> bool:
+        if self._geste is not None and now_s >= self._limite:
+            self.fermer(now_s)
+        return self._geste is not None
+
+    def offrable(self, now_s: float) -> bool:
+        return not self.en_attente(now_s) and (self._refus is None or now_s - self._refus >= REFUS_PAUSE_S)
+
+    def proposer(self, direction: Optional[str], objet, raison: str, now_s: float) -> None:
+        """Le geste numéro `prochain` part."""
+        self._geste = GestePropose(self.prochain, direction, objet, raison)
+        self._limite = now_s + REPONSE_MAX_S
+        self.prochain += 1
+
+    def fermer(self, now_s: float) -> None:
+        """Plus rien à servir. Vu en cours, il a été joué, au moins en partie : il entre en mémoire."""
+        if self._en_cours is not None:
+            self._joues = (self._joues + [(now_s, self._en_cours)])[-JOUES_MAX:]
+        self._geste = self._en_cours = None
+
+    def recevoir(self, jeu: Optional[corps_etat.Jeu], now_s: float) -> Optional[GestePropose]:
+        """`corps/etat.jeu`, redit toutes les 2 s -> le geste FINI dont la direction est à servir, une seule fois."""
+        if not self.en_attente(now_s) or jeu is None or jeu.genre != corps_etat.JEU_GESTE or jeu.n != self._geste.n:
+            return None
+        if jeu.etat == corps_etat.JEU_EN_COURS:
+            if self._en_cours is None:              # redit, il ne repousse pas la limite
+                self._en_cours, self._limite = jeu.desc, now_s + SUITE_MAX_S
+            return None
+        geste = self._geste if jeu.etat == corps_etat.JEU_FINI else None
+        if geste is not None:                       # « en cours » a pu se perdre (latché, profondeur 1)
+            self._en_cours = jeu.desc
+        elif jeu.etat == corps_etat.JEU_REFUSE:
+            self._refus = now_s
+        self.fermer(now_s)
+        return geste
+
+    def joues(self, now_s: float) -> list:
+        """Descriptions des derniers gestes joués, le plus ancien d'abord."""
+        return [desc for t, desc in self._joues if now_s - t <= JOUES_MEMOIRE_S]

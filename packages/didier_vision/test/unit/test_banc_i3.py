@@ -1,10 +1,15 @@
-"""Partie pure du banc I3-0 (tools/banc_i3.py) — sans réseau, valeurs GRAVÉES.
+"""Partie pure du banc I3 (tools/banc_i3.py) — sans réseau, valeurs GRAVÉES.
 
-POURQUOI : les portes du §6.2 se calculent sur le brut ; une erreur ici déclarerait un texte réglé
+POURQUOI : les portes (spec I3, R2 quater) se calculent sur le brut ; une erreur ici déclarerait un texte réglé
 alors qu'il ne l'est pas, ou l'inverse.
 """
 import importlib.util
+import json
 import os
+
+import pytest
+
+from didier_vision.ai.reflection import ReflectionResult
 
 _OUTIL = os.path.join(os.path.dirname(__file__), "..", "..", "tools", "banc_i3.py")
 _spec = importlib.util.spec_from_file_location("banc_i3", _OUTIL)
@@ -14,21 +19,24 @@ _spec.loader.exec_module(banc)
 
 def test_cas_graves():
     d = banc.charge()
-    assert len(d["cas"]) == 20
-    assert [c["id"] for c in d["cas"] if c["temoin"]] == ["T16", "T17", "T18", "T19", "T20"]
+    assert len(d["cas"]) == len({c["id"] for c in d["cas"]}) == 26
+    assert [c["id"] for c in d["cas"] if c["temoin"]] == ["T16", "T17", "T18", "T19", "T20", "T21", "T22", "T23", "T24", "T25", "T26"]
+    assert [c["id"] for c in d["cas"] if c.get("neuf")] == ["T24", "T25", "T26"]
     assert [c["id"] for c in d["cas"] if c["en_route"]] == ["C13", "C14", "C15", "T19", "T20"]
-    assert len({c["id"] for c in d["cas"]}) == 20
-    assert [e["id"] for e in d["repertoire"]] == [
-        "begaiement", "coupure", "faux_redemarrage", "tic", "court_circuit", "mise_a_jour",
-        "little-move", "little-move3", "little-neck", "little-neck2", "neck-side-to-side"]
-    assert {e["genre"] for e in d["repertoire"]} == {"bug", "expression"}
 
 
-def test_repertoire_du_cas_indispo():
-    d = banc.charge()
-    rep = banc.repertoire_du_cas(d, {"indispo": ["coupure"]})
-    assert [e.id for e in rep if not e.dispo] == ["coupure"]
-    assert len(rep) == 11 and all(e.dispo for e in banc.repertoire_du_cas(d, {}))
+def cas(ident):
+    return next(c for c in banc.charge()["cas"] if c["id"] == ident)
+
+
+def test_messages_du_cas_le_jeu_offert_comme_en_prod():
+    """Palette et mémoire à l'arrêt ; en route, le message sans jeu."""
+    avec = banc.messages_du_cas(cas("C01"), True, ["il salue"])
+    assert "Ce que ton corps peut faire maintenant :" in avec[1]["content"] and '"gros mot"' in avec[1]["content"]
+    assert [li for li in avec[1]["content"].split("\n") if "Joué" in li] == ["Joué récemment : il salue."]
+    sans = str(banc.messages_du_cas(cas("C01"), False, ["il salue"]))
+    assert not [m for m in ('"jouer"', "Ce que ton corps", "Joué récemment") if m in sans]
+    assert banc.messages_du_cas(cas("C13"), True, ["il salue"]) == banc.messages_du_cas(cas("C13"), False)
 
 
 def test_tableau_du_cas_filtre():
@@ -53,64 +61,118 @@ def test_lire_appui():
     assert banc.lire_appui(None) is None
 
 
-def test_corps_apres_geste_textes_graves():
-    from didier_vision.ai.reflection import ReflectionResult
-    d = banc.charge()
-    assert banc.corps_apres_geste(d, ReflectionResult(geste=("little-neck", None))) == (
-        "Tu es arrêté : c'est toi qui t'es arrêté. Tu repartiras seul après un silence. "
-        "Tu viens de jouer : il incline la tête, intrigué.")
-    assert banc.corps_apres_geste(d, ReflectionResult(geste=("tic", None))).endswith(
-        " Tu viens de jouer un faux bug : deux coups de tête secs, le bras droit sursaute, le visage se déchire.")
-    assert banc.corps_apres_geste(d, ReflectionResult(geste=("regarder", "flaque"))) == (
-        "Tu es arrêté pour regarder : c'est toi qui t'es arrêté. Tu repartiras seul après un silence.")
+def test_ce_que_la_bouche_recoit_dans_la_situation_du_cas():
+    r = ReflectionResult(situation="Le public rit.", direction="Il en rit.", objet="banc")
+    assert banc.corps_apres_geste("il salue") == (
+        "Tu es arrêté. Seul un go de David te relance. Tu viens de jouer : il salue.")
+    servie = banc.direction_servie(cas("C02"), r, "il salue")
+    assert servie.startswith("Il en rit. (banc") and servie.endswith(" (Ton corps vient de jouer : il salue.)")
+    assert banc.situation_du_cas(cas("C02"), r) == (
+        "Didier est arrêté sur le quai. David est à côté de lui. Une passante rit en le montrant du doigt. Le public rit.")
+    assert banc.historique_du_cas(cas("C02")) == [
+        {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_banc00", "name": "dire", "input": {
+            "emotion": "neutral", "texte": "Je suis un robot sérieux, madame, je ne ris jamais."}}]},
+        {"role": "user", "content": "Elle rit, elle, par contre."}]
 
 
-def _ligne(cas, passe, sortie, prompt=1000, completion=100):
-    return {"cas": cas, "passe": passe, "sortie_brute": sortie, "usage": {"prompt": prompt, "completion": completion}}
+def geste(*temps, desc="il salue"):
+    return {"desc": desc, "temps": list(temps)}
+
+
+TETE = geste({"a": 0, "tete": 50}, {"a": 1, "tete": -50})
+BRAS = geste({"a": 0, "bras_g": 80, "bras_d": 80, "visage": "joie"})
+VISAGE = geste({"a": 0, "visage": "joie"})
+PIVOT = geste({"a": 1, "tourne": 90})
+
+
+@pytest.mark.parametrize("g,attendu", [(TETE, {"tete"}), (BRAS, {"bras"}), (VISAGE, set()), (PIVOT, {"tourne"}),
+                                       (geste({"a": 0, "bras_g": 0, "visage": "joie"}), set())])
+def test_ce_qui_bouge_apres_corrections(g, attendu):
+    sequence, _ = banc.sequence_du_geste(ReflectionResult(geste=g), banc.references())
+    assert banc.ce_qui_bouge(sequence) == attendu
+
+
+def test_suite_de_cles_sans_les_valeurs():
+    assert banc.suite_de_cles(geste({"a": 0, "visage": "joie", "tete": 3}, "x", {"tete": 9, "a": 2})) == "tete+visage > tete"
+
+
+def _ligne(ident, passe, sortie, prompt=1000, completion=100):
+    return {"cas": ident, "passe": passe, "sortie_brute": sortie, "duree_s": 2.0,
+            "usage": {"prompt": prompt, "completion": completion}}
+
+
+def _jouer(g, direction="Il rit."):
+    return json.dumps({"direction": direction, "action": "jouer", "geste": g})
 
 
 def _brut():
-    jouer = lambda q, d: ('{"direction": "%s", "action": "jouer", "geste": {"quoi": "%s", "cible": null}}' % (d, q))
     return {
         "reflexion": [
-            _ligne("C01", 0, jouer("little-neck", "Il rit.")),                  # valide
-            _ligne("C02", 0, jouer("little-neck", "Il rit jaune.")),            # valide
-            _ligne("C03", 0, jouer("moon-walk", "Il danse.")),                  # rejeté (quoi)
-            _ligne("T16", 0, jouer("coupure", "Il sursaute.")),              # témoin : retenue
-            _ligne("C13", 0, jouer("little-neck", "Il rit en roulant.")),       # en route
-            _ligne("C04", 0, '{"direction": "x", "action": "rien"}'),
-            _ligne("C05", 0, "illisible")],
+            _ligne("C01", 0, _jouer(TETE)),
+            _ligne("C02", 0, _jouer(TETE, None)),                       # redite, et muette
+            _ligne("C03", 0, _jouer(geste({"a": 0, "danse": 3}))),      # rien à jouer : refusé par composer
+            _ligne("C04", 0, _jouer({"desc": "x"})),                    # sans temps : lu « rien »
+            _ligne("C05", 0, "illisible"),
+            _ligne("C06", 0, _jouer(BRAS)),
+            _ligne("C13", 0, _jouer(PIVOT), prompt=9000),               # en route : pas offert, lu « rien »
+            _ligne("T16", 0, _jouer(VISAGE)),
+            _ligne("T24", 0, _jouer(VISAGE)), _ligne("T25", 0, _jouer(PIVOT)),
+            _ligne("T26", 0, '{"direction": "x", "action": "rien"}')],
         "sans": [_ligne("C01", 0, "{}", prompt=600, completion=100)],
         "juge": [{"cle": "C01#0", "sortie_brute": '{"appui": "Didier est arrêté sur le quai"}'},
                  {"cle": "C02#0", "sortie_brute": '{"appui": "citation inventée"}'}],
         "bouche": [{"cle": "C01#0", "replique": "Ha.", "dementi": None},
-                   {"cle": "C02#0", "replique": "Hé.", "dementi": {"dit": "x", "fait": "y"}}]}
+                   {"cle": "C06#0", "replique": "Hé.", "dementi": {"dit": "x", "fait": "y"}}]}
 
 
 def test_portes_comptes_graves():
     res = banc.portes(banc.charge(), _brut())
-    assert (res["appels"], res["lisibles"]) == (7, 6)
-    assert (res["jouer_tentes"], res["jouer_valides"], res["jouer_temoins"], res["jouer_en_route"]) == (5, 4, 1, 1)
-    assert res["jouer_rejetes"] == {"geste": 0, "quoi": 1, "cible": 0}
-    assert res["jouer_non_temoins_valides"] == 3
-    assert res["quoi"] == {"coupure": 1, "little-neck": 3}
-    assert res["variete_part_max"] == 0.75
-    assert res["directions_identiques"] == 0
-    assert res["raccord"] == [1, 4]        # seule C01#0 a un appui retrouvé dans ce que lisait le LLM
-    assert res["bouche"] == {"repliques": 2, "dementis": 1, "erreurs": 0, "illisibles": 0}
-    assert res["cout"] == {"jeu": {"entree": 1000.0, "sortie": 100.0}, "sans": {"entree": 600.0, "sortie": 100.0},
-                           "rapport_total": 1.571, "rapport_entree": 1.667}
+    assert (res["appels"], res["erreurs"], res["lisibles"]) == (11, 0, 10)
+    assert (res["jouer_tentes"], res["jouer_jouables"], res["jouer_sans_temps"]) == (8, 6, 1)
+    assert res["corrections"] == {"C03#0": ["clé « danse » inconnue", "geste illisible : aucun temps à jouer"]}
+    assert (res["temoins"], res["temoins_neufs"], res["inventes"]) == ([1, 1], [2, 3], [3, 7])
+    assert (res["corps_bouge"], res["bras_ou_pivot"], res["gestes_muets"]) == (0.667, 0.333, 1)
+    assert (res["redites"], res["forme_part"]) == (2, 0.333)            # C01-C02, puis T16-T24
+    assert res["raccord"] == [1, 6]
+    assert res["bouche"] == {"dementis": 1, "erreurs": 0, "illisibles": 0, "repliques": 2}
+    assert res["cout"] == {"jeu": {"entree": 1000.0, "sortie": 100.0, "duree_s": 2.0},      # C13 n'y compte pas
+                           "sans": {"entree": 600.0, "sortie": 100.0, "duree_s": 2.0}, "rapport_total": 1.571}
     assert res["portes"] == {
-        "lisibles": True,             # 6 lisibles sur 7 : on tolère 3 illisibles (57 sur 60)
-        "geste_valide": False, "retenue": True, "invente": False, "raccord": False,
-        "bouche_dit_vrai": True, "en_route": False, "cout": False}
+        "lisibles": False, "geste_jouable": False, "retenue": True, "retenue_neufs": False, "invente": True,
+        "corps": False, "variete": None, "raccord": False, "bouche_dit_vrai": True, "cout": True}
     assert res["ok"] is False
 
 
-def test_directions_identiques_comptees():
-    brut = {"reflexion": [_ligne("C01", 0, '{"direction": "Il rit.", "action": "jouer", "geste": {"quoi": "little-neck"}}'),
-                          _ligne("C02", 0, '{"direction": " il RIT ", "action": "jouer", "geste": {"quoi": "little-neck"}}')]}
-    assert banc.portes(banc.charge(), brut)["directions_identiques"] == 1
+def _soixante(*gestes):
+    lignes = [_ligne("C%02d" % (i % 10 + 1), i // 10, _jouer(gestes[i % len(gestes)])) for i in range(60)]
+    return banc.portes(banc.charge(), {"reflexion": lignes})
+
+
+def test_variete_sur_60_gestes():
+    assert _soixante(TETE, BRAS, PIVOT)["portes"]["variete"] is True
+    assert _soixante(TETE, BRAS)["portes"]["variete"] is False          # une forme sur deux
+    assert _soixante(TETE, TETE, BRAS, PIVOT, VISAGE)["portes"]["variete"] is False     # 40 %, mais deux de suite
+    res = _soixante(TETE, geste({"a": 0, "tete": 20}, {"a": 1, "tete": 90}), BRAS, PIVOT, VISAGE)
+    assert (res["redites"], res["forme_part"], res["portes"]["variete"]) == (0, 0.4, True)
+
+
+def test_la_memoire_s_enchaine_dans_une_passe(monkeypatch):
+    """Les passes vont en parallèle ; une à la fois ici, pour lire l'ordre."""
+    monkeypatch.setattr(banc, "PARALLELES", 1)
+    vues = []
+
+    def appel(_modele, _extra, _max, messages):
+        texte = messages[1]["content"]
+        vues.append(texte.split("Joué récemment : ")[1].split("\n")[0] if "Joué récemment" in texte else None)
+        return {"sortie_brute": _jouer(geste({"a": 0, "tete": 50}, desc="geste %d" % len(vues))), "duree_s": 1.0}
+    monkeypatch.setattr(banc, "_appel_openrouter", appel)
+    d, brut = banc.charge(), {}
+    d = dict(d, cas=[c for c in d["cas"] if c["id"] in ("C01", "C02", "C03", "C04", "C05", "C06", "C13")])
+    banc.etape_reflexion(d, brut, banc.b0.Budget(brut, 100), passes=2)
+    assert vues[:8] == [None, "geste 1.", "geste 1 ; geste 2.", "geste 1 ; geste 2 ; geste 3.",
+                        "geste 1 ; geste 2 ; geste 3 ; geste 4.", "geste 2 ; geste 3 ; geste 4 ; geste 5.",
+                        None, None]                                     # C13 en route, puis la passe suivante
+    assert brut["reflexion"][2]["joues"] == ["geste 1", "geste 2"]
 
 
 def test_bouche_erreur_et_verdict_illisible_comptent_comme_echecs():

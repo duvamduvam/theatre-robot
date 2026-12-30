@@ -76,7 +76,6 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from theatre_contrats import donnees
-from theatre_contrats.tour_spontane import DIRECTION_MAX_CHARS
 
 DOSSIER = "bugs-joues"                       # sous json/sequences/
 TYPE = "bug-joue"
@@ -111,6 +110,7 @@ BRAS_SEUL_MAX_MS = 500                        # un bras levé seul, tenu
 BRAS_REPOS_MIN_MS = 500                       # avant une nouvelle tenue ; geste composé seulement (T250 : faux_redemarrage)
 REPOS = "default"                            # entrée de repos du visage ET des lumières
 DESC_MAX_CHARS = 80
+DIRECTION_MAX_CHARS = 300        # écrite à la main, sans fait ajouté : moins que tour_spontane
 PAROLE_MIN_MS = 4000                         # de direction_ms à la fin, au moins
 PAROLE_LIBRE_MS = 2000                       # après direction_ms, sans son plus long que :
 SON_SOUS_VOIX_S = 0.5

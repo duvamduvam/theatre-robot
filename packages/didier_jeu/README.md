@@ -29,6 +29,7 @@ par des demandes au régisseur (`jeu/chat_move`), qui les arbitre, puis par
 | `rehearsal/chat_move_reply` | sélecteur → chat_node (et régisseur → tous) | `{"demande", "effect", "reason", "source": "jeu"}` : depuis le lot S2a, une réponse à **TOUTE** demande d'origine `david` de la bouche — go, stop, pause, gestes : `accepted` (relayée ; un geste : transmis, réponse partie AVANT lui, donc avant le verdict du régisseur) ou `dropped` + code (`arrete` avec `"verrou"`: `console`\|`route`\|`voix`, `sans_superviseur`, `pas_ici`, `hors_atteinte`, `corps_sur`) ; un stop n'est jamais refusé et sa réponse part APRÈS lui. Aussi : `pas_retenu` (proposition de geste d'origine `didier`, seule demande `didier` qui a une réponse), `degrade` (mode dégradé, gestes seulement), `no_reply` (régisseur muet 3 s). Le sélecteur écoute aussi les réponses `source: "director"` : `accepted` accuse l'étape, un refus finit l'engagement tout de suite (15/11) |
 | `corps/etat` | sélecteur → page scène (S2b : bouche, réflexion) | **latché**, profondeur 1 : l'état du corps (`theatre_contrats.corps_etat`, spec-S2 §2) — `marche`, UNE `cause`, `qui_relance`, `repart_dans_s`, `geste`, `ici`, `jeu` (facultatif : le bug joué ou le geste composé en cours, ou fini / coupé / refusé depuis moins de 20 s), `phrase` (≤ 300 car.). Republié à chaque changement et au plus tard toutes les 2 s (`Selecteur.rafraichir_corps`, appelé par le node avant chaque vidage) ; rien en mode dégradé |
 | `jeu/journal` | sélecteur → page (+ fichier) | une ligne JSONL (format boîte noire `theatre_contrats.journal`) par message |
+| `jeu/repertoire` | sélecteur → réflexion | **latché**, une fois au démarrage : la palette du geste composé, `{"visage": {nom: ce qu'on voit}, "lumieres", "son"}` ; contrat `theatre_contrats.impro` |
 | `jeu/proposition` | réflexion → sélecteur | **volatile** : « s_arreter » (T111) ou « jouer » un geste composé (§ Geste composé) ; contrat `theatre_contrats.impro` |
 | `animation` | sélecteur → animations_node | nom de séquence (JSON chaîne) ; `{"geste_libre": …}` : geste composé ; `false` : sa séquence coupée, ou celle d'un autre (danse, spectacle) sur un « stop » dit par David |
 | `audio` | sélecteur → audio_node | « stop » seulement, derrière le « stop » que David DIT (jamais celui de la console, qui envoie le sien) : un son déborde parfois de sa séquence déjà finie (T175) |
@@ -187,17 +188,25 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
 Spec : `docs/spec-I3-scenariste.md`, R2 ter. Le scénariste propose `{"n", "quoi": "jouer", "geste", …}` sur
 `jeu/proposition` ; le sélecteur le compose dans ses bornes (`theatre_contrats.geste_libre`) et le publie sur
 `animation` dans le même passage, ou le refuse. Ni file, ni annonce. Règles pures dans `geste.py`, qui appelle celles
-de `bug.py` ; tests dans `test/test_geste.py`. Rien n'en propose avant le lot L3.
+de `bug.py` ; tests dans `test/test_geste.py`.
 
 - **Refus**, le premier qui s'applique : `impro_coupee`, `inconnu` (sans `n`, illisible, ou données du robot
   illisibles), `corps`, `ordre_david` (engagé, en attente ou suspendu, « joue avec » compris), `calme` (10 s),
-  `parole` (4 s), `en_route`, `occupe` (regard demandé compris), `mouvement` (un pivot sans immobilité mesurée),
+  `parole` (4 s), `en_route` (et 2 s au plus après un « go », tant que `route_state` n'a pas changé), `occupe` (regard demandé compris), `mouvement` (un pivot sans immobilité mesurée),
   `trop_tot` (8 s depuis la fin de son geste précédent, coupé compris).
 - **Coupé** par tout ce qui coupe un bug qu'il a choisi, et par STOP IMPRO, sans attendre le tick. Pas encore vu en
   scène : le `false` part, et il est recoupé s'il paraît dans les 2 s (plus tard, il est
   surveillé comme venu d'ailleurs). Jamais vu en 2 s (`animations_node` l'a
-  refusé) : `sans_suite`.
+  refusé) : `sans_suite`. Jamais paru, il n'est pas raconté dans la phrase de `corps/etat`.
 - **Réponse** : `corps/etat.jeu`, genre `geste`, avec `n` et `raison`. Un refus ne remplace jamais un jeu en cours.
+- **Pivot empêché** (lot L3, T253) : allé à son terme, mais tourné, d'après la mesure, de moins de la moitié de ce
+  que demandait le formulaire (corps sûr, curseur) : `coupe`, raison `empeche`. Un compte rendu : rien n'est coupé de plus.
+- **Fini seulement s'il a quitté la scène**, sa durée comptée depuis son apparition : encore vu à son échéance (sa durée et 2 s de marge), ou remplacé avant
+  son terme par un geste de la page sous le même nom : `coupe`, raison `interrompu`.
+- **Description honnête** : si la composition a retiré tout `tourne`, tout bras, toute tête ou tout son demandé, ou ramené la
+  rotation sous la moitié de la demande, il joue, mais se dit « un geste inventé » ; la description tue va au journal.
+- **Palette** (lot L3) : les seuls visages, lumières et sons que le scénariste connaisse, avec ce qu'on en voit ;
+  `data/json/palette-geste.json`, écrit à la main, publié tel quel au démarrage. Illisible : aucun geste n'est offert.
 - **Venu d'ailleurs** (page, sélecteur relancé) : `geste-libre` est surveillé comme un bug lancé à la main, mode
   dégradé et dossier de données illisible compris : en route, la halte est demandée dès qu'il est vu, sans attendre
   l'immobilité mesurée (le mode dégradé, lui, le coupe). STOP IMPRO le coupe, à la différence d'un bug de la page :

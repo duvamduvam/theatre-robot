@@ -18,7 +18,9 @@ import pytest
 from conftest import MONO, SEQUENCES, fabriquer
 from didier_jeu import repertoire
 from didier_jeu.relais import RelaisSeul
+from didier_jeu.selecteur import Candidat, Engagement
 from test_bug import ARME, AVANCER, EN_ROUTE, VERROU, curseur, lancer_node, repos
+from theatre_contrats import donnees, geste_libre
 from theatre_contrats.objets import Objet, Tableau
 
 TETE = {"desc": "il cherche quelqu'un", "temps": [{"a": 0, "tete": 100}, {"a": 1.5, "tete": -100}]}
@@ -218,6 +220,54 @@ def test_une_action_a_lui_l_occupe():
     ticks(sel, 10.0, 14.0)
     assert sel.en_cours.candidat.action == "bug" and not sel.en_cours.lance         # annoncé
     assert codes(proposer(sel, t=14.0)) == [(7, "occupe")]
+
+
+def ennui(origine="didier", action="spontanee", vue=True, en_scene="spont-a"):
+    """Une expression à lui, partie à 9,0 s, que son corps joue à 10,0 s (sauf mention contraire)."""
+    sel = pret()
+    sel.en_cours = Engagement(Candidat(action, None, None, "ennui", {"sequence": "spont-a"}), 9.0, 15.0, origine, lance=True)
+    sel._sa_sequence = "spont-a"
+    if vue:
+        sel.sur_animation_state(en_scene, 9.1)
+    sel.vider_sorties()
+    return sel
+
+
+def test_son_mouvement_d_ennui_cede_la_place():
+    """Essai sim du 30/12 : une expression de 5 s toutes les 9 s refusait un geste sur deux."""
+    sel = ennui()
+    assert ordres(proposer(sel)) == [("animation", {"geste_libre": SEQ_TETE})]     # animations_node la remplace seul
+    assert sel.en_cours.candidat.action == "geste"
+    sel.sur_animation_state("geste-libre", 10.1)
+    assert jeu(sel, 10.2) == ("geste", "il cherche quelqu'un", "en_cours", 7, None)
+    sel.sur_animation_state("", 13.3)
+    assert jeu(sel, 13.3) == ("geste", "il cherche quelqu'un", "fini", 7, None)
+
+
+def test_l_ennui_qui_finit_pendant_le_depart_ne_finit_pas_le_geste():
+    sel = ennui()
+    proposer(sel)
+    sel.sur_animation_state("", 10.05)
+    sel.sur_animation_state("geste-libre", 10.1)
+    assert jeu(sel, 10.2)[2:4] == ("en_cours", 7)
+
+
+def test_un_stop_juste_apres_le_remplacement_coupe_tout():
+    sel = ennui()
+    proposer(sel)
+    sel.sur_console({"cmd": "stop"}, 10.02)
+    sel.tick(10.1)
+    assert ("animation", False) in ordres(sel.vider_sorties())
+    sel.sur_animation_state("geste-libre", 10.12)            # croisé : paru après l'ordre de coupure, recoupé
+    assert ("animation", False) in ordres(sel.vider_sorties())
+
+
+@pytest.mark.parametrize("cas", [{"origine": "david"}, {"action": "accueil"}, {"vue": False}, {"en_scene": "moon-walk"}],
+                         ids=["ordre", "accueil", "pas_encore_vue", "spectacle"])
+def test_le_reste_ne_cede_pas(cas):
+    sel = ennui(**cas)
+    sorties = proposer(sel)
+    assert ordres(sorties) == [] and codes(sorties) == [(7, "ordre_david" if "origine" in cas else "occupe")]
 
 
 @pytest.mark.parametrize("mesure", [(0.031, 0.0), (0.0, 0.051), (float("nan"), 0.0), None],
@@ -694,3 +744,282 @@ def test_le_node_surveille_le_geste_dossier_des_bugs_lu_ou_pas(monkeypatch, tmp_
     noeud.publies.clear()
     recevoir(noeud, "animation_state", '"geste-libre"')
     assert [m.msg for t, m in noeud.publies if t == "animation"] == ["false"]
+
+
+# ---------------------------------------------------------------- pivot empêché (T253, lot L3)
+def pivote(rads, t0=11.0, t1=12.0, geste=PIVOT, t_fin=13.0):
+    """45 degrés demandés ; mesuré `rads` de t0 à t1, immobile sinon. -> (état, raison) dans corps/etat.jeu."""
+    sel = lance(geste)
+    for debut, fin, v in ((10.2, t0 - 0.1, 0.0), (t0, t1, rads), (t1 + 0.1, t_fin - 0.1, 0.0)):
+        assert [s for s in ticks(sel, debut, fin, (0.0, v, 0.0)) if s[1] in ("animation", "chat_move")] == []
+    sel.sur_animation_state("", t_fin)
+    return jeu(sel, t_fin)[2:5:2], [s for s in sel.vider_sorties() if s[0] in ("animation", "chat_move")]
+
+
+@pytest.mark.parametrize("rads,attendu", [
+    (0.0, ("coupe", "empeche")),
+    (0.35, ("coupe", "empeche")),           # 11 mesures à 0,1 s : 22,06 degrés, sous 22,5
+    (0.36, ("fini", None)),                 # 22,69 degrés
+    (-0.36, ("fini", None)),                # à droite aussi : c'est la quantité qui compte
+    (0.8, ("fini", None))])
+def test_pivot_tourne_de_moins_de_la_moitie_est_dit_empeche(rads, attendu):
+    assert pivote(rads) == (attendu, [])                # un compte rendu : rien n'est coupé
+
+
+def test_sans_pivot_demande_il_est_fini_sans_tourner():
+    assert pivote(0.0, geste=TETE, t_fin=13.3) == (("fini", None), [])
+
+
+def test_la_rotation_d_avant_le_geste_ne_compte_pas():
+    sel = pret()
+    ticks(sel, 10.1, 10.9, (0.0, 3.0, 0.0))             # 155 degrés
+    sel.bugs.mesurer(0.0, 0.0, 11.0)
+    proposer(sel, PIVOT, 11.0)
+    sel.sur_animation_state("geste-libre", 11.1)
+    ticks(sel, 11.2, 13.9)
+    sel.sur_animation_state("", 14.0)
+    assert jeu(sel, 14.0)[2:5:2] == ("coupe", "empeche")
+
+
+def test_rotation_mesuree_trou_et_valeur_illisible_non_comptes():
+    bugs = pret().bugs                                  # dernière mesure à 10,0 s ; périmée au bout de 1 s
+    bugs.mesurer(0.0, 1.0, 10.5)
+    assert round(bugs.tourne_deg, 1) == 28.6
+    bugs.mesurer(0.0, 1.0, 11.6)
+    bugs.mesurer(0.0, float("nan"), 11.7)
+    assert round(bugs.tourne_deg, 1) == 28.6
+
+
+# ---------------------------------------------------------------- relecture adverse de L3 (30/12)
+# Mutations contrôlées, chacune vue rouge : `ampute` ignoré ; « encore en scène » ou « remplacé » oublié à la fin.
+def test_ampute_il_joue_mais_ne_raconte_pas_ce_qui_a_ete_retire():
+    sel = pret()
+    sorties = proposer(sel, {"desc": "il fait un tour complet", "temps": [{"a": 0, "tete": 50}, {"a": 1, "tourne": "360"}]})
+    assert ordres(sorties)[0][0] == "animation" and "wheels" not in ordres(sorties)[0][1]["geste_libre"]
+    journal = [s[2] for s in sorties if s[:2] == ("journal", "geste_joue")]
+    assert [(j["pourquoi"], j["corrections"][0]) for j in journal] == [
+        ("GESTE INVENTÉ : un geste inventé", "description tue, le geste est amputé : il fait un tour complet")]
+    sel.sur_animation_state("geste-libre", 10.1)
+    assert jeu(sel, 10.1) == ("geste", "un geste inventé", "en_cours", 7, None)
+
+
+def test_encore_en_scene_a_l_echeance_il_est_coupe_jamais_fini():
+    """Échéance à 15,2 s : 3,2 s de geste et 2 s de marge. animations_node est mort, ou figé."""
+    sel = lance()
+    assert ordres([s[1:] for s in ticks(sel, 10.2, 15.1)]) == [] and jeu(sel, 15.1)[2] == "en_cours"
+    ticks(sel, 15.2, 15.2)
+    assert sel.en_cours is None and jeu(sel, 15.2) == ("geste", "il cherche quelqu'un", "coupe", 7, "interrompu")
+
+
+def test_le_plus_long_geste_jamais_sorti_est_coupe_aussi_par_un_tick_en_retard():
+    """10 s : Bugs.en_scene se périme 12 s après l'avoir vu, à 22,1 s ; l'échéance est à 22,0 s."""
+    sel = lance({"desc": "il hoche", "temps": [{"a": 0, "tete": 50}, {"a": 9.4, "tete": -50}]})
+    assert sel.en_cours.fin_prevue == 22.0
+    ticks(sel, 10.2, 21.9)
+    ticks(sel, 22.2, 22.2)
+    assert jeu(sel, 22.2)[2:] == ("coupe", 7, "sans_suite")
+
+
+@pytest.mark.parametrize("fin", [12.8, 13.3, 15.1])
+def test_sorti_avant_l_echeance_il_est_fini_que_le_tick_passe_avant_ou_apres(fin):
+    for tick_d_abord in (True, False):
+        sel = lance()
+        ticks(sel, 10.2, round(fin - 0.1, 1))
+        if tick_d_abord:
+            ticks(sel, fin, fin)
+        sel.sur_animation_state("", fin)
+        ticks(sel, fin, 16.0)
+        assert jeu(sel, 16.0) == ("geste", "il cherche quelqu'un", "fini", 7, None)
+
+
+@pytest.mark.parametrize("releve,sortie,attendu", [
+    ((11.0,), 14.5, ("coupe", 7, "interrompu")),            # la page relance un geste par-dessus le sien
+    ((11.0, 14.0), 14.5, ("coupe", 7, "interrompu")),       # deux fois : c'est la première qui compte
+    ((13.4,), 14.5, ("fini", 7, None)),                     # le « "" » s'est perdu : le sien était allé au bout
+])
+def test_remplace_par_un_geste_de_la_page_sous_le_meme_nom(releve, sortie, attendu):
+    sel = lance()
+    for t in releve:
+        sel.bugs.mesurer(0.0, 0.0, t)
+        sel.sur_animation_state("geste-libre", t)
+    sel.sur_animation_state("", sortie)
+    assert jeu(sel, sortie)[2:] == attendu
+
+
+def test_un_geste_neuf_oublie_qu_on_avait_remplace_le_precedent():
+    sel = lance()
+    sel.sur_animation_state("geste-libre", 11.0)
+    sel.sur_animation_state("", 14.0)
+    sel.vider_sorties()
+    assert ordres(proposer(sel, t=22.0, n=8))[0][0] == "animation"
+    sel.sur_animation_state("geste-libre", 22.1)
+    sel.sur_animation_state("", 25.3)
+    assert jeu(sel, 25.3)[2:] == ("fini", 8, None)
+
+
+# ---------------------------------------------------------------- seconde relecture adverse de L3 (30/12)
+def ennui_remplace():
+    """« spont-a » en scène, le geste accepté à 10,0 s, pas encore paru."""
+    sel = ennui()
+    assert [s[0] for s in ordres(proposer(sel))] == ["animation"]
+    return sel
+
+
+def test_geste_refuse_par_animations_node_stop_impro_coupe_l_ennui_qui_continue():
+    sel = ennui_remplace()
+    sel.sur_animation_state("spont-a", 10.05)               # refusé : la séquence en cours est redite
+    sel.sur_impro("off", 10.5)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+
+
+def test_geste_refuse_l_ennui_qui_continue_tombe_avec_lui_une_seule_fois():
+    sel = ennui_remplace()
+    sel.sur_animation_state("spont-a", 10.05)
+    assert [(s[0], s[2]) for s in ticks(sel, 10.1, 12.5) if s[1] == "animation"] == [(12.0, False)]
+
+
+@pytest.mark.parametrize("entre", ["", "moon-walk", "spont-a"], ids=["fini", "remplace", "geste_refuse"])
+def test_l_ennui_relance_ensuite_par_david_n_est_plus_le_sien(entre):
+    for impro in (True, False):
+        sel = ennui_remplace()
+        sel.sur_animation_state(entre, 10.05)
+        sel.sur_animation_state("spont-a", 10.3)
+        if not impro:
+            sel.sur_impro("off", 10.5)
+        assert ordres(sel.vider_sorties()) == []
+        assert [s for s in ticks(sel, 10.6, 12.5) if s[1] == "animation"] == []
+
+
+def test_l_ennui_relance_par_david_sous_le_meme_nom_ne_cede_pas():
+    """Annoncé une fois : le sien. Redit : quelqu'un d'autre vient de le lancer."""
+    sel = ennui()
+    sel.sur_animation_state("spont-a", 9.9)
+    sorties = proposer(sel)
+    assert ordres(sorties) == [] and codes(sorties) == [(7, "occupe")]
+
+
+A_L_ARRET = "Tu es arrêté. Seul un go de David te relance."
+
+
+def test_jamais_paru_il_n_est_pas_raconte_mais_le_scenariste_a_sa_reponse():
+    sel = lance(vu=False)
+    ticks(sel, 10.1, 12.5)
+    assert jeu(sel, 12.5) == ("geste", "il cherche quelqu'un", "coupe", 7, "sans_suite")
+    assert sel.etat_corps(12.5).phrase == A_L_ARRET
+
+
+@pytest.mark.parametrize("vu,phrase", [
+    (False, A_L_ARRET), (True, A_L_ARRET + " Tu jouais (il cherche quelqu'un), coupé avant la fin.")])
+def test_coupe_par_une_parole_il_n_est_raconte_que_s_il_a_paru(vu, phrase):
+    sel = lance(vu=vu)
+    sel.sur_parole("dis donc", 10.2)
+    sel.tick(10.2)
+    assert jeu(sel, 10.2) == ("geste", "il cherche quelqu'un", "coupe", 7, "parole")
+    assert sel.etat_corps(10.2).phrase == phrase
+
+
+TOUR_RACCOURCI = {"desc": "il fait un tour complet", "temps": [{"a": 6.47, "tourne": 360}]}        # 190 degrés
+QUART_RESTANT = {"desc": "il se retourne", "temps": [{"a": 0, "tete": 50}, {"a": 8.5, "tourne": 180}]}     # 74, amputé
+
+
+@pytest.mark.parametrize("geste,rads,attendu", [
+    (TOUR_RACCOURCI, 0.85, ("coupe", "empeche")),       # 21 mesures à 0,1 s : 102 degrés, plus de la moitié de 190
+    (TOUR_RACCOURCI, 1.48, ("coupe", "empeche")),       # 178
+    (TOUR_RACCOURCI, 1.52, ("fini", None)),             # 183 : la moitié de 360
+    (QUART_RESTANT, 0.25, ("coupe", "empeche")),        # 30
+    (QUART_RESTANT, 0.35, ("fini", None)),              # 42 : déjà privé de sa description, jugé sur les 74 qui restent
+])
+def test_la_moitie_se_compte_sur_la_rotation_du_formulaire(geste, rads, attendu):
+    assert pivote(rads, 17.0, 19.0, geste, 20.2) == (attendu, [])
+
+
+@pytest.mark.parametrize("sortie,attendu", [(13.0, ("coupe", 7, "interrompu")), (14.1, ("coupe", 7, "interrompu")),
+                                            (14.3, ("fini", 7, None))])
+def test_fini_se_compte_depuis_son_apparition(sortie, attendu):
+    """3,2 s de geste, envoyé à 10,0 s, paru à 11,5 s seulement."""
+    sel = lance(vu=False)
+    sel.sur_animation_state("geste-libre", 11.5)
+    sel.sur_animation_state("", sortie)
+    assert jeu(sel, sortie)[2:] == attendu
+
+
+def go_console(sel):
+    sel.sur_console({"cmd": "go"}, 10.0)
+
+
+def go_bouche(sel):
+    sel.sur_chat_move_bouche({"cmd": "go", "origine": "david"}, 10.0)
+
+
+def go_reprise(sel):
+    sel._armer_reprise(-10.0, "essai", genre="didier_stop")          # tirée à 7,1 s
+    sel.tick(10.0)
+
+
+def go_de_reviens(sel):
+    sel._arret_reviens = True
+    sel.tick(10.0)
+
+
+@pytest.mark.parametrize("go", [go_console, go_bouche, go_reprise, go_de_reviens])
+@pytest.mark.parametrize("geste", [PIVOT, TETE], ids=["pivot", "tete"])
+def test_un_go_parti_la_route_va_rouler_meme_si_elle_dit_encore_l_arret(go, geste):
+    sel = pret()
+    go(sel)
+    assert [s[1]["cmd"] for s in sel.vider_sorties() if s[0] == "chat_move"] == ["go"]
+    sel.bugs.mesurer(0.0, 0.0, 11.9)
+    sel.sur_route_state("off", 11.9)                                # redit : rien n'a changé
+    sorties = proposer(sel, geste, t=11.9)
+    assert ordres(sorties) == [] and codes(sorties) == [(7, "en_route")]
+    sel.bugs.mesurer(0.0, 0.0, 12.0)
+    assert ordres(proposer(sel, geste, t=12.0))[0][0] == "animation"      # 2 s : ce go est resté sans effet
+
+
+def test_apres_un_go_la_route_qui_repond_leve_l_attente():
+    sel = pret()
+    go_console(sel)
+    sel.sur_route_state("on", 10.2)
+    sel.sur_route_state("off", 10.8)
+    sel.vider_sorties()
+    sel.bugs.mesurer(0.0, 0.0, 11.0)
+    assert ordres(proposer(sel, PIVOT, t=11.0))[0][0] == "animation"
+
+
+# ---------------------------------------------------------------- la palette du scénariste (lot L3)
+PALETTE = json.loads(open(MONO + "/data/json/palette-geste.json", encoding="utf-8").read())
+
+
+@pytest.mark.parametrize("famille,piste,nom", [
+    (famille, piste, nom) for famille, piste in (("visage", "faces"), ("lumieres", "robot_lights"), ("son", "audios"))
+    for nom in PALETTE[famille]])
+def test_chaque_nom_de_la_palette_est_joue_sans_correction(famille, piste, nom):
+    sequence, corrections = geste_libre.composer({"temps": [{"a": 0, famille: nom}]}, donnees.charger_references(
+        MONO + "/data", dossier_audios=donnees.dossier_audios_prives()))
+    assert corrections == [] and sequence[piste][0] == [0.0, nom]
+
+
+def test_la_palette_n_offre_ni_mire_ni_panne_ni_phrase():
+    noms = [n for famille in PALETTE.values() for n in famille]
+    assert not [n for n in noms if n.startswith(("calib", "speak/", "didier20/"))]
+    assert not {"batterie", "warning", "attention", "404", "pas de reseau", "cherche reseau", "internet", "alerte", "off",
+                "fuzz", "glitch total", "repos glitch", "redemarrage", "mise a jour", "bugs-joues/begaiement.wav",
+                "bugs-joues/coupure-hein.wav", "bugs-joues/coupure-quoi.wav", "bugs-joues/mise-a-jour-phrase.wav"} & set(noms)
+
+
+def test_le_node_publie_la_palette_une_fois_au_demarrage(monkeypatch, tmp_path):
+    noeud = lancer_node(monkeypatch, tmp_path)
+    noeud.minuteurs[0].rappel()
+    assert [json.loads(m.msg) for t, m in noeud.publies if t == "jeu/repertoire"] == [PALETTE]
+    assert vars(noeud.publishers["jeu/repertoire"].qos) == vars(noeud.publishers["corps/etat"].qos)
+
+
+@pytest.mark.parametrize("texte", ["{", "{}", None])
+def test_palette_illisible_rien_n_est_publie_et_le_jeu_vit(monkeypatch, tmp_path, texte):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    fichier = tmp_path / "json" / "palette-geste.json"
+    fichier.unlink() if texte is None else fichier.write_text(texte)
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    assert [t for t, _ in noeud.publies if t == "jeu/repertoire"] == []
+    assert type(noeud.sel).__name__ == "Selecteur"
+    demarrage = [json.loads(m.msg) for t, m in noeud.publies if t == "jeu/journal"][0]
+    assert demarrage["type"] == "demarrage" and "palette_illisible" in demarrage["payload"]

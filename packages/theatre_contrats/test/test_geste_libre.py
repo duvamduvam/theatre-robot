@@ -496,3 +496,53 @@ def test_la_seconde_mesure_mord():
         with pytest.raises(AssertionError):
             mesurer(dict(BASE, **champs))
     mesurer(BASE)
+
+
+# ================================================================ rotation demandée (T253, lot L3)
+@pytest.mark.parametrize("temps,degres", [
+    ([{"a": 1, "tourne": 45}], 45), ([{"a": 1, "tourne": -90}], 90),
+    ([{"a": 1, "tourne": 45}, {"a": 3, "tourne": -45}], 90), ([{"a": 0, "tete": 50}], 0)])
+def test_rotation_demandee_tous_sens_ajoutes(temps, degres):
+    sequence, _ = composer(*temps)
+    assert geste_libre.rotation_demandee(sequence) == pytest.approx(degres, abs=0.2)
+
+
+# ================================================================ geste amputé (lot L3, relecture adverse du 30/12)
+@pytest.mark.parametrize("temps,attendu", [
+    ([{"a": 0, "tete": 50}, {"a": 1, "tourne": "360"}], True),              # nombre en texte : aucun pivot
+    ([{"a": 0, "tete": 50}, {"a": 1, "tourne": "demi-tour"}], True),
+    ([{"a": 0, "tete": 50, "bras": 100}], True),                             # clé inconnue : aucun bras
+    ([{"a": 0, "tete": 50}, {"a": 9.9, "tourne": 180}], True),               # plus de place : aucun pivot
+    ([{"a": 0, "tete": 50}, {"a": 8.5, "tourne": 180}], True),               # raccourci à 74 degrés
+    ([{"a": 0, "tete": 50}, {"a": 7.8, "tourne": 180}], False),              # à 114
+    ([{"a": 0, "tourne": 20}, {"a": 2, "tourne": "300"}], True),             # un pivot sur deux, 20 degrés sur 320
+    ([{"a": 0, "tete": 50, "son": "inconnu.wav"}], True),
+    ([{"a": 0, "tete": "gauche", "bras_g": 50}], True),                      # tête illisible, le bras reste
+    ([{"a": 0, "tête": 50, "bras_g": 50}], True),
+    ([{"a": 0, "tete": "gauche", "bras_g": 50}, {"a": 1, "tete": 50}], False),
+    ([{"a": "x", "bras_g": 100}, {"a": 0, "tete": 50}], True),               # temps illisible, le bras avec
+    ([{"a": n / 2, "tete": 50 - n} for n in range(8)] + [{"a": 5, "bras_g": 100}], True),       # neuvième temps
+    ([{"a": 0, "son": "bref.wav"}, {"a": 1, "son": "inconnu.wav"}], False),  # la famille reste
+    ([{"a": 0, "bras_g": 100}], False),                                      # rabaissé, mais levé
+    ([{"a": 0, "bras_g": 100, "bras_d": "haut"}], False),
+    ([{"a": 0, "tete": 50, "visage": "inconnu", "lumieres": "inconnue", "yeux_g": "x"}], False),
+    ([{"a": 0, "tete": 50, "tourne": 0, "bras_g": 0, "bras_d": None, "son": None}], False),     # rien demandé
+    ([{"a": 1, "tourne": -90}, {"a": 5, "tourne": 90}], False)])
+def test_ampute_une_famille_perdue_ou_la_rotation_sous_la_moitie(temps, attendu):
+    geste = {"desc": "il cherche", "temps": temps}
+    sequence, _ = geste_libre.composer(geste, REFS)
+    assert geste_libre.ampute(geste, sequence) is attendu
+
+
+@pytest.mark.parametrize("dit, garde", [
+    ("  Didier\n salue ", "Didier salue"),
+    ("Il se tourne, bras levés, visage d'idée.", "Il se tourne, bras levés, visage d'idée"),
+    ("Didier se redresse, yeux écarquillés, bras qui s'ouvrent comme pour accueillir une foule.",
+     "Didier se redresse, yeux écarquillés, bras qui s'ouvrent comme pour accueillir"),
+    ("a" * 40 + " " + "b" * 39, "a" * 40 + " " + "b" * 39),     # 80 pile : entier
+    ("a" * 40 + " " + "b" * 40, "a" * 40),
+    ("x" * 81, "x" * 80), ("...", ""), (None, ""), (3, ""),
+])
+def test_decrire_un_mot_entier_et_sans_point_final(dit, garde):
+    assert geste_libre.decrire({"desc": dit}) == garde
+    assert geste_libre.decrire(None) == ""

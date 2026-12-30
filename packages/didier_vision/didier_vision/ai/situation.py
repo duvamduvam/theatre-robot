@@ -24,6 +24,7 @@ import math
 from typing import Optional
 
 from didier_vision.ai.reflection_contract import SITUATION_MAX_CHARS
+from theatre_contrats import corps_etat
 
 # Plafonds PAR SECTION, en-tête compris (le total ne doit jamais dépasser
 # SITUATION_MAX_CHARS).
@@ -44,6 +45,11 @@ AZIMUTH_SIDE = 0.33
 HEIGHT_CLOSE = 0.6
 HEIGHT_MEDIUM = 0.3
 
+# Causes de corps/etat sous lesquelles un geste peut être offert au scénariste : arrêté sans raison particulière, ou de
+# lui-même. Les autres (verrou de David, corps sûr, hors séance) le feraient refuser. Liste des ADMISES : une cause
+# neuve ferme l'offre tant qu'on ne l'a pas jugée.
+CAUSES_JOUABLES = (corps_etat.AUCUNE, *corps_etat.REPRISES)
+
 
 def _cap(text: str, max_chars: int) -> str:
     """Tronque à max_chars en finissant par « … » (jamais de coupe muette)."""
@@ -58,6 +64,8 @@ class SituationBoard:
     def __init__(self):
         self._person: Optional[tuple] = None   # (azimut, hauteur, confiance, t)
         self._route: Optional[str] = None
+        self._route_quittee = False
+        self._corps: Optional[tuple] = None    # (EtatCorps, heure de réception)
         self._speed: Optional[float] = None    # route_speed ; None = inconnue
         self._poi_in: dict = {}                # poi -> heure de l'enter
         self._situation: Optional[str] = None
@@ -75,6 +83,10 @@ class SituationBoard:
         """`"on"` = Didier marche, `"off"` = arrêté ; toute autre valeur =
         état inconnu (la phrase est omise plutôt que devinée)."""
         self._route = state if state in ("on", "off") else None
+        self._route_quittee = state in ("off", "arrived")
+
+    def set_corps(self, etat: corps_etat.EtatCorps, now_s: float) -> None:
+        self._corps = (etat, now_s)
 
     def set_speed(self, speed: Optional[float]) -> None:
         """Facteur de vitesse de route (topic `route_speed`, 0..1) ; None =
@@ -94,6 +106,15 @@ class SituationBoard:
         PAROLE : le tableau, lui, ne dit rien de la route tant que la vitesse
         est inconnue (cf. perception_text)."""
         return self._route == "on" and (self._speed is None or self._speed > 0)
+
+    def peut_jouer(self, now_s: float) -> bool:
+        """Le scénariste peut proposer un geste : route quittée (« off », ou « arrived » devant l'objet qu'il vient
+        d'atteindre) et `corps/etat` frais sans cause qui le ferait refuser. Corps muet, illisible ou inconnu : non. Sans
+        offre Didier parle ; offert à tort, le refus le ferait taire à ce tour."""
+        if not self._route_quittee or self._corps is None or now_s - self._corps[1] > corps_etat.PEREMPTION_S:
+            return False
+        etat = self._corps[0]
+        return etat.marche != corps_etat.EMPECHE and etat.cause in CAUSES_JOUABLES
 
     def set_poi(self, poi: str, event: str, now_s: float) -> None:
         if event == "enter":

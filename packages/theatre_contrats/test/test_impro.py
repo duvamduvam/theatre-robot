@@ -1,5 +1,7 @@
 """Contrat de l'improvisation (lot I0, theatre_contrats.impro) : sorties de fil GRAVÉES en
 littéral, chaque décodeur nourri de payloads hostiles (il ne lève jamais, il rend le sens sûr)."""
+import json
+
 import pytest
 
 from theatre_contrats import impro
@@ -77,6 +79,23 @@ def test_proposition_encodee_gravee():
         impro.encoder_proposition("a" * 65, None, "x")
 
 
+def test_proposition_de_geste_encodee_gravee():
+    assert impro.encoder_proposition("jouer", None, "il rit", 7, {"temps": [{"a": 0, "tete": 9}]}) == (
+        '{"quoi": "jouer", "cible": null, "pourquoi": "il rit", "n": 7, "geste": {"temps": [{"a": 0, "tete": 9}]}}')
+    for n in (True, 7.0, "7"):
+        with pytest.raises(ValueError):
+            impro.encoder_proposition("jouer", None, "x", n, {})
+
+
+def test_proposition_que_le_selecteur_ne_lirait_pas_n_est_pas_encodee():
+    def essai(taille):
+        return impro.encoder_proposition("jouer", None, "", 7, {"desc": "x" * taille})
+    assert len(essai(16305)) == 16384
+    for geste in ({"desc": "x" * 16306}, {"desc": "\ud800"}):
+        with pytest.raises(ValueError):
+            impro.encoder_proposition("jouer", None, "", 7, geste)
+
+
 def test_proposition_decodee_et_bornee():
     p = impro.decoder_proposition('{"quoi": " coupure ", "cible": 12, "pourquoi": "' + "m" * 300 + '"}')
     assert p == impro.Proposition(quoi="coupure", cible=None, pourquoi="m" * 120)
@@ -89,51 +108,36 @@ def test_proposition_sans_quoi_valide_rien_a_peser(brut):
     assert impro.decoder_proposition(brut) is None
 
 
-# ---------------------------------------------------------------- jeu/repertoire
-def E(ident, genre="bug", dispo=True, dans_s=0.0, desc="d"):
-    return impro.EntreeRepertoire(ident, genre, desc, dispo, dans_s)
+# ---------------------------------------------------------------- jeu/repertoire (la palette, lot L3)
+PALETTE = {"visage": {"joie": "il rit"}, "lumieres": {"fete": "arc-en-ciel"}, "son": {"a/b.wav": "un « bip »"}}
 
 
-def test_repertoire_encode_grave():
-    assert impro.encoder_repertoire([E("coupure", desc="tout s'éteint"), E("banc", "lubie", False, 42.25)]) == (
-        '[{"id": "coupure", "genre": "bug", "desc": "tout s\'éteint", "dispo": true, "dans_s": 0.0}, '
-        '{"id": "banc", "genre": "lubie", "desc": "d", "dispo": false, "dans_s": 42.2}]')
+def test_palette_encodee_gravee_et_relue():
+    brut = '{"visage": {"joie": "il rit"}, "lumieres": {"fete": "arc-en-ciel"}, "son": {"a/b.wav": "un « bip »"}}'
+    assert impro.encoder_palette(PALETTE) == brut
+    assert impro.decoder_palette(brut) == PALETTE
 
 
-def test_repertoire_borne_a_12_et_sans_doublon():
-    assert impro.REPERTOIRE_MAX == 12
-    assert impro.GENRES == ("bug", "lubie", "expression", "regard")
-    impro.encoder_repertoire([E("b{}".format(i)) for i in range(12)])
+def noms(n, **champs):
+    return dict(PALETTE, visage={**{"v{}".format(i): "d" for i in range(n)}, **champs})
+
+
+@pytest.mark.parametrize("palette", [
+    None, [], {}, "x", {"visage": {"joie": "il rit"}, "lumieres": {"fete": "x"}}, dict(PALETTE, tete={"a": "b"}),
+    dict(PALETTE, son=[]), noms(0), noms(41), noms(0, **{"a" * 65: "d"}), noms(0, joie="d" * 81), noms(0, joie=""),
+    noms(0, joie=3), noms(0, **{" joie": "d"}), noms(0, **{"": "d"}), noms(0, joie="\ud800"),
+], ids=lambda p: None)
+def test_palette_hors_bornes_l_encodeur_leve_le_decodeur_rend_none(palette):
     with pytest.raises(ValueError):
-        impro.encoder_repertoire([E("b{}".format(i)) for i in range(13)])
-    with pytest.raises(ValueError):
-        impro.encoder_repertoire([E("a"), E("a")])
-    with pytest.raises(ValueError):
-        impro.encoder_repertoire([E("a", genre="danse")])
+        impro.encoder_palette(palette)
+    assert impro.decoder_palette(json.dumps(palette)) is None
 
 
-def test_repertoire_decode_ecarte_les_fautives():
-    brut = ('[{"id": "a", "genre": "bug", "desc": "x", "dispo": true, "dans_s": 0},'
-            ' {"id": "b", "genre": "danse", "dispo": true, "dans_s": 0},'
-            ' {"id": "c", "genre": "bug", "dispo": "oui", "dans_s": 0},'
-            ' {"id": "d", "genre": "bug", "dispo": false, "dans_s": -1},'
-            ' {"id": "a", "genre": "lubie", "dispo": true, "dans_s": 0},'
-            ' {"id": "e", "genre": "regard", "dispo": false, "dans_s": 1e400},'
-            ' 7,'
-            ' {"id": "f", "genre": "expression", "dispo": false, "dans_s": 3.5}]')
-    assert impro.decoder_repertoire(brut) == [E("a", desc="x"), E("f", "expression", False, 3.5, desc="")]
-    assert impro.decoder_repertoire("{") == []
-    assert impro.decoder_repertoire('{"id": "a"}') == []
-    lignes = ",".join('{{"id": "b{}", "genre": "bug", "dispo": true, "dans_s": 0}}'.format(i) for i in range(20))
-    assert [e.id for e in impro.decoder_repertoire("[" + lignes + "]")] == ["b{}".format(i) for i in range(12)]
-
-
-def test_refus_de_proposition():
-    rep = [E("coupure"), E("mise_a_jour", dispo=False, dans_s=120)]
-    assert impro.refus_proposition(impro.Proposition("coupure", None, ""), rep) is None
-    assert impro.refus_proposition(impro.Proposition("mise_a_jour", None, ""), rep) == "indisponible"
-    assert impro.refus_proposition(impro.Proposition("moon-walk", None, ""), rep) == "inconnu"
-    assert impro.refus_proposition(impro.Proposition("coupure", None, ""), []) == "inconnu"
+def test_palette_aux_bornes_et_fil_illisible():
+    assert len(impro.decoder_palette(json.dumps(noms(40)))["visage"]) == 40
+    assert impro.decoder_palette(json.dumps(noms(0, **{"a" * 64: "d" * 80}))) is not None
+    for brut in ("", "{", "[" * 100_000, None, 3):
+        assert impro.decoder_palette(brut) is None
 
 
 # ---------------------------------------------------------------- « jouer » un geste composé (lot L2b, 30/12)
@@ -161,4 +165,5 @@ def test_proposition_a_demi_caractere_illisible():
 def test_codes_de_refus_d_un_geste_dans_l_ordre():
     assert impro.REFUS_GESTE == ("impro_coupee", "inconnu", "corps", "ordre_david", "calme", "parole", "en_route", "occupe",
                                  "mouvement", "trop_tot")
-    assert (impro.COUPE_ORDRE, impro.COUPE_SANS_SUITE, impro.COUPE_INTERROMPU) == ("ordre", "sans_suite", "interrompu")
+    assert (impro.COUPE_ORDRE, impro.COUPE_SANS_SUITE, impro.COUPE_INTERROMPU, impro.COUPE_EMPECHE) == (
+        "ordre", "sans_suite", "interrompu", "empeche")

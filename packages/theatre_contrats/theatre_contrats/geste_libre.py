@@ -82,14 +82,24 @@ def composer(geste: object, references: Dict[str, Any]) -> Tuple[Optional[Dict[s
             or any(v != REPOS for p in LUMIERES.values() for _, v in pistes[p])):
         return None, corrections + ["geste vide : rien ne se voit ni ne s'entend"]
     duree = repos_ms + ROUES_FIN_MS
-    desc = geste.get("desc") if isinstance(geste, dict) else None
     sequence: Dict[str, Any] = {"name": NOM, "types": [TYPE], "duration": duree,
-                                "desc": desc.strip()[:bugs_joues.DESC_MAX_CHARS] if isinstance(desc, str) else ""}
+                                "desc": decrire(geste)}
     sequence.update({piste: [[t / duree, valeur] for t, valeur in images] for piste, images in pistes.items() if images})
     erreurs = verifier(sequence, references)
     if erreurs:                                  # un défaut de ce module : le geste ne part pas
         return None, corrections + ["geste hors contrat : {}".format(e) for e in erreurs]
     return sequence, corrections
+
+
+def decrire(geste: object) -> str:
+    """Ce que le public voit, sur une ligne, sans ponctuation finale (le texte est cité dans des phrases) ; trop long, il
+    s'arrête à un mot entier. "" si le LLM l'a oublié."""
+    texte = geste.get("desc") if isinstance(geste, dict) else None
+    texte = " ".join(texte.split()) if isinstance(texte, str) else ""
+    if len(texte) > bugs_joues.DESC_MAX_CHARS:
+        debut = texte[:bugs_joues.DESC_MAX_CHARS + 1]
+        texte = debut.rpartition(" ")[0] or debut[:-1]
+    return texte.rstrip(" .,;:…")
 
 
 def _lire(geste: object, corrections: List[str]) -> List[Tuple[int, str, Any]]:
@@ -222,6 +232,42 @@ def _pivots(demandes: List[Tuple[int, float]], corrections: List[str]) -> Tuple[
         cap_ms += sens * duree
         libre = fin + ROUES_PAS_MIN_MS
     return images, fin
+
+
+def rotation_demandee(sequence: Dict[str, Any]) -> float:
+    """Degrés que la séquence demande aux roues, tous sens ajoutés ; 0 sans pivot. `sequence` : rendue par composer."""
+    roues = sequence.get("wheels", [])
+    return sum(abs(bugs_joues.lacet_deg_s(*consigne)) * (suivante[0] - t) * sequence["duration"] / 1000
+               for (t, consigne), suivante in zip(roues, roues[1:]))
+
+
+def ampute(geste: Dict[str, Any], sequence: Dict[str, Any]) -> bool:
+    """`composer` a-t-il retiré toute une famille demandée (tourne, bras, tête, son), ou ramené la rotation sous la moitié
+    de la demande ? La description du LLM raconterait alors ce que le corps ne fait pas. Lu dans le formulaire brut :
+    « "tourne": "360" » ou une clé « bras » demandaient bien quelque chose ; 0, null et vide ne demandent rien."""
+    cles = [cle for cle, _ in _demandes(geste)]
+
+    def perdue(debut: Tuple[str, ...], *pistes: str) -> bool:
+        return any(cle.startswith(debut) for cle in cles) and not any(
+            bugs_joues.bouge(v) for piste in pistes for _, v in sequence.get(piste, []))
+    return (perdue(("bras",), *bugs_joues.PISTES_BRAS) or perdue(("tete", "tête"), "neck") or perdue(("son",), "audios")
+            or not rotation_demandee(sequence) >= rotation_du_formulaire(geste) / 2)        # NaN (illisible) : amputé
+
+
+def rotation_du_formulaire(geste: Dict[str, Any]) -> float:
+    """Degrés que le LLM a demandés, tous sens ajoutés, avant toute correction ; NaN si l'un d'eux est illisible."""
+    return sum(_degres(valeur) for cle, valeur in _demandes(geste) if cle.startswith("tourne"))
+
+
+def _demandes(geste: Dict[str, Any]) -> List[Tuple[str, Any]]:
+    return [(cle.lower(), valeur) for t in geste["temps"] if isinstance(t, dict) for cle, valeur in t.items() if valeur]
+
+
+def _degres(valeur: Any) -> float:
+    try:
+        return abs(float(valeur))
+    except (TypeError, ValueError, OverflowError):
+        return math.nan
 
 
 # ================================================================ vérifier

@@ -15,8 +15,8 @@ import pytest
 
 from didier_vision.ai import reflection, reflection_contract
 from didier_vision.ai.reflection import ReflectionResult
-from didier_vision.ai.reflection_policy import (Flights, Job, MemoireDirections, ReflectionScheduler,
-                                                SpontaneousPolicy)
+from didier_vision.ai.reflection_policy import (AttenteJeu, Flights, Job, MemoireDirections,
+                                                ReflectionScheduler, SpontaneousPolicy)
 from didier_vision.ai.situation import SituationBoard
 from didier_vision.ai.stage import StageState
 
@@ -52,6 +52,7 @@ def noeud(reflection_node, monkeypatch):  # noqa: F811
     n._scheduler, n._policy = ReflectionScheduler(), SpontaneousPolicy()
     n._directions, n._board, n._flights = MemoireDirections(), SituationBoard(), Flights()
     n._trace_objets = reflection.TraceObjets()
+    n._palette, n._attente = None, AttenteJeu(100)
     n._mission = types.SimpleNamespace(apply=lambda _maj: [], summary=lambda: "")
     n._executor = types.SimpleNamespace(jobs=[], submit=lambda _f, job, _e: n._executor.jobs.append(job))
     n._prompt_pub, n._proposition_pub, n._situation_pub = _Editeur(), _Editeur(), _Editeur()

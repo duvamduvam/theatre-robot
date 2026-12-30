@@ -36,6 +36,8 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         jeu/intention (latché, republié toutes les 0,5 s), jeu/journal (+ JSONL),
         jeu/impro_state (latché, SEUL écrivain ; dit « off » dès le démarrage, mode dégradé compris ;
         republié au plus tard toutes les 2 s : muet, ses lecteurs la tiennent pour éteinte),
+        jeu/repertoire (latché, lot L3, SEUL écrivain ; une fois, au démarrage : la palette du scénariste,
+        json/palette-geste.json ; illisible ou mode dégradé : rien, donc aucun geste ne lui est offert),
         corps/etat (latché, lot S2a : l'état du corps, SEUL écrivain ; republié à chaque
         changement et au plus tard toutes les 2 s — Selecteur.rafraichir_corps, appelé avant
         chaque vidage ; rien en mode dégradé : ses lecteurs le tiennent alors pour inconnu).
@@ -68,7 +70,7 @@ from theatre_contrats.chat_move import dates
 from didier_jeu.journal import Journal, marquer_sans_pourquoi
 from didier_jeu.reglages import charger_reglages
 from didier_jeu.repertoire import (bugs_a_refaire, bugs_joues, candidates, charger_deplacements, fichiers_bugs,
-                                    par_emploi, references)
+                                    palette, par_emploi, references)
 from didier_jeu.relais import RelaisSeul
 from didier_jeu.selecteur import Selecteur
 
@@ -160,6 +162,7 @@ def main(args=None):
             self.pub_corps = self.create_publisher(StringTime, topics.CORPS_ETAT, qos.latched())
 
             self.pub_impro = self.create_publisher(StringTime, topics.JEU_IMPRO_STATE, qos.latched())
+            self.pub_palette = self.create_publisher(StringTime, topics.JEU_REPERTOIRE, qos.latched())
 
             if demarrage is not None:
                 # Bugs joués (lots I0, I1b) : inventaire journalisé au démarrage, refus compris ;
@@ -177,6 +180,11 @@ def main(args=None):
                 except (OSError, ValueError) as e:
                     self.get_logger().error(f"inventaire des bugs joués illisible : {e!r}")
                 self.sel.gestes.references = self._references
+                try:
+                    self.pub_palette.publish(StringTime(msg=palette(p("sequences_dir")), time=0, anim=False))
+                except (OSError, ValueError) as e:
+                    self.get_logger().error(f"palette du geste composé illisible, aucun geste offert : {e!r}")
+                    demarrage["palette_illisible"] = repr(e)
                 self._journaliser("demarrage", demarrage)
 
             self.create_subscription(PointStamped, topics.VISION_PERSON_BOX, self._on_box, 10)
