@@ -109,7 +109,8 @@ def test_sur_sa_route_une_ligne_suit_la_palette():
         '- visage : "joie" (il rit) ; "gros mot" (il jure)\n'
         '- lumieres : "fete" (arc-en-ciel)\n'
         '- son : "a/b.wav" (un bip)\n'
-        'Il est sur sa route : pas de "tourne" dans ce geste, le reste se joue en roulant.\n\n'
+        'Il est sur sa route : un "tourne" l\'arrête le temps du geste, garde-le pour ce qui le mérite ; '
+        'le reste se joue en roulant.\n\n'
         "Mission :\nMission : x.")
     sans = [build_messages([], "x", "y", None, None, None, partner="David", destination="z", sur_sa_route=r)
             for r in (False, True)]

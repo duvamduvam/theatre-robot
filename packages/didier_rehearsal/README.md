@@ -239,7 +239,7 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
 - **Arrêt** : « stop » vocal et abort publient `cancel` ; `cancel`,
   `route off`, `route on` -> zéro franc immédiat. Ceinture : route_driver
   refuse aussi un ordre tant que la route est OFF par David.
-- **Reprise** : « go », Route ON ou geste du fader devant l'objet -> la route
+- **Reprise** (arrivé : permise même si une Route ON lue en retard nous a retiré la manœuvre, T262 ; jamais contre un `off` de David, même connu par sa seule cause) : « go », Route ON ou geste du fader devant l'objet -> la route
   rejoint D'ABORD le point du chemin le plus proche (projection sur le segment courant,
   `RouteFollower.rejoin_point`, décision du 22/11), puis repart vers le waypoint le plus proche
   DEVANT (le long du chemin).
@@ -271,9 +271,11 @@ passent alors le mux, ce qu'un « stop » interdit (zéro continu, « held », i
 route comme après toute manœuvre ; un geste du curseur aussi (le sélecteur coupe alors le bug).
 Journal : `halte`, puis `goto_arrived` / `goto_result` au nom « halte ». Tests : `test_halte.py`.
 
-**Curseur** : tout geste de David sur `route_speed` (plus de 0,05 depuis son dernier geste, ou une mise à 0) est dit au
+**Curseur** : tout geste de David sur `route_speed` (plus de 0,05 depuis son dernier geste, une mise à 0, ou une sortie de 0 d'un cran, 0,05) est dit au
 sélecteur sur `rehearsal/chat_move_reply`, `{"cmd": "curseur", "origine": "david"}` et `valeur` ; il coupe alors un bug, et à 0 n'en laisse jouer aucun.
 `rehearsal/state` (latché) porte aussi ce fait, `curseur_a_zero` (vitesse du launch comprise, jamais une panne) : un sélecteur relancé l'y retrouve (T194).
+Limite : régisseur relancé pendant que le curseur est à 0, il repart de la vitesse du launch ; remonté tout près d'elle, ou pendant qu'il est mort,
+le curseur n'est pas dit, et le sélecteur le croit encore à 0 (ni bug ni reprise, sens sûr) jusqu'au geste suivant de plus de 0,05.
 `arret_david` y dit que l'arrêt vocal est celui de David (ou d'un auteur inconnu), pas de Didier : aucun bug joué tant qu'il est vrai (T207).
 
 **Route OFF croisée** : un `off` de David vu dans la demi-seconde qui suit un « route on » du régisseur a pu être lu

@@ -98,6 +98,33 @@ def test_en_cours_redit_ne_repousse_pas_les_12_secondes():
     assert a.recevoir(jeu("fini"), 23.0) is None and a.joues(23.0) == ["il salue"]
 
 
+def test_annonce_donne_5_secondes_de_plus_une_seule_fois():
+    a = attente()                                        # sans elle : 15,0
+    for t in (10.2, 12.2, 14.2, 16.2, 18.2):
+        assert a.recevoir(jeu("annonce"), t) is None
+    assert a.en_attente(19.9) and not a.en_attente(20.0)
+    assert a.joues(20.0) == []                           # il n'a rien joué
+    a.proposer("Encore.", None, "il rit", 30.0)          # numéro 101 : la rallonge vaut pour chacun
+    a.recevoir(jeu("annonce", n=101), 30.2)
+    assert a.en_attente(39.9) and not a.en_attente(40.0)
+
+
+def test_annonce_puis_joue_les_12_secondes_partent_de_en_cours():
+    a = attente()
+    a.recevoir(jeu("annonce"), 10.1)
+    a.recevoir(jeu("en_cours"), 13.5)
+    assert a.en_attente(25.4)
+    assert a.recevoir(jeu("fini"), 25.4).direction == "Raconte." and a.joues(25.4) == ["il salue"]
+
+
+def test_annonce_puis_refuse_il_ferme_avec_la_pause():
+    a = attente()
+    a.recevoir(jeu("annonce"), 10.1)
+    assert a.recevoir(jeu("refuse"), 13.1) is None
+    assert not a.en_attente(13.1) and a.joues(13.1) == []
+    assert not a.offrable(33.0) and a.offrable(33.1)
+
+
 def test_memoire_des_4_derniers_pendant_5_minutes():
     a = AttenteJeu(1)
     for n in range(1, 6):
@@ -216,7 +243,7 @@ def test_l_appel_dit_au_lecteur_si_le_jeu_etait_offert(pret, reflection_node, mo
     appels = []
     pret._partner, pret._destination, pret._camera_is_partner, pret._camera_source = "David", "le paradis", False, "webcam"
     pret._reflector = types.SimpleNamespace(reflect=lambda messages, jeu=False: appels.append(
-        ("Ce que ton corps peut faire" in messages[1]["content"], 'pas de "tourne"' in messages[1]["content"], jeu)))
+        ("Ce que ton corps peut faire" in messages[1]["content"], 'un "tourne" l\'arrête' in messages[1]["content"], jeu)))
     for route in ("off", "arrived", "on", "goto"):
         pret._on_route_state(msg(route))
         job = Job(False, "david")

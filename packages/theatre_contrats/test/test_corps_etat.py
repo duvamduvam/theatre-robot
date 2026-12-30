@@ -469,6 +469,7 @@ def test_t166_obstacle_aller_retour():
 
 # ---------------------------------------------------------------- le geste composé (lot L2b, 30/12)
 @pytest.mark.parametrize("etat, raison, phrase", [
+    ("annonce", None, " Tu t'arrêtes pour jouer : il cherche."),
     ("en_cours", None, " Tu es en train de jouer : il cherche."), ("fini", None, " Tu viens de jouer : il cherche."),
     ("coupe", "parole", " Tu jouais (il cherche), coupé avant la fin."), ("refuse", "trop_tot", "")])
 def test_geste_publie_relu_et_dit(etat, raison, phrase):

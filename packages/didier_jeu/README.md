@@ -136,7 +136,7 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     posé par Didier lui-même interdirait ses bugs. Exception (T207) : `arret_david`, l'arrêt posé par David, compte à
     chaque état ; tant que le dernier lu le dit, aucun bug, et celui en scène est coupé. Il tombe avec l'état.
   - *Halte en retard* (abandonnée après 3 s, exécutée ensuite) : la reprise désarmée est rendue, sauf verrou de
-    David ; sinon Didier resterait planté par sa propre halte.
+    David ou route déjà « on » (il roule) ; sinon Didier resterait planté par sa propre halte.
   - *Il le dit* (B5d) : la consigne du bug, le sien ou celui de la page, part sur `chat_prompt` (champ `bug`) 2 s
     (`avance_parole_s`) avant `direction_ms`, comptés depuis `animation_state` ; une fois ; pas s'il est coupé, fini,
     ou si on a parlé à Didier depuis son début. La bouche invente la phrase et ne la commence que pendant ce bug. Bouche
@@ -187,7 +187,7 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
 
 Spec : `docs/spec-I3-scenariste.md`, R2 ter. Le scénariste propose `{"n", "quoi": "jouer", "geste", …}` sur
 `jeu/proposition` ; le sélecteur le compose dans ses bornes (`theatre_contrats.geste_libre`) et le publie sur
-`animation` dans le même passage, ou le refuse. Ni file, ni annonce. Règles pures dans `geste.py`, qui appelle celles
+`animation` dans le même passage, ou le refuse. Ni file, ni annonce, sauf s'il doit d'abord s'arrêter (L4b). Règles pures dans `geste.py`, qui appelle celles
 de `bug.py` ; tests dans `test/test_geste.py`.
 
 - **Refus**, le premier qui s'applique : `impro_coupee`, `inconnu` (sans `n`, illisible, ou données du robot
@@ -195,9 +195,16 @@ de `bug.py` ; tests dans `test/test_geste.py`.
   `parole` (4 s), `en_route` (et 2 s au plus après un « go », tant que `route_state` n'a pas changé), `occupe` (regard demandé compris), `mouvement` (un pivot sans immobilité mesurée),
   `trop_tot` (8 s depuis la fin de son geste précédent, coupé compris).
 - **En roulant** (lot L4a, spec R3 ter), ou sur sa route sous un arrêt que Didier a posé : il joue sans toucher à la
-  route, qui peut repartir, manœuvrer ou s'arrêter sous lui. `tourne` est retiré avant la composition (la description
+  route, qui peut repartir, manœuvrer ou s'arrêter sous lui. S'il ne peut pas s'arrêter pour lui (ci-dessous), `tourne` est retiré avant la composition (la description
   est alors tue) ; rien d'autre à jouer : `en_route`. `goto`, route inconnue, halte d'un bug en cours : `en_route`. Sous
   un arrêt de David, quelle qu'en soit la source : `corps`.
+- **Il s'arrête pour pivoter** (lot L4b, spec R3 quater) : il roule et la halte est permise (vitesse mesurée, aucun « go »
+  depuis 2 s, 120 s depuis son dernier arrêt de lui-même, au tempo, ni dit loin de sa route, et aucune reprise armée : il serait déjà arrêté, la halte
+  serait refusée et la reprise perdue). État `annonce`, halte des bugs joués, immobilité mesurée, puis le geste entier part,
+  et la reprise le ramène à sa route. D'ici là rien n'est publié sur `animation`. Il **tombe** (`refuse`, l'écart de 8 s ne
+  repart pas) pour tout ce qui le couperait, reçu depuis la proposition, si Didier parle ou réfléchit, si une séquence de la
+  page paraît, même un instant, ou si Didier regarde ailleurs (`occupe`), si la halte est refusée, sans suite, ou pas immobile en 3 s, si la route repart (`mouvement`). Son
+  mouvement d'ennui, lui, continue jusqu'au départ. STOP IMPRO le laisse arrêté : c'est David qui dit go.
 - **Coupé** par tout ce qui coupe un bug qu'il a choisi (la route seulement s'il pivote), et par STOP IMPRO, sans attendre le tick. Pas encore vu en
   scène : le `false` part, et il est recoupé s'il paraît dans les 2 s (plus tard, il est
   surveillé comme venu d'ailleurs). Jamais vu en 2 s (`animations_node` l'a
@@ -214,7 +221,8 @@ de `bug.py` ; tests dans `test/test_geste.py`.
 - **Venu d'ailleurs** (page, sélecteur relancé) : `geste-libre` est surveillé comme un bug lancé à la main, mode
   dégradé et dossier de données illisible compris : en route, la halte est demandée dès qu'il est vu, sans attendre
   l'immobilité mesurée (le mode dégradé, lui, le coupe). STOP IMPRO le coupe, à la différence d'un bug de la page :
-  le sélecteur relancé pendant son geste ne le reconnaît plus.
+  le sélecteur relancé pendant son geste ne le reconnaît plus. En mode dégradé, un « off » de `jeu/impro` le coupe aussi,
+  jamais un bug (T256).
 - La reprise de la route attend sa fin ; il ne compte pas dans la fréquence des bugs.
 
 ## Ce qui décide (dans l'ordre de l'arbre)
@@ -225,8 +233,8 @@ de `bug.py` ; tests dans `test/test_geste.py`.
    le **verrou de David**, seul verrou qui existe (lot S1 ; supprimé : le verrou à
    deux sources console/bouche), à **trois genres** (R3, 25-26/11) : `console`
    (STOP de la console), levé par un GO de la console **seulement** ; `route`
-   (Route OFF par David — `route_state_cause = cmd`), levé quand la route revient à
-   `on` (ou par un GO console), jamais par un go vocal ; `voix` (mot d'arrêt), levé
+   (Route OFF par David : l'ordre `route` ou `route_state_cause = cmd`, le premier lu), levé quand la route revient à
+   `on` et que le dernier ordre lu n'est pas `off` (ou par un GO console), jamais par un go vocal ; `voix` (mot d'arrêt), levé
    aussi par un `go` de David en tour humain. Un ordre de David suspendu par un stop
    de Didier n'est rejoué que s'il vise un objet (`aller_voir`, `tour_de` ; jamais
    `avancer`/`tourner`), a moins de 60 s, passe les contrôles d'un ordre neuf, et
@@ -276,7 +284,8 @@ générateur semé du sélecteur (paramètre `graine` de `jeu_node`, journalisé
 démarrage ; ligne `reprise_armee` : « il repartira après 23,4 s de silence »). Toute
 parole entendue (`chat_transcript`, rôle `david`) remet le silence à zéro sans
 retirer le tirage (02/11). Elle attend qu'aucun déplacement ne roule ; un stop de
-David, une Route OFF, un `ignore` ou un `go` de David l'annulent. L'humeur qui
+David, une Route OFF, un `ignore` ou un `go` de David l'annulent ; après une halte (bug ou geste), la route
+rallumée aussi. Curseur de vitesse à 0 : elle attend qu'il remonte. L'humeur qui
 choisira D viendra avec le régisseur LLM (S4). Tests :
 `test/test_ordres_propositions.py`.
 

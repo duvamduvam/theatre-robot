@@ -22,7 +22,7 @@ vitesse à 0, un bug VU en scène est coupé (T194) ; de même tant que le derni
 de David (`arret_david`, T207), et tant que la route conduit (T243 : ici personne ne demande la halte, le
 bug jouerait sans ses roues, en avançant) : les faits viennent de `rehearsal/state` (latché), les
 noms des bugs du dossier bugs-joues/ (posés par le node, aucun JSON lu), plus `geste-libre`, le geste composé
-(L2b), toujours surveillé. Une demande de GESTE
+(L2b), toujours surveillé, qu'un « off » de STOP IMPRO coupe aussi (T256 ; jamais un bug : David l'a lancé). Une demande de GESTE
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
@@ -191,14 +191,22 @@ class RelaisSeul:
             self._relayer(marche(cmd, DAVID), "console", dates.dit)
 
     def sur_route_cause(self, cause, now):
-        if cause == "cmd":      # David a coupé la route (route_state_cause)
-            self.sur_route_off(now)
+        if cause == "cmd":      # David a coupé la route ; son état dit la suite (lue après un « on », elle date)
+            self._route_coupee()
 
     def sur_route_off(self, now):
         """L'ordre `route` « off » lui-même (T195) : pilote de route mort, sa cause ne viendra pas."""
         self._route = "off"         # mort sur « on », le pilote ne le dira pas
+        self._route_coupee()
+
+    def _route_coupee(self):
         self.sorties.append(("animation", False))
         self._journal("annulation", "David a coupé la route → séquence en cours coupée (mode dégradé)")
+
+    def sur_route_on(self, now):
+        """L'ordre « on » (T261) : lu après un « off » en retard sur l'état, celui-ci ne dit plus rien."""
+        self._route = "on"
+        self._couper_bug_interdit()
 
     def sur_seance(self, etat, now):
         """rehearsal/state (latché) ; illisible : le dernier état lu reste. Le PREMIER sous un arrêt posé vaut
@@ -220,6 +228,12 @@ class RelaisSeul:
     def sur_animation_state(self, nom, now):
         self._en_scene = nom if isinstance(nom, str) else ""
         self._couper_bug_interdit()
+
+    def sur_impro(self, raw, now):
+        """STOP IMPRO (T256) : un geste composé en scène est coupé ; il n'y a rien d'autre à éteindre ici."""
+        if impro.decoder_commande(raw) == impro.OFF and self._en_scene == geste_libre.NOM:
+            self.sorties.append(("animation", False))
+            self._journal("annulation", "impro coupée → geste inventé coupé (mode dégradé)")
 
     def _couper_bug_interdit(self):
         arrete = self.verrou_david or self._arret_david

@@ -220,7 +220,7 @@ class Bugs:
     def mesurer(self, lineaire_ms: float, angulaire_rads: float, now: float, axe_ms: Optional[float] = None) -> None:
         """Vitesse mesurée du robot (odométrie), qui que ce soit qui le conduise ; `axe_ms` : sa part
         dans l'axe du corps (non dite : toute la vitesse, sens sûr). Un trou de mesure ne compte pas dans la rotation."""
-        if self._sans_mesure(now) is None and self._vitesse is not None and math.isfinite(angulaire_rads):
+        if self.sans_mesure(now) is None and self._vitesse is not None and math.isfinite(angulaire_rads):
             self.tourne_deg += math.degrees(abs(angulaire_rads)) * (now - self._vitesse[2])
         self._vitesse = (abs(lineaire_ms), abs(angulaire_rads), now, abs(lineaire_ms if axe_ms is None else axe_ms))
 
@@ -295,7 +295,7 @@ class Bugs:
 
     def avance(self, now: float) -> bool:
         """Bug lancé à la main : il avance ou recule, mesuré, alors qu'il s'est arrêté ou aurait dû."""
-        if self._vitesse is None or self._sans_mesure(now) is not None:
+        if self._vitesse is None or self.sans_mesure(now) is not None:
             return False
         if self._vitesse[3] <= self.r.get("bug.avance_max_ms"):
             if self._freine is not None and self._vitesse[2] > self._freine:
@@ -359,7 +359,7 @@ class Bugs:
             (self._moins_de(self._t_parole, "bug.silence_parole_s", now), impro.REFUS_PAROLE, "on lui parle"),
         ) if vrai]
 
-    def _sans_mesure(self, now: float) -> Optional[str]:
+    def sans_mesure(self, now: float) -> Optional[str]:
         perimee = self._vitesse is None or now - self._vitesse[2] > self.r.get("bug.vitesse_perimee_s") + EPS
         return "sa vitesse n'est pas mesurée" if perimee else None
 
@@ -367,7 +367,7 @@ class Bugs:
         """Avant le lancement : immobilité complète. En jeu, il pivote : seule l'avance (ou le recul) compte."""
         if not f.a_l_arret:
             return "il roule"
-        raison = self._sans_mesure(now)
+        raison = self.sans_mesure(now)
         if raison is not None or self._vitesse is None:
             return raison
         lin, ang, _, axe = self._vitesse
@@ -386,7 +386,7 @@ class Bugs:
         `en_route` : choisi pendant qu'il roule sur sa route, l'arrêt viendra avant le lancement (`pret`)."""
         raison = self._interdit(now, f, depuis)
         if raison is None:
-            raison = self._sans_mesure(now) if en_route and (f.en_route or f.a_l_arret) else self.bouge(now, f, False)
+            raison = self.sans_mesure(now) if en_route and (f.en_route or f.a_l_arret) else self.bouge(now, f, False)
         if raison is not None:
             return raison
         if f.occupe or f.sequence:

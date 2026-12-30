@@ -19,10 +19,10 @@ _spec.loader.exec_module(banc)
 
 def test_cas_graves():
     d = banc.charge()
-    assert len(d["cas"]) == len({c["id"] for c in d["cas"]}) == 26
+    assert len(d["cas"]) == len({c["id"] for c in d["cas"]}) == 28
     assert [c["id"] for c in d["cas"] if c["temoin"]] == ["T16", "T17", "T18", "T19", "T20", "T21", "T22", "T23", "T24", "T25", "T26"]
     assert [c["id"] for c in d["cas"] if c.get("neuf")] == ["T24", "T25", "T26"]
-    assert [c["id"] for c in d["cas"] if c["en_route"]] == ["C13", "C14", "C15", "T19", "T20"]
+    assert [c["id"] for c in d["cas"] if c["en_route"]] == ["C13", "C14", "C15", "T19", "T20", "C27", "C28"]
 
 
 def cas(ident):
@@ -30,13 +30,14 @@ def cas(ident):
 
 
 def test_messages_du_cas_le_jeu_offert_comme_en_prod():
-    """Palette et mémoire ; en route, la ligne qui interdit « tourne »."""
+    """Palette et mémoire ; en route, la ligne qui dit ce que coûte « tourne »."""
     avec = banc.messages_du_cas(cas("C01"), True, ["il salue"])
     assert "Ce que ton corps peut faire maintenant :" in avec[1]["content"] and '"gros mot"' in avec[1]["content"]
     assert [li for li in avec[1]["content"].split("\n") if "Joué" in li] == ["Joué récemment : il salue."]
     sans = str(banc.messages_du_cas(cas("C01"), False, ["il salue"]))
     assert not [m for m in ('"jouer"', "Ce que ton corps", "Joué récemment") if m in sans]
-    en_route = 'Il est sur sa route : pas de "tourne" dans ce geste, le reste se joue en roulant.'
+    en_route = ('Il est sur sa route : un "tourne" l\'arrête le temps du geste, garde-le pour ce qui le mérite ; '
+                'le reste se joue en roulant.')
     assert en_route in banc.messages_du_cas(cas("C13"), True)[1]["content"] and en_route not in avec[1]["content"]
 
 

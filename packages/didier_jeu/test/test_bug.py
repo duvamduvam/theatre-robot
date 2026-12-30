@@ -854,6 +854,16 @@ def test_halte_refusee_pas_de_bug_il_continue_sa_route(raison):
     assert roues(sel) == [("chat_move", HALTE), ("animation", False)] and sel.reprise is None
 
 
+def test_loin_de_sa_route_aucun_bug_ne_l_arrete():
+    """Dit loin de sa route alors qu'il y roule : sa halte n'aurait pas de reprise, il resterait planté."""
+    sel = repos()
+    sur_sa_route(sel, 0.0)
+    sel.loin_de_sa_route = True
+    assert [m for _, m in suivre(sel, 0.1, 60.0, v=0.5) if m == HALTE or m in BUGS] == []
+    sel.sur_route_state("off", 60.05)
+    assert [m for _, m in suivre(sel, 60.1, 90.0) if m == HALTE or m in BUGS] == ["begaiement"]     # à l'arrêt, si
+
+
 def test_halte_sans_reponse_pas_de_bug_il_continue_sa_route():
     """Trois secondes, puis il renonce ; la route n'a jamais cessé de rouler."""
     sel = demander_la_sienne()

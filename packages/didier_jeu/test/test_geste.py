@@ -15,12 +15,12 @@ import types
 
 import pytest
 
-from conftest import MONO, SEQUENCES, fabriquer
+from conftest import MONO, SEQUENCES, donnees_reglages, fabriquer
 from didier_jeu import repertoire
 from didier_jeu.relais import RelaisSeul
 from didier_jeu.selecteur import Candidat, Engagement
-from test_bug import ARME, AVANCER, EN_ROUTE, VERROU, curseur, lancer_node, repos
-from theatre_contrats import donnees, geste_libre
+from test_bug import ARME, AVANCER, EN_ROUTE, HALTE, VERROU, arriver, curseur, lancer_node, repondre, repos
+from theatre_contrats import bugs_joues, donnees, geste_libre
 from theatre_contrats.objets import Objet, Tableau
 
 TETE = {"desc": "il cherche quelqu'un", "temps": [{"a": 0, "tete": 100}, {"a": 1.5, "tete": -100}]}
@@ -370,7 +370,7 @@ COUPES = {
     "stop_voix": (lambda s, t: s.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, t), "corps"),
     "stop_de_didier": (lambda s, t: s.relayer_stop("didier", "regisseur", t), "ordre"),
     "stop_du_regisseur": (lambda s, t: s.sur_seance(dict(EN_ROUTE, arret_david=True), t), "corps"),
-    "route_off": (lambda s, t: s.sur_route_off(t), "ordre"),
+    "route_off": (lambda s, t: s.sur_route_off(t), "corps"),       # T261 : l'ordre pose le verrou, comme un stop
     "ordre_refuse": (lambda s, t: s.sur_chat_move_bouche({"cmd": "aller_voir", "objet": "lune", "origine": "david"}, t), "ordre"),
     "ordre_console_refuse": (lambda s, t: s.sur_console({"cmd": "va_la", "cible": "lune"}, t), "ordre"),
     "ordre_accepte": (lambda s, t: s.sur_chat_move_bouche(AVANCER, t), "ordre"),
@@ -500,7 +500,9 @@ def test_en_route_il_joue_sans_un_mot_au_regisseur(retenu):
 
 @pytest.mark.parametrize("retenu", [False, True], ids=["il_roule", "arrete_par_didier"])
 def test_en_route_le_pivot_est_retire_et_la_description_tue(retenu):
+    """Il ne peut pas s'arrêter pour lui : arrêté il y a peu (depuis L4b, sinon il s'arrête), ou déjà retenu."""
     sel = roule(retenu=retenu)
+    sel.derniers["arret_didier"] = 9.0
     sorties = proposer(sel, TETE_ET_PIVOT)
     assert ordres(sorties) == [("animation", {"geste_libre": dict(SEQ_TETE, desc="il fait un tour en saluant")})]
     journal = [s[2] for s in sorties if s[:2] == ("journal", "geste_joue")]
@@ -518,6 +520,7 @@ def test_en_route_le_pivot_est_retire_et_la_description_tue(retenu):
     ({"temps": [{"a": 0, "son": "absent.wav"}]}, "inconnu"), ({"temps": ["?", {"a": 0}]}, "inconnu")])
 def test_en_route_rien_d_autre_a_jouer(retenu, geste, code):
     sel = roule(retenu=retenu)
+    sel.derniers["arret_didier"] = 9.0
     sorties = proposer(sel, geste)
     assert ordres(sorties) == [] and codes(sorties) == [(7, code)]
 
@@ -1055,7 +1058,10 @@ def test_ampute_il_joue_mais_ne_raconte_pas_ce_qui_a_ete_retire():
 
 @pytest.mark.parametrize("geste,attendu", [(TETE, None), (TETE_ET_PIVOT, True)])
 def test_ampute_le_scenariste_le_sait_jusqu_a_la_fin(geste, attendu):
-    sel = roule(geste)
+    sel = roule()
+    sel.derniers["arret_didier"] = 9.0      # il ne s'arrêtera pas de nouveau : le pivot est retiré
+    proposer(sel, geste)
+    sel.sur_animation_state("geste-libre", 10.1)
     assert sel.etat_corps(10.1).en_dict()["jeu"].get("ampute") is attendu
     sel.sur_animation_state("", 13.3)
     fini = sel.etat_corps(13.3).en_dict()["jeu"]
@@ -1282,3 +1288,588 @@ def test_palette_illisible_rien_n_est_publie_et_le_jeu_vit(monkeypatch, tmp_path
     assert type(noeud.sel).__name__ == "Selecteur"
     demarrage = [json.loads(m.msg) for t, m in noeud.publies if t == "jeu/journal"][0]
     assert demarrage["type"] == "demarrage" and "palette_illisible" in demarrage["payload"]
+
+
+# ================================================================ il s'arrête pour pivoter (lot L4b)
+STOP_DAVID, STOP_DIDIER = {"cmd": "stop", "origine": "david"}, {"cmd": "stop", "origine": "didier"}
+
+
+def pivotant(geste=PIVOT, **kw):
+    """Il roule, propose à 10,0 s un geste qui pivote : la halte part, et rien d'autre."""
+    sel = roule(**kw)
+    sorties = proposer(sel, geste)
+    assert ordres(sorties) == [("chat_move", HALTE)]
+    return sel
+
+
+def freiner(sel, t=10.1):
+    """La halte est faite à `t` ; il roule encore d'après la mesure."""
+    repondre(sel, t)
+    sel.sur_route_state("goto", t)
+    arriver(sel, t)
+    sel.bugs.mesurer(0.2, 0.0, t)
+    sel.tick(t)
+    assert ordres(sel.vider_sorties()) == [] and sel.gestes.attend is not None
+
+
+def parti(geste=PIVOT, **kw):
+    """Halte faite à 10,1 s, immobile et parti à 10,5 s, vu à 10,6 s."""
+    sel = pivotant(geste, **kw)
+    freiner(sel)
+    assert [(s[0], s[1]) for s in ticks(sel, 10.5, 10.5) if s[1] in ("animation", "chat_move")] == [(10.5, "animation")]
+    sel.sur_animation_state("geste-libre", 10.6)
+    sel.vider_sorties()
+    return sel
+
+
+def suite(sel, t0, t1, vitesse=(0.0, 0.0)):
+    """Tout ce qui part vers le corps, hors ses mouvements d'ennui."""
+    return [(s[0], s[2]) for s in ticks(sel, t0, t1, vitesse)
+            if s[1] in ("animation", "chat_move", "look") and s[2] not in ("spont-a", "spont-b")]
+
+
+def test_halte_immobile_animation_fin_puis_go():
+    sel = pivotant()
+    assert jeu(sel, 10.0) == ("geste", "il se retourne", "annonce", 7, None)
+    assert sel.intention(10.0)["pourquoi"] == "GESTE INVENTÉ : il s'arrête d'abord (il se retourne)"
+    freiner(sel)
+    assert sel.etat_corps(10.1).phrase == ("Tu es arrêté : c'est toi qui t'es arrêté. Tu repars dans 17 s si personne ne "
+                                           "parle. Tu t'arrêtes pour jouer : il se retourne.")
+    assert suite(sel, 10.2, 10.4, (0.0, 0.06)) == []                    # il tourne encore un peu
+    [(t, message)] = suite(sel, 10.5, 10.5)
+    sequence = message["geste_libre"]
+    assert (t, sequence["desc"], sequence["wheels"][0][1]) == (10.5, "il se retourne", [-0.29, 0.29])
+    sel.sur_animation_state("geste-libre", 10.6)
+    assert jeu(sel, 10.6) == ("geste", "il se retourne", "en_cours", 7, None)
+    fin = round(10.6 + sequence["duration"] / 1000.0, 6)
+    assert suite(sel, 10.7, 11.6) == [] and suite(sel, 11.7, round(fin - 0.1, 1), (0.0, 0.8, 0.0)) == []
+    sel.sur_animation_state("", fin)
+    assert jeu(sel, fin)[2:] == ("fini", 7, None)
+    assert [x for x in suite(sel, 15.0, 27.5) if isinstance(x[1], dict)] == [(27.1, GO_DIDIER)]   # 17,1 s après la halte (graine 3) ; hors bugs d'ennui
+
+
+def test_il_part_entier_et_se_raconte():
+    """TETE_ET_PIVOT : ni amputé, ni « tourne » retiré."""
+    sel = roule()
+    proposer(sel, TETE_ET_PIVOT)
+    freiner(sel)
+    sorties = ticks(sel, 10.5, 10.5)
+    sequence = next(s[2]["geste_libre"] for s in sorties if s[1] == "animation")
+    assert "wheels" in sequence and "neck" in sequence
+    [journal] = [s[3] for s in sorties if s[1:3] == ("journal", "geste_joue")]
+    assert (journal["n"], journal["pourquoi"], journal["motif"]) == (7, "GESTE INVENTÉ : il fait un tour en saluant", "il s'ennuie")
+    assert not [c for c in journal["corrections"] if "sur sa route" in c]
+
+
+def reprise_armee(sel):
+    """Il vient de se dire « stop » ; le régisseur ne l'a pas encore posé."""
+    sel._armer_reprise(9.9, "essai", genre="didier_stop")
+
+
+PAS_PERMISE = {
+    "arret_il_y_a_119_9_s": lambda s: s.derniers.update(arret_didier=-109.9),
+    "arret_il_y_a_120_s_plus_lent": lambda s: (setattr(s, "plus_lent_fin", 99.0), s.derniers.update(arret_didier=-110.0)),
+    "lubie_a_venir": lambda s: s.derniers.update(arret_didier=12.0),
+    "go_il_y_a_1_9_s": lambda s: setattr(s, "_t_go", 8.1),
+    "vitesse_jamais_mesuree": lambda s: setattr(s.bugs, "_vitesse", None),
+    "vitesse_perimee": lambda s: s.bugs.mesurer(0.5, 0.0, 8.9),
+    "seance_inconnue": lambda s: setattr(s, "seance_connue", False),
+    "reprise_deja_armee": reprise_armee,
+}
+
+
+@pytest.mark.parametrize("cas", PAS_PERMISE)
+def test_halte_pas_permise_il_joue_en_roulant_sans_son_pivot(cas):
+    sel = roule()
+    PAS_PERMISE[cas](sel)
+    avant = sel.reprise
+    sorties = proposer(sel, TETE_ET_PIVOT)
+    assert ordres(sorties) == [("animation", {"geste_libre": dict(SEQ_TETE, desc="il fait un tour en saluant")})]
+    assert sel.reprise is avant and sel.bugs.en_halte is False
+
+
+@pytest.mark.parametrize("pose", [lambda s: s.derniers.update(arret_didier=-110.0), lambda s: setattr(s, "_t_go", 8.0),
+                                  lambda s: s.bugs.mesurer(0.5, 0.0, 9.0)], ids=["120_s", "go_2_s", "mesure_1_s"])
+def test_a_la_borne_la_halte_est_permise(pose):
+    sel = roule()
+    pose(sel)
+    assert ordres(proposer(sel, TETE_ET_PIVOT)) == [("chat_move", HALTE)]
+
+
+def test_retenu_sous_son_propre_arret_sans_reprise_pas_de_halte():
+    """STOP IMPRO a fait tomber sa reprise, puis David l'a rallumée : la route tient toujours ses roues."""
+    sel = roule(retenu=True)
+    sel.reprise = None
+    assert [s[0] for s in ordres(proposer(sel, TETE_ET_PIVOT))] == ["animation"]
+
+
+def test_un_geste_compte_parmi_ses_arrets():
+    sel = pivotant()
+    assert sel.derniers["arret_didier"] == 10.0
+
+
+@pytest.mark.parametrize("geste", [TETE, dict(TETE, temps=TETE["temps"] + [{"a": 1.6, "tourne": 0}]),
+                                   dict(TETE, temps=TETE["temps"] + [{"a": 1.6, "tourne": "360"}])],
+                         ids=["sans_pivot", "pivot_nul", "pivot_illisible"])
+def test_rien_ne_pivote_il_ne_s_arrete_pas(geste):
+    assert [s[0] for s in ordres(proposer(roule(), geste))] == ["animation"]
+
+
+def test_ce_qui_refuse_refuse_sans_halte():
+    for cas in ("impro", "corps_jamais_recu", "hors_seance", "joue_avec", "calme", "parle", "on_lui_parle", "sequence",
+                "curseur_a_0", "stop_console"):
+        avant, pose, code = REFUS[cas]
+        sel = roule()
+        pose(sel, round(10.0 - avant, 6))
+        sel.sur_route_state("on", 10.0)
+        sel.vider_sorties()
+        sorties = proposer(sel, PIVOT)
+        assert (cas, ordres(sorties), codes(sorties)) == (cas, [], [(7, code)])
+    sel = roule()
+    sel.gestes._fin = 2.1
+    sorties = proposer(sel, PIVOT)
+    assert ordres(sorties) == [] and codes(sorties) == [(7, "trop_tot")]
+
+
+# Ce qui fait tomber le geste qui attend : (cause, code).
+CHUTES = dict(COUPES, **{
+    "regarde": (lambda s, t: s.sur_chat_move_bouche({"cmd": "pause", "cote": "gauche", "origine": "david"}, t), "ordre"),
+    "il_parle": (lambda s, t: s.sur_chat_state("speaking", t), "parole"),
+    "il_reflechit": (lambda s, t: s.sur_chat_state("thinking", t), "parole"),
+    "stop_de_didier": (lambda s, t: s.relayer_stop("didier", "bouche", t), "ordre"),
+    "superviseur_perdu": (lambda s, t: setattr(s, "superviseur_absent", lambda: True), "corps"),
+    "spectacle": (lambda s, t: s.sur_animation_state("moon-walk", t), "occupe"),
+    "bug_de_la_page": (lambda s, t: s.sur_animation_state("tic", t), "occupe"),
+    "geste_de_la_page": (lambda s, t: s.sur_animation_state("geste-libre", t), "occupe"),
+    "route_repart": (lambda s, t: (s.sur_route_state("goto", t), s.sur_route_state("arrived", t), s.sur_route_state("on", t)),
+                     "mouvement"),
+    "manoeuvre": (lambda s, t: (s.sur_route_state("arrived", t), s.sur_route_state("goto", t)), "mouvement"),
+})
+
+
+@pytest.mark.parametrize("quand", ["avant_la_halte", "il_freine"])
+@pytest.mark.parametrize("cas", CHUTES)
+def test_ce_qui_couperait_le_fait_tomber_sans_un_mot_au_corps(cas, quand):
+    cause, code = CHUTES[cas]
+    sel = pivotant()
+    if quand == "il_freine":
+        freiner(sel)
+        sel.bugs.mesurer(0.0, 0.06, 10.15)               # il avance encore : le bug de la page serait coupé, pour lui-même
+    cause(sel, 10.2)
+    sel.bugs.mesurer(0.0, 0.0, 10.3)                     # immobile : sans la cause, il partirait
+    sel.tick(10.3)
+    sorties = sel.vider_sorties()
+    assert [s for s in sorties if s[0] == "animation"] == []
+    assert codes(sorties, "annulation") == [(7, code)]
+    assert sel.gestes.attend is None and (sel.en_cours is None or sel.en_cours.candidat.action != "geste")
+    assert sel.gestes._fin is None and sel.bugs._en_vol is None
+    if cas not in ("bug_de_la_page", "geste_de_la_page"):          # eux jouent : c'est ce que corps/etat dit
+        assert jeu(sel, 10.3) == ("geste", "il se retourne", "refuse", 7, code)
+    assert not [m for _, m in suite(sel, 10.4, 60.0) if isinstance(m, dict) and "geste_libre" in m]
+
+
+@pytest.mark.parametrize("nom", ["moon-walk", "tic", "geste-libre"])
+def test_une_sequence_de_la_page_pendant_l_attente_n_est_pas_coupee_a_sa_place(nom):
+    """Ni à sa chute, ni si elle est redite dans les 2 s, ni par STOP IMPRO (sauf un geste composé : règle L2b)."""
+    sel = pivotant()
+    freiner(sel)
+    sel.bugs.mesurer(0.0, 0.06, 10.15)
+    sel.sur_animation_state(nom, 10.2)
+    assert suite(sel, 10.3, 10.5) == [] and sel.en_cours is None
+    sel.sur_animation_state("", 10.6)
+    sel.sur_animation_state(nom, 10.8)
+    assert suite(sel, 10.9, 11.5) == []
+    sel.sur_impro("off", 11.6)
+    assert ordres(sel.vider_sorties()) == ([("animation", False)] if nom == "geste-libre" else [])
+
+
+@pytest.mark.parametrize("avance", [0.0, 0.15], ids=["il_tourne_encore", "il_avance_encore"])
+@pytest.mark.parametrize("nom", ["moon-walk", "tic", "geste-libre"])
+def test_une_sequence_de_la_page_finie_entre_deux_ticks_fait_tomber_celui_qui_attend(nom, avance):
+    """Relecture du 30/12 : à 0,15 m/s un bug ou un geste de la page est coupé aussitôt, l'état redevient vide avant le
+    tick, et le geste de Didier partait à la place de ce que David venait de lancer."""
+    sel = pivotant()
+    freiner(sel)
+    sel.bugs.mesurer(avance, 0.06, 10.15)
+    sel.sur_animation_state(nom, 10.2)
+    sorties = sel.vider_sorties()
+    assert ordres(sorties) == ([("animation", False)] if avance and nom != "moon-walk" else [])
+    assert codes(sorties, "annulation") == [(7, "occupe")] and sel.gestes.attend is None
+    sel.sur_animation_state("", 10.25)
+    assert not [m for _, m in suite(sel, 10.3, 60.0) if isinstance(m, dict) and "geste_libre" in m]
+
+
+@pytest.mark.parametrize("effet,raison", [("halte_refusee", "arret_pose"), ("halte_refusee", "pas_en_route"),
+                                          ("corps_indisponible", None)])
+def test_halte_refusee_il_tombe_et_la_route_continue(effet, raison):
+    sel = pivotant()
+    repondre(sel, 10.05, effet, raison)
+    sorties = sel.vider_sorties()
+    assert ordres(sorties) == [] and codes(sorties, "annulation") == [(7, "mouvement")]
+    assert jeu(sel, 10.05)[2:] == ("refuse", 7, "mouvement")
+    assert sel.reprise is None and suite(sel, 10.1, 60.0, (0.5, 0.0)) == []
+
+
+def test_halte_sans_reponse_il_tombe_a_3_secondes_et_une_halte_tardive_rend_la_reprise():
+    sel = pivotant()
+    assert suite(sel, 10.1, 12.9, (0.5, 0.0)) == [] and jeu(sel, 12.9)[2] == "annonce"
+    assert suite(sel, 13.0, 13.0, (0.5, 0.0)) == [] and jeu(sel, 13.0)[2:] == ("refuse", 7, "mouvement")
+    assert sel.reprise is None
+    sel.sur_route_state("goto", 13.5)
+    arriver(sel, 13.6)
+    assert [m for _, m in suite(sel, 13.7, 60.0) if isinstance(m, dict)] == [GO_DIDIER]      # hors bugs d'ennui
+
+
+def test_pas_immobile_a_3_secondes_il_tombe_et_repartira():
+    sel = pivotant()
+    freiner(sel)
+    assert suite(sel, 10.2, 12.9, (0.04, 0.0)) == [] and jeu(sel, 12.9)[2] == "annonce"
+    assert suite(sel, 13.0, 27.5, (0.04, 0.0)) == [(27.1, GO_DIDIER)] and jeu(sel, 14.0)[2:] == ("refuse", 7, "mouvement")
+
+
+def test_immobile_au_dernier_instant_il_part():
+    sel = pivotant()
+    freiner(sel)
+    suite(sel, 10.2, 12.9, (0.04, 0.0))
+    assert [t for t, _ in suite(sel, 13.0, 13.0)] == [13.0]
+
+
+@pytest.mark.parametrize("mesure", [(0.031, 0.0), (0.0, 0.051), (float("nan"), 0.0)])
+def test_il_ne_part_pas_sans_immobilite_mesuree(mesure):
+    sel = pivotant()
+    freiner(sel)
+    assert suite(sel, 10.2, 12.9, mesure) == []
+    sel = pivotant()
+    freiner(sel)
+    assert suite(sel, 11.2, 12.9, None) == []            # dernière mesure à 10,1 s
+
+
+def test_un_on_redit_avant_la_halte_ne_le_fait_pas_tomber():
+    sel = pivotant()
+    sel.sur_route_state("on", 10.05)
+    sel.bugs.mesurer(0.0, 0.0, 10.1)
+    sel.tick(10.1)
+    assert ordres(sel.vider_sorties()) == [] and sel.gestes.attend is not None
+
+
+MOMENTS = {"avant_la_halte": pivotant, "avant_le_depart": lambda: (lambda s: (freiner(s), s)[1])(pivotant()), "en_plein_pivot": parti}
+
+
+@pytest.mark.parametrize("quand", MOMENTS)
+@pytest.mark.parametrize("stop", [lambda s, t: s.sur_console({"cmd": "stop"}, t),
+                                  lambda s, t: s.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, t)],
+                         ids=["console", "voix"])
+def test_stop_aux_trois_moments_rien_ne_pivote_et_rien_ne_repart(quand, stop):
+    sel = MOMENTS[quand]()
+    stop(sel, 11.0)
+    recus = [s[1] for s in sel.vider_sorties() if s[0] in ("animation", "chat_move")]
+    if quand == "avant_la_halte":                        # la halte arrive derrière le STOP
+        sel.sur_route_state("goto", 11.05)
+        arriver(sel, 11.06)
+    recus += [m for _, m in suite(sel, 11.1, 300.0)]
+    assert recus == [STOP_DAVID] + ([False] if quand == "en_plein_pivot" else [])
+    assert sel.reprise is None
+
+
+@pytest.mark.parametrize("quand", MOMENTS)
+def test_stop_impro_aux_trois_moments_il_reste_arrete(quand):
+    sel = MOMENTS[quand]()
+    sel.sur_impro("off", 11.0)                           # tout de suite, sans tick
+    en_jeu = quand == "en_plein_pivot"
+    sorties = sel.vider_sorties()
+    assert ordres(sorties) == ([("animation", False)] if en_jeu else [])
+    assert jeu(sel, 11.0)[2:] == ("coupe" if en_jeu else "refuse", 7, "impro_coupee")
+    if quand == "avant_la_halte":
+        sel.sur_route_state("goto", 11.05)
+        arriver(sel, 11.06)
+    sel.sur_animation_state("", 11.1)
+    assert suite(sel, 11.2, 300.0) == [] and sel.pourquoi_courant == "impro coupée — dis go"
+
+
+def test_un_ordre_juste_avant_le_depart_compte_depuis_la_proposition():
+    """Levé, refusé ou passé, mais reçu depuis la proposition : il ne part pas."""
+    sel = pivotant()
+    freiner(sel)
+    sel.sur_console({"cmd": "va_la", "cible": "lune"}, 10.2)     # refusé
+    assert suite(sel, 10.4, 12.0) == [] and jeu(sel, 10.5)[2:] == ("refuse", 7, "ordre")
+
+
+def test_pendant_l_attente_une_autre_proposition_est_refusee_sans_l_effacer():
+    sel = pivotant()
+    sorties = proposer(sel, TETE, t=10.05, n=8)
+    assert ordres(sorties) == [] and codes(sorties) == [(8, "en_route")]        # la halte est en cours
+    freiner(sel)
+    assert codes(proposer(sel, TETE, t=10.2, n=9)) == [(9, "occupe")]
+    assert jeu(sel, 10.2)[2:4] == ("annonce", 7)
+    ticks(sel, 10.5, 10.5)
+    assert jeu(sel, 10.5) is None                        # parti, pas encore vu : pas le refus du numéro 9
+
+
+def test_pendant_l_attente_aucune_autre_action():
+    """Une offre au-dessus du seuil de rupture remplacerait toute autre action engagée."""
+    sel = pivotant()
+    sel._candidats = lambda now, permis: pytest.fail("il choisit autre chose")
+    ticks(sel, 10.1, 12.9, (0.5, 0.0))
+    assert sel.gestes.attend is not None
+
+
+def test_la_reprise_due_pendant_l_attente_et_le_geste_attend_sa_fin():
+    sel = pivotant()
+    sel.reprise["delai"] = 0.3
+    freiner(sel)
+    assert suite(sel, 10.2, 11.0, (0.1, 0.0)) == []
+    assert [t for t, m in suite(sel, 11.1, 11.1)] == [11.1]
+    sel.sur_animation_state("geste-libre", 11.2)
+    assert suite(sel, 11.3, 14.0, (0.0, 0.8, 0.0)) == []
+    sel.sur_animation_state("", 14.1)
+    assert suite(sel, 14.1, 14.5) == [(14.1, GO_DIDIER)]
+
+
+def test_tombe_l_ecart_de_8_secondes_ne_repart_pas():
+    sel = pivotant()
+    freiner(sel)
+    sel.sur_chat_state("speaking", 10.2)
+    ticks(sel, 10.3, 10.3)
+    sel.sur_chat_state("listening", 10.4)
+    assert [s[0] for s in ordres(proposer(sel, PIVOT, t=10.4, n=8))] == ["animation"]
+
+
+def test_sans_suite_et_la_rotation_se_comptent_depuis_le_depart():
+    sel = pivotant()
+    freiner(sel)
+    suite(sel, 10.2, 12.4, (0.0, 2.0))                   # il tourne en freinant : 250 degrés, pas les siens
+    assert [t for t, _ in suite(sel, 12.5, 12.5)] == [12.5]
+    assert suite(sel, 12.6, 14.4) == [] and [m for _, m in suite(sel, 14.5, 14.5)] == [False]
+    assert jeu(sel, 14.5)[2:] == ("coupe", 7, "sans_suite")
+    sel = pivotant()
+    freiner(sel)
+    suite(sel, 10.2, 12.4, (0.0, 2.0))
+    ticks(sel, 12.5, 12.5)
+    sel.sur_animation_state("geste-libre", 12.6)
+    suite(sel, 12.7, 15.0)
+    sel.sur_animation_state("", 15.1)
+    assert jeu(sel, 15.1)[2:] == ("coupe", 7, "empeche")
+
+
+def test_parti_la_route_qui_repart_le_coupe():
+    sel = parti()
+    sel.sur_route_state("on", 11.0)
+    assert suite(sel, 11.0, 11.0) == [(11.0, False)] and jeu(sel, 11.0)[2:] == ("coupe", 7, "en_route")
+
+
+# ---------------------------------------------------------------- relecture adverse du 30/12
+LOIN = {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david"}
+
+
+def loin_sur_sa_route(sel, t):
+    """« Va voir » loin, régisseur muet : il roule toujours sur sa route, et il est dit loin d'elle."""
+    sel.sur_tableau(Tableau((Objet(id="carte/banc", nom="banc", distance_m=12.0, azimut_deg=0.0, cote="devant", atteignable=False,
+                                  par_etapes=True),)), t)
+    sel.sur_chat_move_bouche(LOIN, t)
+    ticks(sel, t, t + 9.0, (0.5, 0.0))
+    assert sel.en_cours is None or sel.en_cours.origine == "didier"
+    assert sel.loin_de_sa_route and sel.route_state == "on" and sel.reprise is None
+
+
+def test_loin_de_sa_route_il_ne_s_arrete_pas_pour_pivoter():
+    """Une halte n'aurait pas de reprise : il resterait planté."""
+    sel = roule()
+    sel.pools, sel.bugs.inventaire = {}, ()
+    loin_sur_sa_route(sel, 10.0)
+    sorties = proposer(sel, TETE_ET_PIVOT, t=19.0)
+    assert [s[0] for s in ordres(sorties)] == ["animation"]
+    assert "wheels" not in ordres(sorties)[0][1]["geste_libre"]
+
+
+def test_route_remise_par_david_apres_la_halte_la_reprise_tombe():
+    """T259 : il roule, plus rien n'est à reprendre."""
+    sel = parti()
+    assert sel.reprise is not None
+    sel.sur_route_state("on", 11.0)
+    assert sel.reprise is None and [m for _, m in suite(sel, 11.0, 60.0, (0.5, 0.0))] == [False]
+    assert sel.etat_corps(60.0).en_dict()["marche"] == "en_route"
+
+
+def test_route_remise_apres_une_halte_en_retard_la_reprise_tombe():
+    sel = pivotant()
+    suite(sel, 10.1, 13.0, (0.5, 0.0))
+    sel.sur_route_state("goto", 13.5)
+    arriver(sel, 13.6)
+    assert sel.reprise is not None
+    sel.sur_route_state("on", 14.0)
+    assert sel.reprise is None
+
+
+def test_un_on_d_avant_la_halte_arrive_en_retard_il_repartira():
+    sel = pivotant()
+    avant = sel.reprise
+    sel.sur_route_state("on", 10.02)                     # redit
+    assert sel.reprise is avant
+    sel.sur_route_state("off", 10.03)                    # éteinte puis rallumée avant la halte, vu après
+    sel.sur_route_state("on", 10.04)
+    repondre(sel, 10.05)
+    sel.sur_route_state("goto", 10.06)
+    arriver(sel, 10.1)
+    assert [m for _, m in suite(sel, 10.2, 60.0) if m == GO_DIDIER] == [GO_DIDIER]
+
+
+def test_un_stop_de_didier_pendant_un_deplacement_garde_sa_reprise_quand_la_route_revient():
+    """La vitesse est tenue à 0 : sans ce « go », il reste planté sur une route allumée."""
+    sel = pret()
+    sel.sur_chat_move_bouche(AVANCER, 10.0)
+    sel.sur_route_state("goto", 10.1)
+    sel.relayer_stop("didier", "bouche", 10.5)
+    sel.sur_route_state("off", 10.6)
+    sel.sur_seance(dict(EN_ROUTE, arret_vocal=True), 10.6)
+    sel.vider_sorties()
+    sel.sur_route_state("on", 11.0)
+    assert sel.reprise is not None
+    assert [m for _, m in suite(sel, 11.1, 60.0) if isinstance(m, dict)][:1] == [GO_DIDIER]
+
+
+def test_un_stop_de_didier_juste_apres_son_go_garde_sa_reprise_quand_le_on_arrive():
+    sel = pret()
+    go_reprise(sel)
+    sel.relayer_stop("didier", "bouche", 10.1)
+    sel.vider_sorties()
+    sel.sur_route_state("on", 10.2)
+    sel.sur_seance(dict(EN_ROUTE, arret_vocal=True), 10.2)
+    assert sel.reprise is not None
+    assert [m for _, m in suite(sel, 10.3, 60.0) if isinstance(m, dict)][:1] == [GO_DIDIER]
+
+
+def test_curseur_a_0_sa_reprise_attend_qu_il_remonte():
+    """À 0, son « go » ne relance rien et serait perdu. Remonté, le silence déjà écoulé suffit."""
+    sel = parti()
+    sel.sur_animation_state("", 14.0)
+    curseur(sel, 15.0, valeur=0.0)
+    assert [m for _, m in suite(sel, 15.1, 40.0) if isinstance(m, dict)] == [] and sel.reprise is not None
+    curseur(sel, 40.05, valeur=0.5)
+    assert suite(sel, 40.1, 40.1) == [(40.1, GO_DIDIER)]
+
+
+@pytest.mark.parametrize("ordre", ["ordre_refuse", "ordre_console_refuse", "curseur"])
+def test_halte_refusee_apres_un_ordre_de_david_la_reprise_tombe_quand_meme(ordre):
+    sel = pivotant()
+    COUPES[ordre][0](sel, 10.02)
+    repondre(sel, 10.05, "halte_refusee", "manoeuvre")
+    assert sel.reprise is None and GO_DIDIER not in [m for _, m in suite(sel, 10.1, 60.0, (0.5, 0.0))]
+
+
+def test_halte_refusee_apres_un_stop_de_didier_sa_reprise_reste():
+    """C'est ce stop qui le tient, plus la halte."""
+    sel = pivotant()
+    sel.relayer_stop("didier", "bouche", 10.02)
+    repondre(sel, 10.05, "halte_refusee", "arret_pose")
+    assert sel.reprise is not None
+
+
+def test_halte_refusee_route_deja_quittee_le_geste_part_et_la_reprise_reste():
+    """Sa route était finie avant la halte : il est à l'arrêt, rien n'est perdu."""
+    sel = pivotant()
+    sel.sur_route_state("arrived", 10.02)
+    repondre(sel, 10.05, "halte_refusee", "pas_en_route")
+    assert sel.reprise is not None and [t for t, _ in suite(sel, 10.1, 10.1)] == [10.1]
+
+
+@pytest.mark.parametrize("quand", ["avant_la_halte", "il_freine", "ennui_en_scene"])
+def test_un_regard_demande_par_didier_fait_tomber_celui_qui_attend(quand):
+    sel = ennui_puis_halte() if quand == "ennui_en_scene" else pivotant()
+    if quand == "il_freine":
+        freiner(sel)
+    sel.sur_chat_move_bouche({"cmd": "pause", "cote": "gauche", "origine": "didier"}, 10.2)
+    sorties = sel.vider_sorties()
+    assert codes(sorties, "annulation") == [(7, "occupe")] and sel.gestes.attend is None
+    assert jeu(sel, 10.2) == ("geste", "il se retourne", "refuse", 7, "occupe")
+    if quand != "ennui_en_scene":                        # sinon le regard attend la fin de la séquence coupée
+        assert [s[0] for s in ordres(sorties)] == ["look"]
+    assert not [m for _, m in suite(sel, 10.3, 60.0) if isinstance(m, dict) and "geste_libre" in m]
+
+
+def test_la_seconde_avant_un_pivot_couvre_une_mesure_perimee():
+    """Garde de sécurité : une vitesse trop vieille est vue, et le geste coupé, avant que les roues tournent."""
+    assert bugs_joues.ROUES_DEBUT_MS >= 1000
+    assert donnees_reglages()["bug"]["vitesse_perimee_s"] <= 1.0
+
+
+# ---------------------------------------------------------------- son mouvement d'ennui, pendant qu'il s'arrête
+def ennui_puis_halte():
+    sel = roule()
+    sel.en_cours = Engagement(Candidat("spontanee", None, None, "ennui", {"sequence": "spont-a"}), 9.0, 15.0, "didier")
+    sel._sa_sequence = "spont-a"
+    sel.sur_animation_state("spont-a", 9.1)
+    sel.vider_sorties()
+    assert ordres(proposer(sel, PIVOT)) == [("chat_move", HALTE)]
+    freiner(sel)
+    return sel
+
+
+@pytest.mark.parametrize("fini_avant", [False, True])
+def test_l_ennui_continue_pendant_l_arret_puis_cede_la_place(fini_avant):
+    sel = ennui_puis_halte()
+    if fini_avant:
+        sel.sur_animation_state("", 10.2)
+    [(t, message)] = suite(sel, 10.3, 10.3)
+    assert "geste_libre" in message
+    sel.sur_animation_state("geste-libre", 10.4)
+    assert suite(sel, 10.5, 11.0) == [] and jeu(sel, 11.0)[2] == "en_cours"
+
+
+def test_stop_impro_pendant_l_arret_coupe_l_ennui_qui_joue_encore():
+    sel = ennui_puis_halte()
+    sel.sur_impro("off", 10.2)
+    assert ordres(sel.vider_sorties()) == [("animation", False)] and jeu(sel, 10.2)[2] == "refuse"
+
+
+def test_le_geste_tombe_l_ennui_reste_le_sien():
+    sel = ennui_puis_halte()
+    sel.sur_parole("dis donc", 10.2)
+    assert suite(sel, 10.3, 10.6) == [] and sel.en_cours is None
+    sel.sur_impro("off", 10.7)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+
+
+def test_l_ennui_relance_par_david_pendant_l_arret_fait_tomber_le_geste_et_n_est_plus_coupe():
+    sel = ennui_puis_halte()
+    sel.sur_animation_state("spont-a", 10.2)
+    assert suite(sel, 10.3, 10.6) == [] and jeu(sel, 10.6)[2:] == ("refuse", 7, "occupe")
+    sel.sur_impro("off", 10.7)
+    assert ordres(sel.vider_sorties()) == []
+
+
+# ---------------------------------------------------------------- T256
+def test_un_bug_annule_sans_avoir_paru_relance_par_david_n_est_pas_coupe_par_stop_impro():
+    sel = pret()
+    for i in range(80):                                  # l'ennui l'annonce, il part 2 s après
+        t = round(10.1 + i / 10, 1)
+        if [s for s in ticks(sel, t, t) if s[1] == "animation"]:
+            break
+    nom = sel.en_cours.candidat.cible
+    assert sel.en_cours.candidat.action == "bug" and sel.en_cours.lance
+    sel.sur_parole("dis donc", t)
+    assert suite(sel, round(t + 0.1, 1), round(t + 3.0, 1)) == [(round(t + 0.1, 1), False)]
+    sel.sur_animation_state(nom, round(t + 3.1, 1))      # la page
+    sel.sur_impro("off", round(t + 3.2, 1))
+    assert ordres(sel.vider_sorties()) == []
+
+
+@pytest.mark.parametrize("en_scene,commande,coupe", [
+    ("geste-libre", "off", True), ("geste-libre", '"off"', True), ("geste-libre", "on", False), ("geste-libre", "?", False),
+    ("tic", "off", False), ("moon-walk", "off", False), ("", "off", False)])
+def test_mode_degrade_stop_impro_coupe_un_geste_compose_et_lui_seul(en_scene, commande, coupe):
+    r = RelaisSeul("x")
+    r.bugs_connus = frozenset({"tic"})
+    r.sur_animation_state(en_scene, 0.5)
+    r.vider_sorties()
+    r.sur_impro(commande, 1.0)
+    assert [s for s in r.vider_sorties() if s[0] != "journal"] == ([("animation", False)] if coupe else [])
+
+
+def test_mode_degrade_du_topic_au_topic(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    (tmp_path / "json" / "sequences" / "casse.json").write_text("{")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    recevoir(noeud, "animation_state", '"geste-libre"')
+    noeud.publies.clear()
+    recevoir(noeud, "jeu/impro", "off")
+    assert [m.msg for t, m in noeud.publies if t == "animation"] == ["false"]

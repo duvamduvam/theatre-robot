@@ -214,6 +214,8 @@ def _pivots(demandes: List[Tuple[int, float]], corrections: List[str]) -> Tuple[
     images: List[List[Any]] = []
     deg_par_ms = bugs_joues.lacet_deg_s(-ROUES_MAX, ROUES_MAX) / 1000
     tour_ms = int(bugs_joues.ROTATION_MAX_DEG / deg_par_ms)
+    # Cette première seconde sans roues est une GARDE DE SÉCURITÉ : elle couvre bug.vitesse_perimee_s (sélecteur). Une
+    # vitesse qui n'est plus mesurée au départ est vue, et le geste coupé, avant que les roues tournent.
     libre, fin, cap_ms = bugs_joues.ROUES_DEBUT_MS, 0, 0        # cap_ms : + à gauche, en durée de pivot
     for a, degres in demandes:
         debut, sens = max(a, libre), 1 if degres > 0 else -1
