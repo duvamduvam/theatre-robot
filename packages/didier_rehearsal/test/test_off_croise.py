@@ -110,6 +110,24 @@ def test_un_off_vu_avant_notre_on_l_empeche(regisseur, monkeypatch, tmp_path):  
     assert _publie(n, "route") == []
 
 
+def test_go_entre_la_cause_et_l_ordre_d_un_off_apres_l_arrivee_l_off_gagne(regisseur, monkeypatch, tmp_path):  # noqa: F811
+    """T262 : arrivé, la reprise vaut sans que la manœuvre soit la nôtre, donc aussi quand seule la cause de l'off
+    est lue. L'ordre lu ensuite annule la salve et l'off est redit derrière notre « on »."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
+    _fader(n, "0.5")
+    _etat_route(n, "on", cause="boot")
+    _demander(n)
+    _arriver(n)
+    _recevoir(n, "route_state_cause", '"cmd"')
+    _marche(n, "go", "didier", 1020.0)
+    n.horloge.t = 1020.05
+    _recevoir(n, "route", "off")
+    assert _publie(n, "route") == ["on", "off"] and n.voice.relaunching is False
+    _recevoir(n, "route", "off")                                # écho
+    _etat_route(n, "off", cause="cmd")
+    _rien_ne_repart(n, 1020.1)
+
+
 def test_route_on_de_david_apres_l_off_redit_gagne(reprise):
     n = reprise
     _recevoir(n, "route", "off")

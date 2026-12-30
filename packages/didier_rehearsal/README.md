@@ -239,7 +239,7 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
 - **Arrêt** : « stop » vocal et abort publient `cancel` ; `cancel`,
   `route off`, `route on` -> zéro franc immédiat. Ceinture : route_driver
   refuse aussi un ordre tant que la route est OFF par David.
-- **Reprise** : « go », Route ON ou geste du fader devant l'objet -> la route
+- **Reprise** (arrivé : permise même si une Route ON lue en retard nous a retiré la manœuvre, T262) : « go », Route ON ou geste du fader devant l'objet -> la route
   rejoint D'ABORD le point du chemin le plus proche (projection sur le segment courant,
   `RouteFollower.rejoin_point`, décision du 22/11), puis repart vers le waypoint le plus proche
   DEVANT (le long du chemin).

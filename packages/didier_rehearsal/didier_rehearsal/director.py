@@ -644,7 +644,8 @@ class GotoPolicy:
        (par notre cancel : stop, abort) ou goto_abort (route_driver l'a
        abandonnée seul : délai, distance — la raison est dans son log) ;
      - autoriser la REPRISE (« go », fader) d'un Didier arrêté par elle :
-       rejoin_allowed, qui ne vaut JAMAIS contre un `off` de David ;
+       rejoin_allowed, qui ne vaut JAMAIS contre un `off` de David (arrivé, elle vaut
+       même si la manœuvre n'est plus « la nôtre », T262) ;
      - lever l'ambiguïté de la cause latchée : « cmd » peut dater d'un `off`
        de David suivi d'un `on` ; un état « off » qui SUIT notre manœuvre
        n'est pas un `off` de David (off_by_david).
@@ -779,10 +780,12 @@ class GotoPolicy:
         self.release()
 
     def rejoin_allowed(self, latched_state: str | None, off_by_cmd: bool) -> bool:
-        """« go » / fader peuvent-ils relancer la route ? Seulement si Didier
-        est arrêté par NOTRE manœuvre (arrivé, ou abandonnée -> « off ») et
-        qu'aucun `off` de David n'a été vu depuis."""
-        return self._name is not None and latched_state in ("arrived", "off") and not off_by_cmd
+        """« go » / fader peuvent-ils relancer la route ? Seulement si Didier est arrêté par une manœuvre
+        et qu'aucun `off` de David n'a été vu depuis. « arrived » suffit : nous seuls en ordonnons, même
+        si une Route ON lue en retard nous a retiré celle-ci (T262). « off » : il faut que ce soit la NÔTRE."""
+        if off_by_cmd:
+            return False
+        return latched_state == "arrived" or (latched_state == "off" and self._name is not None)
 
     def off_by_david(self, latched_state: str | None, cause: str | None, off_by_cmd: bool) -> bool:
         """Refus « route_off_by_david » (spec §3) : `off` vu sur `route`, ou

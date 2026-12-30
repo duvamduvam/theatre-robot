@@ -8,6 +8,7 @@ Mutations (doivent rougir) :
   - halte refusée sous le seul arrêt vocal (R1) -> test_refusee_quand_la_vitesse_tenue_est_nulle
   - curseur non dit, dit à chaque message, ou mise à 0 d'un cran perdue (R3) -> test_le_curseur_de_david_est_dit_au_selecteur
   - go différé oublié -> test_go_pendant_la_halte_repart_a_l_arrivee
+  - reprise réservée à notre manœuvre (T262), ou permise contre un `off` -> test_route_on_de_david_lue_en_retard…
 """
 import json
 
@@ -267,6 +268,58 @@ def test_route_off_de_david_apres_la_halte_aucune_reprise(en_route, vu_par):
     _fader(n, "0.9")
     _tick_a(n, 1021.0)
     assert _publie(n, "route") == []
+
+
+ON_EN_RETARD = [("cmd", "etat", "goto", "arrived"), ("etat", "cmd", "goto", "arrived"),
+                ("etat", "goto", "cmd", "arrived"), ("etat", "goto", "arrived", "cmd"),
+                ("cmd", "goto", "arrived"), ("goto", "cmd", "arrived"), ("goto", "arrived", "cmd")]
+
+
+def _route_on_en_retard(n, arrivees):
+    """David remet la route alors qu'elle roule, route_driver lit ce « on » puis la halte ; le régisseur accepte la
+    halte d'abord. `etat` : le « on » redit par route_driver (sauté s'il est perdu, file de 1)."""
+    _demander(n)
+    for quoi in arrivees:
+        if quoi == "cmd":
+            _recevoir(n, "route", "on")
+        else:
+            _etat_route(n, "on" if quoi == "etat" else quoi)
+    assert n.goto_policy.owned is None and n.reenable.latched_state == "arrived" and _publie(n, "route") == []
+
+
+@pytest.mark.parametrize("origine", ["didier", "david"])
+@pytest.mark.parametrize("arrivees", ON_EN_RETARD)
+def test_route_on_de_david_lue_en_retard_la_reprise_et_le_go_relancent(en_route, arrivees, origine):
+    """T262 [sécurité] : la halte n'était plus la nôtre, Didier restait planté, GO de la console compris."""
+    _route_on_en_retard(en_route, arrivees)
+    _marche(en_route, "go", origine, 1020.0)
+    assert _publie(en_route, "route") == ["on"]
+
+
+@pytest.mark.parametrize("arrivees", ON_EN_RETARD)
+def test_route_on_de_david_lue_en_retard_puis_son_off_rien_ne_repart(en_route, arrivees):
+    n = en_route
+    _route_on_en_retard(n, arrivees)
+    _recevoir(n, "route", "off")                                # l'état « arrived » n'a pas encore changé
+    _marche(n, "go", "didier", 1020.0)
+    _marche(n, "go", "david", 1025.0)
+    _etat_route(n, "off", cause="cmd")
+    _marche(n, "go", "didier", 1030.0)
+    _marche(n, "go", "david", 1035.0)
+    _fader(n, "0.9")
+    _tick_a(n, 1036.0)
+    assert _publie(n, "route") == []
+
+
+def test_route_on_de_david_lue_en_retard_un_stop_de_david_attend_son_go(en_route):
+    n = en_route
+    _route_on_en_retard(n, ON_EN_RETARD[0])
+    _marche(n, "stop", "david", 1010.0)
+    _echos(n)
+    _marche(n, "go", "didier", 1020.0)
+    assert _publie(n, "route") == []
+    _marche(n, "go", "david", 1030.0)
+    assert _publie(n, "route") == ["on"]
 
 
 def test_go_pendant_la_halte_repart_a_l_arrivee(en_route):
