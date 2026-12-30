@@ -22,7 +22,7 @@ vitesse à 0, un bug VU en scène est coupé (T194) ; de même tant que le derni
 de David (`arret_david`, T207), et tant que la route conduit (T243 : ici personne ne demande la halte, le
 bug jouerait sans ses roues, en avançant) : les faits viennent de `rehearsal/state` (latché), les
 noms des bugs du dossier bugs-joues/ (posés par le node, aucun JSON lu), plus `geste-libre`, le geste composé
-(L2b), toujours surveillé. Une demande de GESTE
+(L2b), toujours surveillé, qu'un « off » de STOP IMPRO coupe aussi (T256 ; jamais un bug : David l'a lancé). Une demande de GESTE
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
@@ -220,6 +220,12 @@ class RelaisSeul:
     def sur_animation_state(self, nom, now):
         self._en_scene = nom if isinstance(nom, str) else ""
         self._couper_bug_interdit()
+
+    def sur_impro(self, raw, now):
+        """STOP IMPRO (T256) : un geste composé en scène est coupé ; il n'y a rien d'autre à éteindre ici."""
+        if impro.decoder_commande(raw) == impro.OFF and self._en_scene == geste_libre.NOM:
+            self.sorties.append(("animation", False))
+            self._journal("annulation", "impro coupée → geste inventé coupé (mode dégradé)")
 
     def _couper_bug_interdit(self):
         arrete = self.verrou_david or self._arret_david

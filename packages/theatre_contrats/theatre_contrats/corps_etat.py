@@ -90,6 +90,7 @@ GESTE_ETATS = (GESTE_EN_COURS, GESTE_ARRIVE, GESTE_ABANDONNE, GESTE_REFUSE)
 # aucune, ce que le corps n'a pas fait n'est pas à raconter).
 JEU_BUG, JEU_GESTE = "bug", "geste"
 JEU_EN_COURS, JEU_FINI, JEU_COUPE, JEU_REFUSE = "en_cours", "fini", "coupe", "refuse"
+JEU_ANNONCE = "annonce"         # geste accepté en roulant (L4b) : il s'arrête d'abord, rien n'est encore joué
 PHRASES_JEU = {
     JEU_BUG: {
         JEU_EN_COURS: "Tu es en train de jouer un faux bug : {desc}.",
@@ -97,6 +98,7 @@ PHRASES_JEU = {
         JEU_COUPE: "Tu jouais un faux bug ({desc}), coupé avant la fin.",
     },
     JEU_GESTE: {
+        JEU_ANNONCE: "Tu t'arrêtes pour jouer : {desc}.",
         JEU_EN_COURS: "Tu es en train de jouer : {desc}.",
         JEU_FINI: "Tu viens de jouer : {desc}.",
         JEU_COUPE: "Tu jouais ({desc}), coupé avant la fin.",

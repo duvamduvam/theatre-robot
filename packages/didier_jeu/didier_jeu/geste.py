@@ -4,15 +4,21 @@ et la réponse dans corps/etat.jeu.
 Spec : docs/spec-I3-scenariste.md, R2 ter et R4. Le contrat (bornes du geste, composition) est
 theatre_contrats.geste_libre ; le sélecteur ne garde que le branchement (Selecteur._proposer_geste, _annuler, _finir).
 
-- TOUT DE SUITE OU JAMAIS (`juger`) : ni file ni annonce. Refusé avec un code, ou composé et publié dans le même
-  passage. L'ordre des refus est celui de theatre_contrats.impro.REFUS_GESTE.
+- TOUT DE SUITE OU JAMAIS (`juger`) : ni file ni annonce, sauf s'il doit s'arrêter pour pivoter (ci-dessous). Refusé
+  avec un code, ou composé et publié dans le même passage. L'ordre des refus est celui de theatre_contrats.impro.REFUS_GESTE.
 - LES RÈGLES SONT CELLES DE bug.py, appelées : Bugs.interdits (corps sûr, David, curseur, séance, superviseur, calme,
   parole), Bugs.pret (immobilité MESURÉE avant un pivot), Bugs.bouge (avance pendant le pivot). La fréquence des bugs
   ne compte pas : geste.intervalle_min_s depuis la fin de SON geste précédent.
 - EN ROULANT (L4a), ou sur sa route sous un arrêt que DIDIER a posé : sans pivot, il ne touche ni la route ni ses
-  roues, donc elle ne le refuse pas et ne le coupe pas. Son pivot est retiré AVANT la composition, jamais tenté ; rien
+  roues, donc elle ne le refuse pas et ne le coupe pas. S'il ne peut pas s'arrêter pour lui (ci-dessous), son pivot est
+  retiré AVANT la composition, jamais tenté ; rien
   d'autre à jouer : `en_route`. `Faits.retenu` ne dit pas QUI a arrêté : l'arrêt de David est lu par
   Bugs.interdits (verrou, arrete_par_david, curseur) et refusé en `corps`. Manœuvre ou route inconnue : refusé.
+- IL S'ARRÊTE POUR PIVOTER (L4b, `Verdict.attend`) : il roule, et la halte est permise (`arret_permis` du sélecteur, vitesse
+  mesurée) : accepté entier, il ATTEND (`attend`) la halte et l'immobilité de bug.py. Rien n'est publié sur `animation`
+  avant le départ. Tout ce qui le couperait le fait tomber, depuis la PROPOSITION ; de même Didier qui parle, une séquence
+  venue d'ailleurs, une halte sans effet, une route qui repart. Tombé : `refuse`, sans écart de 8 s. Parti : un geste
+  ordinaire, sa durée et sa rotation comptées depuis le départ.
 - SUSPENDU : un geste de David que Didier a suspendu (R4 du lot S1) est un ordre en attente, il passe d'abord.
 - COUPÉ (`arret`) par tout ce qui coupe un bug qu'il a choisi, par STOP IMPRO, et s'il n'est jamais vu en scène
   (animations_node l'a refusé) : le scénariste sait alors qu'il n'a pas eu lieu.
@@ -63,6 +69,15 @@ class Verdict:
     corrections: Tuple[str, ...] = ()
     rotation_deg: float = 0.0       # ce dont il doit avoir tourné, à TOURNE_MIN près
     ampute: bool = False
+    attend: bool = False            # il roule : à jouer une fois arrêté
+
+
+@dataclass(frozen=True)
+class Attente:
+    """Le geste accepté en roulant, jusqu'à son départ ou sa chute."""
+    p: impro.Proposition
+    v: Verdict
+    t: float                        # sa proposition
 
 
 def desc(geste: object) -> str:
@@ -88,13 +103,15 @@ class Gestes:
     def __init__(self, reglages) -> None:
         self.r = reglages
         self.references: Callable[[], Optional[Dict[str, Any]]] = lambda: None
+        self.attend: Optional[Attente] = None
         self._sien: Optional[Sien] = None
         self._fin: Optional[float] = None           # fin de son geste précédent, coupé compris
 
     # ---------------------------------------------------------------- la proposition
     def juger(self, p: impro.Proposition, now: float, bugs: bug.Bugs, f: bug.Faits, *, allumee: bool, ordre_david: bool,
-              occupe: bool) -> Verdict:
-        """Accepté ou refusé, à l'instant. `occupe` : une action engagée, ou un regard demandé, tient le corps."""
+              occupe: bool, arret_permis: bool = False) -> Verdict:
+        """Accepté ou refusé, à l'instant. `occupe` : une action engagée, ou un regard demandé, tient le corps.
+        `arret_permis` : le sélecteur ne voit rien contre une halte (ni go récent, ni arrêt récent ou en cours)."""
         dit = desc(p.geste)
         if not allumee:
             return Verdict(dit, impro.REFUS_IMPRO_COUPEE, "impro coupée")
@@ -106,6 +123,11 @@ class Gestes:
         sur_sa_route = _sur_sa_route(bugs, f)
         forme, pivot_retire = _sans_pivot(p.geste) if sur_sa_route else (p.geste, False)
         sequence, corrections = geste_libre.composer(forme, references)
+        attend = False
+        if pivot_retire and arret_permis and f.en_route and bugs.sans_mesure(now) is None:
+            entiere, notes = geste_libre.composer(p.geste, references)
+            if "wheels" in (entiere or ()):
+                sequence, corrections, pivot_retire, attend = entiere, notes, False, True
         if sequence is None and not pivot_retire:
             return Verdict(dit, impro.REFUS_INCONNU, " ; ".join(corrections[-3:]))
         causes = bugs.interdits(now, replace(f, retenu=False)) + [(code, texte) for vrai, code, texte in (
@@ -114,7 +136,7 @@ class Gestes:
             (not f.a_l_arret and not sur_sa_route, impro.REFUS_EN_ROUTE, "il manœuvre, ou sa route n'a rien dit"),
             (sequence is None, impro.REFUS_EN_ROUTE, "sur sa route il ne pivote pas, et le geste n'a rien d'autre"),
             (occupe or bool(f.sequence), impro.REFUS_OCCUPE, "il fait déjà autre chose"),
-            ("wheels" in (sequence or ()) and not bugs.pret(now, f), impro.REFUS_MOUVEMENT,
+            ("wheels" in (sequence or ()) and not attend and not bugs.pret(now, f), impro.REFUS_MOUVEMENT,
              "il pivoterait sans être mesuré immobile"),
             (self._fin is not None and now - self._fin < self.r.get("geste.intervalle_min_s") - EPS,
              impro.REFUS_TROP_TOT, "trop tôt après son geste précédent"),
@@ -131,16 +153,17 @@ class Gestes:
             rotation_deg = geste_libre.rotation_demandee(sequence)
             dit, corrections = SANS_DESC, [f"description tue, le geste est amputé : {dit}"] + corrections
         return Verdict(dit, sequence=sequence, corrections=tuple(corrections), rotation_deg=rotation_deg,
-                       ampute=ampute)
+                       ampute=ampute, attend=attend)
 
     def refuser(self, p: impro.Proposition, v: Verdict, now: float, bugs: bug.Bugs) -> None:
         """La réponse au scénariste, qui ne remplace jamais un jeu en cours."""
-        if self._sien is None and not bugs.en_scene(now):
+        if self._sien is None and self.attend is None and not bugs.en_scene(now):
             bugs.noter(self._jeu(v.desc, corps_etat.JEU_REFUSE, p.n, v.code), now)
 
     def lancer(self, p: impro.Proposition, v: Verdict, now: float, bugs: bug.Bugs) -> float:
         """Le geste accepté part : -> sa durée (s)."""
         assert v.sequence is not None
+        self.attend = None
         duree_s = v.sequence["duration"] / 1000.0
         jeu = replace(self._jeu(v.desc, corps_etat.JEU_EN_COURS, p.n), ampute=v.ampute)
         self._sien = Sien(jeu, "wheels" in v.sequence, duree_s, now,
@@ -158,7 +181,9 @@ class Gestes:
             self._sien = replace(self._sien, vu=now)
 
     def arret(self, now: float, bugs: bug.Bugs, f: bug.Faits, allumee: bool) -> Optional[Tuple[str, str]]:
-        """Ce qui COUPE le sien, (code, texte) ; None = rien."""
+        """Ce qui COUPE le sien, ou fait TOMBER celui qui attend, (code, texte) ; None = rien."""
+        if self.attend is not None:
+            return self._chute(self.attend, now, bugs, f, allumee)
         s = self._sien
         if s is None:
             return None
@@ -179,9 +204,26 @@ class Gestes:
             return impro.COUPE_SANS_SUITE, "il n'a jamais paru en scène"
         return None
 
+    def _chute(self, a: Attente, now: float, bugs: bug.Bugs, f: bug.Faits, allumee: bool) -> Optional[Tuple[str, str]]:
+        pret = bugs.pret(now, f)
+        causes = bugs.interdits(now, f, a.t) + [(code, texte) for vrai, code, texte in (
+            (bugs.chat_state in bug.CHAT_OCCUPE, impro.REFUS_PAROLE, "il parle ou réfléchit"),
+            (bool(f.sequence), impro.REFUS_OCCUPE, "une autre séquence joue"),
+            # Halte refusée, sans suite, ou route rallumée depuis (Bugs.route) : jamais un pivot en roulant.
+            (not f.a_l_arret and not bugs.en_halte, impro.REFUS_MOUVEMENT, "sa route ne s'arrête pas, ou repart"),
+            (not pret and now - a.t >= self.r.get("bug.arret_max_s") - EPS, impro.REFUS_MOUVEMENT,
+             "il ne s'est pas arrêté à temps"),
+        ) if vrai]
+        return (impro.REFUS_IMPRO_COUPEE, "impro coupée") if not allumee else causes[0] if causes else None
+
     def coupe(self, now: float, bugs: bug.Bugs, f: bug.Faits, allumee: bool) -> Dict[str, Any]:
-        """Le sélecteur le coupe : -> ce que le journal en dit (`n`, `code`)."""
+        """Le sélecteur le coupe, ou y renonce avant son départ : -> ce que le journal en dit (`n`, `code`)."""
         raison = self.arret(now, bugs, f, allumee)
+        a, self.attend = self.attend, None
+        if a is not None:       # rien n'a été joué : un refus, et l'écart de 8 s ne repart pas
+            code = impro.COUPE_INTERROMPU if raison is None else raison[0]
+            bugs.noter(self._jeu(a.v.desc, corps_etat.JEU_REFUSE, a.p.n, code), now)
+            return {"n": a.p.n, "code": code}
         return self._clore(now, bugs, corps_etat.JEU_COUPE, impro.COUPE_INTERROMPU if raison is None else raison[0])
 
     def fini(self, now: float, bugs: bug.Bugs) -> Dict[str, Any]:
@@ -205,6 +247,8 @@ class Gestes:
     def jeu(self, now: float, bugs: bug.Bugs) -> Optional[corps_etat.Jeu]:
         """Le champ `jeu` de corps/etat : le geste vu en scène, le sien ou celui d'ailleurs ; sinon ce qu'en disent les
         bugs (qui gardent aussi le souvenir d'un geste)."""
+        if self.attend is not None:
+            return self._jeu(self.attend.v.desc, corps_etat.JEU_ANNONCE, self.attend.p.n)
         if bugs.geste_en_scene(now):
             if self._sien is not None:
                 return self._sien.jeu

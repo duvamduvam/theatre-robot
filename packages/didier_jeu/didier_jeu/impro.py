@@ -8,7 +8,7 @@ Contrat : theatre_contrats.impro ; pourquoi : docs/etudes/etude-improvisation.md
   ne se rallume JAMAIS seule : un « on » de David, refusé tant qu'une de ces causes dure.
 - ÉTEINDRE coupe ce que Didier a lancé (expression, bug, geste composé, lubie pas encore arrêtée, son approche en plusieurs
   étapes) et ce qu'il proposerait. Un « off » reçu, même déjà éteinte, coupe aussi un geste composé venu d'ailleurs : après
-  une relance du sélecteur, c'est peut-être le sien. Un bug lancé par David, jamais (reste : T256).
+  une relance du sélecteur, c'est peut-être le sien. Un bug lancé par David, jamais.
   Restent : les ordres de David (« joue avec » compris), les gestes de la bouche, le stop et le go relayés, le regard
   vers une personne, la séquence que David a lancée.
 - LES ROUES : ni go ni verrou d'ici, et un seul stop, d'origine « didier » : celui du pivot de SA lubie, qui roule ou
@@ -138,7 +138,8 @@ class Impro:
             raison = COUPEE
             if e.candidat.action in MARQUEURS:
                 raison = f"{MARQUEURS[e.candidat.action]} {'coupé' if e.lance else 'annulé'} : {COUPEE}"
-                sequence = None           # _annuler coupe lui-même un bug ou un geste lancé
+                if e.remplacee is None or e.lance:      # sinon son mouvement d'ennui joue encore pendant qu'il s'arrête
+                    sequence = None       # _annuler coupe lui-même un bug ou un geste lancé
             sel._annuler(now, raison)
         if sequence is not None:
             if sel.animation_state in ("", sequence):
