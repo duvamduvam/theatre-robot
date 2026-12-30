@@ -312,8 +312,10 @@ donc plus, et ne la coupe plus. Tout le reste de R2 ter vaut tel quel (STOP, cor
 **Preuves** : chaque case du tableau et chaque cause de coupure, attendus en dur ; un geste joué en route ne publie
 **aucun** message vers le régisseur ni la route (`chat_move`) ; STOP pendant un geste en roulant : coupé ET arrêté ; mutants.
 Banc rejoué sur des cas en marche (fait le 30/12, 5 cas, 6 fois chacun : aucun « tourne » en 30 appels ; il salue le passant
-qui lui fait signe 6 fois sur 6, joue 1 fois sur 12 quand rien ne l'appelle). Essai en sim : vitesse de la route mesurée avec et sans geste (les bras devant le
-lidar ne doivent pas faire ralentir le corps sûr), STOP et STOP IMPRO en plein geste en roulant.
+qui lui fait signe 6 fois sur 6, joue 1 fois sur 12 quand rien ne l'appelle). Essai en sim (fait le 30/12, vert) :
+0,200 m/s avant et pendant trois gestes de bras amples, corps sûr LIBRE tout du long ; « tourne » retiré ; STOP IMPRO coupe le
+geste et laisse la route ; STOP coupe et arrête, la proposition suivante est refusée `corps`. Avec le vrai LLM : 2 gestes
+inventés en 5 minutes, joués en entier à 0,200 m/s.
 **Vrai robot** : refusé en entier, inchangé (R4, T181, T254).
 
 #### R3 quater. Lot L4b, spec fermée (il s'arrête pour pivoter)
