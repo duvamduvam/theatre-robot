@@ -12,7 +12,8 @@ from dataclasses import replace
 
 import pytest
 
-from didier_vision.ai.reflection import ReflectionResult
+from didier_vision.ai.mission import MissionState
+from didier_vision.ai.reflection import ReflectionResult, direction_du_geste, parse_reflection
 from didier_vision.ai.reflection_policy import AttenteJeu, Flights, Job
 from theatre_contrats import corps_etat
 from theatre_contrats.corps_etat import Jeu
@@ -121,7 +122,12 @@ def pret(noeud):  # noqa: F811
     noeud._on_palette(msg(PALETTE))
     _etat(noeud, ALLUMEE)
     noeud._on_route_state(msg("off"))
+    corps(noeud)
     return noeud
+
+
+def corps(n, cause="aucune", marche="arrete"):
+    n._on_corps_etat(msg(corps_etat.encoder(replace(corps_etat.INCONNU, marche=marche, cause=cause), 1)))
 
 
 def offert(n, deep=False):
@@ -135,12 +141,51 @@ def test_offert_palette_recue_impro_allumee_a_l_arret(pret):
 
 @pytest.mark.parametrize("gene", [
     lambda n: n._on_palette(msg("{}")), lambda n: _etat(n, ETEINTE), lambda n: n._on_route_state(msg("on")),
-    lambda n: n._on_route_state(msg("goto")), lambda n: n._on_route_state(msg("arrived")),
+    lambda n: n._on_route_state(msg("goto")), lambda n: n._on_route_state(msg("?")),
     lambda n: n._attente.proposer(None, None, "", time.monotonic()), lambda n: refuse(n),
-], ids=["palette_illisible", "impro_eteinte", "route_on", "goto", "arrived", "geste_en_attente", "refus_recent"])
+], ids=["palette_illisible", "impro_eteinte", "route_on", "goto", "route_illisible", "geste_en_attente", "refus_recent"])
 def test_pas_offert(pret, gene):
     gene(pret)
     assert offert(pret) is None
+
+
+@pytest.mark.parametrize("cause", ["aucune", "didier_lubie", "didier_pause", "didier_stop", "geste_fini"])
+@pytest.mark.parametrize("route", ["off", "arrived"])
+def test_offert_route_quittee_arrete_sans_raison_ou_de_lui_meme(pret, route, cause):
+    pret._on_route_state(msg(route))
+    corps(pret, cause)
+    assert offert(pret) is not None
+
+
+@pytest.mark.parametrize("cause,marche", [
+    ("david_stop_voix", "arrete"), ("david_stop_console", "arrete"), ("david_route_off", "arrete"),
+    ("corps_sur_verrou", "empeche"), ("corps_sur_zone", "empeche"), ("corps_sur_attente", "empeche"),
+    ("corps_sur_coince", "empeche"), ("corps_sur_pause", "empeche"), ("seance_non_lancee", "arrete"),
+    ("aucune", "empeche"), ("cause_neuve", "arrete")])
+def test_pas_offert_sous_un_verrou_le_corps_sur_hors_seance_ou_corps_inconnu(pret, cause, marche):
+    corps(pret, cause, marche)
+    assert offert(pret) is None
+
+
+@pytest.mark.parametrize("age,oui", [(2.9, True), (3.1, False)])
+def test_pas_offert_sur_un_etat_du_corps_perime(pret, monkeypatch, age, oui):
+    plus_tard = time.monotonic() + age
+    monkeypatch.setattr(time, "monotonic", lambda: plus_tard)
+    _etat(pret, ALLUMEE)
+    assert (offert(pret) is not None) is oui
+
+
+def test_pas_offert_tant_que_le_corps_n_a_rien_dit(noeud):  # noqa: F811
+    noeud._on_palette(msg(PALETTE))
+    _etat(noeud, ALLUMEE)
+    noeud._on_route_state(msg("off"))
+    assert offert(noeud) is None
+
+
+def test_arrive_le_tableau_ne_change_pas(pret):
+    """« arrived » ouvre l'offre, il ne fait rien dire de plus."""
+    pret._on_route_state(msg("arrived"))
+    assert pret._board.perception_text(time.monotonic()) == "Personne en vue."
 
 
 def refuse(n):
@@ -340,3 +385,109 @@ def test_trop_long_ou_illisible_pour_le_selecteur_pas_envoye(pret, geste):
     joue(pret, geste=geste)
     assert envois(pret) == ([], []) and not pret._attente.en_attente(time.monotonic())
     assert pret._last_spontaneous_s is None
+
+
+# ---------------------------------------------------------------- relecture adverse (30/12)
+# Mutations contrôlées, chacune vue rouge : une cause admise de trop, péremption ou « arrived » oubliés ; demi-caractère
+# gardé (_opt_text, mission) ; faits tronqués ; devancement jugé sous un autre verrou ; `fermer` qui garde « en cours » ;
+# direction servie sans compter comme un tour, ni son objet comme commenté.
+def test_un_demi_caractere_du_llm_ne_part_dans_aucun_message(pret):
+    resultat = parse_reflection(json.dumps({
+        "situation": "Il rit \ud83d", "direction": "Dis bravo \ud83d", "action": "parler", "raison": "\ude00 il rit",
+        "mission": {"indication": "à gauche \ud83d", "guide": {"nom": "Léa \ud83d"}}}))
+    pret._mission, pret._mission_pub = MissionState("le paradis"), pret._situation_pub
+    revient(pret, **vars(resultat))
+    assert envois(pret)[1] == [{"direction": "Dis bravo ?", "raison": "? il rit"}]
+    tableau = pret._board.compose(time.monotonic(), pret._mission.summary())
+    assert "Dis bravo ?" in tableau and "Il rit ?" in tableau and "à gauche ?" in tableau
+    (tableau + json.dumps(pret._mission.to_dict(), ensure_ascii=False)).encode()        # ce que fait rclpy
+
+
+def test_un_emoji_entier_reste():
+    assert parse_reflection('{"direction": "Bravo \\ud83d\\ude00"}').direction == "Bravo \U0001f600"
+
+
+def test_trop_longue_la_direction_raccourcit_pas_ce_que_le_corps_a_joue(pret):
+    joue(pret, direction="a" * 280)
+    repond(pret, "fini")
+    assert [m["direction"] for m in envois(pret)[1]] == ["a" * 260 + "… (Ton corps vient de jouer : il salue.)"]
+
+
+def test_les_faits_les_plus_longs_tiennent_entiers():
+    objet = Objet(id="carte/x", nom="n" * 40, desc="", distance_m=10.5, azimut_deg=0.0, cote="devant", sources=("carte",),
+                  vu_il_y_a_s=None, en_vue=True, tour=False, atteignable=True)
+    texte = direction_du_geste("Raconte ce que tu vois là-bas, avec tendresse.", objet, "d" * 80)
+    assert len(texte) <= 300 and texte.startswith("Raconte ce que tu")
+    assert "… (" + "n" * 40 + ", à " in texte and texte.endswith(" (Ton corps vient de jouer : " + "d" * 80 + ".)")
+
+
+def test_a_300_caracteres_rien_n_est_coupe():
+    faits = " (Ton corps vient de jouer : il salue.)"            # 39 caractères
+    assert direction_du_geste("a" * 261, None, "il salue") == "a" * 261 + faits
+    assert direction_du_geste("a" * 262, None, "il salue") == "a" * 260 + "…" + faits
+
+
+class _VerrouEpie:
+    """Une demande profonde part dès que le verrou est rendu pour la première fois."""
+    def __init__(self, ensuite):
+        self.ensuite = ensuite
+
+    def __enter__(self):
+        pass
+
+    def __exit__(self, *_):
+        ensuite, self.ensuite = self.ensuite, None
+        if ensuite is not None:
+            ensuite()
+
+
+def test_devance_et_envoi_se_jugent_sous_le_meme_verrou(pret):
+    """Partie entre les deux, la demande profonde a fermé l'attente AVANT qu'elle ne s'ouvre : sa réponse serait suivie
+    de la direction du geste."""
+    pret._lock = _VerrouEpie(lambda: (pret._flights.finish(Job(False, "david")), demande(pret)))
+    joue(pret)
+    assert not pret._attente.en_attente(time.monotonic())
+
+
+def test_devancee_rien_ne_part_et_le_journal_le_dit(pret):
+    dits = []
+    pret.get_logger = lambda: types.SimpleNamespace(info=dits.append, warning=dits.append, error=dits.append)
+    pret._partner, pret._destination, pret._camera_is_partner, pret._camera_source = "David", "le paradis", False, "webcam"
+    pret._reflector = types.SimpleNamespace(reflect=lambda messages, jeu=False: (
+        pret._flights.start(Job(True, "reflect")),
+        ReflectionResult(situation="David rit.", direction="Chante.", action="jouer", geste=GESTE))[1])
+    job = Job(False, "david")
+    jeton = pret._flights.start(job)
+    pret._run_job(job, dict(pret._snapshot(time.monotonic(), job), flight_token=jeton))
+    assert envois(pret) == ([], []) and "David rit." not in pret._board.compose(time.monotonic(), "")
+    assert dits == ["réflexion (david) devancée par une demande profonde : résultat jeté (0.0 s)"]
+
+
+def test_deux_gestes_enchaines_le_second_jamais_vu_n_herite_pas_du_premier():
+    a = attente()
+    a.recevoir(jeu("en_cours"), 10.5)
+    a.recevoir(jeu("fini"), 14.0)
+    a.proposer(None, None, "", 30.0)
+    a.recevoir(jeu("refuse", n=101), 30.2)
+    assert a.joues(30.2) == ["il salue"]
+    a.proposer(None, None, "", 60.0)
+    a.recevoir(jeu("en_cours", n=102, desc="il tourne"), 60.5)
+    assert a.en_attente(72.4) and not a.en_attente(72.5)            # 12 s depuis SON « en cours »
+    assert a.joues(72.5) == ["il salue", "il tourne"]
+
+
+def test_la_direction_servie_compte_comme_un_tour_spontane(pret):
+    joue(pret)
+    pret._last_spontaneous_s = None                     # le geste est parti il y a longtemps
+    repond(pret, "fini")
+    revient(pret, situation="David rit.", direction="Chante.", action="parler")
+    assert [m["direction"] for m in envois(pret)[1]] == ["Demande-lui son prénom (Ton corps vient de jouer : il salue.)"]
+
+
+def test_la_direction_servie_compte_son_objet_comme_commente(pret):
+    flaque = Objet(id="carte/flaque", nom="flaque", desc="", distance_m=9.0, azimut_deg=0.0, cote="devant",
+                   sources=("carte",), vu_il_y_a_s=None, en_vue=True, tour=False, atteignable=True)
+    joue(pret, tableau=types.SimpleNamespace(objets=[flaque]), objet="flaque", direction="Parle de la flaque.")
+    assert pret._directions.texte() == ""
+    repond(pret, "fini")
+    assert pret._directions.texte().startswith("Objets déjà commentés : flaque (1 fois).")

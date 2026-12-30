@@ -161,8 +161,7 @@ def suite_de_cles(geste: dict) -> str:
 
 def direction_servie(cas: dict, r, desc: str) -> str:
     """Comme reflection_node._on_corps_etat."""
-    return reflection.direction_pour_bouche(r.direction, reflection.objet_du_tableau(tableau_du_cas(cas), r.objet)) \
-        + reflection.DIRECTION_JOUE.format(desc=desc)
+    return reflection.direction_du_geste(r.direction, reflection.objet_du_tableau(tableau_du_cas(cas), r.objet), desc)
 
 
 def corps_apres_geste(desc: str) -> str:

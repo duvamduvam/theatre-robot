@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from didier_vision.ai import llm_providers
+from didier_vision.ai.reflection_contract import DIRECTION_MAX_CHARS
 from didier_vision.vision_config import anthropic_api_key, get_secret
 
 logger = logging.getLogger(__name__)
@@ -348,7 +349,9 @@ def _balanced_objects(text: str):
 
 
 def _opt_text(value) -> Optional[str]:
-    return (value.strip() or None) if isinstance(value, str) else None
+    """Texte rogné, None si vide. Un demi-caractère (« \\ud83d ») devient « ? » : dans un message ROS, il ferait
+    tomber le node."""
+    return (value.encode("utf-8", "replace").decode().strip() or None) if isinstance(value, str) else None
 
 
 def parse_reflection(text, jeu: bool = False) -> Optional[ReflectionResult]:
@@ -502,3 +505,11 @@ def direction_pour_bouche(direction: str, objet) -> str:
 # La direction d'un geste, servie à la bouche APRÈS la réponse du corps, suivie d'un fait posé par le CODE (comme
 # DIRECTION_VU ci-dessus). Texte EXACT gravé en test.
 DIRECTION_JOUE = " (Ton corps vient de jouer : {desc}.)"
+
+
+def direction_du_geste(direction: str, objet, desc: str) -> str:
+    """Direction servie après un geste, à la taille de chat_prompt : c'est ELLE qui raccourcit, jamais ce que le corps a
+    joué ni ce que Didier sait de son objet (281 caractères au plus, d'après leurs contrats)."""
+    faits = direction_pour_bouche("", objet) + DIRECTION_JOUE.format(desc=desc)
+    place = DIRECTION_MAX_CHARS - len(faits)
+    return (direction if len(direction) <= place else direction[:place - 1].rstrip() + "…") + faits

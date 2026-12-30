@@ -25,8 +25,8 @@ THREADS : les appels LLM tournent dans UN thread de travail unique, jamais
        Lot S4-g : le vérificateur de répliques a SON thread (un seul, jamais derrière une
        réflexion de 5-7 s : un démenti passé 6 s ne sert plus à la bouche).
 GESTE COMPOSÉ (lot L3, spec I3 R2 quater) : le jeu n'est offert au LLM que palette reçue (jeu/repertoire), impro
-       allumée, route « off », aucun geste en attente ni refus récent. Le geste d'abord, la parole ensuite : la direction
-       part à la bouche quand `corps/etat.jeu` dit ce geste-là FINI (reflection_policy.AttenteJeu). D'ici là, une
+       allumée, route quittée et corps libre de jouer (SituationBoard.peut_jouer), aucun geste en attente ni
+       refus récent. Le geste d'abord, la parole ensuite : la direction part à la bouche quand `corps/etat.jeu` dit ce geste-là FINI (reflection_policy.AttenteJeu). D'ici là, une
        réflexion ordinaire ne donne que la situation et la mission.
 STOP IMPRO (lot L1) : `jeu/impro_state` éteint, illisible, jamais reçu ou muet depuis
        impro.PEREMPTION_S = ni tour spontané, ni proposition, ni battement de fond. Le tableau de situation continue, et la réponse à une
@@ -243,6 +243,7 @@ class ReflectionNode(Node):
         texte = None
         with self._lock:
             self._corps = (etat.phrase, now)
+            self._board.set_corps(etat, now)
             fini = self._attente.recevoir(etat.jeu, now)
             if fini is not None and fini.direction and impro.encore_allumee(self._impro, now):
                 numero, _ = self._directions.ouvrir(fini.direction, fini.objet.nom if fini.objet else None)
@@ -250,8 +251,7 @@ class ReflectionNode(Node):
                     self._board.set_reflection(None, fini.direction, now)
                     self._directions.servie(numero)
                     self._last_spontaneous_s = now
-                    texte = reflection.direction_pour_bouche(fini.direction, fini.objet) \
-                        + reflection.DIRECTION_JOUE.format(desc=etat.jeu.desc)
+                    texte = reflection.direction_du_geste(fini.direction, fini.objet, etat.jeu.desc)
         if texte is not None:
             self._prompt_pub.publish(StringTime(msg=contract.encode_prompt(texte, fini.raison), time=0, anim=False))
         if fini is not None:
@@ -470,7 +470,7 @@ class ReflectionNode(Node):
             and now - self._corps[1] <= corps_etat.PEREMPTION_S else None
         # Le jeu, et sa mémoire, seulement quand un geste peut partir (GESTE COMPOSÉ, en-tête).
         palette, memoire = None, self._directions.texte()
-        if not job.deep and self._board.route_quittee() and impro.encore_allumee(self._impro, now) \
+        if not job.deep and self._board.peut_jouer(now) and impro.encore_allumee(self._impro, now) \
                 and self._attente.offrable(now):
             palette = self._palette
         if palette is not None:
@@ -507,7 +507,10 @@ class ReflectionNode(Node):
                     f"réflexion sans résultat ({job.reason}, {duration:.1f} s)")
                 self._deep_failed(job, inputs)
                 return
-            self._apply_result(job, inputs, result, duration)
+            if not self._apply_result(job, inputs, result, duration):
+                self.get_logger().info(
+                    f"réflexion ({job.reason}) devancée par une demande profonde : "
+                    f"résultat jeté ({duration:.1f} s)")
         except Exception as exc:  # noqa: BLE001 - le spectacle continue quoi qu'il arrive
             self.get_logger().error(f"réflexion en échec ({job.reason}) : {exc!r}")
             self._deep_failed(job, inputs)
@@ -559,14 +562,8 @@ class ReflectionNode(Node):
             self.get_logger().warning(f"demande de réflexion abandonnée : {demande!r}")
 
     def _apply_result(self, job, inputs, result, duration):
+        """-> False si une demande profonde l'a devancée : rien n'est retenu ni envoyé."""
         now = time.monotonic()
-        with self._lock:
-            superseded = self._flights.superseded(job, inputs["flight_token"])
-        if superseded:
-            self.get_logger().info(
-                f"réflexion ({job.reason}) devancée par une demande profonde : "
-                f"résultat jeté ({duration:.1f} s)")
-            return
         # Lot S4-d : l'objet nommé n'existe que s'il est DANS le tableau (sinon aucun : ni compté
         # commenté, ni « vu »/« carte » joint à la direction, T112).
         objet = reflection.objet_du_tableau(inputs["tableau"], result.objet)
@@ -575,6 +572,9 @@ class ReflectionNode(Node):
         direction, redonnee = result.direction, False
         payload, non_envoye = None, "pas le moment"
         with self._lock:
+            # Sous le MÊME verrou que l'envoi : une demande profonde partie entre les deux a déjà fermé l'attente du geste.
+            if self._flights.superseded(job, inputs["flight_token"]):
+                return False
             # Un geste attend sa réponse : ni direction, ni parole, ni arrêt d'une réflexion ordinaire. La direction
             # d'un geste, elle, s'ouvre quand il a été joué (_on_corps_etat).
             gele = not job.deep and self._attente.en_attente(now)
@@ -650,6 +650,7 @@ class ReflectionNode(Node):
                 msg=contract.encode_prompt(reflection.direction_pour_bouche(text, objet), result.raison,
                                            due=job.deep),
                 time=0, anim=False))
+        return True
 
     def _publish_mission(self):
         with self._lock:
