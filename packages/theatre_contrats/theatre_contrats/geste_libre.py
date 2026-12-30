@@ -242,15 +242,25 @@ def rotation_demandee(sequence: Dict[str, Any]) -> float:
 
 
 def ampute(geste: Dict[str, Any], sequence: Dict[str, Any]) -> bool:
-    """`composer` a-t-il retiré toute une famille demandée (tourne, bras, son), ou ramené la rotation sous la moitié
+    """`composer` a-t-il retiré toute une famille demandée (tourne, bras, tête, son), ou ramené la rotation sous la moitié
     de la demande ? La description du LLM raconterait alors ce que le corps ne fait pas. Lu dans le formulaire brut :
     « "tourne": "360" » ou une clé « bras » demandaient bien quelque chose ; 0, null et vide ne demandent rien."""
-    demandes = [(cle.lower(), valeur) for t in geste["temps"] if isinstance(t, dict) for cle, valeur in t.items() if valeur]
-    bras = any(bugs_joues.bouge(v) for piste in bugs_joues.PISTES_BRAS for _, v in sequence.get(piste, []))
-    rotation = sum(_degres(valeur) for cle, valeur in demandes if cle.startswith("tourne"))
-    return (any(cle.startswith("bras") for cle, _ in demandes) and not bras
-            or any(cle.startswith("son") for cle, _ in demandes) and not sequence.get("audios")
-            or not rotation_demandee(sequence) >= rotation / 2)         # NaN (illisible) : amputé
+    cles = [cle for cle, _ in _demandes(geste)]
+
+    def perdue(debut: Tuple[str, ...], *pistes: str) -> bool:
+        return any(cle.startswith(debut) for cle in cles) and not any(
+            bugs_joues.bouge(v) for piste in pistes for _, v in sequence.get(piste, []))
+    return (perdue(("bras",), *bugs_joues.PISTES_BRAS) or perdue(("tete", "tête"), "neck") or perdue(("son",), "audios")
+            or not rotation_demandee(sequence) >= rotation_du_formulaire(geste) / 2)        # NaN (illisible) : amputé
+
+
+def rotation_du_formulaire(geste: Dict[str, Any]) -> float:
+    """Degrés que le LLM a demandés, tous sens ajoutés, avant toute correction ; NaN si l'un d'eux est illisible."""
+    return sum(_degres(valeur) for cle, valeur in _demandes(geste) if cle.startswith("tourne"))
+
+
+def _demandes(geste: Dict[str, Any]) -> List[Tuple[str, Any]]:
+    return [(cle.lower(), valeur) for t in geste["temps"] if isinstance(t, dict) for cle, valeur in t.items() if valeur]
 
 
 def _degres(valeur: Any) -> float:

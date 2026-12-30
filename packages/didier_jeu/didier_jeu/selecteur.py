@@ -187,7 +187,8 @@ class Engagement:
     etapes: List[dict] = field(default_factory=list)   # chat_move restants (approcher)
     accuse: bool = False              # route_state « goto » vu pour l'étape en cours
     t_etape: float = 0.0
-    anim_vue: bool = False            # animation_state a montré NOTRE séquence
+    anim_vue: int = 0                 # fois où animation_state a montré NOTRE séquence ; 2 : un autre l'a relancée
+    remplacee: Optional[str] = None   # geste composé : l'expression à lui dont il prend la place, jusqu'à l'état suivant
     stop_envoye: bool = False         # lubie, bug joué en route : son arrêt est demandé (pivot ou « stop »)
     # Lubie (S2c) : le pivot `tourner_vers` demandé comme arrêt, tant que le régisseur ne l'a
     # pas accepté (None ensuite, ou s'il n'y en a pas) ; refusé ou sans suite -> « stop ».
@@ -232,6 +233,7 @@ class Selecteur:
         self.tableau_recu = None               # dernier Tableau reçu (peut être périmé)
         self._tableau_t: Optional[float] = None
         self.route_state: Optional[str] = None
+        self._t_go: Optional[float] = None        # dernier « go » parti, tant que route_state n'a pas changé depuis
         self.manoeuvre = Manoeuvre()
         self.animation_state = ""
         self._sa_sequence: Optional[str] = None   # T110 : la séquence qu'IL a lancée, tant qu'animation_state la dit
@@ -691,6 +693,8 @@ class Selecteur:
             if self.loin_de_sa_route:
                 self.loin_de_sa_route = False
                 self._journal("approche", "la route repart : il peut de nouveau reprendre de lui-même")
+        if etat != self.route_state:
+            self._t_go = None
         self.bugs.route(self.route_state, etat)
         self.route_state = etat
         e = self.en_cours
@@ -911,8 +915,9 @@ class Selecteur:
             self.sorties.append(("animation", False))
         self._suivre_bug_a_la_main(now)         # tout de suite : il roule peut-être encore
         e = self.en_cours
-        if e is not None and e.lance and self.animation_state == e.candidat.cible:
-            self._sa_sequence = e.candidat.cible        # vu, même si un état plus ancien a croisé son lancement
+        if e is not None and e.lance:   # vu, même si un état plus ancien a croisé son lancement ; ou refusé, l'ennui continue
+            self._sa_sequence = self.animation_state if self.animation_state in (e.candidat.cible, e.remplacee) else None
+            e.remplacee = None
         elif self.animation_state != self._sa_sequence:   # T110 : finie, ou remplacée (parole, spectacle)
             self._sa_sequence = None
         self._regard_du(now, fini=regard.tete(self.animation_state, None) == regard.LIBRE)
@@ -920,7 +925,8 @@ class Selecteur:
             return
         seq = e.candidat.detail.get("sequence")
         if self.animation_state == seq:
-            e.anim_vue = True
+            e.anim_vue += 1
+            self.gestes.paru(now)
         elif e.anim_vue:
             self._finir(now, f"séquence « {seq} » terminée")
 
@@ -1059,10 +1065,13 @@ class Selecteur:
 
     def _proposer_geste(self, p: impro.Proposition, now: float) -> None:
         """Geste composé par le scénariste (L2b ; règles dans didier_jeu/geste.py) : refusé avec un code, ou parti."""
-        e, rep, faits = self.en_cours, self.reprise, self._faits_bug()
+        e, rep, faits, remplacee = self.en_cours, self.reprise, self._faits_bug(), None
         if e is not None and e.candidat.action == "spontanee" and e.origine == DIDIER \
-                and self.animation_state == e.candidat.detail["sequence"]:
-            e, faits = None, replace(faits, occupe=False, sequence="")   # son petit mouvement d'ennui cède la place
+                and self.animation_state == e.candidat.detail["sequence"] and e.anim_vue == 1:
+            # Son petit mouvement d'ennui cède la place ; redit, c'est David qui vient de le lancer.
+            e, faits, remplacee = None, replace(faits, occupe=False, sequence=""), self.animation_state
+        if self._t_go is not None and now - self._t_go < self.r.get("durees_s.relais") - EPS:
+            faits = replace(faits, a_l_arret=False)      # un « go » est parti : route_state est en retard sur lui
         v = self.gestes.juger(p, now, self.bugs, faits, allumee=self.impro.allumee, ordre_david=(
             self.ordre is not None or self.joue_avec is not None or (e is not None and e.origine == DAVID)
             or (rep is not None and rep["ordre"] is not None)), occupe=e is not None or self._attente_regard.tient(now))
@@ -1073,12 +1082,16 @@ class Selecteur:
         self.sorties.append(("animation", {geste_libre.CLE: v.sequence}))
         c = Candidat(geste.ACTION, geste_libre.NOM, None, None, {"sequence": geste_libre.NOM, "desc": v.desc})
         fin = now + self.gestes.lancer(p, v, now, self.bugs) + self.r.get("durees_s.expression_marge")
-        self.en_cours = Engagement(c, now, fin, DIDIER, lance=True)
+        self.en_cours = Engagement(c, now, fin, DIDIER, lance=True, remplacee=remplacee)
         self._sa_sequence, self.derniere_spontanee = geste_libre.NOM, now
         self.bugs.lancer(geste_libre.NOM, now)
         self.courante, self.pourquoi_courant = (c.action, c.cible), f"{geste.MARQUEUR} : {v.desc}"
         self._journal("geste_joue", self.pourquoi_courant, n=p.n, motif=p.pourquoi, corrections=v.corrections[:5])
         self._publier_intention(now)
+
+    def _envoyer_go(self, origine: str, now: float) -> None:
+        self.sorties.append(("chat_move", marche(GO, origine)))
+        self._t_go = now
 
     def relayer_go(self, origine: str, source: str, now: float) -> Optional[str]:
         """« go » d'origine « david » (console, tour humain) : lève le verrou, repart tout de
@@ -1104,7 +1117,7 @@ class Selecteur:
         self.bugs.go()
         self.reprise = None
         self._arret_reviens = False
-        self.sorties.append(("chat_move", marche(GO, DAVID)))
+        self._envoyer_go(DAVID, now)
         self._journal("relais_go", f"David « go » ({source}) → il repart", source=source, origine=origine)
         self.pourquoi_courant = "David « go »"
         self._publier_intention(now)
@@ -1231,7 +1244,7 @@ class Selecteur:
         if self.en_cours is not None and self.en_cours.candidat.deplacement:
             return
         self._arret_reviens = False
-        self.sorties.append(("chat_move", marche(GO, DAVID)))
+        self._envoyer_go(DAVID, now)
         self._journal("reprise", "l'arrêt posé pour « reviens » est levé : rien ne le retient plus", origine=DAVID)
         self.pourquoi_courant = "David : reviens"
         self._publier_intention(now)
@@ -1672,7 +1685,7 @@ class Selecteur:
         # le lève au régisseur (R1) : la reprise part alors en « david » (3e relecture, m2).
         origine = DAVID if self._arret_reviens else DIDIER
         self._arret_reviens = False
-        self.sorties.append(("chat_move", marche(GO, origine)))
+        self._envoyer_go(origine, now)
         self._journal("reprise", f"reprise : il repart de lui-même ({rep['pourquoi']}, après "
                       f"{phrases.s(rep['delai'])} de silence)", cause=rep["pourquoi"], delai_s=rep["delai"],
                       origine=origine)
@@ -1959,7 +1972,7 @@ class Selecteur:
             self.en_cours = Engagement(c, now, fin, origine)
             return True
         if c.action == "repartir":
-            self.sorties.append(("chat_move", marche(GO, origine)))
+            self._envoyer_go(origine, now)
             if origine == DAVID:
                 self._arret_reviens = False   # le go du « reviens » est parti
             self.reprise = None        # il repart : la reprise est caduque

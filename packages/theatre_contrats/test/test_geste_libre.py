@@ -517,6 +517,9 @@ def test_rotation_demandee_tous_sens_ajoutes(temps, degres):
     ([{"a": 0, "tete": 50}, {"a": 7.8, "tourne": 180}], False),              # à 114
     ([{"a": 0, "tourne": 20}, {"a": 2, "tourne": "300"}], True),             # un pivot sur deux, 20 degrés sur 320
     ([{"a": 0, "tete": 50, "son": "inconnu.wav"}], True),
+    ([{"a": 0, "tete": "gauche", "bras_g": 50}], True),                      # tête illisible, le bras reste
+    ([{"a": 0, "tête": 50, "bras_g": 50}], True),
+    ([{"a": 0, "tete": "gauche", "bras_g": 50}, {"a": 1, "tete": 50}], False),
     ([{"a": "x", "bras_g": 100}, {"a": 0, "tete": 50}], True),               # temps illisible, le bras avec
     ([{"a": n / 2, "tete": 50 - n} for n in range(8)] + [{"a": 5, "bras_g": 100}], True),       # neuvième temps
     ([{"a": 0, "son": "bref.wav"}, {"a": 1, "son": "inconnu.wav"}], False),  # la famille reste

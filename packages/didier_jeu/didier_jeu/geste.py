@@ -13,10 +13,12 @@ theatre_contrats.geste_libre ; le sélecteur ne garde que le branchement (Select
 - COUPÉ (`arret`) par tout ce qui coupe un bug qu'il a choisi, par STOP IMPRO, et s'il n'est jamais vu en scène
   (animations_node l'a refusé) : le scénariste sait alors qu'il n'a pas eu lieu.
 - DESCRIPTION HONNÊTE : amputé par la composition (geste_libre.ampute), il joue, mais dit SANS_DESC.
-- FINI SEULEMENT S'IL A QUITTÉ LA SCÈNE (`fini`, Bugs.sortie_du_sien) : encore vu à l'échéance (sa durée et 2 s de
-  marge), ou remplacé avant son terme par un geste de la page, il est coupé, `interrompu`.
-- PIVOT EMPÊCHÉ (T253) : allé à son terme mais tourné, d'après la mesure, de moins de TOURNE_MIN de ce qu'il demandait
-  (corps sûr, curseur) : dit coupé, `empeche`, jamais « fini ». Un compte rendu : rien n'est coupé de plus.
+- FINI SEULEMENT S'IL A QUITTÉ LA SCÈNE (`fini`, Bugs.sortie_du_sien), sa durée comptée depuis qu'il y a PARU : encore
+  vu à l'échéance (sa durée et 2 s de marge), ou remplacé avant son terme par un geste de la page, il est coupé, `interrompu`.
+- JAMAIS PARU (`paru`) : la réponse part (état, raison), mais Didier n'en dit rien (Jeu.vu_en_scene).
+- PIVOT EMPÊCHÉ (T253) : allé à son terme mais tourné, d'après la mesure, de moins de TOURNE_MIN de ce que demandait le
+  FORMULAIRE (corps sûr, curseur) : dit coupé, `empeche`, jamais « fini ». Un compte rendu : rien n'est coupé de plus.
+  Amputé, il est déjà sans description : jugé sur ce que la séquence demande encore.
 - Un geste venu d'AILLEURS (page, sélecteur relancé) est surveillé par Bugs, comme un bug lancé à la main, et coupé
   par un STOP IMPRO reçu (didier_jeu.impro). On n'en connaît ni la description ni la durée : il est dit en cours, jamais fini.
 - `references` (posé par le node, relu à chaque geste) rend None si les données sont illisibles : tout est refusé.
@@ -43,6 +45,7 @@ class Sien:
     duree_s: float
     t: float
     tourne_min_deg: float           # Bugs.tourne_deg à atteindre à la fin, sinon il n'a pas pivoté
+    vu: Optional[float] = None      # première apparition en scène
 
 
 @dataclass(frozen=True)
@@ -53,6 +56,7 @@ class Verdict:
     texte: str = ""
     sequence: Optional[Dict[str, Any]] = None
     corrections: Tuple[str, ...] = ()
+    rotation_deg: float = 0.0       # ce dont il doit avoir tourné, à TOURNE_MIN près
 
 
 def desc(geste: object) -> str:
@@ -95,9 +99,11 @@ class Gestes:
         if causes:
             code, texte = min(causes, key=lambda c: impro.REFUS_GESTE.index(c[0]))
             return Verdict(dit, code, texte)
+        rotation_deg = geste_libre.rotation_du_formulaire(p.geste)
         if geste_libre.ampute(p.geste, sequence):
+            rotation_deg = geste_libre.rotation_demandee(sequence)
             dit, corrections = SANS_DESC, [f"description tue, le geste est amputé : {dit}"] + corrections
-        return Verdict(dit, sequence=sequence, corrections=tuple(corrections))
+        return Verdict(dit, sequence=sequence, corrections=tuple(corrections), rotation_deg=rotation_deg)
 
     def refuser(self, p: impro.Proposition, v: Verdict, now: float, bugs: bug.Bugs) -> None:
         """La réponse au scénariste, qui ne remplace jamais un jeu en cours."""
@@ -109,7 +115,7 @@ class Gestes:
         assert v.sequence is not None
         duree_s = v.sequence["duration"] / 1000.0
         self._sien = Sien(self._jeu(v.desc, corps_etat.JEU_EN_COURS, p.n), "wheels" in v.sequence, duree_s, now,
-                          bugs.tourne_deg + TOURNE_MIN * geste_libre.rotation_demandee(v.sequence))
+                          bugs.tourne_deg + TOURNE_MIN * v.rotation_deg)
         return duree_s
 
     @staticmethod
@@ -117,6 +123,11 @@ class Gestes:
         return corps_etat.Jeu(corps_etat.JEU_GESTE, geste_libre.NOM, dit, etat, n, raison)
 
     # ---------------------------------------------------------------- pendant, et la fin
+    def paru(self, now: float) -> None:
+        """animation_state montre la séquence engagée ; seule la première fois compte."""
+        if self._sien is not None and self._sien.vu is None:
+            self._sien = replace(self._sien, vu=now)
+
     def arret(self, now: float, bugs: bug.Bugs, f: bug.Faits, allumee: bool) -> Optional[Tuple[str, str]]:
         """Ce qui COUPE le sien, (code, texte) ; None = rien."""
         s = self._sien
@@ -145,8 +156,8 @@ class Gestes:
     def fini(self, now: float, bugs: bug.Bugs) -> Dict[str, Any]:
         """Il a quitté la scène, à son heure ou arrêté par un autre que le sélecteur ; ou son échéance est passée."""
         if self._sien is not None:
-            sortie = bugs.sortie_du_sien(now)
-            if sortie is None or sortie - self._sien.t < self._sien.duree_s - bug.FIN_TOLERANCE_S:
+            sortie, vu = bugs.sortie_du_sien(now), self._sien.vu
+            if sortie is None or vu is None or sortie - vu < self._sien.duree_s - bug.FIN_TOLERANCE_S - EPS:
                 return self._clore(now, bugs, corps_etat.JEU_COUPE, impro.COUPE_INTERROMPU)
         if self._sien is not None and self._sien.pivote and bugs.tourne_deg < self._sien.tourne_min_deg:
             return self._clore(now, bugs, corps_etat.JEU_COUPE, impro.COUPE_EMPECHE)
@@ -156,7 +167,7 @@ class Gestes:
         s, self._sien, self._fin = self._sien, None, now
         if s is None:
             return {}
-        bugs.noter(replace(s.jeu, etat=etat, raison=code), now)
+        bugs.noter(replace(s.jeu, etat=etat, raison=code, vu_en_scene=s.vu is not None), now)
         return {"n": s.jeu.n, "code": code}
 
     # ---------------------------------------------------------------- ce que Didier en sait

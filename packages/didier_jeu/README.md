@@ -192,18 +192,18 @@ de `bug.py` ; tests dans `test/test_geste.py`.
 
 - **Refus**, le premier qui s'applique : `impro_coupee`, `inconnu` (sans `n`, illisible, ou données du robot
   illisibles), `corps`, `ordre_david` (engagé, en attente ou suspendu, « joue avec » compris), `calme` (10 s),
-  `parole` (4 s), `en_route`, `occupe` (regard demandé compris), `mouvement` (un pivot sans immobilité mesurée),
+  `parole` (4 s), `en_route` (et 2 s au plus après un « go », tant que `route_state` n'a pas changé), `occupe` (regard demandé compris), `mouvement` (un pivot sans immobilité mesurée),
   `trop_tot` (8 s depuis la fin de son geste précédent, coupé compris).
 - **Coupé** par tout ce qui coupe un bug qu'il a choisi, et par STOP IMPRO, sans attendre le tick. Pas encore vu en
   scène : le `false` part, et il est recoupé s'il paraît dans les 2 s (plus tard, il est
   surveillé comme venu d'ailleurs). Jamais vu en 2 s (`animations_node` l'a
-  refusé) : `sans_suite`.
+  refusé) : `sans_suite`. Jamais paru, il n'est pas raconté dans la phrase de `corps/etat`.
 - **Réponse** : `corps/etat.jeu`, genre `geste`, avec `n` et `raison`. Un refus ne remplace jamais un jeu en cours.
 - **Pivot empêché** (lot L3, T253) : allé à son terme, mais tourné, d'après la mesure, de moins de la moitié de ce
-  qu'il demandait (corps sûr, curseur) : `coupe`, raison `empeche`. Un compte rendu : rien n'est coupé de plus.
-- **Fini seulement s'il a quitté la scène** : encore vu à son échéance (sa durée et 2 s de marge), ou remplacé avant
+  que demandait le formulaire (corps sûr, curseur) : `coupe`, raison `empeche`. Un compte rendu : rien n'est coupé de plus.
+- **Fini seulement s'il a quitté la scène**, sa durée comptée depuis son apparition : encore vu à son échéance (sa durée et 2 s de marge), ou remplacé avant
   son terme par un geste de la page sous le même nom : `coupe`, raison `interrompu`.
-- **Description honnête** : si la composition a retiré tout `tourne`, tout bras ou tout son demandé, ou ramené la
+- **Description honnête** : si la composition a retiré tout `tourne`, tout bras, toute tête ou tout son demandé, ou ramené la
   rotation sous la moitié de la demande, il joue, mais se dit « un geste inventé » ; la description tue va au journal.
 - **Palette** (lot L3) : les seuls visages, lumières et sons que le scénariste connaisse, avec ce qu'on en voit ;
   `data/json/palette-geste.json`, écrit à la main, publié tel quel au démarrage. Illisible : aucun geste n'est offert.

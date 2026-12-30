@@ -247,6 +247,16 @@ identiques à l'octet ; un pivot à moitié, et empêché ; mutants. Puis le ban
    ni ce que Didier sait de son objet.
 6. Le résultat devancé par une demande profonde se juge sous le même verrou que l'envoi du geste.
 
+**Amendé le 30/12 (seconde relecture adverse, sept constats corrigés)** ; ceci prime sur ce qui précède :
+1. **L'ennui remplacé** reste le sien jusqu'à l'état suivant : si `animations_node` refuse le geste et le redit, STOP IMPRO (ou la fin
+   `sans_suite` du geste) le coupe. Il ne cède la place que s'il n'a été annoncé qu'une fois : redit, David vient de le
+   lancer, refus `occupe`.
+2. **Jamais paru en scène** : `corps/etat.jeu` garde `coupe` et sa raison pour le scénariste, mais la phrase n'en dit rien.
+3. **Pivot empêché** : la moitié se compte sur la rotation du FORMULAIRE. Un geste amputé, déjà sans description, reste jugé sur
+   ce que sa séquence demande encore.
+4. **`en_route`** : aussi depuis un « go » émis ou relayé, tant que `route_state` n'a pas changé, `durees_s.relais` (2 s) au plus.
+5. **Description honnête** : la tête compte parmi les familles. **Fini** : sa durée se compte depuis son apparition en scène.
+
 ### R3. En marche
 
 | Le geste contient | Didier roule | 

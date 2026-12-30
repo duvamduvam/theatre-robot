@@ -857,6 +857,134 @@ def test_un_geste_neuf_oublie_qu_on_avait_remplace_le_precedent():
     assert jeu(sel, 25.3)[2:] == ("fini", 8, None)
 
 
+# ---------------------------------------------------------------- seconde relecture adverse de L3 (30/12)
+def ennui_remplace():
+    """« spont-a » en scène, le geste accepté à 10,0 s, pas encore paru."""
+    sel = ennui()
+    assert [s[0] for s in ordres(proposer(sel))] == ["animation"]
+    return sel
+
+
+def test_geste_refuse_par_animations_node_stop_impro_coupe_l_ennui_qui_continue():
+    sel = ennui_remplace()
+    sel.sur_animation_state("spont-a", 10.05)               # refusé : la séquence en cours est redite
+    sel.sur_impro("off", 10.5)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+
+
+def test_geste_refuse_l_ennui_qui_continue_tombe_avec_lui_une_seule_fois():
+    sel = ennui_remplace()
+    sel.sur_animation_state("spont-a", 10.05)
+    assert [(s[0], s[2]) for s in ticks(sel, 10.1, 12.5) if s[1] == "animation"] == [(12.0, False)]
+
+
+@pytest.mark.parametrize("entre", ["", "moon-walk", "spont-a"], ids=["fini", "remplace", "geste_refuse"])
+def test_l_ennui_relance_ensuite_par_david_n_est_plus_le_sien(entre):
+    for impro in (True, False):
+        sel = ennui_remplace()
+        sel.sur_animation_state(entre, 10.05)
+        sel.sur_animation_state("spont-a", 10.3)
+        if not impro:
+            sel.sur_impro("off", 10.5)
+        assert ordres(sel.vider_sorties()) == []
+        assert [s for s in ticks(sel, 10.6, 12.5) if s[1] == "animation"] == []
+
+
+def test_l_ennui_relance_par_david_sous_le_meme_nom_ne_cede_pas():
+    """Annoncé une fois : le sien. Redit : quelqu'un d'autre vient de le lancer."""
+    sel = ennui()
+    sel.sur_animation_state("spont-a", 9.9)
+    sorties = proposer(sel)
+    assert ordres(sorties) == [] and codes(sorties) == [(7, "occupe")]
+
+
+A_L_ARRET = "Tu es arrêté. Seul un go de David te relance."
+
+
+def test_jamais_paru_il_n_est_pas_raconte_mais_le_scenariste_a_sa_reponse():
+    sel = lance(vu=False)
+    ticks(sel, 10.1, 12.5)
+    assert jeu(sel, 12.5) == ("geste", "il cherche quelqu'un", "coupe", 7, "sans_suite")
+    assert sel.etat_corps(12.5).phrase == A_L_ARRET
+
+
+@pytest.mark.parametrize("vu,phrase", [
+    (False, A_L_ARRET), (True, A_L_ARRET + " Tu jouais (il cherche quelqu'un), coupé avant la fin.")])
+def test_coupe_par_une_parole_il_n_est_raconte_que_s_il_a_paru(vu, phrase):
+    sel = lance(vu=vu)
+    sel.sur_parole("dis donc", 10.2)
+    sel.tick(10.2)
+    assert jeu(sel, 10.2) == ("geste", "il cherche quelqu'un", "coupe", 7, "parole")
+    assert sel.etat_corps(10.2).phrase == phrase
+
+
+TOUR_RACCOURCI = {"desc": "il fait un tour complet", "temps": [{"a": 6.47, "tourne": 360}]}        # 190 degrés
+QUART_RESTANT = {"desc": "il se retourne", "temps": [{"a": 0, "tete": 50}, {"a": 8.5, "tourne": 180}]}     # 74, amputé
+
+
+@pytest.mark.parametrize("geste,rads,attendu", [
+    (TOUR_RACCOURCI, 0.85, ("coupe", "empeche")),       # 21 mesures à 0,1 s : 102 degrés, plus de la moitié de 190
+    (TOUR_RACCOURCI, 1.48, ("coupe", "empeche")),       # 178
+    (TOUR_RACCOURCI, 1.52, ("fini", None)),             # 183 : la moitié de 360
+    (QUART_RESTANT, 0.25, ("coupe", "empeche")),        # 30
+    (QUART_RESTANT, 0.35, ("fini", None)),              # 42 : déjà privé de sa description, jugé sur les 74 qui restent
+])
+def test_la_moitie_se_compte_sur_la_rotation_du_formulaire(geste, rads, attendu):
+    assert pivote(rads, 17.0, 19.0, geste, 20.2) == (attendu, [])
+
+
+@pytest.mark.parametrize("sortie,attendu", [(13.0, ("coupe", 7, "interrompu")), (14.1, ("coupe", 7, "interrompu")),
+                                            (14.3, ("fini", 7, None))])
+def test_fini_se_compte_depuis_son_apparition(sortie, attendu):
+    """3,2 s de geste, envoyé à 10,0 s, paru à 11,5 s seulement."""
+    sel = lance(vu=False)
+    sel.sur_animation_state("geste-libre", 11.5)
+    sel.sur_animation_state("", sortie)
+    assert jeu(sel, sortie)[2:] == attendu
+
+
+def go_console(sel):
+    sel.sur_console({"cmd": "go"}, 10.0)
+
+
+def go_bouche(sel):
+    sel.sur_chat_move_bouche({"cmd": "go", "origine": "david"}, 10.0)
+
+
+def go_reprise(sel):
+    sel._armer_reprise(-10.0, "essai", genre="didier_stop")          # tirée à 7,1 s
+    sel.tick(10.0)
+
+
+def go_de_reviens(sel):
+    sel._arret_reviens = True
+    sel.tick(10.0)
+
+
+@pytest.mark.parametrize("go", [go_console, go_bouche, go_reprise, go_de_reviens])
+@pytest.mark.parametrize("geste", [PIVOT, TETE], ids=["pivot", "tete"])
+def test_un_go_parti_la_route_va_rouler_meme_si_elle_dit_encore_l_arret(go, geste):
+    sel = pret()
+    go(sel)
+    assert [s[1]["cmd"] for s in sel.vider_sorties() if s[0] == "chat_move"] == ["go"]
+    sel.bugs.mesurer(0.0, 0.0, 11.9)
+    sel.sur_route_state("off", 11.9)                                # redit : rien n'a changé
+    sorties = proposer(sel, geste, t=11.9)
+    assert ordres(sorties) == [] and codes(sorties) == [(7, "en_route")]
+    sel.bugs.mesurer(0.0, 0.0, 12.0)
+    assert ordres(proposer(sel, geste, t=12.0))[0][0] == "animation"      # 2 s : ce go est resté sans effet
+
+
+def test_apres_un_go_la_route_qui_repond_leve_l_attente():
+    sel = pret()
+    go_console(sel)
+    sel.sur_route_state("on", 10.2)
+    sel.sur_route_state("off", 10.8)
+    sel.vider_sorties()
+    sel.bugs.mesurer(0.0, 0.0, 11.0)
+    assert ordres(proposer(sel, PIVOT, t=11.0))[0][0] == "animation"
+
+
 # ---------------------------------------------------------------- la palette du scénariste (lot L3)
 PALETTE = json.loads(open(MONO + "/data/json/palette-geste.json", encoding="utf-8").read())
 
