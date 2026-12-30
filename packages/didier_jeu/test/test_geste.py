@@ -1355,6 +1355,7 @@ def test_il_part_entier_et_se_raconte():
     assert "wheels" in sequence and "neck" in sequence
     [journal] = [s[3] for s in sorties if s[1:3] == ("journal", "geste_joue")]
     assert (journal["n"], journal["pourquoi"], journal["motif"]) == (7, "GESTE INVENTÉ : il fait un tour en saluant", "il s'ennuie")
+    assert not [c for c in journal["corrections"] if "sur sa route" in c]
 
 
 def reprise_armee(sel):
@@ -1390,6 +1391,13 @@ def test_a_la_borne_la_halte_est_permise(pose):
     sel = roule()
     pose(sel)
     assert ordres(proposer(sel, TETE_ET_PIVOT)) == [("chat_move", HALTE)]
+
+
+def test_retenu_sous_son_propre_arret_sans_reprise_pas_de_halte():
+    """STOP IMPRO a fait tomber sa reprise, puis David l'a rallumée : la route tient toujours ses roues."""
+    sel = roule(retenu=True)
+    sel.reprise = None
+    assert [s[0] for s in ordres(proposer(sel, TETE_ET_PIVOT))] == ["animation"]
 
 
 def test_un_geste_compte_parmi_ses_arrets():
@@ -1470,6 +1478,16 @@ def test_une_sequence_de_la_page_pendant_l_attente_n_est_pas_coupee_a_sa_place(n
     assert suite(sel, 10.9, 11.5) == []
     sel.sur_impro("off", 11.6)
     assert ordres(sel.vider_sorties()) == ([("animation", False)] if nom == "geste-libre" else [])
+
+
+def test_un_geste_de_la_page_fini_entre_deux_ticks_ne_finit_pas_celui_qui_attend():
+    sel = pivotant()
+    freiner(sel)
+    sel.bugs.mesurer(0.0, 0.06, 10.15)
+    sel.sur_animation_state("geste-libre", 10.2)
+    sel.sur_animation_state("", 10.25)
+    assert jeu(sel, 10.25)[2:4] == ("annonce", 7)
+    assert [t for t, _ in suite(sel, 10.3, 10.3)] == [10.3]
 
 
 @pytest.mark.parametrize("effet,raison", [("halte_refusee", "arret_pose"), ("halte_refusee", "pas_en_route"),
@@ -1574,6 +1592,8 @@ def test_pendant_l_attente_une_autre_proposition_est_refusee_sans_l_effacer():
     freiner(sel)
     assert codes(proposer(sel, TETE, t=10.2, n=9)) == [(9, "occupe")]
     assert jeu(sel, 10.2)[2:4] == ("annonce", 7)
+    ticks(sel, 10.5, 10.5)
+    assert jeu(sel, 10.5) is None                        # parti, pas encore vu : pas le refus du numéro 9
 
 
 def test_pendant_l_attente_aucune_autre_action():

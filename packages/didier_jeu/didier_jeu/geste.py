@@ -11,8 +11,7 @@ theatre_contrats.geste_libre ; le sélecteur ne garde que le branchement (Select
   ne compte pas : geste.intervalle_min_s depuis la fin de SON geste précédent.
 - EN ROULANT (L4a), ou sur sa route sous un arrêt que DIDIER a posé : sans pivot, il ne touche ni la route ni ses
   roues, donc elle ne le refuse pas et ne le coupe pas. S'il ne peut pas s'arrêter pour lui (ci-dessous), son pivot est
-  retiré AVANT la composition, jamais tenté ; rien
-  d'autre à jouer : `en_route`. `Faits.retenu` ne dit pas QUI a arrêté : l'arrêt de David est lu par
+  retiré AVANT la composition, jamais tenté ; rien d'autre à jouer : `en_route`. `Faits.retenu` ne dit pas QUI a arrêté : l'arrêt de David est lu par
   Bugs.interdits (verrou, arrete_par_david, curseur) et refusé en `corps`. Manœuvre ou route inconnue : refusé.
 - IL S'ARRÊTE POUR PIVOTER (L4b, `Verdict.attend`) : il roule, et la halte est permise (`arret_permis` du sélecteur, vitesse
   mesurée) : accepté entier, il ATTEND (`attend`) la halte et l'immobilité de bug.py. Rien n'est publié sur `animation`

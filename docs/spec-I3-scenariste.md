@@ -367,6 +367,16 @@ fin → `go` ; STOP et STOP IMPRO aux trois moments (avant la halte faite, entre
 `animation` après une chute ; mutants. Banc rejoué en marche : un `tourne` quand la scène l'appelle, pas à chaque geste.
 Sim : pivot mesuré, retour sur la route, STOP pendant l'attente. **Vrai robot** : refusé en entier, inchangé.
 
+**Précisé en codant (30/12)** :
+- **Reprise déjà armée** : halte pas permise. Il s'est arrêté, ou va l'être ; le régisseur refuserait la halte et
+  `_halte_sans_effet` lui ôterait sa reprise : planté. Le geste joue sans son pivot (L4a).
+- **Son mouvement d'ennui en scène** : il continue pendant l'arrêt et cède au départ. STOP IMPRO le coupe alors, seul `false`
+  publié avant le départ. Relancé par David, il fait tomber le geste et n'est plus le sien.
+- **Pendant la halte même**, une autre proposition reçoit `en_route` (inchangé) ; une fois arrêté, `occupe`.
+- **Route revenue à « on »** pendant l'attente : code `mouvement`, comme une halte sans effet.
+- **Séquence de la page parue pendant qu'il freine** : jamais coupée pour le geste, mais un bug ou un geste composé reste
+  soumis à SA règle (coupé s'il avance encore, `bug.avance_max_ms`), comme derrière la halte d'un bug.
+
 ### R4. Ce qui ne se négocie pas
 
 STOP, arrêt d'urgence, corps sûr et STOP IMPRO coupent tout geste inventé. Impro éteinte au démarrage.

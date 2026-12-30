@@ -187,7 +187,7 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
 
 Spec : `docs/spec-I3-scenariste.md`, R2 ter. Le scénariste propose `{"n", "quoi": "jouer", "geste", …}` sur
 `jeu/proposition` ; le sélecteur le compose dans ses bornes (`theatre_contrats.geste_libre`) et le publie sur
-`animation` dans le même passage, ou le refuse. Ni file, ni annonce. Règles pures dans `geste.py`, qui appelle celles
+`animation` dans le même passage, ou le refuse. Ni file, ni annonce, sauf s'il doit d'abord s'arrêter (L4b). Règles pures dans `geste.py`, qui appelle celles
 de `bug.py` ; tests dans `test/test_geste.py`.
 
 - **Refus**, le premier qui s'applique : `impro_coupee`, `inconnu` (sans `n`, illisible, ou données du robot
@@ -195,9 +195,16 @@ de `bug.py` ; tests dans `test/test_geste.py`.
   `parole` (4 s), `en_route` (et 2 s au plus après un « go », tant que `route_state` n'a pas changé), `occupe` (regard demandé compris), `mouvement` (un pivot sans immobilité mesurée),
   `trop_tot` (8 s depuis la fin de son geste précédent, coupé compris).
 - **En roulant** (lot L4a, spec R3 ter), ou sur sa route sous un arrêt que Didier a posé : il joue sans toucher à la
-  route, qui peut repartir, manœuvrer ou s'arrêter sous lui. `tourne` est retiré avant la composition (la description
+  route, qui peut repartir, manœuvrer ou s'arrêter sous lui. S'il ne peut pas s'arrêter pour lui (ci-dessous), `tourne` est retiré avant la composition (la description
   est alors tue) ; rien d'autre à jouer : `en_route`. `goto`, route inconnue, halte d'un bug en cours : `en_route`. Sous
   un arrêt de David, quelle qu'en soit la source : `corps`.
+- **Il s'arrête pour pivoter** (lot L4b, spec R3 quater) : il roule et la halte est permise (vitesse mesurée, aucun « go »
+  depuis 2 s, 120 s depuis son dernier arrêt de lui-même, au tempo, et aucune reprise armée : il serait déjà arrêté, la halte
+  serait refusée et la reprise perdue). État `annonce`, halte des bugs joués, immobilité mesurée, puis le geste entier part,
+  et la reprise le ramène à sa route. D'ici là rien n'est publié sur `animation`. Il **tombe** (`refuse`, l'écart de 8 s ne
+  repart pas) pour tout ce qui le couperait, reçu depuis la proposition, si Didier parle ou réfléchit, si une séquence de la
+  page paraît (`occupe`), si la halte est refusée, sans suite, ou pas immobile en 3 s, si la route repart (`mouvement`). Son
+  mouvement d'ennui, lui, continue jusqu'au départ. STOP IMPRO le laisse arrêté : c'est David qui dit go.
 - **Coupé** par tout ce qui coupe un bug qu'il a choisi (la route seulement s'il pivote), et par STOP IMPRO, sans attendre le tick. Pas encore vu en
   scène : le `false` part, et il est recoupé s'il paraît dans les 2 s (plus tard, il est
   surveillé comme venu d'ailleurs). Jamais vu en 2 s (`animations_node` l'a
@@ -214,7 +221,8 @@ de `bug.py` ; tests dans `test/test_geste.py`.
 - **Venu d'ailleurs** (page, sélecteur relancé) : `geste-libre` est surveillé comme un bug lancé à la main, mode
   dégradé et dossier de données illisible compris : en route, la halte est demandée dès qu'il est vu, sans attendre
   l'immobilité mesurée (le mode dégradé, lui, le coupe). STOP IMPRO le coupe, à la différence d'un bug de la page :
-  le sélecteur relancé pendant son geste ne le reconnaît plus.
+  le sélecteur relancé pendant son geste ne le reconnaît plus. En mode dégradé, un « off » de `jeu/impro` le coupe aussi,
+  jamais un bug (T256).
 - La reprise de la route attend sa fin ; il ne compte pas dans la fréquence des bugs.
 
 ## Ce qui décide (dans l'ordre de l'arbre)
