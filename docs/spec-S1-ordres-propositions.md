@@ -214,4 +214,23 @@ rapprochés laissaient Didier sans verrou, et un geste pivotait sous la Route OF
 - **Mode dégradé** : aucun verrou de route, inchangé ; il lit aussi l'ordre « on », et la cause ne lui dit plus l'état de la route.
 
 Tests : `test_verrou_route.py`, tous les ordres d'arrivée ; `test_boucle_route.py`, sélecteur, régisseur et pilote en boucle fermée.
+
+### 7 quinquies. Rien ne roule sans suivi (seconde relecture de L4c, 30/12) — FAIT FOI
+
+**Aucun déplacement ne roule sans que le sélecteur le suive.** Il retient chaque ordre parti au régisseur jusqu'à son refus ou
+son issue (`manoeuvre.Ordres`). Un « stop » suit les ordres sur le même topic : il les couvre tous, même lus après lui.
+
+- **Le dernier ordre parti n'est plus l'engagement en cours** (abandonné, ou remplacé par un ordre refusé) : « stop » `didier`
+  au tick suivant (0,1 s). Un ordre de David suivi a remplacé celui d'avant, ou le remplacera : jamais de « stop ».
+- **Demande sans réponse** (3 s) : « stop » aussi, le régisseur la lira peut-être encore. Avant, il était dit immobile.
+- **Ensuite** : sa reprise, si le déplacement arrêté était de son initiative ou de la bouche. Impro éteinte ou verrou de David : il
+  reste là, jusqu'au go.
+- **L'issue de l'ordre remplacé ne clôt jamais le neuf.** Elle va au plus ancien ordre accepté de ce nom ; lue avant l'accord du
+  sien, elle l'attend. Même objet redemandé pendant qu'il y va : le pilote continue, une issue pour les deux.
+- **« Attend un go »** (T264, `_attend_un_go`) : route « on », tenu par un « stop » sans reprise. Ni « regarde », ni
+  `s_arreter`, ni lubie, ni trajet proposé n'arment alors une reprise. Un « stop » compte dès qu'il part.
+- **Halte lue trop tard** : jugée quand l'état de la route arrive. « arrived » rend la reprise ; « on » qui dure, rien.
+- **Limite** : un sélecteur relancé pendant un trajet ne connaît pas l'ordre de l'ancien (T270). « Stop » compris par la bouche : pas encore sous la garde (T268).
+
+Tests : `test_boucle_trajet.py`, en boucle fermée, avec une suite au hasard.
 | Fin de séance | Efface l'ordre suspendu. | `test_3r_toute_action…[evenement3]` |

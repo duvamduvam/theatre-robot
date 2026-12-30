@@ -232,17 +232,23 @@ sont dans `trajet.py` ; l'exécution est celle des déplacements de son initiati
 la demande `jeu/chat_move` portant le `n` reçu. Tests dans `test/test_trajet.py`.
 
 - **Refus**, au journal seul, le premier qui s'applique : `impro_coupee`, `inconnu` (sans `n` ou sans cible), ceux de `Bugs.interdits`
-  (`corps`, `calme`, `parole`), `ordre_david`, `parole` (il parle ou réfléchit), `en_route`, `occupe`, `trop_tot` (fatigue, ou 120 s depuis
-  son dernier arrêt tant que la route est « on »), `cible` (absente, hors de portée, déjà là, ignorée), `corps` (le corps sûr
+  (`corps`, `calme`, `parole`), `ordre_david`, `parole` (il parle ou réfléchit), `en_route`, `occupe`, `trop_tot` (il n'a pas repris sa route
+  depuis le trajet d'avant ; fatigue ; 120 s depuis son dernier arrêt tant que la route est « on »), `cible` (absente, hors de portée, déjà là, ignorée), `corps` (le corps sûr
   refuserait cette demande).
 - **`en_route`** : il ne part que de sa route, ou d'un arrêt dont il repartirait seul. Arrêté sans reprise à lui (stop de David, STOP
   IMPRO, geste de David), en manœuvre, à peine relancé, ou dit loin de sa route : non.
-- **Compté au départ** (fatigue, dernier arrêt), rendu si le régisseur refuse ou se tait 3 s.
-- **Arrivé ou abandonné** : la reprise existante le ramène à sa route. Une parole entendue ne le coupe pas.
+- **Compté au départ** (fatigue, dernier arrêt), rendu si le régisseur refuse ou se tait 3 s (il s'arrête alors).
+- **Arrivé ou abandonné** : la reprise existante le ramène à sa route, avant tout autre trajet proposé. Une parole entendue ne le coupe pas.
 - **Arrêté sans reprise** par STOP IMPRO, ou par un « ignore » de sa cible : un stop `didier`, puis il attend un go. « Regarde » l'arrête
   aussi, et il repart après, comme en route. Ces deux derniers valent pour tout déplacement de son initiative.
 - **Réponse** : `corps/etat.geste`, dont la demande porte `n`.
 - La reprise de la route attend sa fin ; il ne compte pas dans la fréquence des bugs.
+
+## Rien ne roule sans suivi (30/12)
+
+`manoeuvre.Ordres` retient chaque déplacement parti au régisseur jusqu'à son refus ou son issue. Le dernier parti n'est plus
+l'engagement en cours, ou reste sans réponse : un stop `didier`, puis sa reprise si rien ne l'interdit. Tout stop part de
+`Selecteur.envoyer_stop`. Règles : `docs/spec-S1-ordres-propositions.md`, 7 quinquies ; tests : `test/test_boucle_trajet.py`.
 
 ## Ce qui décide (dans l'ordre de l'arbre)
 

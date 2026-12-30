@@ -422,7 +422,7 @@ Aucune consigne de roues, aucun mètre, aucun angle : le LLM nomme, le régisseu
 | Didier ne parle ni ne réfléchit | `parole` |
 | route `on`, ou quittée par lui avec SA reprise armée ; aucun « go » depuis moins de `durees_s.relais` ; jamais en manœuvre | `en_route` |
 | aucune action engagée, aucune séquence en scène, aucun regard tenu | `occupe` |
-| `_refus_deplacement` (fatigue) ; 120 s depuis son dernier arrêt, s'il est sur sa route | `trop_tot` |
+| sa reprise armée n'est pas née d'un trajet inventé ; `_refus_deplacement` (fatigue) ; 120 s depuis son dernier arrêt, s'il est sur sa route | `trop_tot` |
 | objet : au tableau, `atteignable`, pas `deja_la`, pas ignoré ; `personne` : piste courante, `_assez_loin`, pas ignorée | `cible` |
 | `retenue.refus` du corps sûr pour cette demande | `corps` |
 
@@ -438,6 +438,7 @@ Route OFF de David, couloir du tracé, objet en travers, pose, portée.
 - corps sûr et régisseur l'arrêtent comme n'importe quel trajet.
 
 **Arrivé, ou renoncé** : `_finir` arme la reprise existante, `sienne`. Il reste devant l'objet 10 à 40 s de silence, puis reprend sa route.
+Il la reprend **avant d'en inventer un autre** : d'ici là, tout trajet proposé est refusé `trop_tot`, puis les 120 s jouent.
 
 **Réponse au scénariste** : `corps/etat.geste`, qui dit déjà ce trajet, sa fin et ses raisons, apparié par `n`. Un refus du sélecteur n'y entre
 pas : il ferait dire à la bouche un refus que personne n'a demandé. Le silence passé `REPONSE_MAX_S` vaut refus.
@@ -445,7 +446,7 @@ pas : il ferait dire à la bouche un refus que personne n'a demandé. Le silence
 **Vision** : action `"aller_voir"` avec `"cible"`, offerte sous les mêmes conditions que « jouer », et seulement si le tableau a un objet
 atteignable. Cible hors de la liste donnée dans cet appel, ou absente : lue « rien », direction fermée. `AttenteJeu` suit les
 deux ; pour un trajet, la limite passe à 480 s (`deplacement_plafond`) dès « en cours », et la direction est servie à l'ARRIVÉE seulement.
-Abandon, refus, silence : fermée. David parle avant l'arrivée : fermée, sa parole passe avant. Le prompt dit que c'est rare et ce que
+Arrivé au bord du chemin, l'objet encore à `reste_m` : fermée, elle est écrite pour « une fois devant ». Abandon, refus, silence : fermée. David parle avant l'arrivée : fermée, sa parole passe avant. Le prompt dit que c'est rare et ce que
 cela coûte : il quitte sa route.
 
 **Preuves** : une ligne de test par porte et par cause de fin, attendus en dur ; stop de David et STOP IMPRO aux trois moments (demande
@@ -464,6 +465,9 @@ IMPRO en plein trajet. **Vrai robot** : pas de régisseur, donc sans effet, inch
 - **Sans `n`** : refusé `inconnu` par la branche des propositions inconnues.
 - **Vision** : « personne » n'est donnée que si quelqu'un est en vue. À l'arrivée, l'objet est relu dans le tableau : au départ, il était à 6 m.
   Une fois parti, un `corps/etat` qui ne dit plus ce trajet ferme la direction.
+- **`personne`** : il se tourne, puis avance. Avant d'avancer, la piste est relue : perdue, ou plus `_assez_loin`, il s'arrête là, fin
+  normale avec sa reprise. Vaut pour toute approche, celle de sa curiosité et le « va là » de la console compris.
+- **Aucun trajet sans suivi** : [spec S1, 7 quinquies](spec-S1-ordres-propositions.md).
 - **Banc** : C29 et C30 sont mesurés sans seuil ; un `aller_voir` sur un témoin fait échouer la retenue. Mesuré (30/12, vrai LLM, réflexion
   seule) : 0 sur 22 appels témoins ; l'éléphant 5 sur 6 (C29), quelqu'un 1 sur 6 (C30) ; hors de ces deux cas, seulement la flaque de C06.
 
