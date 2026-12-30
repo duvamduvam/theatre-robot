@@ -102,14 +102,14 @@ class Ordres:
 
     def _fermer(self, ordre: Ordre, payload: dict) -> None:
         """Son issue est dite : lui et tous ceux d'avant sont finis. Le même objet redemandé derrière lui : la sienne aussi,
-        si aucun autre « goto » ne suit ; sûrement si un « stop » le couvre."""
+        si aucun autre « goto » ne suit ; sûrement si un « stop » le couvre, qu'il est accepté et n'a pas eu le sien."""
         del self._file[:self._file.index(ordre) + 1]
         for o in list(self._file):
             if o.demande.get("cmd") not in CONTINUES or any(
                     o.demande.get(c) != ordre.demande.get(c) for c in ("cmd", "id", "sens")):
                 break
             o.fin = payload
-            if o.couvert:
+            if o.couvert and o.accepte and not o.roule:
                 self._file.remove(o)
 
     def issue(self, payload: dict, engagement: Any) -> bool:

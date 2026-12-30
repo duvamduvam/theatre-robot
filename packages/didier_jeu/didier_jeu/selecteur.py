@@ -789,7 +789,9 @@ class Selecteur:
         mort, e = self.manoeuvre.morte(self.route_state), self.en_cours
         if mort is None:
             return
-        if e is not None and e is mort[0] and e.candidat.deplacement and e.candidat.action != "repartir":
+        self.ordres.clore(mort[0])
+        # L'ordre accepté pendant que le pilote était mort l'est aussi (T275) : personne ne l'a lu.
+        if e is not None and (e is mort[0] or e.accuse) and e.candidat.deplacement and e.candidat.action != "repartir":
             if e.approche is not None:      # distance de l'étape inconnue : ne pas dire « 0 m »
                 self._issue_geste(corps_etat.GESTE_ABANDONNE, corps_etat.raison_etape("corps_indisponible"),
                                   e.approche["parcouru"] or None, now)
@@ -1543,9 +1545,9 @@ class Selecteur:
             self._arret_lubie_sans_pivot(e, "le régisseur n'a pas répondu au pivot", now)
         if e.candidat.deplacement and e.candidat.action != "repartir" and not e.accuse \
                 and now - e.t_etape > self.r.get("durees_s.deplacement_accuse") + EPS:
-            # Un « va là » de la console n'a pas de reprise à lui ; ici ce « stop » arrête peut-être sa route, un autre trajet ou
-            # le go que David a donné depuis : elle est due. Déjà arrêté sans reprise, il attend toujours son go.
-            roulait = self.route_state == "goto" or self._go_recent(now) or self._faits_bug().en_route
+            # Un « va là » de la console n'a pas de reprise à lui ; ici ce « stop » arrête peut-être sa route, ou le go que David
+            # a donné depuis : elle est due. Déjà arrêté sans reprise, ou en plein « va là », il attend son go.
+            roulait = self._go_recent(now) or self._faits_bug().en_route
             arrete = self._arreter_precedent("ordre sans réponse du régisseur", now, muet=True) or e
             if e.approche is not None:
                 self._abandonner_approche(e, "sans_suite", now, f"le régisseur n'a pas donné suite à l'étape "
