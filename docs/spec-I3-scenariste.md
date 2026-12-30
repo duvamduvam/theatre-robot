@@ -137,9 +137,11 @@ jamais un jeu en cours. Phrase dite : celle d'une expression. Refus et coupures 
 
 **Où** : règles pures dans un module neuf `didier_jeu/geste.py` ; `selecteur.py` et `jeu_node.py` ne gardent que le
 branchement (plafonds de taille). **Preuves** : un test par ligne du tableau et par cause de coupure, attendus en dur ;
-l'ordre publié pour un STOP reçu juste après le geste ; mutants. Rien n'envoie de proposition avant L3.
+l'ordre publié pour un STOP reçu juste après le geste ; mutants. Rien n'envoie de proposition avant L3 (fait le 30/12).
 
 #### R2 quater. Lot L3, spec fermée (le scénariste compose et propose)
+
+*Codé le 30/12 en tests purs ; restent le banc avec le vrai LLM et l'essai en sim.*
 
 Hors route seulement : la marche est le lot L4. Remplace les §4.1 à §4.3 et la forme « répertoire » du lot I3-0.
 
