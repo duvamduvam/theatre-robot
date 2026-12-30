@@ -70,3 +70,11 @@ def test_repere_et_allure_facultatifs():
 def test_options_refusees(texte):
     with pytest.raises(ValueError):
         partenaire.lire_options(texte)
+
+
+def test_angle_facultatif():
+    assert partenaire.lire_angle('{"dx": 1, "dy": 0}') == 0.0
+    assert partenaire.lire_angle('{"dx": 1, "dy": 0, "angle": -2.9275}') == -2.9275
+    for texte in ('{"angle": "3"}', '{"angle": 4}', '{"angle": true}', '{"angle": NaN}', '{"angle": null}'):
+        with pytest.raises(ValueError):
+            partenaire.lire_angle(texte)

@@ -38,7 +38,9 @@ const $ = (id) => elements[id] || (elements[id] = el(id));
 $(".jeu-stop").dataset.jeu = "stop";
 $(".jeu-go").dataset.jeu = "go";
 const clavier = { keydown: [], keyup: [] };
-const document = { createElement: el, querySelector: (s) => $(s),
+const vueJouee = { principale: null, bouton: null };
+const document = { createElement: el, querySelector: (s) => (s === ".scene-tuile.principale" ? vueJouee.principale
+                     : s.startsWith("#exterieur-vues") ? vueJouee.bouton : $(s)),
                    querySelectorAll: (s) => (s === ".jeu-bouton" ? [$(".jeu-stop"), $(".jeu-go")] : []),
                    addEventListener(type, f) { clavier[type].push(f); }, visibilityState: "visible" };
 const window = { addEventListener() {} };
@@ -64,6 +66,7 @@ const infos = [];
 for (const [quoi, arg, plus] of ETAPES) {
   if (quoi === "t") { maintenant = arg; }
   else if (quoi === "poser") { Object.assign(state, arg); }
+  else if (quoi === "vue") { vueJouee.principale = { dataset: { vue: arg } }; vueJouee.bouton = { dataset: { cam: plus } }; }
   else if (quoi === "clic") { $(arg).click(); }
   else if (quoi === "state") {          // un message du pont, par le crochet de la page
     const topics = {};
@@ -159,12 +162,36 @@ def test_sans_la_main_rien_ne_part():
 
 
 # ---------------------------------------------------------------- flèches (§2)
-def _marche(dx, dy, allure):
-    return ["sim/partenaire_cmd", {"dx": dx, "dy": dy, "repere": "didier", "allure": allure}]
+def _marche(dx, dy, allure, repere="didier", angle=0):
+    return ["sim/partenaire_cmd", {"dx": dx, "dy": dy, "repere": repere, "angle": angle, "allure": allure}]
 
 
 @node
-def test_fleches_vues_de_didier_deux_allures():
+@pytest.mark.parametrize("principale, vue, repere, angle", [
+    ("exterieur", "large", "didier", -2.9275), ("exterieur", "face", "didier", 3.14159),
+    ("exterieur", "dos", "didier", 0), ("exterieur", "gauche", "didier", -1.5708),
+    ("exterieur", "public", "monde", 1.0561), ("camera", "large", "didier", 0), ("visage", "large", "didier", -2.9275)])
+def test_les_fleches_suivent_l_image_affichee(principale, vue, repere, angle):
+    r = jouer(["vue", principale, vue], ["keydown", "ArrowUp"])
+    assert r["envois"][1:] == [_marche(1, 0, "lente", repere, angle)]
+
+
+def test_les_angles_des_vues_sont_ceux_des_cameras():
+    """La page recopie l'orientation des caméras : une caméra déplacée sans elle inverserait les flèches."""
+    js = (STATIC / "scene_partenaire.js").read_text(encoding="utf-8")
+    table = dict(re.findall(r"(\w+): (-?[\d.]+)", js[js.index("PARTENAIRE_ANGLES_VUES = {"):].split("}")[0]))
+    paquets = STATIC.parent.parent
+    urdf = (paquets / "didier_description/urdf/dadou_robot_gz.urdf.xacro").read_text(encoding="utf-8")
+    vraies = dict(re.findall(r'vue_exterieure nom="(\w+)" pose="[^"]* (\S+)"', urdf))
+    for nom, lien in (("dos", "chase"), ("face", "face")):
+        vraies[nom] = re.search(lien + r'_camera_joint" type.*?rpy="\S+ \S+ (\S+)"', urdf, re.S).group(1)
+    monde = (paquets / "didier_sim/worlds/nantes.sdf").read_text(encoding="utf-8")
+    vraies["public"] = re.search(r'name="camera_public"><static>true</static><pose>[^<]* (\S+)</pose>', monde).group(1)
+    assert {k: float(v) for k, v in table.items()} == {k: float(v) for k, v in vraies.items()}
+
+
+@node
+def test_fleches_deux_allures():
     r = jouer(["keydown", "ArrowUp"], ["keydown", "Shift", {"shiftKey": True}], ["tic"],
               ["keydown", "ArrowLeft", {"shiftKey": True}], ["keyup", "Shift"], ["tic"], ["keyup", "ArrowUp"],
               ["keyup", "ArrowLeft"], ["tic"])
@@ -224,7 +251,7 @@ def test_le_bouton_dit_dire_et_les_touches_sont_rappelees():
     assert re.findall(r'<form id="scene-form-texte".*?<button type="submit">(.*?)</button>', html, re.S) == ["Dire"]
     assert re.findall(r'<p class="scene-touches([^>]*)>(.*?)</p>', html) == [
         (' scene-repetition" data-onglet="jouer" hidden', "Entrée : écrire · Échap : sortir du champ, puis STOP · "
-         "Flèches : marcher (vu de Didier) · Maj : plus vite")]
+         "Flèches : marcher (dans l'image) · Maj : plus vite")]
     # « Suis-moi » : dans le bloc de la route, masqué hors répétition.
     bloc = html[html.index('<div class="jeu-route scene-repetition" hidden>'):html.index('<div class="jeu-commandes">')]
     assert re.findall(r'<button id="([^"]+)" type="button"', bloc) == ["suis-moi"]

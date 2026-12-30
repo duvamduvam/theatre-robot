@@ -1449,8 +1449,9 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   spawné).
 - **Le partenaire (David) aux flèches** (lot T101, 15/12 ; repère et allures, 29/12 ; SIM-ONLY) : le
   cylindre VERT des mondes `chantiers` et `stage`, un vrai bonhomme dans `nantes` (départ derrière
-  Didier, à sa droite), marche tant qu'une flèche du clavier est tenue sur la page scène — haut =
-  devant Didier, gauche = à sa gauche, selon son cap au moment où la direction change ; 0,5 m/s, ou
+  Didier, à sa droite), marche tant qu'une flèche du clavier est tenue sur la page scène — dans
+  l'image affichée : haut = s'éloigne de la caméra, gauche = vers la gauche de l'image (vue choisie, et cap
+  de Didier au moment où la direction change ; image de Didier en grand : haut = devant lui) ; 0,5 m/s, ou
   1,2 m/s avec **Maj** ; il regarde où il marche et s'arrête 0,3 s après la touche relâchée. Il faut la répétition
   (`REHEARSAL=true`) et la main (écriture) ; rien ne part quand le curseur est dans un champ de
   saisie (on y tape du texte). Didier connaît sa position (tableau des objets, nom

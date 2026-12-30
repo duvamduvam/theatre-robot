@@ -4,7 +4,8 @@
  *
  * Partenaire de scène aux FLÈCHES (lot T101, spec docs/spec-T101-partenaire-sim.md §2.6 ; repère et
  * allures : docs/spec-suiveur-sim.md §2) : en sim, le personnage qui représente David marche dans la
- * direction des flèches tenues, vue de Didier : haut = devant lui, gauche = à sa gauche. Maj tenue =
+ * direction des flèches tenues, DANS L'IMAGE AFFICHÉE : haut = s'éloigne de la caméra, gauche = vers la
+ * gauche de l'image (retour de David du 30/12 : la vue « Large » filme Didier de face). Maj tenue =
  * allure normale (1,2 m/s), sinon lente (0,5 m/s) : Didier suit à 0,25 m/s au plus.
  * Tant qu'au moins une flèche est tenue, la direction part sur sim/partenaire_cmd toutes les
  * 100 ms ; relâchée (ou fenêtre quittée), la page se tait et le partenaire s'arrête seul 0,3 s plus
@@ -18,8 +19,12 @@
 
 const PARTENAIRE_TOPIC = "sim/partenaire_cmd";
 const PARTENAIRE_PERIODE_MS = 100;
-// Touche -> [dx, dy] dans le repère de Didier.
+// Touche -> [dx, dy] dans le repère de la vue : devant la caméra, à sa gauche.
 const PARTENAIRE_FLECHES = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowLeft: [0, 1], ArrowRight: [0, -1] };
+// Vue « Extérieur » -> où regarde sa caméra (rad), par rapport à l'avant de Didier : les caméras sont
+// montées sur lui (dadou_robot_gz.urdf.xacro). « public » est fixe dans le monde (nantes.sdf).
+const PARTENAIRE_ANGLES_VUES = { dos: 0, face: 3.14159, visage: -2.93, gauche: -1.5708, droite: 1.5708,
+                                 large: -2.9275, dessus: 0, public: 1.0561 };
 const flechesTenues = new Set();
 let partenaireMaj = false;
 let partenaireMinuterie = null;
@@ -48,6 +53,15 @@ function arreterPartenaire() {
   }
 }
 
+// En grand, ce que voit Didier : son avant. Sinon la vue extérieure choisie.
+function vueDesFleches() {
+  const principale = document.querySelector(".scene-tuile.principale");
+  const yeux = principale && ["camera", "perception"].includes(principale.dataset.vue);
+  const bouton = document.querySelector('#exterieur-vues button[aria-pressed="true"]');
+  const vue = yeux || !bouton ? "dos" : bouton.dataset.cam;
+  return { repere: vue === "public" ? "monde" : "didier", angle: PARTENAIRE_ANGLES_VUES[vue] || 0 };
+}
+
 function envoyerPartenaire() {
   if (flechesTenues.size === 0 || !state.rehearsal || !state.isWriter) {
     arreterPartenaire();
@@ -59,7 +73,7 @@ function envoyerPartenaire() {
     dx += PARTENAIRE_FLECHES[touche][0];
     dy += PARTENAIRE_FLECHES[touche][1];
   }
-  envoyerCmd(PARTENAIRE_TOPIC, { dx: Math.sign(dx), dy: Math.sign(dy), repere: "didier",
+  envoyerCmd(PARTENAIRE_TOPIC, { dx: Math.sign(dx), dy: Math.sign(dy), ...vueDesFleches(),
                                  allure: partenaireMaj ? "normale" : "lente" });
 }
 

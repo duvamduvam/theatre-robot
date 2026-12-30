@@ -12,7 +12,8 @@ est celle de la marche, pas de chaque axe) tant qu'une commande a moins de SILEN
 Il regarde où il marche (`lacet`), et garde ce lacet à l'arrêt.
 Direction dans le repère de Didier (spec-suiveur-sim.md §2.2) : son cap est lu quand la direction tenue
 CHANGE, puis figé tant qu'elle est tenue — relu à chaque commande, Didier qui suit en tournant
-courberait la marche en boucle.
+courberait la marche en boucle. `angle` tourne la direction dans ce repère : celui de la vue affichée
+sur la page, pour que « haut » s'éloigne de la caméra.
 Tout le temps est injecté (horloge du nœud, simulée) : rien ici ne lit l'heure.
 """
 from __future__ import annotations
@@ -40,12 +41,12 @@ class Marche:
         self.lacet: float = 0.0
         self._direction: Point = (0.0, 0.0)
         self._vitesse: float = VITESSE_M_S
-        self._tenue: Optional[tuple] = None    # (dx, dy, repere) dont la direction est figée
+        self._tenue: Optional[tuple] = None    # (dx, dy, repere, angle) dont la direction est figée
         self._t_commande: Optional[float] = None
         self._t: float = t
 
     def commander(self, dx: int, dy: int, t: float, repere: str = "monde", allure: str = "normale",
-                  cap: Optional[float] = None) -> bool:
+                  cap: Optional[float] = None, angle: float = 0.0) -> bool:
         """Direction tenue (-1/0/1 par axe) reçue à l'instant t ; `cap` : lacet de Didier (rad), None
         s'il est inconnu. -> False si la direction ne peut pas être suivie (repère de Didier, cap
         inconnu) : il reste où il est, jamais une direction devinée."""
@@ -53,15 +54,16 @@ class Marche:
         lachee = self._t_commande is None or t - self._t_commande > SILENCE_ARRET_S
         self._t_commande = t
         self._vitesse = VITESSES_M_S[allure]
-        if self._tenue == (dx, dy, repere) and not lachee:
+        if self._tenue == (dx, dy, repere, angle) and not lachee:
             return True
         self._tenue, self._direction = None, (0.0, 0.0)
         if repere == "didier" and cap is None:
             return False
-        self._tenue = (dx, dy, repere)
+        self._tenue = (dx, dy, repere, angle)
         n = math.hypot(dx, dy)
         if n:
-            c, s = (math.cos(cap), math.sin(cap)) if repere == "didier" else (1.0, 0.0)
+            base = angle + (cap if repere == "didier" else 0.0)
+            c, s = math.cos(base), math.sin(base)
             self._direction = ((c * dx - s * dy) / n, (s * dx + c * dy) / n)
             self.lacet = math.atan2(self._direction[1], self._direction[0])
         return True

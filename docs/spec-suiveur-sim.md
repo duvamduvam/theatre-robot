@@ -21,6 +21,8 @@ vers 4 m. Suiveur lancé à la main : il a roulé 6,9 m derrière le personnage,
 2. **Flèches dans le repère de Didier** : haut = devant lui, gauche = à sa gauche. Dans `nantes`, +x du
    monde part presque dans son dos. Le cap de Didier (`ground_truth/odom`) est lu quand la direction
    tenue CHANGE, puis figé tant qu'elle est tenue : sinon le suivi courbe la marche en boucle.
+   **Depuis le 30/12 (retour de David), dans l'image affichée** : champ `angle` = orientation de la vue
+   choisie. La vue « Large » filme Didier de face : haut y ramenait le personnage vers la caméra.
 3. **Deux allures** : flèches = 0,5 m/s, Maj + flèches = 1,2 m/s (Didier suit à 0,25 m/s au plus).
 4. Contrat `sim/partenaire_cmd` : champs FACULTATIFS `repere` (`monde` | `didier`) et `allure`
    (`lente` | `normale`). Absents = comportement d'aujourd'hui (`monde`, 1,2 m/s) : les épreuves ne
