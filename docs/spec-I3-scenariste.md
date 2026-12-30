@@ -455,6 +455,17 @@ IMPRO en plein trajet. **Vrai robot** : pas de régisseur, donc sans effet, inch
 
 **Supprimé** : rien ici. Les lubies écrites, que ce verbe remplace, partent en L6.
 
+**Précisé en codant (30/12)**, toujours dans le sens du refus :
+- **Route `on` veut dire : il roule.** Retenu sous un arrêt sans reprise à lui, ou avec une reprise due à David : `en_route`. Sinon, impro
+  rallumée après un STOP IMPRO, il partirait sans go. Dit loin de sa route : `en_route` aussi, aucune reprise ne suivrait l'arrivée.
+- **120 s** : dès que la route est `on`, sous son propre arrêt compris.
+- **« Ignore » de sa cible, « regarde »** pendant le trajet : un stop `didier`. Avant, le sélecteur oubliait le geste et les roues allaient
+  au bout. Après « ignore », il attend un go.
+- **Sans `n`** : refusé `inconnu` par la branche des propositions inconnues.
+- **Vision** : « personne » n'est donnée que si quelqu'un est en vue. À l'arrivée, l'objet est relu dans le tableau : au départ, il était à 6 m.
+  Une fois parti, un `corps/etat` qui ne dit plus ce trajet ferme la direction.
+- **Banc** : C29 et C30 sont mesurés sans seuil ; un `aller_voir` sur un témoin fait échouer la retenue. Pas encore rejoué.
+
 ### R4. Ce qui ne se négocie pas
 
 STOP, arrêt d'urgence, corps sûr et STOP IMPRO coupent tout geste inventé. Impro éteinte au démarrage.
