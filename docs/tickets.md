@@ -36,6 +36,8 @@ Rien ne les bloque.
 | T292 | 30/12 | séance du 30/12, 23 h | **« T'as qu'à me suivre » n'est pas compris** comme « suis-moi » (la règle ne connaît que l'ordre direct). |  | à faire |
 | T293 | 30/12 | séance du 30/12, 23 h | **« Continue » sans GO : il réclame le GO à la console**, hors du personnage. |  | à faire |
 | T294 | 30/12 | séance du 30/12, 23 h | **Flèches du personnage inversées selon la vue** : elles suivent maintenant l'image affichée. |  | fait (45f48b9a), à juger en séance |
+| T295 | 31/12 | demande de David | **Une seule version partout** : fusionner la pile en attente dans main (#262 d'abord, puis #279, #281 à #288, #290 à #294, puis la branche de séance), et déployer main sur les Pi robot et télécommande. Pi vision fait le 31/12. Il manque l'enregistrement des roues de Reality et Stayin' Alive (T296). |  | à faire |
+| T296 | 31/12 | demande de David | **[sécurité] Une danse vue et approuvée reste bloquée faute d'un clic, et bloque toute la page.** À revoir : proposer la validation dans la page à la fin de la danse, et n'écarter du déploiement que la séquence non validée. Relecture adverse avant mise en service. |  | à faire |
 
 ### Écrit ou intermittent, à vérifier en fumée
 
