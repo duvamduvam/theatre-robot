@@ -57,8 +57,7 @@ class Verdict:
 
 def desc(geste: object) -> str:
     """Ce que le public voit, sur une ligne ; le LLM a pu l'oublier."""
-    texte = geste.get("desc") if isinstance(geste, dict) else None
-    return (" ".join(texte.split())[:impro.DESC_MAX_CHARS] if isinstance(texte, str) else "") or SANS_DESC
+    return geste_libre.decrire(geste) or SANS_DESC
 
 
 class Gestes:

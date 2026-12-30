@@ -408,23 +408,23 @@ def test_un_emoji_entier_reste():
 
 
 def test_trop_longue_la_direction_raccourcit_pas_ce_que_le_corps_a_joue(pret):
-    joue(pret, direction="a" * 280)
+    joue(pret, direction="a" * 580)
     repond(pret, "fini")
-    assert [m["direction"] for m in envois(pret)[1]] == ["a" * 260 + "… (Ton corps vient de jouer : il salue.)"]
+    assert [m["direction"] for m in envois(pret)[1]] == ["a" * 560 + "… (Ton corps vient de jouer : il salue.)"]
 
 
 def test_les_faits_les_plus_longs_tiennent_entiers():
     objet = Objet(id="carte/x", nom="n" * 40, desc="", distance_m=10.5, azimut_deg=0.0, cote="devant", sources=("carte",),
                   vu_il_y_a_s=None, en_vue=True, tour=False, atteignable=True)
-    texte = direction_du_geste("Raconte ce que tu vois là-bas, avec tendresse.", objet, "d" * 80)
-    assert len(texte) <= 300 and texte.startswith("Raconte ce que tu")
-    assert "… (" + "n" * 40 + ", à " in texte and texte.endswith(" (Ton corps vient de jouer : " + "d" * 80 + ".)")
+    texte = direction_du_geste("a" * 300, objet, "d" * 80)
+    assert len(texte) <= 600 and texte.startswith("a" * 300 + " (")
+    assert " (" + "n" * 40 + ", à " in texte and texte.endswith(" (Ton corps vient de jouer : " + "d" * 80 + ".)")
 
 
-def test_a_300_caracteres_rien_n_est_coupe():
+def test_a_600_caracteres_rien_n_est_coupe():
     faits = " (Ton corps vient de jouer : il salue.)"            # 39 caractères
-    assert direction_du_geste("a" * 261, None, "il salue") == "a" * 261 + faits
-    assert direction_du_geste("a" * 262, None, "il salue") == "a" * 260 + "…" + faits
+    assert direction_du_geste("a" * 561, None, "il salue") == "a" * 561 + faits
+    assert direction_du_geste("a" * 562, None, "il salue") == "a" * 560 + "…" + faits
 
 
 class _VerrouEpie:

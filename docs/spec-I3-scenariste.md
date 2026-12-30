@@ -141,7 +141,14 @@ l'ordre publié pour un STOP reçu juste après le geste ; mutants. Rien n'envoi
 
 #### R2 quater. Lot L3, spec fermée (le scénariste compose et propose)
 
-*Codé le 30/12 en tests purs ; restent le banc avec le vrai LLM et l'essai en sim.*
+*Codé le 30/12. Texte réglé au banc avec le vrai LLM (`docs/seances/bancs/2026-12-30-l3-geste-compose.json`).*
+
+*Vu en sim le 30/12, vrai LLM, texte tapé par un script : 4 gestes inventés sur 4 joués jusqu'au bout, chacun suivi de
+sa parole ; un pivot demandé à 180° mesuré à 162° puis revenu ; une phrase de David pendant le geste le coupe, et la
+direction n'est pas dite. Impro éteinte 10 min : aucune proposition. L'essai a fait corriger trois choses : le petit
+mouvement d'ennui cède la place au geste (il le refusait en « occupe ») ; la direction servie dispose de 600 caractères
+(à 300, les faits ajoutés par le code lui prenaient sa fin) ; `desc` s'arrête à un mot entier, sans point final
+(`geste_libre.decrire`).*
 
 Hors route seulement : la marche est le lot L4. Remplace les §4.1 à §4.3 et la forme « répertoire » du lot I3-0.
 

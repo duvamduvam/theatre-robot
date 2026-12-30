@@ -529,3 +529,17 @@ def test_ampute_une_famille_perdue_ou_la_rotation_sous_la_moitie(temps, attendu)
     geste = {"desc": "il cherche", "temps": temps}
     sequence, _ = geste_libre.composer(geste, REFS)
     assert geste_libre.ampute(geste, sequence) is attendu
+
+
+@pytest.mark.parametrize("dit, garde", [
+    ("  Didier\n salue ", "Didier salue"),
+    ("Il se tourne, bras levés, visage d'idée.", "Il se tourne, bras levés, visage d'idée"),
+    ("Didier se redresse, yeux écarquillés, bras qui s'ouvrent comme pour accueillir une foule.",
+     "Didier se redresse, yeux écarquillés, bras qui s'ouvrent comme pour accueillir"),
+    ("a" * 40 + " " + "b" * 39, "a" * 40 + " " + "b" * 39),     # 80 pile : entier
+    ("a" * 40 + " " + "b" * 40, "a" * 40),
+    ("x" * 81, "x" * 80), ("...", ""), (None, ""), (3, ""),
+])
+def test_decrire_un_mot_entier_et_sans_point_final(dit, garde):
+    assert geste_libre.decrire({"desc": dit}) == garde
+    assert geste_libre.decrire(None) == ""

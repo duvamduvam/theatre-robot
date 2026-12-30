@@ -22,8 +22,9 @@ from typing import Optional
 TOPIC = "chat_prompt"
 CLE_BUG = "bug"
 CLE_DUE = "due"
-# Une direction = une phrase ou trois : au-delà, elle est tronquée à l'envoi comme à la lecture.
-DIRECTION_MAX_CHARS = 300
+# Une direction = une phrase ou trois, PLUS les faits que le code y ajoute (281 caractères au plus : l'objet, ce que le
+# corps vient de jouer) : à 300, la phrase perdait sa fin 2 fois sur 4 (essai en sim du 30/12). Au-delà, tronquée.
+DIRECTION_MAX_CHARS = 600
 
 
 def encoder(direction: str, raison: str = "", bug: Optional[str] = None, due: bool = False) -> str:

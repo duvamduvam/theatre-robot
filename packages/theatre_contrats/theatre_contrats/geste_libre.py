@@ -82,14 +82,24 @@ def composer(geste: object, references: Dict[str, Any]) -> Tuple[Optional[Dict[s
             or any(v != REPOS for p in LUMIERES.values() for _, v in pistes[p])):
         return None, corrections + ["geste vide : rien ne se voit ni ne s'entend"]
     duree = repos_ms + ROUES_FIN_MS
-    desc = geste.get("desc") if isinstance(geste, dict) else None
     sequence: Dict[str, Any] = {"name": NOM, "types": [TYPE], "duration": duree,
-                                "desc": desc.strip()[:bugs_joues.DESC_MAX_CHARS] if isinstance(desc, str) else ""}
+                                "desc": decrire(geste)}
     sequence.update({piste: [[t / duree, valeur] for t, valeur in images] for piste, images in pistes.items() if images})
     erreurs = verifier(sequence, references)
     if erreurs:                                  # un défaut de ce module : le geste ne part pas
         return None, corrections + ["geste hors contrat : {}".format(e) for e in erreurs]
     return sequence, corrections
+
+
+def decrire(geste: object) -> str:
+    """Ce que le public voit, sur une ligne, sans ponctuation finale (le texte est cité dans des phrases) ; trop long, il
+    s'arrête à un mot entier. "" si le LLM l'a oublié."""
+    texte = geste.get("desc") if isinstance(geste, dict) else None
+    texte = " ".join(texte.split()) if isinstance(texte, str) else ""
+    if len(texte) > bugs_joues.DESC_MAX_CHARS:
+        debut = texte[:bugs_joues.DESC_MAX_CHARS + 1]
+        texte = debut.rpartition(" ")[0] or debut[:-1]
+    return texte.rstrip(" .,;:…")
 
 
 def _lire(geste: object, corrections: List[str]) -> List[Tuple[int, str, Any]]:
