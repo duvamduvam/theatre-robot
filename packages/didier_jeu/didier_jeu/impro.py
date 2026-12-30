@@ -6,9 +6,11 @@ Contrat : theatre_contrats.impro ; pourquoi : docs/etudes/etude-improvisation.md
 - ÉTEINTE au démarrage, au premier « off », et d'elle-même sur arrêt d'urgence, corps sûr verrouillé, ou sans
   battement de la page depuis superviseur.impro_silence_max_s (pas d'impro sans un bouton d'arrêt vivant). Elle
   ne se rallume JAMAIS seule : un « on » de David, refusé tant qu'une de ces causes dure.
-- ÉTEINDRE coupe ce que Didier a lancé (expression, bug, lubie pas encore arrêtée, son approche en plusieurs
-  étapes) et ce qu'il proposerait. Restent : les ordres de David (« joue avec » compris), les gestes de la bouche,
-  le stop et le go relayés, le regard vers une personne, la séquence que David a lancée.
+- ÉTEINDRE coupe ce que Didier a lancé (expression, bug, geste composé, lubie pas encore arrêtée, son approche en plusieurs
+  étapes) et ce qu'il proposerait. Un « off » reçu, même déjà éteinte, coupe aussi un geste composé venu d'ailleurs : après
+  une relance du sélecteur, c'est peut-être le sien. Un bug lancé par David, jamais (reste : T256).
+  Restent : les ordres de David (« joue avec » compris), les gestes de la bouche, le stop et le go relayés, le regard
+  vers une personne, la séquence que David a lancée.
 - LES ROUES : ni go ni verrou d'ici, et un seul stop, d'origine « didier » : celui du pivot de SA lubie, qui roule ou
   vient d'être demandé (`_pivot_de_lubie` ; jamais un ordre de David). Une route en cours continue ; une étape
   d'approche déjà confiée au régisseur va à son terme, sans la suivante. S'il s'est arrêté de lui-même, il RESTE
@@ -17,13 +19,14 @@ Contrat : theatre_contrats.impro ; pourquoi : docs/etudes/etude-improvisation.md
 from theatre_contrats import corps_etat
 from theatre_contrats import impro as contrat
 
-from didier_jeu import bug
+from didier_jeu import bug, geste
 from didier_jeu.relais import DAVID, DIDIER, STOP, marche
 from didier_jeu.scores import RIEN
 
 EXPRESSIONS = ("accueil", "spontanee")
 RAISONS = {"e_stop": "arrêt d'urgence", "corps_sur": "corps verrouillé par sécurité",
            "sans_superviseur": "personne ne surveille (page fermée)", "cmd": "David l'a éteinte"}
+MARQUEURS = {bug.ACTION: bug.MARQUEUR, geste.ACTION: geste.MARQUEUR}
 COUPEE = "impro coupée"
 EPS = 1e-6
 
@@ -51,6 +54,8 @@ class Impro:
                               code=interdit)
         if voulu == contrat.OFF or interdit is not None:
             self._eteindre(interdit or "cmd", now)
+            if voulu == contrat.OFF and self.sel.bugs.geste_en_scene(now):   # déjà éteinte comprise ; le sien est déjà coupé
+                self.sel._couper_bug_a_la_main(COUPEE, now)
             return
         self.allumee, self.cause = True, "cmd"
         self._publier(now)
@@ -131,13 +136,14 @@ class Impro:
             e.etapes.clear()
         elif sien and e.candidat.action != "regarder":
             raison = COUPEE
-            if e.candidat.action == bug.ACTION:
-                raison = f"{bug.MARQUEUR} {'coupé' if e.lance else 'annulé'} : {COUPEE}"
-                sequence = None           # _annuler coupe lui-même un bug lancé
+            if e.candidat.action in MARQUEURS:
+                raison = f"{MARQUEURS[e.candidat.action]} {'coupé' if e.lance else 'annulé'} : {COUPEE}"
+                sequence = None           # _annuler coupe lui-même un bug ou un geste lancé
             sel._annuler(now, raison)
         if sequence is not None:
             if sel.animation_state in ("", sequence):
                 sel.sorties.append(("animation", False))
+                sel.bugs.coupe()          # relancée de la page sous le même nom : ce `false` la coupe aussi
             else:                         # une autre est en scène : la sienne tombera si elle paraît
                 sel.bugs.annule_en_vol(sequence, now)
 

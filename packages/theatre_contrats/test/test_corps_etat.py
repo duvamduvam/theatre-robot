@@ -465,3 +465,31 @@ def test_t166_obstacle_aller_retour():
     for nom, lu in (("table_basse", "table_basse"), (None, None), ("  ", None), (3, None)):
         etat = dataclasses.replace(ce.INCONNU, geste=ce.Geste(demande, ce.GESTE_REFUSE, "obstacle", 0.0, obstacle=nom))
         assert ce.decoder(ce.encoder(etat, 1)).geste.obstacle == lu
+
+
+# ---------------------------------------------------------------- le geste composé (lot L2b, 30/12)
+@pytest.mark.parametrize("etat, raison, phrase", [
+    ("en_cours", None, " Tu es en train de jouer : il cherche."), ("fini", None, " Tu viens de jouer : il cherche."),
+    ("coupe", "parole", " Tu jouais (il cherche), coupé avant la fin."), ("refuse", "trop_tot", "")])
+def test_geste_publie_relu_et_dit(etat, raison, phrase):
+    e = ce.etablir(faits(jeu=ce.Jeu("geste", "geste-libre", "il cherche", etat, 7, raison)))
+    assert e.phrase == "Tu roules sur ta route." + phrase
+    v = json.loads(ce.encoder(e, 1))
+    assert v["jeu"] == {"genre": "geste", "quoi": "geste-libre", "desc": "il cherche", "etat": etat, "n": 7, "raison": raison}
+    assert ce.decoder(ce.encoder(e, 1)) == e
+
+
+def test_geste_refuse_la_reponse_part_meme_corps_inconnu():
+    """Corps sûr jamais reçu : c'est là que le geste est refusé ; un bug, lui, n'y est toujours pas dit."""
+    e = ce.etablir(faits(corps_sur=None, jeu=ce.Jeu("geste", "geste-libre", "il cherche", "refuse", 7, "corps")))
+    assert (e.jeu.raison, e.phrase, e.marche) == ("corps", ce.INCONNU.phrase, "empeche")
+    assert ce.decoder(ce.encoder(e, 1)) == e
+    assert ce.etablir(faits(corps_sur=None, jeu=ce.Jeu("bug", "coupure", NOIR, "en_cours"))) == ce.INCONNU
+
+
+def test_un_bug_n_est_jamais_refuse_et_n_illisible_vaut_null():
+    base = {"v": 2, "marche": "arrete", "cause": "aucune", "phrase": "Tu es arrêté."}
+    jeu = {"genre": "bug", "quoi": "a", "desc": "b", "etat": "refuse"}
+    assert ce.decoder(json.dumps(dict(base, jeu=jeu))).jeu is None
+    lu = ce.decoder(json.dumps(dict(base, jeu=dict(jeu, genre="geste", n=True, raison=3)))).jeu
+    assert (lu.etat, lu.n, lu.raison) == ("refuse", None, None)

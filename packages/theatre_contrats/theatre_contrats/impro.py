@@ -7,7 +7,7 @@
 |----------------------|----------|--------------------------|----------------------------------------------|
 | `jeu/impro`          | volatile | page scène, télécommande | "on" | "off" (JSON ou brut)                  |
 | `jeu/impro_state`    | latché   | le sélecteur SEUL        | {"impro", "cause", "t_ms"}                   |
-| `jeu/proposition`    | volatile | la réflexion             | {"quoi", "cible", "pourquoi"}                |
+| `jeu/proposition`    | volatile | la réflexion             | {"quoi", "cible", "pourquoi"[, "n", "geste"]} |
 | `jeu/repertoire`     | latché   | le sélecteur SEUL        | [{"id", "genre", "desc", "dispo", "dans_s"}] |
 
 Même forme que `route` / `route_state` : la COMMANDE est un geste, l'ÉTAT est la vérité, la page
@@ -150,12 +150,18 @@ def encore_allumee(on_recu_s: Optional[float], now_s: float) -> bool:
 # aujourd'hui, « s'arrêter » — un ARRÊT de la route, relayé comme un « stop » d'origine
 # « didier ». Jamais un départ. Les autres `quoi` (bugs, lubies : lot I3) sont refusés.
 PROPOSITION_ARRET = "s_arreter"
+# Lot L2b (30/12, spec I3 R2 ter) : « jouer » le geste composé `geste` (theatre_contrats.geste_libre.composer) ; le
+# sélecteur répond par corps/etat.jeu, avec le `n` reçu.
+PROPOSITION_JOUER = "jouer"
+PROPOSITION_MAX_OCTETS = 16 * 1024      # au-delà : illisible, sans être décodée
 
 @dataclass(frozen=True)
 class Proposition:
     quoi: str
     cible: Optional[str]
     pourquoi: str
+    n: Optional[int] = None         # numéro de la proposition ; None = absent ou pas un entier
+    geste: Any = None               # le formulaire du LLM, TEL QUEL
 
 
 def encoder_proposition(quoi: str, cible: Optional[str], pourquoi: str) -> str:
@@ -170,16 +176,25 @@ def encoder_proposition(quoi: str, cible: Optional[str], pourquoi: str) -> str:
 
 
 def decoder_proposition(raw: object) -> Optional[Proposition]:
-    """La proposition, ou None : `quoi` absent ou hors forme = rien à peser. Une cible hors
-    forme retombe à None (la proposition reste, sans cible) ; `pourquoi` est tronqué."""
+    """La proposition, ou None : `quoi` absent ou hors forme, ou plus de PROPOSITION_MAX_OCTETS = rien à peser. Une
+    cible hors forme retombe à None (la proposition reste, sans cible) ; `pourquoi` est tronqué. Un demi-caractère
+    (« \\ud800 ») rend tout illisible : recopié dans un message ROS, il ferait tomber le node."""
+    if not isinstance(raw, str) or len(raw.encode("utf-8", "replace")) > PROPOSITION_MAX_OCTETS:
+        return None
     data = _charger(raw)
     if not isinstance(data, dict):
+        return None
+    try:
+        json.dumps(data, ensure_ascii=False).encode("utf-8")
+    except (ValueError, RecursionError):
         return None
     quoi = _id(data.get("quoi"))
     if quoi is None:
         return None
+    n = data.get("n")
     return Proposition(quoi=quoi, cible=_id(data.get("cible")),
-                       pourquoi=_texte(data.get("pourquoi"), POURQUOI_MAX_CHARS) or "")
+                       pourquoi=_texte(data.get("pourquoi"), POURQUOI_MAX_CHARS) or "",
+                       n=n if type(n) is int else None, geste=data.get("geste"))
 
 
 # ================================================================ jeu/repertoire (liste fermée)
@@ -241,6 +256,14 @@ def decoder_repertoire(raw: object) -> List[EntreeRepertoire]:
 REFUS_INCONNU = "inconnu"
 REFUS_INDISPONIBLE = "indisponible"
 REFUS_IMPRO_COUPEE = "impro_coupee"      # STOP IMPRO : aucune proposition n'est pesée
+# Refus d'un geste composé (spec I3 R2 ter ; `raison` de corps/etat.jeu), dans l'ordre : le premier qui s'applique.
+REFUS_CORPS, REFUS_ORDRE_DAVID, REFUS_CALME, REFUS_PAROLE = "corps", "ordre_david", "calme", "parole"
+REFUS_EN_ROUTE, REFUS_OCCUPE, REFUS_MOUVEMENT, REFUS_TROP_TOT = "en_route", "occupe", "mouvement", "trop_tot"
+REFUS_GESTE = (REFUS_IMPRO_COUPEE, REFUS_INCONNU, REFUS_CORPS, REFUS_ORDRE_DAVID, REFUS_CALME, REFUS_PAROLE,
+               REFUS_EN_ROUTE, REFUS_OCCUPE, REFUS_MOUVEMENT, REFUS_TROP_TOT)
+# Coupure d'un geste parti : un code ci-dessus, ou un stop ou un ordre reçu depuis (toute origine), jamais vu en
+# scène, ou arrêté ailleurs que chez le sélecteur (page, autre séquence, arrêt d'urgence).
+COUPE_ORDRE, COUPE_SANS_SUITE, COUPE_INTERROMPU = "ordre", "sans_suite", "interrompu"
 
 
 def refus_proposition(proposition: Proposition, repertoire: Sequence[EntreeRepertoire]) -> Optional[str]:

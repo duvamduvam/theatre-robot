@@ -35,6 +35,7 @@ def action(nom: str, cible=None, detail=None) -> str:
         "accueil": "la saluer",
         "spontanee": "une expression spontanée",
         "bug": f"jouer un faux bug ({detail.get('desc')})",
+        "geste": f"jouer un geste inventé ({detail.get('desc')})",
         "approcher": "s'approcher d'elle",
         "lubie": f"réclamer de s'arrêter devant « {cible} »",
         "bouche": f"faire ce qu'il a dit ({demande(detail.get('demande'))})",

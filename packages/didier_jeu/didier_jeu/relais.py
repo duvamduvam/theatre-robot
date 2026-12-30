@@ -21,11 +21,12 @@ le couper ; une Route OFF de David aussi. Après un STOP de David et jusqu'à so
 vitesse à 0, un bug VU en scène est coupé (T194) ; de même tant que le dernier `rehearsal/state` dit un arrêt
 de David (`arret_david`, T207), et tant que la route conduit (T243 : ici personne ne demande la halte, le
 bug jouerait sans ses roues, en avançant) : les faits viennent de `rehearsal/state` (latché), les
-noms des bugs du dossier bugs-joues/ (posés par le node, aucun JSON lu). Une demande de GESTE
+noms des bugs du dossier bugs-joues/ (posés par le node, aucun JSON lu), plus `geste-libre`, le geste composé
+(L2b), toujours surveillé. Une demande de GESTE
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
-from theatre_contrats import impro
+from theatre_contrats import geste_libre, impro
 from theatre_contrats.chat_move import (Dates, CHAT_MOVE_DIT_A, CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
                                         CHAT_MOVE_PAUSE, CHAT_MOVE_PAUSE_COTE, CHAT_MOVE_PAUSE_OBJET,
                                         CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DROPPED,
@@ -223,7 +224,7 @@ class RelaisSeul:
     def _couper_bug_interdit(self):
         arrete = self.verrou_david or self._arret_david
         en_route = self._route in ("on", "goto")     # « on » aussi quand Didier s'est arrêté : elle tient les roues
-        if self._en_scene in self.bugs_connus and (arrete or self._curseur_a_zero or en_route):
+        if (self._en_scene in self.bugs_connus or self._en_scene == geste_libre.NOM) and (arrete or self._curseur_a_zero or en_route):
             raison = ("David l'a arrêté" if arrete else "le curseur de vitesse est à 0" if self._curseur_a_zero
                       else "la route tient ses roues")
             self.sorties.append(("animation", False))

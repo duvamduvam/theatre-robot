@@ -60,6 +60,9 @@ _suivre_bug, _suivre_bug_a_la_main).
   STOP de la régie, ou le sien redit par le régisseur) : la halte et l'abandon d'un geste passent par `route_goto`.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique déjà armée (il ne la retarde pas).
+- GESTE COMPOSÉ (L2b, didier_jeu.geste) : celui d'ailleurs (page, sélecteur relancé) est surveillé ici comme un bug
+  lancé à la main, sous son nom réservé, dossier des bugs lu ou pas. Il ne compte pas dans la fréquence des bugs.
+  STOP IMPRO, lui, le coupe (didier_jeu.impro) : relancé, le sélecteur ne sait plus si c'était le sien.
 - DANSE (27/12) : surveillée et coupée comme un bug, jamais choisie ici : David la lance de la page.
 - AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,
   posé par le node), jamais mis en mémoire. Registre illisible = aucun bug seul : on ne sait plus lesquels
@@ -74,7 +77,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Callable, FrozenSet, List, Optional, Tuple
 
-from theatre_contrats import corps_etat
+from theatre_contrats import corps_etat, geste_libre, impro
 from theatre_contrats.bugs_joues import DANSE_DUREE_MAX_MS, BugJoue
 from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_HALTE_CMD, CHAT_MOVE_ORIGINE_DAVID,
                                         CHAT_MOVE_ORIGINE_DIDIER)
@@ -115,7 +118,7 @@ class Bugs:
         self.inventaire: Tuple[BugJoue, ...] = ()   # posé par le node (repertoire.bugs_joues)
         # Noms des fichiers de bugs-joues/ vus depuis le démarrage, refusés compris (posé par le node) : jamais
         # proposés s'ils sont refusés, mais animations_node peut les jouer à la demande, donc surveillés (T196).
-        self.surveilles: FrozenSet[str] = frozenset()
+        self.surveilles: FrozenSet[str] = frozenset({geste_libre.NOM})
         # Ids marqués « à refaire » par David, None = illisible (posé par le node : jeu_node._bugs_a_refaire).
         self.a_refaire: Callable[[], Optional[Collection[str]]] = tuple
         self.sous_stop = False                      # « stop » de David (console ou voix) que son go n'a pas levé
@@ -132,7 +135,7 @@ class Bugs:
         self._lance: Optional[Tuple[str, float]] = None    # lancé par le sélecteur, pas encore vu en scène : (id, t)
         self._en_vol: Optional[Tuple[str, float]] = None   # annulé sans avoir été vu : (id, t)
         self._en_scene: Optional[Tuple[BugJoue, float]] = None
-        self._dernier: Optional[Tuple[BugJoue, str, float]] = None   # (bug, fini | coupe, t)
+        self._dernier: Optional[Tuple[corps_etat.Jeu, float]] = None   # ce qui est dit de fini, coupé ou refusé, et t
         self._consigne: Optional[Tuple[BugJoue, float]] = None      # celle du bug en scène, et quand l'envoyer
         self._a_la_main = False                     # celui en scène ne vient pas du sélecteur, et n'est pas coupé
         self._roulait: Optional[bool] = None        # bug lancé à la main : roulait-il (None : à son lancement)
@@ -216,8 +219,12 @@ class Bugs:
         self._vitesse = (abs(lineaire_ms), abs(angulaire_rads), now, abs(lineaire_ms if axe_ms is None else axe_ms))
 
     def lancer(self, id_: str, now: float) -> None:
-        self._joues.append((now, id_))
+        self._compter(id_, now)
         self._lance = (id_, now)
+
+    def _compter(self, id_: str, now: float) -> None:
+        if id_ != geste_libre.NOM:
+            self._joues.append((now, id_))
 
     def observer(self, nom: str, now: float) -> None:
         """animation_state : seule source de « en cours », « fini » et « coupé »."""
@@ -225,12 +232,14 @@ class Bugs:
             bug, debut = self._en_scene
             fini = now - debut >= bug.duree_s - FIN_TOLERANCE_S
             # animations_node relancé dit sa fin longtemps après : le souvenir date de la fin attendue.
-            self._dernier = (bug, corps_etat.JEU_FINI if fini else corps_etat.JEU_COUPE,
-                             min(now, debut + bug.duree_s + FIN_ATTENDUE_S))
+            if bug.id != geste_libre.NOM:       # un geste : dit par Gestes, ou durée inconnue
+                self.noter(self._dit(bug, corps_etat.JEU_FINI if fini else corps_etat.JEU_COUPE),
+                           min(now, debut + bug.duree_s + FIN_ATTENDUE_S))
             self._en_scene = self._consigne = None
         bug = next((b for b in self.inventaire if b.id == nom), None)
         if bug is None and nom in self.surveilles:     # durée inconnue : la plus longue qu'animations_node accepte
-            bug = BugJoue(id=nom, chemin="", desc=nom, apres_protocole_camera=True, duree_s=DANSE_DUREE_MAX_MS / 1000.0,
+            duree_ms = geste_libre.DUREE_MAX_MS if nom == geste_libre.NOM else DANSE_DUREE_MAX_MS
+            bug = BugJoue(id=nom, chemin="", desc=nom, apres_protocole_camera=True, duree_s=duree_ms / 1000.0,
                           direction=None, direction_ms=None, pistes=())
         if bug is None:
             return
@@ -241,12 +250,15 @@ class Bugs:
         le_sien = self._lance is not None and self._lance[0] == nom and now - self._lance[1] < FIN_ATTENDUE_S
         self._a_la_main, self._roulait, self._freine = not le_sien, None, None
         if self._a_la_main:
-            self._joues.append((now, nom))
+            self._compter(nom, now)
         self._lance = None
 
     def en_scene(self, now: float) -> bool:
         """Un bug joue, le sien ou celui de la page (animations_node mort : au plus sa durée et sa marge)."""
         return self._en_scene is not None and now - self._en_scene[1] <= self._en_scene[0].duree_s + FIN_ATTENDUE_S
+
+    def geste_en_scene(self, now: float) -> bool:
+        return self._en_scene is not None and self._en_scene[0].id == geste_libre.NOM and self.en_scene(now)
 
     def a_la_main(self, now: float) -> Optional[BugJoue]:
         return self._en_scene[0] if self._a_la_main and self._en_scene is not None and self.en_scene(now) else None
@@ -280,7 +292,8 @@ class Bugs:
     def coupe(self, now: Optional[float] = None) -> None:
         """Le `false` du bug en scène est parti : ne pas le redire, et ne plus rien en dire. `now` : bug de la
         page ; coupé à l'instant où il paraît, il n'a pas joué, il ne compte pas dans la fréquence."""
-        if now is not None and self._en_scene is not None and now <= self._en_scene[1]:
+        if now is not None and self._en_scene is not None and now <= self._en_scene[1] \
+                and self._en_scene[0].id != geste_libre.NOM:
             self._joues.pop()
         self._a_la_main, self._consigne = False, None
 
@@ -296,44 +309,47 @@ class Bugs:
 
     def a_couper(self, nom: str, now: float) -> bool:
         """La séquence d'un bug annulé avant d'avoir été vue paraît enfin (un autre état avait croisé
-        son lancement) : à couper, une fois. Au-delà de FIN_ATTENDUE_S, ce n'est plus la sienne."""
+        son lancement) : à couper, une fois. Au-delà de FIN_ATTENDUE_S, ce n'est plus la sienne : elle reste
+        surveillée comme venue d'ailleurs."""
         if self._en_vol is None or self._en_vol[0] != nom:
             return False
         t, self._en_vol = self._en_vol[1], None
+        if now - t >= FIN_ATTENDUE_S:
+            return False
         self.coupe()
-        return now - t < FIN_ATTENDUE_S
+        return True
 
     # ---------------------------------------------------------------- ce qui est permis
     def arret(self, now: float, f: Faits, depuis: Optional[float] = None) -> Optional[str]:
         """Ce qui COUPE le sien, qui joue (None = rien)."""
-        return self._interdit(now, f, depuis) or self._bouge(now, f, en_jeu=True)
+        return self._interdit(now, f, depuis) or self.bouge(now, f, en_jeu=True)
 
     def _interdit(self, now: float, f: Faits, depuis: Optional[float]) -> Optional[str]:
-        """Ce qui vaut avant comme pendant. `depuis` : début de son engagement ; tout stop ou ordre
+        """Ce qui vaut avant comme pendant : la première interdiction."""
+        return next((texte for _, texte in self.interdits(now, f, depuis)), None)
+
+    def interdits(self, now: float, f: Faits, depuis: Optional[float] = None) -> List[Tuple[str, str]]:
+        """Toutes les interdictions, (code de theatre_contrats.impro, texte), dans l'ordre des bugs ; un geste composé
+        les lit dans le sien (didier_jeu.geste). `depuis` : début de son engagement ; tout stop ou ordre
         reçu depuis l'arrête, même déjà levé ou refusé."""
-        if not f.corps_libre:
-            return "son corps est verrouillé par sécurité"
-        if f.verrou or self.arrete_par_david or self._moins_de(self._t_stop, "bug.calme_stop_s", now):
-            return "David l'a arrêté"
-        if self.curseur_a_zero:
-            return "le curseur de vitesse est à 0"
-        if f.retenu:
-            return ROUES_RETENUES
-        if not f.seance:
-            return "hors séance"
-        if f.sans_superviseur:
-            return "personne ne surveille (page fermée)"
-        if depuis is not None and self._t_coupe is not None and self._t_coupe >= depuis:
-            return self.cause_coupe
-        if self._moins_de(self._t_parole, "bug.silence_parole_s", now):
-            return "on lui parle"
-        return None
+        return [(code, texte) for vrai, code, texte in (
+            (not f.corps_libre, impro.REFUS_CORPS, "son corps est verrouillé par sécurité"),
+            (f.verrou or self.arrete_par_david, impro.REFUS_CORPS, "David l'a arrêté"),
+            (self._moins_de(self._t_stop, "bug.calme_stop_s", now), impro.REFUS_CALME, "David l'a arrêté"),
+            (self.curseur_a_zero, impro.REFUS_CORPS, "le curseur de vitesse est à 0"),
+            (f.retenu, impro.REFUS_EN_ROUTE, ROUES_RETENUES),
+            (not f.seance, impro.REFUS_CORPS, "hors séance"),
+            (f.sans_superviseur, impro.REFUS_CORPS, "personne ne surveille (page fermée)"),
+            (depuis is not None and self._t_coupe is not None and self._t_coupe >= depuis,
+             impro.COUPE_ORDRE, self.cause_coupe),
+            (self._moins_de(self._t_parole, "bug.silence_parole_s", now), impro.REFUS_PAROLE, "on lui parle"),
+        ) if vrai]
 
     def _sans_mesure(self, now: float) -> Optional[str]:
         perimee = self._vitesse is None or now - self._vitesse[2] > self.r.get("bug.vitesse_perimee_s") + EPS
         return "sa vitesse n'est pas mesurée" if perimee else None
 
-    def _bouge(self, now: float, f: Faits, en_jeu: bool) -> Optional[str]:
+    def bouge(self, now: float, f: Faits, en_jeu: bool) -> Optional[str]:
         """Avant le lancement : immobilité complète. En jeu, il pivote : seule l'avance (ou le recul) compte."""
         if not f.a_l_arret:
             return "il roule"
@@ -349,14 +365,14 @@ class Bugs:
 
     def pret(self, now: float, f: Faits) -> bool:
         """À l'arrêt et immobile, d'après la mesure : la séquence peut partir."""
-        return self._bouge(now, f, en_jeu=False) is None
+        return self.bouge(now, f, en_jeu=False) is None
 
     def refus(self, now: float, f: Faits, depuis: Optional[float] = None, en_route: bool = False) -> Optional[str]:
         """Pourquoi un bug ne peut pas être annoncé, ou pourquoi son annonce tombe (None = permis).
         `en_route` : choisi pendant qu'il roule sur sa route, l'arrêt viendra avant le lancement (`pret`)."""
         raison = self._interdit(now, f, depuis)
         if raison is None:
-            raison = self._sans_mesure(now) if en_route and (f.en_route or f.a_l_arret) else self._bouge(now, f, False)
+            raison = self._sans_mesure(now) if en_route and (f.en_route or f.a_l_arret) else self.bouge(now, f, False)
         if raison is not None:
             return raison
         if f.occupe or f.sequence:
@@ -392,13 +408,17 @@ class Bugs:
 
     # ---------------------------------------------------------------- ce que Didier en sait
     def jeu(self, now: float) -> Optional[corps_etat.Jeu]:
-        """Le champ `jeu` de corps/etat."""
-        if self._en_scene is not None:
-            bug, debut = self._en_scene
-            if now - debut > bug.duree_s + FIN_ATTENDUE_S:
-                return None
-            return corps_etat.Jeu(corps_etat.JEU_BUG, bug.id, bug.desc, corps_etat.JEU_EN_COURS)
-        if self._dernier is None or now - self._dernier[2] >= corps_etat.JEU_MEMOIRE_S - EPS:
+        """Le champ `jeu` de corps/etat ; un geste EN SCÈNE est dit par Gestes.jeu."""
+        if self._en_scene is not None and self._en_scene[0].id != geste_libre.NOM:
+            return self._dit(self._en_scene[0], corps_etat.JEU_EN_COURS) if self.en_scene(now) else None
+        if self._dernier is None or now - self._dernier[1] >= corps_etat.JEU_MEMOIRE_S - EPS:
             return None
-        bug, etat, _ = self._dernier
+        return self._dernier[0]
+
+    @staticmethod
+    def _dit(bug: BugJoue, etat: str) -> corps_etat.Jeu:
         return corps_etat.Jeu(corps_etat.JEU_BUG, bug.id, bug.desc, etat)
+
+    def noter(self, jeu: corps_etat.Jeu, t: float) -> None:
+        """Fini, coupé ou refusé : dit JEU_MEMOIRE_S ; le dernier noté remplace."""
+        self._dernier = (jeu, t)

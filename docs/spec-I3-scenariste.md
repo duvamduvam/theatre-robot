@@ -95,7 +95,49 @@ coupent comme pour un bug ; mutants.
 
 Un client web peut déjà envoyer un geste composé (commande `animation`), sans passer par le sélecteur. Le
 sélecteur **et** le mode dégradé surveillent donc `geste-libre` dans `animation_state` comme un bug joué, d'où
-qu'il vienne : halte s'il part en route, coupure sous un arrêt posé par David, immobilité mesurée avant tout pivot.
+qu'il vienne : halte s'il part en route (mode dégradé : coupé dès qu'il est vu en route), coupure sous un arrêt posé par
+David. L'immobilité mesurée avant un pivot ne vaut que pour le geste du sélecteur (amendé le 30/12, R2 ter).
+
+#### R2 ter. Lot L2b, spec fermée (le sélecteur accepte, joue et coupe)
+
+**Proposition** : `jeu/proposition` = `{"n": <entier>, "quoi": "jouer", "geste": {…R1…}, "cible": null, "pourquoi"}`.
+`n` ou `geste` absent : refus `inconnu`. Payload de plus de 16 Ko : illisible, sans être décodé. `s_arreter` ne change pas.
+
+**Tout de suite ou jamais** : au message, le sélecteur refuse avec un code, ou compose (`geste_libre.composer`) et
+publie `animation` = `{"geste_libre": …}` dans le même passage. Ni file, ni annonce. Refus, premier qui s'applique :
+
+| Code | Quand |
+|---|---|
+| `impro_coupee` | STOP IMPRO (`self.impro.allumee`) |
+| `inconnu` | ci-dessus, ou `composer` rend None |
+| `corps` | corps sûr jamais reçu ou verrouillé, verrou ou stop de David (celui du régisseur compris), curseur à 0, hors séance, superviseur exigé absent |
+| `ordre_david` | un ordre de David est engagé ou en attente |
+| `calme` | moins de `bug.calme_stop_s` après un stop |
+| `parole` | Didier parle ou réfléchit, ou une parole entendue depuis moins de `bug.silence_parole_s` |
+| `en_route` | il roule, ou la route retient ses roues sous un arrêt (L4 ouvrira le geste en marche) |
+| `occupe` | une séquence, une action ou un regard demandé tient le corps |
+| `mouvement` | le geste contient `tourne` et l'immobilité MESURÉE manque ou est périmée (`Bugs.pret`) |
+| `trop_tot` | moins de `geste.intervalle_min_s` = 8 s depuis la fin de son geste précédent (bras reposés compris) |
+
+**Pendant le geste** : tout ce qui coupe un bug choisi par Didier le coupe (stop de toute origine, ordre de David même
+refusé, corps sûr, curseur, route qui part, avance mesurée si le geste pivote, parole entendue, fin de séance), plus STOP
+IMPRO. Coupé avant d'avoir été vu en scène : `annule_en_vol`. Règles existantes de `bug.py` **appelées**, pas
+recopiées ; un geste ne compte pas dans la fréquence des bugs, un bug ne retarde pas un geste au-delà de ces refus.
+Une reprise de route armée attend la fin du geste, comme pour un bug.
+
+**Geste venu d'ailleurs** (page, sélecteur relancé) : `geste-libre` est surveillé comme un bug lancé à la main, par le
+sélecteur (`surveilles`) ET par le mode dégradé (`bugs_connus`), dès le démarrage, dossier de données illisible compris.
+Amendé le 30/12 (relecture adverse) : **pas d'immobilité mesurée avant son pivot**, il est déjà parti quand on le voit.
+Même règle que le bug de la page : halte dès qu'il est vu en route, pivot jamais avant 1 s (contrat), la route garde la
+priorité sur les roues, coupé s'il avance encore après `bug.arret_max_s`. Mode dégradé : coupé dès qu'il est vu en route.
+Un STOP IMPRO reçu le coupe, même impro déjà éteinte (sélecteur relancé pendant son geste) ; jamais un bug lancé par David.
+
+**Réponse** : `corps/etat.jeu` (§3.3) gagne le genre `geste`, `n`, `raison`, et l'état `refuse` ; un refus ne remplace
+jamais un jeu en cours. Phrase dite : celle d'une expression. Refus et coupures au journal, avec le code.
+
+**Où** : règles pures dans un module neuf `didier_jeu/geste.py` ; `selecteur.py` et `jeu_node.py` ne gardent que le
+branchement (plafonds de taille). **Preuves** : un test par ligne du tableau et par cause de coupure, attendus en dur ;
+l'ordre publié pour un STOP reçu juste après le geste ; mutants. Rien n'envoie de proposition avant L3.
 
 ### R3. En marche
 

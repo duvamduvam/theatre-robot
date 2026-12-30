@@ -95,6 +95,11 @@ bug:
   arret_max_s: 3.0        # en route, il a demandé l'arrêt : pas immobile au bout de ce délai, pas de bug
   avance_parole_s: 2.0    # sa consigne part à la bouche ce temps avant direction_ms : la réponse du modèle (B5d)
 
+geste:
+  # Geste composé par le scénariste (lot L2b, didier_jeu/geste.py) : depuis la FIN du précédent, bras reposés compris.
+  # Le reste (calme, parole, immobilité, avance) est lu sous `bug`.
+  intervalle_min_s: 8.0
+
 lubie:
   # Réclamé en mots (jeu/intention) ET amorcé (regard) : le « stop » ne part
   # que si la console n'a dit ni ignore ni va_la pendant ce délai.
