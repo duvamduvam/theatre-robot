@@ -304,9 +304,9 @@ donc plus, et ne la coupe plus. Tout le reste de R2 ter vaut tel quel (STOP, cor
   roulant. » `BLOC_JEU` ne change pas d'un caractère.
 
 **Précisé en codant (30/12)** : refus choisi là où la spec ne disait rien.
-- **Envoi en roulant** : le geste compte comme un tour spontané (R2 quater), donc la règle du 31/10 s'applique : route `on` et
-  vitesse non nulle, il ne part que dans une réflexion née d'un objet croisé, une fois par objet. L'offre, elle, est faite à
-  chaque réflexion. L'ouvrir à tout moment en roulant, au moins pour un geste muet, est à David (T258).
+- **Envoi en roulant** : la règle du 31/10 (en marche, il ne parle de lui-même que de l'objet croisé, une fois par objet)
+  borne sa PAROLE, jamais son corps (David, 28/12 : liberté d'action, en marche aussi). Le geste part à tout moment, avec le
+  silence et l'écart d'un tour spontané ; sans objet croisé il reste muet : sa direction n'est pas servie.
 - **Halte demandée pour un bug** : refus `en_route`, même si la route est encore `on`.
 
 **Preuves** : chaque case du tableau et chaque cause de coupure, attendus en dur ; un geste joué en route ne publie

@@ -293,21 +293,31 @@ def test_la_direction_servie_garde_ce_qu_il_sait_de_son_objet(pret):
         "et lui ne te regarde pas.) (Ton corps vient de jouer : il salue.)")
 
 
-def test_en_roulant_un_geste_ne_part_qu_a_l_objet_croise_une_fois(pret):
-    """La règle du tour spontané en marche (31/10) ; tenu à zéro par son propre arrêt, il ne roule pas."""
+def test_en_roulant_le_geste_part_toujours_mais_il_n_en_parle_qu_a_l_objet_croise_une_fois(pret):
+    """La règle du 31/10 borne la parole, pas le corps ; tenu à zéro par son propre arrêt, il ne roule pas."""
     pret._on_route_state(msg("on"))
     pret._board.set_speed(0.5)
-    joue(pret)
-    assert envois(pret) == ([], []) and not pret._attente.en_attente(time.monotonic())
-    joue(pret, passing_poi="flaque")
-    assert [p["n"] for p in envois(pret)[0]] == [100]
-    repond(pret, "coupe")
-    pret._last_spontaneous_s = None
-    joue(pret, passing_poi="flaque")
-    assert len(envois(pret)[0]) == 1
+
+    def un_geste(**k):
+        pret._last_spontaneous_s = None
+        joue(pret, **k)
+        repond(pret, "fini", 99 + len(envois(pret)[0]))
+        return len(envois(pret)[0]), len(envois(pret)[1])
+    assert un_geste(direction="Un.") == (1, 0)
+    assert un_geste(direction="Deux.", passing_poi="flaque") == (2, 1)
+    assert un_geste(direction="Trois.", passing_poi="flaque") == (3, 1)
     pret._board.set_speed(0.0)
+    assert un_geste(direction="Quatre.") == (4, 2)
+
+
+def test_en_roulant_un_geste_attend_comme_ailleurs_le_silence_et_l_ecart(pret):
+    pret._on_route_state(msg("on"))
+    pret._board.set_speed(0.5)
+    pret._chat_state = "speaking"
     joue(pret)
-    assert [p["n"] for p in envois(pret)[0]] == [100, 101]
+    pret._chat_state, pret._last_spontaneous_s = "listening", time.monotonic()
+    joue(pret)
+    assert envois(pret) == ([], [])
 
 
 def test_un_geste_muet_ne_fait_rien_dire(pret):
@@ -383,8 +393,8 @@ def test_une_reponse_profonde_passe_pendant_l_attente(pret):
     lambda n: _etat(n, ETEINTE), lambda n: setattr(n, "_chat_state", "speaking"),
     lambda n: setattr(n, "_last_transcript_s", time.monotonic() - 3.9),
     lambda n: setattr(n, "_last_spontaneous_s", time.monotonic() - 11.9),
-    lambda n: n._on_route_state(msg("on")), lambda n: setattr(n, "_persona", "naif"),
-], ids=["impro_eteinte", "bouche_occupee", "silence", "ecart", "il_roule", "autre_personnage"])
+    lambda n: setattr(n, "_persona", "naif"),
+], ids=["impro_eteinte", "bouche_occupee", "silence", "ecart", "autre_personnage"])
 def test_pas_envoye_au_retour_de_l_appel_ni_direction_ni_parole(pret, gene):
     gene(pret)
     joue(pret)

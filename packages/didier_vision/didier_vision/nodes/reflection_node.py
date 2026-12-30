@@ -606,17 +606,22 @@ class ReflectionNode(Node):
                 self._last_spontaneous_s = now
                 if numero is not None:
                     self._directions.servie(numero)
-            # En roulant, un geste suit la règle du tour spontané : à l'objet croisé seulement, une fois (31/10).
-            if joue and meme_persona and initiative and self._policy.allow(
-                    True, False, self._chat_state, now, self._last_transcript_s, self._last_spontaneous_s,
-                    moving=self._board.moving(), passing_poi=inputs["passing_poi"]):
+            # En roulant, la règle du 31/10 (seulement l'objet croisé, une fois) borne la PAROLE, jamais le corps (28/12) :
+            # le geste part quand même, muet.
+            def permis(en_marche):
+                return self._policy.allow(True, False, self._chat_state, now, self._last_transcript_s,
+                                          self._last_spontaneous_s, moving=en_marche, passing_poi=inputs["passing_poi"])
+
+            propose = joue and meme_persona and initiative
+            parlera = propose and permis(self._board.moving())
+            if parlera or (propose and permis(False)):
                 try:
                     payload = impro.encoder_proposition(impro.PROPOSITION_JOUER, None, result.raison,
                                                         self._attente.prochain, result.geste)
                 except (ValueError, RecursionError) as exc:
                     non_envoye = repr(exc)
                 else:
-                    self._attente.proposer(result.direction, objet, result.raison, now)
+                    self._attente.proposer(result.direction if parlera else None, objet, result.raison, now)
                     self._last_spontaneous_s = now
         if payload is not None:
             self._proposition_pub.publish(StringTime(msg=payload, time=0, anim=False))
