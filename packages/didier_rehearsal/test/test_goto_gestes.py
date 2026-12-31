@@ -124,11 +124,12 @@ def test_pivot_ancre_sur_la_premiere_pose_fraiche():
     assert _r(g.tick(1010, 1.0)) == (0.0, 0.15, FACE, "ok")           # 90° comptés D'ICI
 
 
-def test_pivot_delai_15_s():
+def test_pivot_delai_60_s():
+    """T283 : à 15 s, un demi-tour ralenti par le corps sûr était coupé en pleine rotation."""
     g = _m(GAUCHE)
-    g.update_pose(0.0, 0.0, 0.0, 14990)
-    assert g.tick(15000, 1.0).reason == "ok"
-    out = g.tick(15001, 1.0)
+    g.update_pose(0.0, 0.0, 0.0, 59990)
+    assert g.tick(60000, 1.0).reason == "ok"
+    out = g.tick(60001, 1.0)
     assert _r(out) == (0.0, 0.0, ABORTED, "timeout")
 
 
@@ -194,11 +195,11 @@ def test_avancer_arrive_sans_face():
     assert _r(g.tick(210, 1.0)) == (0.0, 0.0, ARRIVED, "arrived")
 
 
-def test_avancer_delai_10_plus_4_par_metre():
+def test_avancer_delai_60_s():
     g = _m(ForwardOrder("avancer 2 m", 2.0))
-    g.update_pose(0.0, 0.0, 0.0, 17990)
-    assert g.tick(18000, 0.1).reason == "ok"           # 0,05 m/s : sous le seuil de calage
-    assert _r(g.tick(18001, 0.1)) == (0.0, 0.0, ABORTED, "timeout")
+    g.update_pose(0.0, 0.0, 0.0, 59990)
+    assert g.tick(60000, 0.1).reason == "ok"           # 0,05 m/s : sous le seuil de calage
+    assert _r(g.tick(60001, 0.1)) == (0.0, 0.0, ABORTED, "timeout")
 
 
 def test_avancer_distance_parcourue_1_5_fois():
@@ -357,3 +358,15 @@ def test_c1_align_avancer_replie_a_la_couture():
     # (horaire), ω = 1,5 × −0,283185 = −0,424778 ; sans repli, ω partirait en positif.
     g = _m(ForwardOrder("avancer 2 m", 2.0, 3.0), pose=(0.0, 0.0, -3.0))
     assert [round(g.tick(t, 1.0).ang, 6) for t in (10, 20, 30, 40)] == [-0.15, -0.3, -0.424778, -0.424778]
+
+
+@pytest.mark.parametrize("angle, rad_s", [(math.pi, 0.075), (math.pi / 2, 0.075)])
+def test_t283_demi_tour_au_plus_lent_ralenti_par_le_corps_sur_arrive(angle, rad_s):
+    """Curseur au plancher (0,15 rad/s), corps sûr en RALENTI (moitié) : le corps tourne, on ne le coupe pas."""
+    g = _m(TurnOrder("tourner", angle), pose=(0.0, 0.0, 0.0))
+    t, raison = 0, "ok"
+    while raison == "ok":
+        t += 100
+        g.update_pose(0.0, 0.0, math.remainder(rad_s * t / 1000, math.tau), t)
+        raison = g.tick(t, 0.1).reason
+    assert raison == "arrived"

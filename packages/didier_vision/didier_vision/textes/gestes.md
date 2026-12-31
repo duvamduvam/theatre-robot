@@ -27,7 +27,11 @@ Pivoter pour faire face à un objet nommé, quand on te demande de te tourner ve
 
 ## tourner
 
-Pivoter d'un côté, sans objet nommé. « Un peu » : `un_peu_gauche` ou `un_peu_droite` (30°). « Tourne à droite » : `droite` ou `gauche` (90°). « Demi-tour », « retourne-toi » : `demi_tour`.
+Pivoter d'un côté, sans objet nommé. « Un peu » : `un_peu_gauche` ou `un_peu_droite` (30°). « Tourne à droite » : `droite` ou `gauche` (90°). « Demi-tour », « retourne-toi » : `demi_tour`. Un angle dit en chiffres va dans `degres`.
+
+## tourner-degres
+
+L'angle demandé, de 1 à 180, seulement si on t'a dit un nombre : « tourne de 45 degrés à droite » = `droite` et 45.
 
 ## avancer
 

@@ -246,7 +246,7 @@ est du jeu, seul le corps qui pivote fait VOIR ailleurs.
   de goto.py) : rotation INTÉGRÉE depuis la première pose fraîche (pas de
   repli ±π : le sens d'un demi-tour ne dépend pas du bruit), |ω| ≤ 0,6 ×
   facteur du fader (plancher 0,15 rad/s si facteur > 0 ; s'applique aussi
-  aux pivots d'« aller voir »), fader 0 = rien, timeout 15 s, translation
+  aux pivots d'« aller voir »), fader 0 = rien, timeout 60 s (T283, 31/12 : 15 s coupait un demi-tour en RALENTI), translation
   ≤ 1 m (poussé = abandon), calage (|ω| > 0,2 et rotation < 0,05 rad sur
   2 s -> `stalled`), pose non finie/périmée = zéro, stop/off/cancel = zéro
   immédiat -> `arrived`.
@@ -276,8 +276,8 @@ est du jeu, seul le corps qui pivote fait VOIR ailleurs.
   sans `heading_rad`, ancien émetteur : cap de la première pose fraîche), sans FACE ; `arrived` dès que la
   projection du déplacement sur ce cap atteint m (à 0,05 m près) — jamais de
   pivot de retour s'il dépasse (revue M2). Mêmes bornes : fader,
-  croisière, calage 2 s, distance parcourue ≤ 1,5 × m, timeout = 10 s +
-  4 s/m, pose non finie/périmée = zéro, stop/off/cancel = zéro immédiat ->
+  croisière, calage 2 s, distance parcourue ≤ 1,5 × m, timeout = 60 s
+  (T283), pose non finie/périmée = zéro, stop/off/cancel = zéro immédiat ->
   `arrived`. Pas d'évitement (§5).
 - Jamais en tour spontané.
 
