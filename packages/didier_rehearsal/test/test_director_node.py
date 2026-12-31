@@ -168,8 +168,8 @@ def test_start_apres_la_fin_rejoue_la_seance(regisseur, monkeypatch, tmp_path):
     lente = {"id": "lente", "type": "speed", "value": 0.4, "t": 50, "duration_s": 10}
     n = _creer(regisseur, monkeypatch, tmp_path, [lente], duration_s=100)
     _cmd(n, "start")                               # t0 = 1000
-    _tick_a(n, 1100.0)                             # durée atteinte : fin (démarrée et close au même tick)
-    assert n.director.ended and n.director.status() == {"lente": "done"}
+    _tick_a(n, 1100.0)                             # durée atteinte : fin, la panne périmée est sautée (7.10)
+    assert n.director.ended and n.director.status() == {"lente": "skipped"}
     _cmd(n, "start")
     assert _journal(n)[-2:] == [("scenario_reset", {"reason": "restart"}),
                                 ("scenario_start", {"name": "essai", "seed": 0})]

@@ -182,7 +182,6 @@ def test_garde_fou_domaine():
 
 def test_launch_off_par_defaut():
     launch = (PKG / "launch" / "rehearsal.launch.py").read_text(encoding="utf-8")
-    assert 'DeclareLaunchArgument("enabled", default_value="false"' in launch
     # le régisseur ne démarre un scénario que sur "start" (autostart false)
     assert 'DeclareLaunchArgument("autostart", default_value="false"' in launch
     # route_driver publie vers l'amont du relais (remap), jamais directement

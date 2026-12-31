@@ -119,7 +119,7 @@ theatre_gabarit = ["didier_core", "didier_web"]    # chemins de essais.py (T15, 
 # 227 en S4-a (08/12) : les tests du protocole GESTE et du juge par motifs partent avec eux.
 # 226 en S4-e (T102, 11/12) : le test des compositions du prompt lit `move=self._gestes_bouche`, plus court.
 [comparaisons_de_texte]
-plafond = 222
+plafond = 221
 
 # ------------------------------------------------------------------ machines/
 # Le code Python de machines/<machine>/ qui importe, lance ou lit un paquet.
