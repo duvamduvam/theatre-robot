@@ -290,6 +290,19 @@ def test_calage_abandon_stalled():
     assert _r(g.tick(2300, 1.0)) == (0.0, 0.0, ABORTED, "stalled")
 
 
+@pytest.mark.parametrize("cible", [ANNEAUX, GotoOrder("flaque", -10.0, 0.0, 1.5)], ids=["avance", "pivot"])
+def test_une_odometrie_illisible_repart_d_une_fenetre_neuve(cible):
+    g = _goto(cible)
+    for t in range(100, 1100, 100):
+        g.update_pose(0.0, 0.0, 0.0, t - 50)
+        assert g.tick(t, 1.0).reason == "ok", t
+    g.invalider_pose()
+    for t in range(1100, 2600, 100):
+        assert g.tick(t, 1.0).reason == "no_pose", t
+    g.update_pose(0.0, 0.0, 0.0, 2550)
+    assert g.tick(2600, 1.0).reason == "ok"
+
+
 def test_pas_de_calage_si_didier_avance():
     g = _goto(GotoOrder("x", 30.0, 0.0, 1.5))
     x = 0.0

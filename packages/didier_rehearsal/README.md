@@ -176,7 +176,7 @@ agit par `route` / `route_speed`. Tout ordre est journalisé
   kill et l'arrêt vocal restent tels quels (accepté, l'ordre partait dans le vide et
   annulait la relance).
 
-`route_driver` publie aussi `route_speed_state` (latché : sa vitesse, et la dernière non nulle), qu'un régisseur
+`route_driver` publie aussi `route_speed_state` (latché : sa vitesse, la position du curseur, l'arrêt tenu), qu'un régisseur
 relancé seul lit une fois à sa naissance pour retrouver le curseur et l'arrêt de David (T280).
 
 `route_driver` publie `route_state_cause` (latché, JSON `"boot"` | `"cmd"` | `"muet"`) :

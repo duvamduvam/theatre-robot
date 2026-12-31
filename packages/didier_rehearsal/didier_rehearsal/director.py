@@ -150,11 +150,11 @@ class Director:
 
     def _begin(self, f: Fault, now_s: float, start_rel: float) -> List[Action]:
         """Démarre f (fin prévue à start_rel + durée) — ou la SAUTE si sa cible
-        est occupée, jamais empilée, ou si un tick en retard la trouve déjà finie. En retard, elle
-        part avec sa durée RESTANTE. Dans tous les cas elle quitte « pending »."""
+        est occupée, jamais empilée, ou si un tick en retard la trouve déjà finie (ponctuelle : RETARD_MAX_S).
+        En retard, elle part avec sa durée RESTANTE. Dans tous les cas elle quitte « pending »."""
         dur = min(f.duration_s, FAULT_MAX_DURATION_S[f.type])
-        reste = round(start_rel + dur - (now_s - self._t0), 3)     # à la ms, comme les ordres aux exécuteurs
-        if f.target in self._active_targets or (dur > 0.0 and reste <= 0.0):
+        reste = round(start_rel + (dur or RETARD_MAX_S) - (now_s - self._t0), 3)     # à la ms, comme les ordres aux exécuteurs
+        if f.target in self._active_targets or reste <= 0.0:
             self._status[f.id] = "skipped"
             return [Action("skip", f, now_s)]
         self._status[f.id] = "active"
@@ -192,6 +192,7 @@ class Director:
 
 
 MESSAGE_TYPES = ("instruction", "chat")
+RETARD_MAX_S = 5.0      # panne ponctuelle : au-delà, une reprise de gel la jouerait hors de sa scène
 
 
 def messages(f: Fault, kind: str) -> List[Tuple[str, str]]:

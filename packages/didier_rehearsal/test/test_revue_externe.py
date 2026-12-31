@@ -2,7 +2,8 @@
 simulé). Le constat 1 en boucle fermée : didier_jeu/test/test_boucle_muets.py (curseur redit sous un « stop »).
 
 Mutations (doivent rougir) :
-  - 1 : le pilote oublie l'arrêt tenu -> test_1_* ; arrêt redit à la naissance du régisseur -> test_1_un_regisseur_neuf… ;
+  - 1 : 0 du régisseur pris pour le curseur, ou non signé ; arrêt lu volatile ; noté dit avant d'être parti ->
+    test_1_* ; le pilote oublie l'arrêt tenu -> test_1_* ; arrêt redit à la naissance du régisseur -> test_1_un_regisseur_neuf… ;
     levée jamais dite -> test_1_le_regisseur_dit_l_arret…
   - 2 : validation retirée (quaternion ou position) -> test_2_* ; la manœuvre garde sa pose -> test_2_…[manoeuvre]
   - 3 : paramètre `enabled` rétabli (nœud ou launch) -> test_3_*
@@ -73,7 +74,37 @@ def test_1_la_vitesse_dite_est_celle_appliquee(pilote):  # noqa: F811
     for topic, texte in (("route_arret", "true"), ("route_speed", "0.3"), ("route_arret", "false")):
         rd._recevoir(pilote, topic, texte)
     assert [json.loads(p) for t, p in pilote.publies if t == "route_speed_state"] == [
-        {"vitesse": 1.0, "derniere": 1.0}, {"vitesse": 0.0, "derniere": 1.0}, {"vitesse": 0.3, "derniere": 0.3}]
+        {"vitesse": 1.0, "derniere": 1.0, "arret": False}, {"vitesse": 0.0, "derniere": 1.0, "arret": True},
+        {"vitesse": 0.0, "derniere": 0.3, "arret": True}, {"vitesse": 0.3, "derniere": 0.3, "arret": False}]
+
+
+@pytest.mark.parametrize("texte, anim, derniere", [("0", True, 1.0), ("0", False, 0.0), ("0.2", True, 0.2), ("nan", False, 1.0)])
+def test_1_le_zero_du_regisseur_n_est_pas_une_position_du_curseur(pilote, texte, anim, derniere):  # noqa: F811
+    rd._recevoir(pilote, "route_arret", "true")
+    pilote.abonnements["route_speed"].rappel(rclpy_factice.StringTime(msg=texte, anim=anim))
+    assert json.loads([p for t, p in pilote.publies if t == "route_speed_state"][-1])["derniere"] == derniere
+
+
+def test_1_le_regisseur_signe_ses_vitesses(regisseur, monkeypatch, tmp_path):  # noqa: F811
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
+    _voix(n, STOP_DAVID)
+    assert [(m.msg, m.anim) for m in n.publishers["route_speed"].messages] == [("0", True)]
+
+
+def test_1_l_arret_est_lu_latche_par_le_pilote(pilote):  # noqa: F811
+    """Un pilote relancé sous un « stop » doit le retrouver."""
+    profil = pilote.abonnements["route_arret"].qos
+    assert (profil.depth, profil.durability, profil.reliability) == (1, "TRANSIENT_LOCAL", "RELIABLE")
+
+
+def test_1_un_arret_pas_parti_est_redit(regisseur, monkeypatch, tmp_path):  # noqa: F811
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
+    with monkeypatch.context() as m:
+        m.setattr(n, "pub_arret", _PublieurCasse())
+        _voix(n, STOP_DAVID)
+    assert _publie(n, "route_arret") == []
+    n._publish_state()
+    assert _publie(n, "route_arret") == ["true"]
 
 
 def test_1_un_arret_illisible_arrete(pilote):  # noqa: F811
@@ -206,6 +237,16 @@ def test_4_une_route_rallumee_est_relancee(regisseur, monkeypatch, tmp_path, eta
     _etat_route(n, "off", cause="boot")
     _tick_a(n, 1012.0)
     assert _publie(n, "route") == ["on"]
+
+
+@pytest.mark.parametrize("cause_emise, coupee", [(1.0, False), (3.0, True)], ids=["avant_le_on", "apres_le_on"])
+def test_4_cause_lue_apres_l_etat_on(regisseur, monkeypatch, tmp_path, cause_emise, coupee):  # noqa: F811
+    """Deux topics sans ordre garanti : l'heure d'émission du pilote dit lequel vient après."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
+    _etat_route(n, "off", cause="boot")
+    for topic, texte, emis in (("route_state", "on", 2.0), ("route_state_cause", '"cmd"', cause_emise)):
+        n.abonnements[topic].rappel(rclpy_factice.StringTime(msg=texte), {"source_timestamp": int((1.7e9 + emis) * 1e9)})
+    assert n.reenable.off_by_cmd is coupee
 
 
 # --- 5. réglages refusés à la construction ----------------------------------------------------
@@ -346,8 +387,10 @@ def test_10_perimee_sautee_en_retard_duree_restante(t, attendu):
     assert [a.kind for a in d.tick(1007.0)] == (["stop"] if attendu[0][0] == "start" else [])
 
 
-def test_10_une_ponctuelle_en_retard_part_encore():
-    assert _joue(KILL, t=6.0)[1] == [("start", "k", 0.0), ("stop", "k", 0.0)]
+@pytest.mark.parametrize("t, attendu", [
+    (9.9, [("start", "k", 0.0), ("stop", "k", 0.0)]), (10.0, [("skip", "k", 0.0)]), (200.0, [("skip", "k", 0.0)])])
+def test_10_une_ponctuelle_en_retard_part_dans_les_5_s(t, attendu):
+    assert _joue(KILL, t=t)[1] == attendu
 
 
 # --- 11. relais : commande mal typée --------------------------------------------------------------

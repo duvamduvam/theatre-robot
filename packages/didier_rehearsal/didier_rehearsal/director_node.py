@@ -415,7 +415,7 @@ class DirectorNode(Node):
         self.log("scenario_start", {"name": self.scenario.name, "seed": self.scenario.seed})
         self._publish_state()
 
-    def _on_route_state(self, msg: StringTime):
+    def _on_route_state(self, msg: StringTime, info: dict):
         state, now = msg.msg.strip().strip('"'), time.monotonic()
         if self._renaissance and state in ROUTE_STATES:
             # Chaque état depuis la renaissance (le « off » du boot, puis « on » d'une relance,
@@ -426,7 +426,7 @@ class DirectorNode(Node):
                 self._renaissance = False
             self._retablir_vitesse(state)
         self._coupe_muet = self._coupe_muet and state == "off"     # le pilote renaît « off » : un seul go suffit encore
-        confirmed = self.reenable.note_state(state, now)
+        confirmed = self.reenable.note_state(state, now, dates(info).emis)
         if confirmed:
             # Journalisé SEULEMENT sur confirmation par l'état latché d'un « on » que NOUS
             # avons envoyé.
@@ -499,7 +499,7 @@ class DirectorNode(Node):
         except (ValueError, TypeError):
             cause = msg.msg.strip()
         naissance = self.reenable.cause is None
-        self.reenable.note_cause(cause)
+        self.reenable.note_cause(cause, dates(info).emis)
         if cause == "cmd" and self.voice.note_route_cmd("off"):
             self.log("voice_relaunch_cancelled", {"by": "route_off"})
         # Boot ou `off` par commande : la manœuvre n'est plus la nôtre (GotoPolicy).
@@ -609,7 +609,7 @@ class DirectorNode(Node):
             self.log("voice_hold_released", {"by": "fader", "value": value})
         elif value and self.voice.hold_before is not None:
             # La même position redite (gigue du boîtier) n'est pas un geste : l'arrêt tient (route_arret), le pilote
-            # oublie cette valeur.
+            # oublie cette valeur, sauf comme position du curseur.
             self._publish(ROUTE_SPEED_TOPIC, json.dumps(0))
         self._publish_state()   # arrêt levé, ou curseur mis à 0 ou relevé
         if self.goto_policy.fader_rejoins(value, self.reenable.latched_state, self.reenable.off_by_cmd):
@@ -620,7 +620,7 @@ class DirectorNode(Node):
 
     def _on_route_speed_state(self, msg: StringTime):
         """La vitesse du pilote. À notre naissance (T280) : relancé seul, nous avons oublié le curseur
-        de David. Pilote à 0 : un « stop » le tenait, il est repris ; sinon la vitesse rétablie le ferait repartir."""
+        de David. Arrêt tenu chez lui (`arret`), ou à 0 sans que ce soit le curseur : un « stop » le tenait, il est repris."""
         try:
             etat = stringtime.loads(msg.msg)
             vitesse, derniere = speed_factor(etat["vitesse"]), speed_factor(etat["derniere"])
@@ -634,7 +634,7 @@ class DirectorNode(Node):
             return      # déjà lue
         if self._external_speed is None:        # sinon : David vient de redire sa vitesse, elle prime
             self._external_speed = self._curseur = derniere
-        if vitesse == 0 != derniere:
+        if etat.get("arret") or vitesse == 0 != derniere:
             self._on_stop_direct(StringTime(msg=STOP_DE_DAVID, time=0, anim=False), {})
 
     def _on_poi_event(self, msg: StringTime):
@@ -1205,7 +1205,7 @@ class DirectorNode(Node):
                 CHAT_FAULT_TOPIC: self.pub_chat_fault}
         if topic == ROUTE_SPEED_TOPIC:
             self._own_speed.append(payload)
-        pubs[topic].publish(StringTime(msg=payload, time=0, anim=False))
+        pubs[topic].publish(StringTime(msg=payload, time=0, anim=topic == ROUTE_SPEED_TOPIC))     # anim : pas David
 
     def _speed_in_effect(self, fallback: float) -> float:
         return speed_in_effect(self._external_speed, self._initial_speed, fallback)

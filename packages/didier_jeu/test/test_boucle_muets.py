@@ -363,6 +363,61 @@ def test_stop_puis_regisseur_relance_il_attend_le_go(scene, latches, seance):  #
     assert s.roule(68.0) and s.pilote.follower.speed == 0.3
 
 
+@pytest.mark.parametrize("latches", LATCHES, ids=["vitesse_d_abord", "vitesse_en_dernier"])
+def test_launch_a_zero_l_arret_est_repris_et_le_curseur_le_leve(monkeypatch, tmp_path, latches):
+    """Relecture du 31/12 : launch à 0, « stop », régisseur relancé : son curseur à 0,4 restait sans effet."""
+    s = Scene(monkeypatch, tmp_path, curseur_du_launch=0.0)
+    s.a(20.0, s.console, "stop")
+    s.jusqu_a(23.0)
+    s.tuer_le_regisseur()
+    s.jusqu_a(28.0)
+    s.renaitre_le_regisseur(latches)
+    s.jusqu_a(30.0)
+    assert s.regisseur.voice.hold_before is not None and s.roule(0.0) == []
+    s.david("route_speed", "0.4")
+    s.jusqu_a(35.0)
+    assert s.roule(34.0) and s.pilote.follower.speed == 0.4
+
+
+@pytest.mark.parametrize("latches", LATCHES, ids=["vitesse_d_abord", "vitesse_en_dernier"])
+@pytest.mark.parametrize("arret", [True, False], ids=["stop", "sans_stop"])
+@pytest.mark.parametrize("curseur", ["0.2", "0"])
+def test_curseur_baisse_pendant_la_mort_du_regisseur(scene, latches, arret, curseur):  # noqa: F811
+    """Le GO rend la position où David l'a laissé, jamais celle d'avant."""
+    s = scene
+    if arret:
+        s.a(20.0, s.console, "stop")
+        s.a(20.5, s.console, "stop")            # redit : un second 0 du régisseur
+    s.jusqu_a(23.0)
+    s.tuer_le_regisseur()
+    s.a(25.0, s.david, "route_speed", curseur)
+    s.jusqu_a(28.0)
+    s.renaitre_le_regisseur(latches)
+    s.jusqu_a(32.0)
+    s.console("go")
+    s.jusqu_a(40.0)
+    assert s.pilote.follower.speed == float(curseur) and bool(s.roule(39.0)) == (curseur != "0")
+    s.david("route_speed", "0.6")
+    s.jusqu_a(42.0)
+    s.console("go")
+    s.jusqu_a(50.0)
+    assert s.roule(49.0) and s.pilote.follower.speed == 0.6
+
+
+@pytest.mark.parametrize("gel", [0.0, 0.3, 0.6, 0.9])
+@pytest.mark.parametrize("ecart", [0.1, 0.25])
+def test_off_puis_on_rapproches_ne_refusent_rien_ensuite(scene, gel, ecart):  # noqa: F811
+    """Régisseur occupé : il relit l'état « on », latché, avant la cause « cmd » de l'extinction d'avant."""
+    s = scene
+    s.par_tour = True
+    s.jusqu_a(20.0)
+    s.occupe = 20.0 + gel
+    s.david("route", "off")
+    s.a(20.0 + ecart, s.david, "route", "on")
+    s.jusqu_a(25.0)
+    assert s.roule(24.0) and not s.regisseur.reenable.off_by_cmd
+
+
 def test_la_vitesse_que_david_vient_de_redire_prime(scene):  # noqa: F811
     s = scene
     s.tuer_le_regisseur()

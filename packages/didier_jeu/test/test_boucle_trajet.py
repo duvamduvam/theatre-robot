@@ -49,6 +49,8 @@ class Scene(Boucle):
             if self.perdus and topic == "jeu/chat_move" and json.loads(texte)["cmd"] not in ("go", "stop"):
                 self.perdus -= 1
                 return
+            if self.par_tour and topic in LATCHES:     # profondeur 1 : le dernier seul attend
+                self.en_file = [(x, m) for x, m in self.en_file if x != topic]
             self.en_file.append((topic, texte))
             self._lire()
         else:

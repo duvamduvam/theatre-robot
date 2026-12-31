@@ -32,6 +32,7 @@ RETARDS = [0.05, 0.2, 0.55, 0.7]
 class Texte(str):
     """Un message sur le bus, avec ses heures (T207) : `emis`, puis `arrive`, même s'il est lu plus tard."""
     emis = arrive = None
+    anim = False
 
     @property
     def dates(self):
@@ -86,6 +87,7 @@ class Boucle:
             t = max(self.t + self.retards.get((topic, lecteur), LATENCE), self._dernier.get((topic, lecteur), 0.0))
             self._dernier[topic, lecteur] = t
             message = Texte(texte)
+            message.anim = getattr(texte, "anim", False)
             message.emis, message.arrive = self.t + (self.horloge_david if auteur == "david" else 0.0), t
             heapq.heappush(self._file, (t, next(self._n), self._livrer, (lecteur, topic, message)))
 
@@ -100,8 +102,8 @@ class Boucle:
             self._au_selecteur(topic, texte)
         elif topic in self.noeuds[lecteur].abonnements:
             infos = [texte.infos] if lecteur == "regisseur" and topic in (
-                "route", "jeu/chat_move", "rehearsal/chat_move", "jeu/console", "route_state_cause") else []
-            self.noeuds[lecteur].abonnements[topic].rappel(self.message(msg=texte), *infos)
+                "route", "jeu/chat_move", "rehearsal/chat_move", "jeu/console", "route_state_cause", "route_state") else []
+            self.noeuds[lecteur].abonnements[topic].rappel(self.message(msg=texte, anim=texte.anim), *infos)
 
     def _au_selecteur(self, topic, texte):
         """Les mêmes lectures que jeu_node."""
@@ -133,7 +135,9 @@ class Boucle:
                     if topic == "cmd_vel_follow":
                         self.vitesses.append((round(self.t, 3), m.linear.x, m.angular.z))
                     else:
-                        self.publier(nom, topic, m.msg)
+                        texte = Texte(m.msg)
+                        texte.anim = m.anim
+                        self.publier(nom, topic, texte)
         for sortie in self.sel.vider_sorties():
             if sortie[0] == "chat_move":
                 self.publier("selecteur", "jeu/chat_move", json.dumps(sortie[1]))

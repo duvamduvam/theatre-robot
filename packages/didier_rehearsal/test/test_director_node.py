@@ -81,7 +81,7 @@ def _creer(regisseur, monkeypatch, tmp_path, faults, *, duration_s=300, **params
 
 # --- outils de test -----------------------------------------------------------------
 
-DATES = ("route", "jeu/chat_move", "rehearsal/chat_move", "route_state_cause")   # rappels qui lisent aussi l'heure d'arrivée
+DATES = ("route", "jeu/chat_move", "rehearsal/chat_move", "route_state_cause", "route_state")   # rappels qui lisent aussi l'heure d'arrivée
 
 
 def _recevoir(noeud, topic, texte, retard_s=0.0):

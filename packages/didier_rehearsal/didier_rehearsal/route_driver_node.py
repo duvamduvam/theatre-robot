@@ -150,7 +150,9 @@ class RouteDriverNode(Node):
         self.state_pub = self.create_publisher(StringTime, ROUTE_STATE_TOPIC, LATCHED)
         self.cause_pub = self.create_publisher(StringTime, ROUTE_STATE_CAUSE_TOPIC, LATCHED)
         self.speed_pub = self.create_publisher(StringTime, ROUTE_SPEED_STATE_TOPIC, LATCHED)
-        self._derniere = 0.0        # dernière vitesse non nulle (T280)
+        self._derniere = self.follower.speed    # où est le curseur (T280), rendu par un régisseur relancé
+        self._arret = False
+        self._vitesse_dite = None
         self.goto_result_pub = self.create_publisher(StringTime, ROUTE_GOTO_RESULT_TOPIC, 10)
         # Manœuvre : jamais plus vite que la croisière CONFIGURÉE du suivi
         # (max_lin / max_ang du node), en plus de ses propres plafonds.
@@ -197,9 +199,10 @@ class RouteDriverNode(Node):
         self.cause_pub.publish(StringTime(msg=json.dumps(cause), time=0, anim=False))
 
     def _publish_speed(self):
-        self._derniere = self.follower.speed or self._derniere
-        self.speed_pub.publish(StringTime(msg=json.dumps({"vitesse": self.follower.speed, "derniere": self._derniere}),
-                                          time=0, anim=False))
+        etat = {"vitesse": self.follower.speed, "derniere": self._derniere, "arret": self._arret}
+        if etat != self._vitesse_dite:
+            self._vitesse_dite = etat
+            self.speed_pub.publish(StringTime(msg=json.dumps(etat), time=0, anim=False))
 
     def _on_odom(self, msg: Odometry):
         p = msg.pose.pose.position
@@ -347,17 +350,22 @@ class RouteDriverNode(Node):
         self.get_logger().info(f"route_goto : « {order.name} » {what}")
 
     def _on_speed(self, msg: StringTime):
-        self._regler(self.follower.set_speed, _decode(msg.msg))
+        """`anim` : dit par le régisseur. Son 0 est un arrêt, pas une position du curseur ; celui de David en est une."""
+        before = self.follower.speed
+        vitesse = self.follower.set_speed(_decode(msg.msg))
+        if vitesse is not None and (vitesse or not msg.anim):
+            self._derniere = vitesse
+        self._dire_vitesse(before)
 
     def _on_arret(self, msg: StringTime):
-        self._regler(self.follower.set_arret, _decode(msg.msg) is not False)     # illisible : arrêt
-
-    def _regler(self, reglage, valeur):
-        """Curseur ou arrêt tenu : dit la vitesse appliquée si elle change."""
         before = self.follower.speed
-        reglage(valeur)
+        self._arret = _decode(msg.msg) is not False     # illisible : arrêt
+        self.follower.set_arret(self._arret)
+        self._dire_vitesse(before)
+
+    def _dire_vitesse(self, before: float):
+        self._publish_speed()
         if self.follower.speed != before:
-            self._publish_speed()
             self.get_logger().info(f"route_speed = {self.follower.speed:.2f}")
 
     def _on_battement(self, _msg):

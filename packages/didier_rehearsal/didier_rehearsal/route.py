@@ -366,16 +366,17 @@ class RouteFollower:
             self._ang = 0.0
         self._enabled = bool(enabled)
 
-    def set_speed(self, factor: float) -> None:
+    def set_speed(self, factor: float) -> float | None:
         """Facteur 0..1 (le fader). Hors bornes -> borné, jamais refusé : un
-        fader qui dépasse ne doit pas couper la séance."""
+        fader qui dépasse ne doit pas couper la séance. -> le facteur retenu, None si illisible."""
         try:
             f = float(factor)
         except (TypeError, ValueError):
-            return
+            return None
         if not math.isfinite(f):
-            return
+            return None
         self._speed = min(1.0, max(0.0, f))
+        return self._speed
 
     def set_arret(self, arret: bool) -> None:
         """Pose ou lève l'arrêt ; le curseur reçu entre-temps est gardé et ne vaut qu'à la levée."""
