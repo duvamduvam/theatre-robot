@@ -192,8 +192,10 @@ def test_aucune_trame_valide_pendant_1001_ms_erreur(monkeypatch):
     assert p.sante() == "ok"
     h.t += 0.001
     assert p.sante() == "erreur"
-    port.emettre(T7)
-    assert p.lire() == [(0.0, 0.0)] and p.sante() == "ok"
+    port.emettre(T7)                                            # répétée (même numéro) : position figée, pas une lecture
+    assert p.lire() == [] and p.sante() == "erreur"
+    port.emettre(T2)
+    assert p.lire() == [(1.0, -1.0)] and p.sante() == "ok"
 
 
 def test_port_ouvert_sans_jamais_de_trame_erreur_apres_1_s(monkeypatch):

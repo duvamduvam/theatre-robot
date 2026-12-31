@@ -46,7 +46,7 @@ import math
 from dataclasses import dataclass, replace
 from typing import Optional, Tuple
 
-from theatre_contrats import objets
+from theatre_contrats import objets, stringtime
 from theatre_contrats.bugs_joues import DESC_MAX_CHARS
 from theatre_contrats.chat_move import CHAT_MOVE_DEJA_LA, CHAT_MOVE_DEJA_LA_MODES
 
@@ -311,6 +311,12 @@ def etablir(f: Faits) -> EtatCorps:
         marche, cause, qui = ARRETE, AUCUNE, QUI_DAVID
     phrase = composer(marche, cause, repart, f.geste, f.ici, f.reprise_cible, f.jeu)
     return EtatCorps(marche, cause, qui, repart, f.geste, f.ici, phrase, f.jeu)
+
+
+def exploitable(etat: EtatCorps) -> bool:
+    """Faux pour INCONNU (illisible, périmé, source manquante, avec ou sans `jeu`) : `empeche` a toujours
+    une cause, sauf quand l'écrivain ne sait pas. Un lecteur ne doit pas le lire « arrêté »."""
+    return not (etat.marche == EMPECHE and etat.cause == AUCUNE)
 
 
 def arret_de_didier(etat: EtatCorps) -> Optional[str]:
@@ -647,7 +653,7 @@ def decoder(raw) -> EtatCorps:
     (pas de geste, rien autour, pas de délai) ; phrase absente, trop longue ou vide -> recomposée
     depuis les champs lus."""
     try:
-        v = json.loads(raw)
+        v = stringtime.loads(raw)
     except (ValueError, TypeError):
         return INCONNU
     if not isinstance(v, dict) or v.get("v") != VERSION or v.get("marche") not in MARCHES \

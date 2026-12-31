@@ -307,6 +307,12 @@ def _parse_drive(msg: dict) -> dict:
     return {"type": "drive", "x": _clamp(x, -1.0, 1.0), "z": _clamp(z, -1.0, 1.0)}
 
 
+def plafond_valide(valeur) -> bool:
+    """Un plafond de conduite : fini et positif (NaN, infini ou négatif donneraient un Twist non fini
+    ou inversé, que le bornage des consignes ne rattrape pas)."""
+    return math.isfinite(valeur) and valeur > 0
+
+
 def drive_to_twist(x: float, z: float, max_linear: float, max_angular: float) -> tuple:
     """Consignes normalisées [-1, 1] -> (linéaire m/s, angulaire rad/s)
     PLAFONNÉES. C'EST le plafond de sécurité du plan ("clamp dans le backend",
@@ -724,6 +730,8 @@ class SessionManager:
         ignoré (il n'a rien à réarmer)."""
         if client_id != self.writer_id:
             return False
+        if now_s - self._sessions[client_id].last_hb_s > WRITE_TIMEOUT_S:
+            return False    # trop tard : check_timeouts va libérer l'écriture, un battement ne la ressuscite pas
         self._sessions[client_id].last_hb_s = now_s
         return True
 
@@ -779,6 +787,24 @@ class DriveFlow:
     def __init__(self):
         self._last_drive_s = None   # horloge du dernier on_drive(), None si aucun
         self._zero_pending = False  # un zéro reste à émettre après la salve courante
+        self._stoppe = False        # STOP reçu : la salve en cours est refusée jusqu'à son silence
+        self._refuse_s = None       # horloge de la dernière consigne refusée
+
+    def stop(self, now_s: float) -> None:
+        """STOP : une manette restée poussée ne relance rien. La conduite reprend quand les consignes
+        non nulles se sont tues DRIVE_TIMEOUT_S (la main a lâché), puis recommencent."""
+        self._stoppe, self._refuse_s = True, now_s
+
+    def admet(self, x: float, z: float, now_s: float) -> bool:
+        """Cette consigne peut-elle partir ? (toujours pour un zéro, qui ne vaut pas relâchement : la
+        page en envoie un avec son STOP)"""
+        if not self._stoppe or (x == 0 and z == 0):
+            return True
+        if now_s - self._refuse_s > DRIVE_TIMEOUT_S:
+            self._stoppe = False
+            return True
+        self._refuse_s = now_s
+        return False
 
     def on_drive(self, now_s: float) -> None:
         """Mémorise une consigne de drive reçue (réarme l'échéance du zéro)."""

@@ -49,10 +49,13 @@ def test_strict_payload_non_chaine_refuse(caplog):
     assert len(caplog.records) == 1
 
 
-def test_strict_entier_geant_propage_comme_avant():
-    # payload.py n'attrapait que JSONDecodeError/TypeError : comportement conservé.
+@pytest.mark.parametrize("hostile", [ENTIER_GEANT, "[" * 100000], ids=["entier_geant", "imbrication"])
+def test_un_json_hostile_est_illisible_jamais_une_exception(hostile):
+    """Revue externe du 31/12 (3.10) : ils traversaient le rappel ROS et tuaient le nœud."""
+    assert stringtime.decode_payload(hostile, "face") is None
+    assert stringtime.decode_or_raw(hostile) == hostile
     with pytest.raises(ValueError):
-        stringtime.decode_payload(ENTIER_GEANT, "face")
+        stringtime.loads(hostile)
 
 
 def test_strict_null_rend_none_sans_log(caplog):
@@ -86,11 +89,6 @@ def test_tolerant_entier_geant_pris_brut():
 def test_tolerant_non_chaine_rendue_telle_quelle():
     assert stringtime.decode_or_raw(None) is None
     assert stringtime.decode_or_raw(0.7) == 0.7
-
-
-def test_tolerant_imbrication_hostile_propage():
-    with pytest.raises(RecursionError):
-        stringtime.decode_or_raw("[" * 100000)
 
 
 # ---------------------------------------------------------------- loads (nu)

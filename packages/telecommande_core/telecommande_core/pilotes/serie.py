@@ -144,6 +144,7 @@ class MancheFaders(_PiloteSerie):
     def __init__(self, horloge=time.monotonic):
         super().__init__(horloge)
         self.centre, self.zone_morte = None, None
+        self._seq = None                        # numéro de la dernière trame comptée
 
     def preparer(self, config):
         manche = config["manche"]
@@ -152,11 +153,14 @@ class MancheFaders(_PiloteSerie):
 
     def lire_bruts(self):
         """[(gauche, droite)] bruts des trames valides, -1 000 à +1 000 ; `lire` et calibrer.py passent
-        par ici. Une trame refusée (CRC, borne, coupée) ne compte pas, et ne date rien."""
+        par ici. Une trame refusée (CRC, borne, coupée) ne compte pas, et ne date rien ; une trame RÉPÉTÉE
+        (même `seq` que la précédente : le Pico numérote chaque lecture) non plus, sinon une position figée
+        garderait le manche vivant."""
         bruts = []
         for ligne in self.lecteur.lignes():
             trame = decode_frame(ligne)
-            if trame is not None:
+            if trame is not None and trame.seq != self._seq:
+                self._seq = trame.seq
                 bruts.append((trame.x, trame.y))
         if bruts:
             self.valide_t = self.horloge()

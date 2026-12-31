@@ -402,6 +402,8 @@ document.addEventListener("click", (event) => {
 const FLUX_RETRY_MS = 5000;
 // Sondage de la première frame (cf. PIÈGE Chrome dans surveiller()).
 const FLUX_WATCH_MS = 500;
+// Après un « load » sans suite : le flux est fini (Chrome), l'image affichée est figée.
+const FLUX_FIN_MS = 3000;
 
 // urlFlux : () -> URL à charger (avec cache-buster : le flux précédent peut être
 // en 503 depuis, ou figé ; le serveur répond 503 si aucune frame -> onerror).
@@ -412,6 +414,7 @@ function creerFluxMjpeg(idImg, idPlaceholder, urlFlux) {
   const placeholder = $(idPlaceholder);
   let retryTimer = null;
   let watchTimer = null;
+  let finTimer = null;
   let demande = false;   // jamais chargé (flux que le serveur n'annonce pas) : rien à relancer
 
   function enMarche() {
@@ -450,6 +453,7 @@ function creerFluxMjpeg(idImg, idPlaceholder, urlFlux) {
 
   function charger() {
     demande = true;
+    clearTimeout(finTimer);
     img.src = urlFlux();
     surveiller();
   }
@@ -457,11 +461,16 @@ function creerFluxMjpeg(idImg, idPlaceholder, urlFlux) {
   img.addEventListener("load", () => {
     // Firefox : 'load' par frame -> chemin nominal. Chrome : ne se déclenche
     // qu'à la fermeture du flux (cf. surveiller) -- une frame a alors été
-    // décodée (naturalWidth > 0), masquer le placeholder reste correct, et le
-    // flux fermé sera relancé par ⟳ ou un changement de cible.
+    // décodée (naturalWidth > 0), mais elle est FIGÉE : sans autre 'load' sous
+    // FLUX_FIN_MS, on le dit (placeholder) et on redemande le flux.
     if (img.naturalWidth > 0) {
       enMarche();
     }
+    clearTimeout(finTimer);
+    finTimer = setTimeout(() => {
+      placeholder.hidden = false;
+      charger();
+    }, FLUX_FIN_MS);
   });
   img.addEventListener("error", () => {
     placeholder.hidden = false;

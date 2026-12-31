@@ -102,6 +102,13 @@ def _coins(coins):
     if min(abs(hd[0] - hg[0]), abs(bd[0] - bg[0]), abs(bg[1] - hg[1]), abs(bd[1] - hd[1])) < ECART_COINS_MIN:
         raise ReglagesError(f"réglages : toucher.coins écartés de {ECART_COINS_MIN} bruts au moins "
                             f"(gauche / droite, haut / bas), reçu {coins!r}")
+    # Le tour des quatre coins tourne toujours du même côté : croisé ou aplati, la conversion n'a pas
+    # d'inverse et tous les contacts tomberaient au milieu de l'écran, STOP compris.
+    tour = (hg, hd, bd, bg)
+    virages = [(b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+               for a, b, c in zip(tour, tour[1:] + tour[:1], tour[2:] + tour[:2])]
+    if not (all(v > 0 for v in virages) or all(v < 0 for v in virages)):
+        raise ReglagesError(f"réglages : toucher.coins croisés ou alignés, reçu {coins!r}")
     return {nom: tuple(coins[nom]) for nom in COINS}
 
 

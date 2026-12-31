@@ -90,7 +90,7 @@ import json
 import math
 import time
 
-from theatre_contrats import appareils, corps_etat, objets, seance
+from theatre_contrats import appareils, corps_etat, objets, seance, stringtime
 from theatre_contrats import fils as fils_catalogue
 from theatre_contrats.corps_etat import CAUSES_VERROU
 from theatre_contrats.domaine import est_sim
@@ -215,6 +215,8 @@ class Telecommande:
         self._centre_ms = None                           # armé, au centre depuis t_ms (None : hors centre)
         self._rendu_t = None                             # t_ms du dernier rendu
         self._affichee = None                            # la vue du dernier rendu : ce que le doigt vise
+        self._contexte_vu = None                         # (onglet, sous) de cette image
+        self._stop_pris_ms = None                        # t_ms du dernier STOP (pas un désarmement)
         self._arret_ms = None                            # t_ms du dernier STOP ou désarmement
         self._go_vus = set()                             # les boutons GO (rectangles) du dernier rendu
         self._go_ms = None                               # t_ms du rendu où un bouton GO est apparu
@@ -233,10 +235,12 @@ class Telecommande:
         return "ok" if t_ms - self._battement_ms <= LIAISON_PERIMEE_MS else "perdue"
 
     def _jeu(self, t_ms):
-        """`corps/etat` (décision 27, seuil inchangé) : ok, perdu, absent."""
+        """`corps/etat` (décision 27, seuil inchangé) : ok, perdu (périmé, illisible ou inconnu du robot
+        lui-même : jamais « Arrêté · GO le relance »), absent."""
         if self._corps is None:
             return "absent"
-        return "ok" if t_ms - self._corps[1] <= corps_etat.PEREMPTION_S * 1000 else "perdu"
+        frais = t_ms - self._corps[1] <= corps_etat.PEREMPTION_S * 1000
+        return "ok" if frais and corps_etat.exploitable(self._corps[0]) else "perdu"
 
     def _pas_de_jeu(self, t_ms):
         return self._jeu(t_ms) == "absent" and self._seance is None
@@ -260,13 +264,13 @@ class Telecommande:
         self._corps = (etat, t_ms)
         if etat.cause in CAUSES_VERROU and self._verrou[0] != etat.cause:
             self._verrou = (etat.cause, self.heure(t_ms))
-        elif etat.cause not in CAUSES_VERROU:
+        elif etat.cause not in CAUSES_VERROU and corps_etat.exploitable(etat):
             self._verrou = ("", "")
 
     def seance(self, brut, t_ms):
         """`rehearsal/state` (latché) : {"seance": "attente"|"en_cours"|"terminee"}."""
         try:
-            valeur = json.loads(brut).get("seance")
+            valeur = stringtime.loads(brut).get("seance")
         except (ValueError, TypeError, AttributeError):
             valeur = None
         self._seance = valeur if valeur in seance.SEANCES else None
@@ -282,7 +286,7 @@ class Telecommande:
         """`jeu/intention` : la cible que « Ignore » vise (comme la page scène) ; T56 : son `verrou`
         (le verrou de David) est l'accusé du STOP, puis sa levée rend le rouge."""
         try:
-            lue = json.loads(brut)
+            lue = stringtime.loads(brut)
             cible, verrou = lue.get("cible"), lue.get("verrou")
         except (ValueError, TypeError, AttributeError):
             cible = verrou = None
@@ -299,7 +303,7 @@ class Telecommande:
         on garde les précédents. Un fil ou une réplique mal formés sont ignorés et DITS (refus
         `catalogue_mal_forme`, bandeau et état) : jamais une exception dans le tic qui porte le STOP (D27)."""
         try:
-            brut_fils = json.loads(brut)["playlists"]
+            brut_fils = stringtime.loads(brut)["playlists"]
         except (ValueError, TypeError, KeyError):
             return
         valides, ecartes = fils_catalogue.decoder(brut_fils)
@@ -350,7 +354,11 @@ class Telecommande:
             if self._arme or lectures[-1] != self._lecture:
                 self.journal("manche " + " ".join(f"({a:+.3f}, {b:+.3f})" for a, b in lectures))
             self._lecture, self._lecture_ms = lectures[-1], t_ms
-        for x, y in self.pilotes.toucher.lire():
+        contacts = self.pilotes.toucher.lire()
+        stops = [c for c in contacts if self._vise(*c)[0] == "stop"]
+        if stops and len(contacts) > 1:     # STOP d'abord et seul : rien du même lot ne relance après lui
+            self.journal(f"{len(contacts) - 1} contact(s) du même tic que STOP ignoré(s)")
+        for x, y in stops[:1] or contacts:
             self._toucher(x, y, t_ms)
         if self.sous == "appui":
             self._capturer(self._filtre.fronts(self.pilotes.gant, t_ms), t_ms)
@@ -369,7 +377,7 @@ class Telecommande:
             self._filtre.taire(t_ms)        # un appui arrivé trop tard n'agit pas non plus
             self._dire("abandonné, rien de changé", t_ms)
         if self._du("rendu", t_ms, self.rendu_ms):
-            self._affichee = self.vue(t_ms)
+            self._affichee, self._contexte_vu = self.vue(t_ms), (self.onglet, self.sous)
             self.pilotes.ecran.afficher(self._affichee)
             ok = self.pilotes.ecran.sante() == "ok"
             if ok and self.pilotes.toucher.sante() == "ok":
@@ -421,26 +429,34 @@ class Telecommande:
             return self._refuser("figer_illisible", valeur, t_ms)
         self.pilotes.ecran.figer(valeur["ms"])
 
+    def _vise(self, x, y):
+        """(action, argument) que ce contact vise sur l'image affichée ; (None, None) : rien. Rien de
+        montré (décision 72) : le pied seul, et c'est STOP."""
+        if self._affichee is None or self.pilotes.ecran.sante() != "ok":
+            return ("stop" if ecran.dans_le_pied(x, y) else None), None
+        return ecran.zone_touchee(self._affichee, x, y) or (None, None)
+
     def _toucher(self, x, y, t_ms):
         """D45 (décision 69) : la zone est cherchée dans la vue AFFICHÉE (le dernier rendu, jusqu'à
         rendu_ms plus tôt), pas recalculée : un pied passé de STOP à GO entre l'image et le doigt
         envoie le STOP que le doigt visait. Écran pas `ok` (ou jamais rendu) : rien n'est montré, seul
         un contact dans la bande du pied agit, et c'est STOP (décision 72, amende la 69)."""
         self._contact_ms = t_ms
+        ici, (nom, arg) = f"contact ({x}, {y})", self._vise(x, y)
         if self._affichee is None or self.pilotes.ecran.sante() != "ok":
-            if ecran.dans_le_pied(x, y):
-                refus = self.action("stop", "ecran", None, t_ms)
-                return self.journal(f"contact ({x}, {y}) -> stop au pied, écran {self.pilotes.ecran.sante()} "
-                                    f"({'aucun rendu' if self._affichee is None else 'rien de montré'}) : "
-                                    f"{refus or 'accepté'}")
-            return self.journal(f"contact ({x}, {y}) ignoré : écran {self.pilotes.ecran.sante()}, "
-                                f"{'aucun rendu' if self._affichee is None else 'rien de montré'}")
-        zone = ecran.zone_touchee(self._affichee, x, y)
+            sante, vu = self.pilotes.ecran.sante(), "aucun rendu" if self._affichee is None else "rien de montré"
+            if nom is None:
+                return self.journal(f"{ici} ignoré : écran {sante}, {vu}")
+            return self.journal(f"{ici} -> stop au pied, écran {sante} ({vu}) : "
+                                f"{self.action(nom, 'ecran', None, t_ms) or 'accepté'}")
         vu = f"écran {self._affichee['ecran']}, onglet {self._affichee['onglet']}"
-        if zone is None:
-            return self.journal(f"contact ({x}, {y}) -> hors zone ({vu})")
-        refus = self.action(zone[0], "ecran", zone[1], t_ms)
-        self.journal(f"contact ({x}, {y}) -> {zone[0]} {zone[1]} ({vu}) : {refus or 'accepté'}")
+        if nom is None:
+            return self.journal(f"{ici} -> hors zone ({vu})")
+        # « choisir » seul est un NUMÉRO, lu dans l'écran courant : si une liste s'est ouverte ou fermée
+        # depuis l'image, il y désigne autre chose que ce que le doigt a visé (3.2 de la revue du 31/12).
+        if nom == "choisir" and (self.onglet, self.sous) != self._contexte_vu:
+            return self.journal(f"{ici} -> {nom} {arg} ignoré : image dépassée ({vu})")
+        self.journal(f"{ici} -> {nom} {arg} ({vu}) : {self.action(nom, 'ecran', arg, t_ms) or 'accepté'}")
 
     def action(self, nom, origine, arg, t_ms):
         """La porte d'entrée. Rend le texte du refus, ou "" si l'action est acceptée."""
@@ -468,6 +484,7 @@ class Telecommande:
         self.publier(contrat.JEU_CONSOLE, {"cmd": "stop"})
         self.publier(contrat.AUDIO, "stop")
         self._arme, self._centre_ms, self._arret_ms = False, None, t_ms   # désarmé APRÈS les envois
+        self._stop_pris_ms = t_ms
         self._filtre.taire(t_ms)            # décision 78 : la réplique d'une main sur deux touches ne part pas
         if self.sous == "appui":
             self.sous = "boutons"           # décision 79 : un STOP rend leurs actions aux touches du gant
@@ -508,6 +525,8 @@ class Telecommande:
 
     def _a_envoyer(self, origine, arg, t_ms):
         fil = self._fil()
+        if self._stop_pris_ms is not None and t_ms - self._stop_pris_ms < REBOND_MS:
+            return self._refuser(*REBOND, t_ms)     # une réplique relance une animation : pas dans la foulée d'un STOP
         if fil is None:
             return self._refuser("aucun_fil", "pas de fil reçu du robot", t_ms)
         if self.i_fil >= len(fil["repliques"]):

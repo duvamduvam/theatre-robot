@@ -80,7 +80,7 @@ from didier_web.web_protocol import (
     DATA_EDIT_TOPIC, DRIVE_TIMEOUT_S, TOPICS_FLUX, TOPICS_LECTURE,
     VALIDATION_SIM_DEMANDE_TOPIC, WRITE_TIMEOUT_S, DriveFlow,
     ProtocolError, SessionManager, build_ack, build_err, build_feed,
-    build_hello, build_lumieres, build_state, drive_to_twist,
+    build_hello, build_lumieres, build_state, drive_to_twist, plafond_valide,
     effective_whitelist, mode_from_domain_id, parse_client_message,
     ordres_hors_stop, rehearsal_allowed, snapshot_visible, texte_ticket,
 )
@@ -176,6 +176,10 @@ class WebBridgeNode(Node):
         self.drive_enabled = bool(self.get_parameter("drive_enabled").value)
         self.max_linear = float(self.get_parameter("max_linear").value)
         self.max_angular = float(self.get_parameter("max_angular").value)
+        if self.drive_enabled and not (plafond_valide(self.max_linear) and plafond_valide(self.max_angular)):
+            self.get_logger().error("pilotage web REFUSÉ : max_linear={} et max_angular={} doivent être finis et "
+                                    "positifs".format(self.max_linear, self.max_angular))
+            self.drive_enabled = False
         self.camera_topic = self.get_parameter("camera_topic").value
         self.video_fps = max(1, int(self.get_parameter("video_fps").value))
         self.camera_compressed = bool(self.get_parameter("camera_compressed").value)
@@ -414,6 +418,8 @@ class WebBridgeNode(Node):
         """Applique une consigne de drive : plafonne (drive_to_twist), publie,
         et arme le zéro. Log INFO SEULEMENT au premier drive d'une salve (15 Hz
         de messages -> pas de log par message, motif anti-spam wheels_node)."""
+        if not self.drive_flow.admet(x, z, now_s):
+            return      # STOP : la manette est restée poussée
         lin, ang = drive_to_twist(x, z, self.max_linear, self.max_angular)
         self.publish_twist(lin, ang)
         if not self._drive_active:
