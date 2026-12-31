@@ -37,6 +37,22 @@ def test_seance_en_cours_stop_si_david_retient_sinon_go(cause, attendu):
     assert paire_jeu.etat(topics(cause)) == attendu
 
 
+@pytest.mark.parametrize("msg, suite", [
+    ({"impro": "off", "cause": "demarrage", "t_ms": 0}, " · IMPRO éteinte, il n'invente rien"),
+    ({"impro": "on", "cause": "cmd", "t_ms": 0}, ""), (None, ""), ("illisible", "")])
+def test_t288_impro_eteinte_dite_a_cote_de_go(msg, suite):
+    t = topics()
+    t["jeu/impro_state"] = {"msg": msg, "age_s": 60.0}      # latché : son âge ne prouve rien
+    assert paire_jeu.etat(t) == {"allume": "go", "texte": "en route" + suite}
+    t["corps/etat"] = {"msg": corps("david_stop_voix", "arrete"), "age_s": 0.5}
+    assert paire_jeu.etat(t)["texte"] == "arrêté (voix) jusqu'au GO"
+
+
+def test_l_ecrivain_qui_ne_sait_pas_n_allume_rien():
+    """« empêché » sans cause : corps_etat.exploitable le refuse, ni GO ni STOP."""
+    assert paire_jeu.etat(topics("aucune", marche="empeche")) == {"allume": None, "texte": "pas de retour du robot"}
+
+
 def corps_arrete(cause, qui, repart):
     c = corps(cause, "arrete")
     c.update(qui_relance=qui, repart_dans_s=repart)
@@ -67,6 +83,14 @@ def test_en_plein_geste_go_allume():
                                            ("n'importe", "séance pas lancée · GO la lance")])
 def test_seance_pas_en_cours_rien_d_allume_meme_sous_stop(seance, texte):
     assert paire_jeu.etat(topics("david_stop_console", seance)) == {"allume": None, "texte": texte}
+
+
+@pytest.mark.parametrize("seance", ["attente", "terminee", None, "en_cours"])
+def test_il_suit_david_hors_seance_la_paire_le_dit_en_route(seance):
+    """Relecture du 31/12 : « séance pas lancée » pendant que ses roues tournent."""
+    t = topics("aucune", seance)
+    t["corps/etat"]["msg"]["suit"] = True
+    assert paire_jeu.etat(t) == {"allume": "go", "texte": "en route"}
 
 
 def test_corps_perime_a_la_limite_de_trois_secondes():

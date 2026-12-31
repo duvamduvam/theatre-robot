@@ -271,7 +271,13 @@ def test_policy_issues_journalisees():
 
 def test_policy_reprise_jamais_contre_david():
     g = GotoPolicy()
-    assert not g.rejoin_allowed("arrived", False)          # pas notre manœuvre
+    # « arrived » suit toujours une manœuvre du régisseur, seul à en ordonner : la reprise vaut même quand elle n'est
+    # plus la nôtre (T262 : un « on » de David lu en retard la retire, Didier restait planté).
+    assert g.owned is None and g.rejoin_allowed("arrived", False)
+    assert not g.rejoin_allowed("arrived", True)           # jamais contre un `off` de David
+    assert not g.rejoin_allowed("off", False)              # « off » : il faut que ce soit la nôtre
+    assert not g.rejoin_allowed("on", False) and not g.rejoin_allowed("goto", False) and not g.rejoin_allowed(None, False)
+    assert not g.fader_rejoins(0.8, "arrived", False)      # curseur : vitesse d'arrivée inconnue, rien ne change
     g.accept("anneaux")
     g.note_state("goto", 0.5)
     g.note_state("arrived", 0.5)

@@ -83,8 +83,9 @@ from dataclasses import dataclass
 from typing import Optional
 
 from theatre_contrats import corps_etat, reponse_corps
-from theatre_contrats.chat_move import CHAT_MOVE_REPLY_OBSTACLE
+from theatre_contrats.chat_move import CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_HALTE_CMD, CHAT_MOVE_REPLY_OBSTACLE
 from theatre_contrats.objets import ou
+from didier_vision.textes import texte
 
 logger = logging.getLogger(__name__)
 
@@ -120,9 +121,7 @@ class Suite:
 
 
 # Fin commune du texte de continuation (spec §9.1, texte EXACT).
-_TASK_TAIL = ("Ta tâche, demandée par David : « {request} ». Si elle n'est pas finie, "
-              "dis où tu en es en quelques mots et fais le geste suivant ; si elle est "
-              "finie, dis-le en une phrase, avec `dire` seul.")
+_TASK_TAIL = texte("parler", "tache-suite")
 
 # Geste REFUSÉ ou resté sans réponse (15/11, spec §9.6) — textes gravés dans
 # les tests. Délai au-delà duquel un geste ni accepté ni refusé est déclaré
@@ -182,11 +181,8 @@ OBJET_HORS_ATTEINTE = {
     "hors_atteinte": lambda ou_: (f"il est trop loin pour y aller d'un seul geste ({ou_})" if ou_
                                   else "il est trop loin pour y aller d'un seul geste"),
 }
-_REFUSED_TAIL = ("Ta tâche, demandée par David : « {request} ». Dis-le en personnage, en une "
-                 "phrase : ne prétends JAMAIS l'avoir fait. Ne redemande pas ce geste-là ; si un "
-                 "autre geste sert la tâche, fais-le, sinon dis que tu ne peux pas, avec `dire` seul.")
-_REFUSED_FINAL_TAIL = ("Ta tâche, demandée par David : « {request} », s'arrête là. Dis-le en "
-                       "personnage, en une phrase : ne prétends JAMAIS l'avoir fait ; réponds avec `dire` seul.")
+_REFUSED_TAIL = texte("parler", "geste-refuse")
+_REFUSED_FINAL_TAIL = texte("parler", "geste-refuse-fin")
 
 
 def refusal_reason(payload) -> str:
@@ -273,6 +269,14 @@ class MoveTask:
 
     def is_open(self) -> bool:
         with self._lock:
+            return self._request is not None
+
+    def suite_permise(self, now: float) -> bool:
+        """Un geste de CONTINUATION peut-il encore partir ? Le budget de temps se relit ici : la suite a pu
+        être rangée à 179 s, puis attendre une réplique et le LLM. Dépassé, la tâche se ferme."""
+        with self._lock:
+            if self._request is not None and now - self._opened_at >= TASK_MAX_S:
+                self._close_locked("budget")
             return self._request is not None
 
     def gesture_emitted(self, request: str, continuation: bool, now: float,
@@ -372,6 +376,9 @@ class MoveTask:
         en vol, gardée EARLY_REPLY_S (elle a pu devancer la notation)."""
         if not isinstance(payload, dict):
             return None
+        demande = payload.get("demande")
+        if isinstance(demande, dict) and demande.get("cmd") in (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_HALTE_CMD):
+            return None     # au sélecteur seul : gardée, elle effacerait la réponse précoce d'un geste (T192)
         with self._lock:
             if self._request is None or not self._awaiting or self._gesture is None:
                 self._early = (payload, now)

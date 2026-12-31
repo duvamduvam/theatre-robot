@@ -126,12 +126,12 @@ function construirePersonas() {
 // --- Liaison : ce qui dépend de l'écriture et du mode ----------------------------
 
 liaison.surLiaison = () => {
-  // Boutons d'action inertes en lecture seule (le serveur refuse déjà). Le champ
+  // Boutons d'action inertes en lecture seule (le serveur refuse déjà), sauf le STOP. Le champ
   // visage et le ⟳ restent actifs : regarder ne demande pas l'écriture.
   // Éditeur : « Charger » reste actif (lire ne demande pas l'écriture), pas les envois.
   document.querySelectorAll(".bouton-catalogue, #scene-form-texte button, "
-      + "#scene-form-consigne button, #scene-vitesse, .jeu-bouton, #jeu-cible-va-la, #suis-moi, "
-      + "#editeur-envoyer, #editeur-rejouer, #editeur-valider-roues, #editeur-image-envoyer, #bugs-couper, #bugs-seuls, "
+      + "#scene-form-consigne button, #scene-vitesse, .jeu-bouton:not(.jeu-stop), #jeu-cible-va-la, #suis-moi, "
+      + "#editeur-envoyer, #editeur-rejouer, #editeur-valider-roues, .roues-valider, #editeur-image-envoyer, #bugs-couper, #danses-couper, #impro, "
       + "#audio-tester, #audio-redetecter, .appareil-bouton")
     .forEach((el) => { el.disabled = !state.isWriter; });
   majEditeurVisible();
@@ -185,12 +185,34 @@ function majBadgeEtat(id, libelles, valeur, actif) {
   badge.className = "badge " + (actif ? "badge-on" : "badge-off");
 }
 
+// T284 : phrases captées et jetées de suite (chat_hearing). Dès trois, le badge le dit : « écoute » laissait
+// David parler dans le vide. Même seuil que l'alerte de la tête et de l'onglet Audio.
+const JETES_ALERTE = 3;
+let jetesDeSuite = 0;
+
+function majBadgeChat(chat) {
+  const sourd = chat !== null && chat !== "off" && jetesDeSuite >= JETES_ALERTE;
+  majBadgeEtat("scene-etat-chat", LIBELLE_ETAT_CHAT, chat, chat !== null && chat !== "off");
+  if (sourd) {
+    $("scene-etat-chat").textContent = "ne te comprend pas (" + jetesDeSuite + " phrases) : voir Audio";
+    $("scene-etat-chat").className = "badge badge-alerte";
+  }
+}
+
+function compterJetes(h) {
+  if (h.verdict === "gardé") {
+    jetesDeSuite = 0;
+  } else if (typeof h.jetes_de_suite === "number") {
+    jetesDeSuite = h.jetes_de_suite;
+  }
+}
+
 function afficherEtatScene(msg) {
   const chat = valeurTopic(msg.topics, "chat_state");
   const persona = valeurTopic(msg.topics, "persona_state");
   const route = valeurTopic(msg.topics, "route_state");
 
-  majBadgeEtat("scene-etat-chat", LIBELLE_ETAT_CHAT, chat, chat !== null && chat !== "off");
+  majBadgeChat(chat);
   // Parole ON/OFF : comme la console, tout état hors "off" vaut « ON ».
   surlignerGroupe("groupe-chat", chat === null ? null : (chat === "off" ? "off" : "on"));
   surlignerGroupe("groupe-persona", persona);
@@ -303,6 +325,7 @@ function ajouterEntendu(h) {
     logErreur("tour d'écoute illisible");
     return;
   }
+  compterJetes(h);
   const garde = h.verdict === "gardé";
   const li = document.createElement("li");
   li.className = "scene-entendu-" + (garde ? "garde" : "jete");

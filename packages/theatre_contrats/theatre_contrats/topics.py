@@ -41,17 +41,23 @@ VISION_PERSON = 'vision/person'
 # de distance), z=confiance ; silence = perdue. Consommé par person_follower
 # et reflection_node.
 VISION_PERSON_BOX = 'vision/person_box'
+# StringTime VOLATIL, JSON (theatre_contrats.personnes) : toutes les personnes de l'image (T282). Lu par objets_node.
+VISION_PERSONNES = 'vision/personnes'
 # std_msgs/String '<hostname> uptime=<s>s' toutes les 5 s : preuve de vie du Pi vision.
 VISION_STATUS = 'vision/status'
 # StringTime COMMANDE (volatile, pas latché), JSON "on" | "off" : « on » verrouille le suivi sur la
 # personne centrée (« c'est moi »), « off » rend le regard libre. Lu par person_tracker_node ; écrit
 # par la télécommande (touches C'EST MOI / REGARD LIBRE du gant, lot L4a-2). Topic ancien, nommé ici.
+# En sim, person_follower y écrit aussi {"azimut": x} : la personne vue là (T241, designation.py).
 DESIGNATE = 'designate'
 
 # ---------------------------------------------------------------- suivi aux roues (spec-suiveur-sim.md §3)
 # `follow` : StringTime COMMANDE volatile, "on" | "off" (JSON ou brut), lue par person_follower. Écrite
 # par la page scène en SIM SEULEMENT (whitelist de répétition du pont web).
 FOLLOW = 'follow'
+# StringTime COMMANDE volatile, "on" | "off", lue par route_driver (didier_rehearsal.contracts.ROUTE_CMD_TOPIC,
+# même chaîne gravée par test). Ici pour « suis-moi » dit ou tapé (§3 ter) : chat_node n'y écrit que "off".
+ROUTE = 'route'
 # StringTime LATCHÉ (qos.latched() des DEUX côtés), écrit par person_follower SEUL, brut comme
 # `route_state` : "on" | "off" | "attente" (demande gardée 5 s au plus, le temps que la route soit coupée),
 # l'état réel du suivi — la page montre cet état, jamais le dernier clic.
@@ -90,11 +96,11 @@ JEU_IMPRO = 'jeu/impro'
 # StringTime LATCHÉ (qos.latched() des DEUX côtés), écrit par le sélecteur SEUL :
 # {"impro": "on"|"off", "cause", "t_ms"} — la page n'affiche que cet état, jamais le dernier clic.
 JEU_IMPRO_STATE = 'jeu/impro_state'
-# StringTime VOLATILE, réflexion (scénariste) -> sélecteur : {"quoi": "<id du répertoire>",
-# "cible": "<id>"|null, "pourquoi"} ; une PROPOSITION que le sélecteur pèse et peut refuser.
+# StringTime VOLATILE, réflexion (scénariste) -> sélecteur : {"quoi": "s_arreter"|"jouer", "cible": "<id>"|null,
+# "pourquoi"[, "n", "geste"]} ; une PROPOSITION que le sélecteur pèse et peut refuser.
 JEU_PROPOSITION = 'jeu/proposition'
-# StringTime LATCHÉ, écrit par le sélecteur SEUL : ce qui est jouable maintenant, 12 entrées au
-# plus [{"id", "genre", "desc", "dispo", "dans_s"}] — la liste FERMÉE du scénariste.
+# StringTime LATCHÉ, écrit par le sélecteur SEUL : la palette du geste composé, {"visage": {nom: ce qu'on
+# voit}, "lumieres": {…}, "son": {…}} — les seuls noms que le scénariste connaisse.
 JEU_REPERTOIRE = 'jeu/repertoire'
 
 # ---------------------------------------------------------------- tableau des objets (lot O0)
@@ -159,6 +165,10 @@ ROUES_REFUSEES = 'roues_refusees'
 # sensor_msgs/LaserScan, lidar (pilote réel sllidar_ros2 ou pont Gazebo pont_lidar) -> corps sûr ;
 # le corps sûr s'y abonne en best effort, profondeur 1 (seul le plus récent compte).
 SCAN = 'scan'
+# std_msgs/Bool, qos.volatile(10) : l'arrêt d'urgence, vrai = arrêté. AUCUN éditeur à ce jour (W1). Même
+# chaîne que le verrou de didier_drive/config/twist_mux.yaml. Lu par twist_mux, le corps sûr et, depuis
+# T177, animations_node (coupe et refuse les séquences) et chaque servo_node (se fige).
+E_STOP = 'e_stop'
 # geometry_msgs/Twist, corps sûr -> twist_mux : les SORTIES filtrées des trois demandes
 # cmd_vel_anim (prio 10), cmd_vel_follow (prio 20), cmd_vel_web (prio 50). Un canal est muet
 # tant que sa demande l'est : jamais de consigne propre, sauf le zéro anticipé (nul).

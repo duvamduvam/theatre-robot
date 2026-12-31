@@ -24,10 +24,11 @@ ATTENDU = {
             "silence_parole_s": 4.0, "calme_stop_s": 10.0,
             "immobile_ms": 0.03, "immobile_rads": 0.05, "vitesse_perimee_s": 1.0,
             "avance_max_ms": 0.08, "arret_max_s": 3.0, "avance_parole_s": 2.0},
+    "geste": {"intervalle_min_s": 8.0},
     "lubie": {"delai_refus_s": 3.0},
     # Lot S1 (25/11) : une seule reprise, silence tiré dans [10, 40] s (David, 24/11).
     "reprise": {"min_s": 10.0, "max_s": 40.0, "ordre_suspendu_max_s": 60.0},
-    "superviseur": {"mode": "suppose", "silence_max_s": 1.0},
+    "superviseur": {"mode": "suppose", "silence_max_s": 1.0, "impro_silence_max_s": 3.0},
     "console": {"ignore_s": 30.0, "rebond_s": 1.0, "joue_avec_s": 30.0,
                 "plus_lent_s": 60.0, "plus_lent_facteur": 2.0},
     "approche": {"hauteur_max": 0.55},

@@ -841,8 +841,10 @@ SIM_A_PLAT = sorted([# 25/12 (B2 bis) : les verdicts purs de l'épreuve des bugs
                      "coeurs_reserves.py",
                      # 21/11 (A0-4) : contrôle de fumée « corps sûr du bringup armé ».
                      "corps_sur_bringup.py",
+                     # 31/12 (T305) : les mesures pures de validate-corps-sur.sh (nan = pas mesuré).
+                     "corps_sur_mesures.py",
                      # 07/12 (T90-a) : CS14 et CS15 de validate-corps-sur.sh (cliquet de taille).
-                     "corps_sur_pivot.py",
+                     "corps_sur_pivot.py", "corps_sur_banc.py",
                      "didier-fumee.service", "didier-fumee.timer", "docker-compose.banc.yml",
                      # 17/12 : surcouche « muet » des séances jouées au bureau (faux arecord et aplay).
                      "docker-compose.muet.yml",
@@ -1413,6 +1415,11 @@ def test_le_compose_arm_de_la_sono_n_est_ni_privilegie_ni_publie():
     # ros2 launch en PID 1 ignore SIGTERM : sans SIGINT, docker stop tue sans repos des relais.
     assert service["stop_signal"] == "SIGINT"
     assert "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}" in service["environment"]
+
+
+def test_le_conteneur_du_robot_s_arrete_par_sigint():
+    """T303 : SIGTERM ignoré par le launch, puis SIGKILL : wheels_node mourait sans couper les roues."""
+    assert _service(MACHINES / "robot/docker/arm/docker-compose-arm.yml")["stop_signal"] == "SIGINT"
 
 
 def test_le_script_de_la_sono_lance_le_launch_de_l_appareil():

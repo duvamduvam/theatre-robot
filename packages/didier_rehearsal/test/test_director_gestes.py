@@ -306,7 +306,6 @@ def test_litteraux_partages_avec_chat_node():
     from theatre_contrats import chat_move
     assert (chat_move.CHAT_MOVE_TURN_CMD, chat_move.CHAT_MOVE_FORWARD_CMD) == ("tourner", "avancer")
     assert contracts.TURN_DEG_COMPAT == {"gauche": 90.0, "droite": -90.0, "demi_tour": 180.0}
-    assert (contracts.TURN_MAX_DEG, contracts.TURN_TIMEOUT_S) == (180.0, 15.0)
+    assert (contracts.TURN_MAX_DEG, contracts.GOTO_TIMEOUT_S) == (180.0, 60.0)
     assert contracts.FORWARD_MIN_M == 0.1
-    assert (contracts.FORWARD_MAX_M, contracts.FORWARD_TIMEOUT_BASE_S, contracts.FORWARD_TIMEOUT_PER_M_S) == \
-        (5.0, 10.0, 4.0)
+    assert contracts.FORWARD_MAX_M == 5.0

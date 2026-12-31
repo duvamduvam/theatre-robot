@@ -9,6 +9,7 @@ table de dispatch (_HANDLERS) reste dans le nœud : c'est lui qui câble type ->
 le réarmement du corps sûr (message ROS Empty) y reste avec elle.
 """
 
+import asyncio
 import time
 
 from didier_web.diffusion_ws import _send_json_safe
@@ -57,6 +58,7 @@ def _envoyer_stop(node, commands) -> list:
     n'empêche pas les suivants. Rend les topics ratés (le Twist nul : `cmd_vel_web`), que l'ack
     porte à la page."""
     rates = []
+    node.drive_flow.stop(time.monotonic())
     try:
         node.publish_drive_zero()
     except Exception as erreur:  # noqa: BLE001 — le STOP doit aller au bout
@@ -73,8 +75,8 @@ def _envoyer_stop(node, commands) -> list:
 
 async def _handle_stop_all(node, app, client_id, ws, msg):
     """STOP général de la régie (page `/`) : stop_all_commands, cf. sa docstring."""
-    if not node.sessions.is_writer(client_id):
-        node.get_logger().warning("stop_all refusé (lecture seule) id={}".format(client_id))
+    if not node.sessions.est_authentifie(client_id):     # jamais besoin de la main : une coupure réseau la fait perdre
+        node.get_logger().warning("stop_all refusé (non authentifié) id={}".format(client_id))
         await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
         return
     rates = _envoyer_stop(node, stop_all_commands(node.rehearsal_enabled, node.whitelist))
@@ -85,8 +87,8 @@ async def _handle_stop_all(node, app, client_id, ws, msg):
 async def _handle_scene_stop(node, app, client_id, ws, msg):
     """Gros STOP du panneau « Jeu » de la page scène : scene_stop_commands, cf. sa docstring
     (pas un arrêt général : un GO console fait repartir Didier, règle S1)."""
-    if not node.sessions.is_writer(client_id):
-        node.get_logger().warning("scene_stop refusé (lecture seule) id={}".format(client_id))
+    if not node.sessions.est_authentifie(client_id):
+        node.get_logger().warning("scene_stop refusé (non authentifié) id={}".format(client_id))
         await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
         return
     rates = _envoyer_stop(node, scene_stop_commands(node.rehearsal_enabled))
@@ -132,7 +134,7 @@ async def _handle_ticket(node, app, client_id, ws, msg):
         await _send_json_safe(ws, build_err("ticket refusé : un autre vient d'être noté"))
         return
     try:
-        chemin = node.ecrire_ticket(msg["texte"])
+        chemin = await asyncio.to_thread(node.ecrire_ticket, msg["texte"])
     except OSError as e:
         node.get_logger().error("ticket NON écrit id={} : {}".format(client_id, e))
         await _send_json_safe(ws, build_err("ticket non écrit : {}".format(e)))

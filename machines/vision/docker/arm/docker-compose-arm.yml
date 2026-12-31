@@ -36,6 +36,8 @@ services:
       # code est le package src/didier_vision, les données restent sous src/vision/. Valeur
       # = le défaut du code, posée ici pour que le contrat soit lisible.
       - DIDIER_VISION_DATA_DIR=/home/ros2_ws/src/vision/
+    # Supervision par le démon Docker, comme le robot (relance sur crash et au boot).
+    restart: unless-stopped
     network_mode: "host"
 
     # Chemins RELATIFS au fichier compose (pattern du parc, cf. dadou_robot_ros) :

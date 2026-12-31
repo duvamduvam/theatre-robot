@@ -42,11 +42,13 @@ def test_sortie_sur_le_creneau_du_suivi_jamais_cmd_vel_final():
     assert contracts.CMD_VEL_TOPIC != "cmd_vel"
     # RELATIF depuis L1b (namespace par robot) ; le topic gz reste absolu, cf. ci-dessous.
     assert contracts.ODOM_TOPIC == "ground_truth/odom"
+    assert contracts.ROUTE_CMD_TOPIC == topics.ROUTE == "route"      # « suis-moi » dit ou tapé la coupe
     assert contracts.ROUTE_STATE_TOPIC == topics.ROUTE_STATE == "route_state"
     assert contracts.ROUTE_STATES == ("on", "off", "goto", "arrived")   # person_follower ne suit que sur off/arrived
     # Revue I1 (22/10) : cause latchée de l'état, "boot" | "cmd".
     assert contracts.ROUTE_STATE_CAUSE_TOPIC == "route_state_cause"
-    assert contracts.ROUTE_STATE_CAUSES == ("boot", "cmd")
+    assert contracts.ROUTE_SPEED_STATE_TOPIC == "route_speed_state"
+    assert contracts.ROUTE_STATE_CAUSES == ("boot", "cmd", "muet")
 
 
 def test_verite_terrain_declaree_dans_le_xacro_et_le_bridge():
@@ -180,7 +182,6 @@ def test_garde_fou_domaine():
 
 def test_launch_off_par_defaut():
     launch = (PKG / "launch" / "rehearsal.launch.py").read_text(encoding="utf-8")
-    assert 'DeclareLaunchArgument("enabled", default_value="false"' in launch
     # le régisseur ne démarre un scénario que sur "start" (autostart false)
     assert 'DeclareLaunchArgument("autostart", default_value="false"' in launch
     # route_driver publie vers l'amont du relais (remap), jamais directement
@@ -204,7 +205,7 @@ CHANTIERS_BUGS = {
     "arret_net": ("relay", 6.0, {"relay": "cmd_vel_follow", "op": "zero"}),
     "pause_syndicale": ("relay", 4.0, {"relay": "cmd_vel_follow", "op": "freeze"}),
     "acoups": ("relay", 10.0, {"relay": "cmd_vel_follow", "op": "drop", "p": 0.7}),
-    "retard": ("relay", 10.0, {"relay": "cmd_vel_follow", "op": "delay", "delay_ms": 1500}),
+    "retard": ("relay", 10.0, {"relay": "cmd_vel_follow", "op": "delay", "delay_ms": 800}),  # T149 : à 1500, cap instable (±42°)
     "batterie": ("speed", 20.0, {"value": 0.4, "restore": 1.0}),
     "fader_mort": ("speed", 8.0, {"value": 0.0, "restore": 1.0}),
     "emballement": ("speed", 6.0, {"value": 1.0, "restore": 1.0}),

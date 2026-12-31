@@ -21,12 +21,13 @@ def test_liste_fermee_des_outils():
 
 
 def test_etalonnage_repris_du_prompt_de_prod():
-    """Banc S4-0, note ¹ : sans l'étalonnage de l'ex-MOVE_TEMPLATE, « avance un peu » donnait 3 m
-    et « c'est quoi ce panneau ? » un aller_voir."""
+    """Banc S4-0, note ¹ : sans étalonnage, « avance un peu » donnait 3 m et « c'est quoi ce
+    panneau ? » un aller_voir. Les distances sont dans `avancer`, le recul et les questions dans
+    la consigne générale."""
     desc = {o["name"]: o["description"] for o in outils.OUTILS_GESTES}
-    assert "« avance un peu » ou « approche-toi un peu » -> 1 ; « avance » -> 3" in desc["avancer"]
-    assert "« recule » n'est PAS ce geste" in desc["avancer"]
-    assert "n'est pas un ordre d'y aller" in desc["aller_voir"]
+    assert "« avance un peu » = 1" in desc["avancer"] and "« avance » = 3" in desc["avancer"]
+    assert "Reculer" in outils.CONSIGNE_OUTILS and "il ne sait pas" in outils.CONSIGNE_OUTILS
+    assert "pour répondre à une question : `dire`" in outils.CONSIGNE_OUTILS
 
 
 def test_une_question_n_est_pas_une_demande_de_geste():
@@ -35,25 +36,20 @@ def test_une_question_n_est_pas_une_demande_de_geste():
     tourner_vers disait « dès que tu connais le nom de ce qu'on veut que tu voies », regarder
     donnait « tu as vu ? » en exemple."""
     desc = {o["name"]: o["description"] for o in outils.OUTILS_GESTES}
-    assert desc["tourner_vers"] == (
-        "Pivoter sur place pour FAIRE FACE à un objet nommé, quand on te DEMANDE de te tourner vers lui, "
-        "de le regarder ou de le trouver (ta caméra est sur ton buste : c'est ce qui te le fait voir). "
-        "Objet nommé : cet outil, jamais `tourner` avec un côté deviné. Une question (« qu'est-ce que tu "
-        "vois ? », « tu la vois, la flaque ? ») n'est pas cette demande.")
+    assert "quand on te demande" in desc["tourner_vers"]
     assert "tu as vu" not in desc["regarder"]
-    assert [ligne for ligne in outils.CONSIGNE_OUTILS.splitlines() if ligne.startswith("- sinon")] == [
-        "- sinon `dire` : ta réplique et ton émotion. Une QUESTION (« qu'est-ce que tu vois ? », « tu as "
-        "vu la grue ? ») n'est pas une demande de geste : tu y réponds par `dire`, avec ce que tu sais."]
+    assert "pour répondre à une question : `dire`" in outils.CONSIGNE_OUTILS
 
 
 def test_un_objet_absent_ne_se_remplace_pas():
     """Banc S4-0 : « regarde le tabouret » donnait regarder(table_basse). La consigne est dans le
     champ de chaque outil qui nomme un objet."""
-    interdit = "ne la remplace JAMAIS par un autre objet"
     champs = [o["input_schema"]["properties"].get("objet") or o["input_schema"]["properties"].get("cible")
               for o in outils.OUTILS_GESTES if o["name"] in
               ("aller_voir", "faire_le_tour", "tourner_vers", "regarder")]
-    assert len(champs) == 4 and all(interdit in c["description"] for c in champs)
+    assert len(champs) == 4
+    for c in champs:
+        assert "si la chose n'y est pas" in c["description"] and "tel quel" in c["description"]
 
 
 @pytest.mark.parametrize("nom, entree, attendu", [
@@ -65,6 +61,11 @@ def test_un_objet_absent_ne_se_remplace_pas():
     ("tourner", {"cote": "droite"}, {"cmd": "tourner", "angle_deg": -90, "origine": "david"}),
     ("tourner", {"cote": "un_peu_droite"}, {"cmd": "tourner", "angle_deg": -30, "origine": "david"}),
     ("tourner", {"cote": "un_peu_gauche"}, {"cmd": "tourner", "angle_deg": 30, "origine": "david"}),
+    ("tourner", {"cote": "droite", "degres": 45}, {"cmd": "tourner", "angle_deg": -45, "origine": "david"}),
+    ("tourner", {"cote": "un_peu_gauche", "degres": 10.5}, {"cmd": "tourner", "angle_deg": 10.5, "origine": "david"}),
+    ("tourner", {"cote": "gauche", "degres": 180}, {"cmd": "tourner", "angle_deg": 180, "origine": "david"}),
+    ("tourner", {"cote": "gauche", "degres": None}, {"cmd": "tourner", "angle_deg": 90, "origine": "david"}),
+    ("tourner", {"cote": "demi_tour", "degres": 90}, {"cmd": "tourner", "angle_deg": 180, "origine": "david"}),
     ("tourner", {"cote": "demi_tour"}, {"cmd": "tourner", "angle_deg": 180, "origine": "david"}),
     ("avancer", {"metres": 1}, {"cmd": "avancer", "metres": 1, "origine": "david"}),
     ("avancer", {"metres": 5}, {"cmd": "avancer", "metres": 5, "origine": "david"}),
@@ -96,6 +97,11 @@ def test_regarder_un_cote_est_une_pause_avec_son_cote(cible, cote):
     ("avancer", {"metres": float("nan")}, "illisible"),
     ("aller_voir", {"objet": "  "}, "illisible"),
     ("tourner", {"cote": "derriere"}, "illisible"),
+    ("tourner", {"cote": "droite", "degres": 181}, "hors_bornes"),
+    ("tourner", {"cote": "droite", "degres": 0}, "illisible"),
+    ("tourner", {"cote": "droite", "degres": -45}, "illisible"),
+    ("tourner", {"cote": "droite", "degres": float("nan")}, "illisible"),
+    ("tourner", {"cote": "droite", "degres": "45"}, "illisible"),
     ("regarder", {}, "illisible"),
     ("voler", {}, "illisible"),
 ])

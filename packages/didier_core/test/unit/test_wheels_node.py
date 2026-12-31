@@ -63,7 +63,7 @@ def test_abonnement_relatif_cmd_vel_et_apply_twist_dans_l_ordre(module):
     noeud = module.WheelsCmdVelNode()
     assert set(noeud.abonnements) == {"cmd_vel"} and noeud.publishers == {}
     abo = noeud.abonnements["cmd_vel"]
-    assert abo.type is rclpy_factice.Twist and abo.qos == 10
+    assert abo.type is rclpy_factice.Twist and abo.qos == 1   # T307 : la dernière consigne seule
     appels = []
     noeud.wheels.apply_twist = lambda lin, ang: appels.append((lin, ang))
     twist = rclpy_factice.Twist()
@@ -129,3 +129,31 @@ def test_un_recul_de_l_heure_entre_deux_tics_n_empeche_pas_la_coupure(module, ho
     horloge["now"] = T0 + 500
     noeud.minuteurs[0].rappel()
     assert (noeud.wheels.left_pwm.duty_cycle, noeud.wheels.right_pwm.duty_cycle) == (0, 0)
+
+
+# ---------------------------------------------------------------- T303 : la sortie coupe les roues
+@pytest.mark.parametrize("fin", [KeyboardInterrupt, SystemExit, None])
+def test_en_sortant_le_noeud_coupe_les_roues(module, monkeypatch, fin):
+    def un_tour(noeud):
+        noeud.cmd_vel_callback(types.SimpleNamespace(linear=types.SimpleNamespace(x=0.5), angular=types.SimpleNamespace(z=0.0)))
+        assert _roule(noeud.wheels)
+        noeud.wheels.stop, vrai, essais = None, noeud.wheels.stop, []
+
+        def stop():
+            essais.append(1)
+            if len(essais) == 1:
+                raise OSError("I2C")
+            vrai()
+        noeud.wheels.stop = stop
+        monkeypatch.setattr(module.rclpy, "ok", lambda: False)
+        if fin:
+            raise fin()
+
+    monkeypatch.setattr(module.rclpy, "ok", lambda: True)
+    monkeypatch.setattr(module.rclpy, "spin_once", un_tour)
+    if fin:
+        with pytest.raises(fin):
+            module.main()
+    else:
+        module.main()
+    assert not _roule(module.banc.noeuds[0].wheels)

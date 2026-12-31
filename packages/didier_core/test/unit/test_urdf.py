@@ -271,7 +271,7 @@ def test_gz_camera_de_face_cadre_la_tete_les_yeux_et_les_bras(gz_urdf):
     joint = next(j for j in gz_urdf.findall("joint") if j.get("name") == "face_camera_joint")
     assert joint.find("parent").get("link") == "base_link"
     origine = joint.find("origin")
-    assert (origine.get("xyz"), origine.get("rpy")) == ("2.2 0.8 1.0", "0 0.27 -2.79")
+    assert (origine.get("xyz"), origine.get("rpy")) == ("2.34 0 1.0", "0 0.27 3.14159")
     capteur = next(g for g in gz_urdf.findall("gazebo")
                    if g.get("reference") == "face_camera_link").find("sensor")
     fov = float(capteur.findtext("camera/horizontal_fov"))
@@ -309,6 +309,17 @@ def test_gz_autres_vues_cadrent_didier_sans_lien_ni_masse(gz_urdf):
     assert math.isclose(float(vues["camera_dessus"].findtext("pose").split()[4]), math.pi / 2, abs_tol=1e-3)
 
 
+def test_gz_vues_de_devant_ne_cachent_aucun_bras(gz_urdf):
+    """T217 : vus de trois quarts, le torse (demi-largeur 0,178, pans de 0,074) couvrait le bras du fond."""
+    import math
+    face = next(j for j in gz_urdf.findall("joint") if j.get("name") == "face_camera_joint").find("origin").get("xyz")
+    large = next(s for s in gz_urdf.iter("sensor") if s.get("name") == "camera_large").findtext("pose")
+    for pose in (face, large):
+        x, y = (float(v) for v in pose.split()[:2])
+        angle = abs(math.atan2(y, x))
+        assert 0.208 * math.cos(angle) > 0.178 * math.cos(angle) + 0.074 * math.sin(angle), pose
+
+
 def test_gz_vues_hz_ne_touche_que_les_vues_exterieures(gz_urdf):
     """28/12 : la caméra de Didier reste à 5 (perception, V-R3) quand les vues passent à 20."""
     def cadences(doc):
@@ -327,7 +338,7 @@ def test_gz_les_cameras_exterieures_sont_paresseuses():
     with open(conf, encoding="utf-8") as f:
         ponts = {p["ros_topic_name"]: p for p in yaml.safe_load(f)}
     for topic in ["camera_{}/image_raw".format(v) for v in
-                  ("ext", "face", "visage", "gauche", "droite", "large", "dessus")]:
+                  ("ext", "face", "visage", "gauche", "droite", "large", "dessus", "public")]:
         assert (ponts[topic]["gz_topic_name"], ponts[topic]["lazy"]) == (topic, True)
 
 

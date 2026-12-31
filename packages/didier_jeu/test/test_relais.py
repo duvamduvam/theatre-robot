@@ -5,6 +5,8 @@ stop de Didier relayé sans verrou ni reprise)."""
 import ast
 import pathlib
 
+import pytest
+
 from theatre_contrats.chat_move import Dates
 
 
@@ -81,7 +83,7 @@ def test_relais_seul_un_stop_coupe_la_sequence_apres_l_avoir_relaye():
         r.vider_sorties()
         r.sur_chat_move_bouche(demande, 1.0)
         assert [s for s in r.vider_sorties() if s[0] != "journal"] == [
-            ("chat_move", {"cmd": "stop", "origine": origine}), ("animation", False)]
+            ("chat_move", {"cmd": "stop", "origine": origine}), ("animation", False)] + ([("audio", "stop")] if origine == "david" else [])
     r.sur_console({"cmd": "stop"}, 2.0)
     assert ("animation", False) in r.vider_sorties()
     r.sur_console({"cmd": "go"}, 3.0)
@@ -114,6 +116,30 @@ def _vu(r, nom):
     coupe = [s for s in r.vider_sorties() if s[0] != "journal"] == [("animation", False)]
     r.sur_animation_state("", 6.0)
     return coupe
+
+
+@pytest.mark.parametrize("route, coupe", [("on", True), ("goto", True), ("off", False), ("arrived", False)])
+def test_degrade_un_bug_ne_joue_pas_quand_la_route_tient_ses_roues(route, coupe):
+    """T243 : personne n'y demande la halte ; « on » compris à l'arrêt posé par Didier."""
+    r = _relais_avec_bugs()
+    r.sur_route_state(route, 1.0)
+    assert _vu(r, "tic") is coupe
+    assert _vu(r, "danse") is False
+
+
+def test_degrade_route_off_pilote_mort_un_bug_peut_jouer():
+    r = _relais_avec_bugs()
+    r.sur_route_state("on", 1.0)
+    r.sur_route_off(2.0)
+    assert _vu(r, "tic") is False
+
+
+def test_degrade_la_route_repart_pendant_un_bug():
+    r = _relais_avec_bugs()
+    r.sur_animation_state("tic", 1.0)
+    r.vider_sorties()
+    r.sur_route_state("on", 2.0)
+    assert ("animation", False) in r.vider_sorties()
 
 
 def test_relais_seul_sous_un_stop_de_david_un_bug_est_coupe_jusqu_a_son_go():
@@ -166,7 +192,7 @@ def test_relais_seul_le_go_de_david_porte_l_heure_ou_il_l_a_dit():
     r.sur_console({"cmd": "go"}, 3.0, dates=Dates(1700000003.5))
     r.sur_console({"cmd": "go"}, 4.0, dates=Dates(None))
     assert [s[1] for s in r.vider_sorties() if s[0] == "chat_move"] == [
-        {"cmd": "stop", "origine": "david"}, {"cmd": "go", "origine": "david", "dit_a": 1700000002.5},
+        {"cmd": "stop", "origine": "david", "dit_a": 1700000001.0}, {"cmd": "go", "origine": "david", "dit_a": 1700000002.5},
         {"cmd": "go", "origine": "david", "dit_a": 1700000003.5}, {"cmd": "go", "origine": "david"}]
 
 

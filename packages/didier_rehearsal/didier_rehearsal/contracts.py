@@ -18,6 +18,12 @@ ROUTE_CMD_TOPIC = "route"
 # Facteur de vitesse 0..1 (StringTime, payload nombre) : c'est le fader de la
 # télécommande (profil « répétition », étude §4.5). Hors bornes -> borné.
 ROUTE_SPEED_TOPIC = "route_speed"
+# Vitesse EN VIGUEUR du pilote, latchée (T280) : JSON {"vitesse": 0..1, "derniere": la dernière non nulle}. Lue une
+# seule fois, par un régisseur qui naît : relancé seul, il a oublié le curseur, et si un « stop » tenait Didier.
+ROUTE_SPEED_STATE_TOPIC = "route_speed_state"
+# Arrêt vocal tenu par le régisseur, latché : JSON true | false. Le pilote garde la vitesse 0 tant qu'il est posé, quoi
+# que redise le curseur sur route_speed. Jamais publié à la naissance du régisseur : un arrêt posé avant lui tient.
+ROUTE_ARRET_TOPIC = "route_arret"
 # ÉTAT de la route, publié par route_driver en TRANSIENT_LOCAL (latché) :
 # à chaque changement et au démarrage. C'est la SOURCE DE VÉRITÉ du
 # régisseur (bug vécu le 2026-10-08 : il déduisait l'état d'un unique
@@ -36,7 +42,10 @@ ROUTE_STATES = ("on", "off", "goto", "arrived")
 # route est OFF « par David » — la voix ne relance que sur state "off" ET
 # cause "boot" ; cause jamais reçue = refus.
 ROUTE_STATE_CAUSE_TOPIC = "route_state_cause"
-ROUTE_STATE_CAUSES = ("boot", "cmd")
+# "muet" (T274, 30/12) : le pilote a coupé ce qui roulait, faute de battement du régisseur. Vaut un « stop » de David
+# pour le régisseur et le sélecteur : seul SON go relance (« boot », lui, laisse Didier repartir de lui-même).
+CAUSE_MUET = "muet"
+ROUTE_STATE_CAUSES = ("boot", "cmd", CAUSE_MUET)
 # Sortie roues : créneau du suivi de personne dans le twist_mux (prio 20).
 # Le suivi de personne doit être OFF quand la route est ON (même créneau).
 CMD_VEL_TOPIC = "cmd_vel_follow"
@@ -153,7 +162,7 @@ GOTO_MIN_STANDOFF_M = 0.8
 GOTO_MAX_DISTANCE_M = _objets.GOTO_MAX_DISTANCE_M
 #  - abandon au-delà de cette durée de manœuvre : PLANCHER du budget d'un aller voir ou de
 #    l'approche d'un tour, max(GOTO_TIMEOUT_S, distance à parcourir / TOUR_MIN_MS) (T157,
-#    goto.py, DÉLAIS) ; plafond des délais de « tourner » et « avancer » ;
+#    goto.py, DÉLAIS) ; délai de « tourner » et « avancer » (T283) ;
 GOTO_TIMEOUT_S = 60.0
 #  - abandon au-delà de ce multiple de la distance initiale parcouru (détour,
 #    oscillation, Didier poussé par la télécommande). Un Didier BLOQUÉ contre
@@ -171,8 +180,6 @@ GOTO_MAX_ANG = 0.6
 # Demi-tour de la compat = +180 : par la gauche, signe déterministe.
 TURN_MAX_DEG = 180.0
 TURN_DEG_COMPAT = {"gauche": 90.0, "droite": -90.0, "demi_tour": 180.0}
-# Abandon d'un pivot au-delà de cette durée (π à 0,6 rad/s ≈ 5 s + rampes).
-TURN_TIMEOUT_S = 15.0
 # « Avancer » (lot M2, §7.3) : ligne droite sur le cap courant, ordre
 # route_goto {"forward_m": m, "heading_rad": cap} (cap facultatif, celui que
 # goto suit : relecture adverse T132 C1), FORWARD_MIN_M ≤ m ≤ FORWARD_MAX_M. Négatif
@@ -180,9 +187,6 @@ TURN_TIMEOUT_S = 15.0
 # d'évitement). Sous FORWARD_MIN_M : refus (revue M2 — geste illisible).
 FORWARD_MIN_M = 0.1
 FORWARD_MAX_M = 5.0
-# Abandon au-delà de FORWARD_TIMEOUT_BASE_S + FORWARD_TIMEOUT_PER_M_S × m.
-FORWARD_TIMEOUT_BASE_S = 10.0
-FORWARD_TIMEOUT_PER_M_S = 4.0
 # « Faire le tour » (lot M3, §8) : orbite d'un cercle (centre, rayon) lu dans
 # config/<itinéraire>_tours.yaml, GÉNÉRÉ depuis la géométrie de COLLISION du
 # monde par tools/compute_tours.py (l'ancre d'un POI n'est pas le centre de

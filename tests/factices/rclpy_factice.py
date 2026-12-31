@@ -77,7 +77,8 @@ class Float64(Message):
 
 
 class PointStamped(Message):
-    pass
+    def __init__(self, header=None, point=None):
+        super().__init__(header=header or _entete(), point=point or _vecteur())
 
 
 class Image(Message):

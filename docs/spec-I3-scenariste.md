@@ -1,6 +1,6 @@
 # Spec I3 : le scénariste invente, le corps joue d'abord, la bouche raconte
 
-*Écrite le 2026-12-17 (Fable), sur `origin/main` 7c98632b. Statut : **à valider par David**
+*Écrite le 2026-12-17 (Fable), sur `origin/main` 7c98632b. Statut : **révisée le 28/12, voir la première section**
 (trois questions au §10, tranchées par défaut). Elle réalise l'encadré « Réorientation du 08/12 »
 de [`etudes/etude-improvisation.md`](etudes/etude-improvisation.md) : ce qui remplace le champ
 `jouer` limité à un répertoire d'idées écrites. Elle ne re-tranche pas : le sélecteur seul
@@ -8,7 +8,490 @@ décideur du corps (02/11), Didier joue de lui-même sous STOP IMPRO (18/11), de
 réflexion (23/10), le scénariste invente sur l'instant (08/12), aucune réplique réécrite ni
 filtrée par le code. Tout ce qui est dit « existe » a été relu dans le code le 17/12.*
 
-Lots gelés jusqu'à deux séances sim propres ; cette spec est prête à partir au dégel.
+Gel levé par David le 28/12.
+
+## Révision du 28/12/2026 : liberté d'action (prime sur la suite du document)
+
+*Décision de David : « si Didier peut inventer des gestes, il faut absolument une liberté d'action » ;
+retrait des lubies écrites accepté ; « go » (le gel est levé). Écrite par Opus 5.6.*
+
+Ce qui tombe : le choix dans un répertoire (§2 option E, §3.1 comme seule palette), « un geste ne se
+joue qu'à l'arrêt » (§4.1, code `en_route`, question 3 du §10). L'option B du §2 (composer) est retenue.
+Ce qui reste : le sélecteur seul décideur du corps, la réponse par `corps/etat.jeu`, « le geste d'abord,
+la parole après » (§3.3, §4.3), aucune réplique réécrite.
+
+**Principe : libre dans ce qu'il fait, borné dans ce qui peut blesser.** Les limites portent sur le
+corps, jamais sur l'idée. Une valeur trop forte est ramenée à la borne, le geste joue quand même ;
+il n'est refusé que s'il est illisible.
+
+### R1. Le geste composé
+
+`"geste": {"desc": "<ce que le public voit, 80 car.>", "temps": [{"a": 0.0, ...}, ...]}` : 1 à 8 temps,
+`a` en secondes, 10 s au plus. Chaque temps donne ce qui change, le reste continue :
+
+| Clé | Valeur | Borne (reprise de `bugs_joues`) |
+|---|---|---|
+| `tete` | -100 (gauche) à 100 (droite) | 30° de chaque côté |
+| `bras_g`, `bras_d` | -100 (arrière) à 100 (avant), 0 = pendant | jamais un bras seul levé et tenu plus de 500 ms : il est rabaissé |
+| `yeux_g`, `yeux_d` | idem `tete` | course du servo |
+| `visage`, `lumieres` | un nom existant | 300 ms au moins entre deux changements ; repos `default` à la fin |
+| `son` | un nom du manifeste | 4 s d'affilée au plus (le « stop » dit n'est pas entendu pendant un son) |
+| `tourne` | degrés, + à gauche | pivot sur place, 0,29 au plus, un tour au plus, immobilité mesurée d'abord |
+
+Les fichiers (bugs, danses, expressions) restent jouables par leur nom : exemples et numéros écrits,
+plus la palette. Les danses restent à David.
+
+### R2. Où ça passe
+
+1. `theatre_contrats/geste_libre.py`, pur : `composer(geste) -> (sequence, corrections)`. Il ramène aux
+   bornes, ajoute les retours au repos, puis passe le résultat aux vérifications **partagées** avec
+   `bugs_joues` (cou, bras seul, pivots, son). Aucune borne recopiée.
+2. Le sélecteur compose, choisit le moment et publie la séquence sur le topic `animation`, sous la forme
+   `{"geste_libre": <séquence>}`. **Pas de topic à part** (corrigé le 29/12) : entre deux topics ROS ne garantit
+   aucun ordre, un STOP (`animation false`) pourrait être servi avant le geste qu'il doit couper.
+3. `animations_node` **revérifie** (il ne croit pas l'émetteur), puis joue par les pistes existantes :
+   mêmes stops, même arrêt d'urgence, mêmes coupures. **Vrai robot : le geste composé est refusé en entier**
+   tant que R4 n'est pas levé (bras non étalonnés, T181), et sa piste roues le resterait ensuite : pas de
+   fichier, donc pas de validation des roues au registre.
+
+#### R2 bis. Lot L2a, spec fermée (contrat et lecture ; le sélecteur est le lot L2b)
+
+**`geste_libre.composer(geste, references) -> (sequence | None, corrections)`**, pur, ne lève jamais (l'entrée
+vient d'un LLM). `references` = celles de `verifier_bug_joue`. `corrections` = phrases courtes en français.
+- Illisible (pas un objet, `temps` absent ou vide, aucun temps lisible, rien qui se voie ou s'entende à la fin) : None.
+- Clé inconnue, valeur du mauvais type, NaN ou infini, nom inconnu : cette valeur seule tombe. Au-delà de
+  8 temps, les suivants tombent. `a` ramené à 0..10 s, temps triés ; `desc` tronquée à 80 caractères.
+- `tete`, `yeux_*` : -100..100 vers la course permise ; `bras_*` : 0 = « stop » (repos), 100 = avant, -100 =
+  arrière. Le sens de chaque servo se LIT (URDF, sim, gaze_control), il ne se devine pas. Aucune image ne vaut
+  0.0 (une valeur fausse n'est pas transmise, cf. `fill_event`).
+- Bras seul levé plus de 500 ms : il est rabaissé (« stop ») à 500 ms. La tenue ne repart de zéro qu'après 500 ms
+  de repos, ou les deux bras levés 500 ms (l'autre, renversé d'avant en arrière, ne compte qu'au bout de 500 ms) ;
+  sinon elle court toujours, et un bras relevé trop tôt reste baissé (T250). Toute piste de mouvement finit au repos.
+- `visage`, `lumieres` : changements à 300 ms au moins, sinon le suivant tombe ; une entrée marquée
+  `"default": true` autre que `default` tombe (coupée, elle resterait le repos de Didier) ; `default` à la fin.
+- `son` : durée connue au manifeste, 4 s d'affilée au plus, 2,1 s avant de redire le même ; sinon il tombe.
+- `tourne` : pivot à 0,29, redit toutes les 200 ms, jamais avant 1 000 ms (repoussé), un pivot à la fois,
+  raccourci s'il dépasse un tour ou la fin permise, `[0, 0]` 200 ms au moins avant la fin.
+- Durée : assez pour que le dernier temps se voie (1,5 s), que le son et le pivot finissent ; 10 s au plus.
+- Nom réservé `geste-libre`, type `geste-libre`. Jamais de piste `relay`.
+
+**`geste_libre.verifier(sequence, references) -> erreurs`** : liste FERMÉE de clés, durée entière,
+101 images au plus par piste, aucun son qui finisse après le geste, puis les vérifications de
+`bugs_joues` (cou, bras seul, roues quand la piste existe, son, répétitions, repos), **appelées, jamais
+recopiées** ; les yeux en plus. Une séquence hostile écrite à la main (relais, avance, autre nom, mode
+aléatoire, image à NaN, clé de trop) y est refusée.
+
+**`animations_node`** : `{"geste_libre": …}` → arrêt d'urgence d'abord, vrai robot refusé, `verifier`, puis
+lecture par le code qui joue déjà un fichier (un seul chemin de construction des pistes). Refus = journal, la
+séquence en cours continue. `time` du message ignoré (étirer un geste étirerait ses pivots). Un fichier de
+séquence nommé `geste-libre` est refusé au contrat des données.
+
+**Preuves** : valeurs attendues écrites en dur ; test de propriété à graine fixe (gestes au hasard, hostiles
+compris) : tout ce que `composer` rend passe `verifier`, et une seconde mesure INDÉPENDANTE des bornes (cap
+intégré, bras seul tenu, son d'affilée) le confirme ; STOP, arrêt d'urgence et remplacement en plein geste
+coupent comme pour un bug ; mutants.
+
+#### L2b. Exigence de la relecture de L2a (29/12)
+
+Un client web peut déjà envoyer un geste composé (commande `animation`), sans passer par le sélecteur. Le
+sélecteur **et** le mode dégradé surveillent donc `geste-libre` dans `animation_state` comme un bug joué, d'où
+qu'il vienne : halte s'il part en route (mode dégradé : coupé dès qu'il est vu en route), coupure sous un arrêt posé par
+David. L'immobilité mesurée avant un pivot ne vaut que pour le geste du sélecteur (amendé le 30/12, R2 ter).
+
+#### R2 ter. Lot L2b, spec fermée (le sélecteur accepte, joue et coupe)
+
+**Proposition** : `jeu/proposition` = `{"n": <entier>, "quoi": "jouer", "geste": {…R1…}, "cible": null, "pourquoi"}`.
+`n` ou `geste` absent : refus `inconnu`. Payload de plus de 16 Ko : illisible, sans être décodé. `s_arreter` ne change pas.
+
+**Tout de suite ou jamais** : au message, le sélecteur refuse avec un code, ou compose (`geste_libre.composer`) et
+publie `animation` = `{"geste_libre": …}` dans le même passage. Ni file, ni annonce. Refus, premier qui s'applique :
+
+| Code | Quand |
+|---|---|
+| `impro_coupee` | STOP IMPRO (`self.impro.allumee`) |
+| `inconnu` | ci-dessus, ou `composer` rend None |
+| `corps` | corps sûr jamais reçu ou verrouillé, verrou ou stop de David (celui du régisseur compris), curseur à 0, hors séance, superviseur exigé absent |
+| `ordre_david` | un ordre de David est engagé ou en attente |
+| `calme` | moins de `bug.calme_stop_s` après un stop |
+| `parole` | Didier parle ou réfléchit, ou une parole entendue depuis moins de `bug.silence_parole_s` |
+| `en_route` | il roule, ou la route retient ses roues sous un arrêt (L4 ouvrira le geste en marche) |
+| `occupe` | une séquence, une action ou un regard demandé tient le corps ; pas sa propre expression spontanée vue en scène : le geste la remplace (amendé le 30/12, essai sim L3 : ces mouvements d'ennui refusaient un geste sur deux) |
+| `mouvement` | le geste contient `tourne` et l'immobilité MESURÉE manque ou est périmée (`Bugs.pret`) |
+| `trop_tot` | moins de `geste.intervalle_min_s` = 8 s depuis la fin de son geste précédent (bras reposés compris) |
+
+**Pendant le geste** : tout ce qui coupe un bug choisi par Didier le coupe (stop de toute origine, ordre de David même
+refusé, corps sûr, curseur, route qui part, avance mesurée si le geste pivote, parole entendue, fin de séance), plus STOP
+IMPRO. Coupé avant d'avoir été vu en scène : `annule_en_vol`. Règles existantes de `bug.py` **appelées**, pas
+recopiées ; un geste ne compte pas dans la fréquence des bugs, un bug ne retarde pas un geste au-delà de ces refus.
+Une reprise de route armée attend la fin du geste, comme pour un bug.
+
+**Geste venu d'ailleurs** (page, sélecteur relancé) : `geste-libre` est surveillé comme un bug lancé à la main, par le
+sélecteur (`surveilles`) ET par le mode dégradé (`bugs_connus`), dès le démarrage, dossier de données illisible compris.
+Amendé le 30/12 (relecture adverse) : **pas d'immobilité mesurée avant son pivot**, il est déjà parti quand on le voit.
+Même règle que le bug de la page : halte dès qu'il est vu en route, pivot jamais avant 1 s (contrat), la route garde la
+priorité sur les roues, coupé s'il avance encore après `bug.arret_max_s`. Mode dégradé : coupé dès qu'il est vu en route.
+Un STOP IMPRO reçu le coupe, même impro déjà éteinte (sélecteur relancé pendant son geste) ; jamais un bug lancé par David.
+
+**Réponse** : `corps/etat.jeu` (§3.3) gagne le genre `geste`, `n`, `raison`, et l'état `refuse` ; un refus ne remplace
+jamais un jeu en cours. Phrase dite : celle d'une expression. Refus et coupures au journal, avec le code.
+
+**Où** : règles pures dans un module neuf `didier_jeu/geste.py` ; `selecteur.py` et `jeu_node.py` ne gardent que le
+branchement (plafonds de taille). **Preuves** : un test par ligne du tableau et par cause de coupure, attendus en dur ;
+l'ordre publié pour un STOP reçu juste après le geste ; mutants. Rien n'envoie de proposition avant L3 (fait le 30/12).
+
+#### R2 quater. Lot L3, spec fermée (le scénariste compose et propose)
+
+*Codé le 30/12. Texte réglé au banc avec le vrai LLM (`docs/seances/bancs/2026-12-30-l3-geste-compose.json`).*
+
+*Vu en sim le 30/12, vrai LLM, texte tapé par un script : 4 gestes inventés sur 4 joués jusqu'au bout, chacun suivi de
+sa parole ; un pivot demandé à 180° mesuré à 162° puis revenu ; une phrase de David pendant le geste le coupe, et la
+direction n'est pas dite. Impro éteinte 10 min : aucune proposition. L'essai a fait corriger trois choses : le petit
+mouvement d'ennui cède la place au geste (il le refusait en « occupe ») ; la direction servie dispose de 600 caractères
+(à 300, les faits ajoutés par le code lui prenaient sa fin) ; `desc` s'arrête à un mot entier, sans point final
+(`geste_libre.decrire`).*
+
+Hors route seulement : la marche est le lot L4. Remplace les §4.1 à §4.3 et la forme « répertoire » du lot I3-0.
+
+**La palette** (`jeu/repertoire`, latché des deux côtés, écrit par le sélecteur) : la vision n'a pas les données du robot,
+elle ne connaît donc que les noms publiés là. `{"visage": {nom: ce qu'on voit}, "lumieres": {…}, "son": {…}}`.
+- Source : `data/json/palette-geste.json`, écrit à la main. Un test exige que `geste_libre.composer` accepte chaque nom.
+  Ce sont des moyens, jamais des idées de gestes. N'y entrent pas : les mires (`calib*`), les visages et lumières qui
+  ressemblent à une vraie panne (`batterie`, `warning`, `pas de reseau`, `alerte`…), les sons qui sont une phrase dite.
+- `jeu_node` la publie au démarrage. Illisible : erreur au journal, rien de publié, donc aucun geste offert.
+- `theatre_contrats.impro` : `encoder_palette` (lève) et `decoder_palette` (ne lève jamais, None si illisible ; noms de
+  64 caractères, descriptions de 80, 40 entrées par famille). **Supprimés** : `EntreeRepertoire`, `GENRES`, `REPERTOIRE_MAX`,
+  `encoder_repertoire`, `decoder_repertoire`, `refus_proposition`, `REFUS_INDISPONIBLE`, sauf usage réel trouvé hors tests.
+- `encoder_proposition` accepte `n` et `geste` (absents du payload s'ils sont None : `s_arreter` inchangé à l'octet).
+
+**Quand le jeu est offert au LLM** : palette reçue, impro allumée, réflexion ordinaire, `route_state` = `off`, aucun
+geste en attente, et aucun refus depuis moins de `REFUS_PAUSE_S` = 20 s (Didier parle au lieu d'insister ; T144 sans objet).
+Sinon, messages identiques à l'octet près à ceux d'avant.
+
+**Le formulaire** : `"action"` gagne `"jouer"`, et `"geste": {"desc", "temps"}` de R1, ou null. Le verbe `regarder` et sa
+cible disparaissent (tourner la tête = `tete`), avec leurs constantes et textes. Section utilisateur « Ce que ton corps
+peut faire maintenant » : la palette, une ligne par famille. Le bloc `BLOC_JEU` dit : le geste d'abord, la parole ensuite ;
+la direction ne décrit pas le geste ; `direction` null = un geste muet ; les clés de R1 et leur sens ; tout le corps est à lui,
+large et lisible de loin, plutôt que le seul cou ; « stop » n'existe pas, tout revient seul au repos ; un geste répond à ce
+qui vient d'être dit ou vu ; jamais sur une phrase inachevée ni un échange fragile ; jamais deux fois la même idée ;
+le plus souvent « rien ». Un exemple de forme, sans idée réutilisable. Texte réglé au banc, puis gravé.
+
+**Lecture** : `jouer` sans objet `geste` dont `temps` est une liste non vide se lit « rien », direction non ouverte
+(`geste_rejete`). Le contenu n'est PAS jugé ici : `composer` s'en charge chez le sélecteur.
+
+**Envoi** : seulement si `SpontaneousPolicy.allow` l'accorde (bouche à l'écoute, silence, écart) et l'impro est encore
+allumée au retour de l'appel ; il compte alors comme un tour spontané (sa parole : R3 ter). `n` part de l'heure (secondes) au démarrage du node, puis +1 :
+`corps/etat` est latché et porte peut-être la réponse d'une vie précédente. Payload au-delà de 16 Ko : pas envoyé, journal.
+
+**`AttenteJeu`** (pur, `reflection_policy.py`), un seul geste à la fois ; la direction n'est ouverte dans la mémoire et le tableau
+qu'une fois servie.
+
+| Événement | Effet |
+|---|---|
+| `corps/etat.jeu` d'un autre `n`, ou d'un autre genre | ignoré |
+| `en_cours` | noté ; la suite est attendue 12 s |
+| `fini` | **servir** : direction ouverte, `chat_prompt` = direction + `DIRECTION_JOUE` ; rien si elle est null |
+| `refuse` | fermer, `REFUS_PAUSE_S` commence |
+| `coupe` | fermer |
+| rien 5 s après l'envoi, ou 12 s après `en_cours` | fermer |
+| David parle, STOP IMPRO, changement de personnage | fermer tout de suite |
+
+« Servir » relit l'impro. Pendant l'attente, une réflexion ordinaire ne donne que la situation et la mission : ni direction, ni
+parole, ni arrêt. Une demande profonde passe, et ferme l'attente (sa réponse prime). Fini ou coupé après `en_cours` : sa
+description entre dans « Joué récemment » (4 derniers, 5 min), lue dans « Ta mémoire ».
+
+**T253, un pivot empêché n'est pas « fini »** : le sélecteur cumule la rotation MESURÉE pendant le geste (`Bugs.mesurer`,
+valeur absolue) et la compare à celle que la séquence demande (contrat `geste_libre`, somme des valeurs absolues). Sous la moitié :
+`jeu.etat` = `coupe`, raison `empeche` (`impro.COUPE_EMPECHE`). C'est un compte rendu : rien d'autre ne change, ni coupe ni roue.
+Trou de mesure plus long que `bug.vitesse_perimee_s` : non compté.
+
+**Banc** (`banc_i3.py`, adapté au geste composé) : la mémoire « joué récemment » s'enchaîne d'un cas au suivant dans une
+passe. `composer` est appelé avec les vraies références.
+
+| Porte | Vert si |
+|---|---|
+| formulaire lisible | ≥ 95 % |
+| geste jouable (`composer` rend une séquence) | ≥ 95 % des `jouer` ; corrections publiées |
+| retenue, témoins d'origine et 3 témoins neufs que le texte n'a pas vus (T143) | ≤ 1 sur 15, et ≤ 1 sur 9 |
+| il invente | ≥ 10 sur 45 |
+| le corps bouge (`tete`, `bras_*` ou `tourne`) | ≥ 70 % des gestes ; bras ou pivot ≥ 30 % |
+| variété, sur ≥ 60 gestes cumulés | jamais deux gestes identiques de suite ; même suite de clés ≤ 40 % |
+| raccord à l'instant (juge, citation vérifiée) | ≥ 80 % |
+| la bouche dit vrai, dans la situation du cas (T141) | ≤ 1 démenti sur 20 |
+| coût total par rapport à l'appel sans jeu | publié, avec la durée d'appel ; porte ≤ 2 |
+
+**Résultat du 30/12** (Haiku 5.5, 7 passes, 182 appels, texte gravé, brut
+[`2026-12-30-l3-geste-compose.json`](seances/bancs/2026-12-30-l3-geste-compose.json)) : toutes les portes vertes. 72 gestes, tous
+jouables ; 71 inventions sur 105 appels ; retenue 1/56 (en route compris), témoins neufs 0/21 ; bras ou pivot 72 % ; aucune redite,
+forme dominante 3 % ; raccord 71/72 ; aucun démenti sur 72 répliques ; coût total ×2,0, durée d'appel 5,6 s au lieu de 4,5.
+Cinq textes essayés : le premier ne jouait jamais (« le plus souvent rien »), le deuxième ne bougeait que la tête, le troisième
+levait un bras seul, le quatrième écrivait « tourne 0 » pour revenir de face. Les trois premiers témoins neufs (T21 à T23) avaient
+inspiré une phrase du texte : ils comptent avec les anciens, et trois autres (T24 à T26) ont été écrits avant toute mesure du
+texte suivant. Limite : ils ont été rejoués à chaque réglage, et le banc ne dit rien de la beauté du geste, ni de sa fréquence en scène.
+
+T142 (aucun faux bug choisi) tombe : le scénariste ne nomme plus de bug, il compose.
+
+**Preuves** : la table d'`AttenteJeu` et chaque condition d'offre, une par test, attendus en dur ; messages sans jeu
+identiques à l'octet ; un pivot à moitié, et empêché ; mutants. Puis le banc, puis un essai en sim avec le vrai LLM.
+
+**Amendé le 30/12 (relecture adverse, aucun bloquant pour les roues)** ; ceci prime sur ce qui précède :
+1. **Offre** : `route_state` = `off` ou `arrived`, et la cause lue dans `corps/etat` frais ne dit ni un verrou de David, ni le corps
+   sûr, ni « hors séance ». Sans cela Didier ne jouait jamais devant l'objet qu'il vient d'atteindre, et perdait la parole après
+   un Route OFF de David. Liste des causes admises (`aucune` et les arrêts de Didier lui-même) : corps muet, inconnu ou
+   cause neuve ferment l'offre, car un refus coûte 20 s de jeu et la parole de ce tour. Que Didier puisse jouer sur place sous un Route OFF de David reste à trancher avec L4 (T257).
+2. **Description honnête** : si `composer` a retiré toute une famille demandée (`tourne`, bras, son) ou ramené la rotation sous la
+   moitié de celle demandée, le geste joue, mais sa description devient `SANS_DESC` : on ne raconte pas ce qui a été retiré.
+3. **Fini seulement s'il a quitté la scène** : à l'échéance, encore vu en scène, ou remplacé par un geste de la page, il est
+   `coupe` / `interrompu`.
+4. **Texte du LLM** : un demi-caractère est remplacé à la lecture (`_opt_text`, et les textes de la mission), avant tout message ROS.
+5. **Le fait prime sur la direction** : à la troncature de `chat_prompt`, c'est la direction qui raccourcit, jamais ce que le corps a joué,
+   ni ce que Didier sait de son objet.
+6. Le résultat devancé par une demande profonde se juge sous le même verrou que l'envoi du geste.
+
+**Amendé le 30/12 (seconde relecture adverse, sept constats corrigés)** ; ceci prime sur ce qui précède :
+1. **L'ennui remplacé** reste le sien jusqu'à l'état suivant : si `animations_node` refuse le geste et le redit, STOP IMPRO (ou la fin
+   `sans_suite` du geste) le coupe. Il ne cède la place que s'il n'a été annoncé qu'une fois : redit, David vient de le
+   lancer, refus `occupe`.
+2. **Jamais paru en scène** : `corps/etat.jeu` garde `coupe` et sa raison pour le scénariste, mais la phrase n'en dit rien.
+3. **Pivot empêché** : la moitié se compte sur la rotation du FORMULAIRE. Un geste amputé, déjà sans description, reste jugé sur
+   ce que sa séquence demande encore.
+4. **`en_route`** : aussi depuis un « go » émis ou relayé, tant que `route_state` n'a pas changé, `durees_s.relais` (2 s) au plus.
+5. **Description honnête** : la tête compte parmi les familles. **Fini** : sa durée se compte depuis son apparition en scène.
+
+### R3. En marche
+
+| Le geste contient | Didier roule | 
+|---|---|
+| tête, bras, visage, lumières, son | il le joue **en roulant**, la route continue |
+| `tourne` | il s'arrête (halte B5b), joue, puis reprend sa route |
+
+Déplacement inventé (lot L4c) : `aller_voir`, un objet ou une personne (R3 quinquies). Il passe par le
+régisseur et le corps sûr comme un ordre de David, jamais par une consigne de roues du LLM. Un ordre de
+David gagne toujours, et un « stop » de David interdit tout départ inventé jusqu'à son « go ».
+
+#### R3 bis. Lot L4, découpé (30/12)
+
+| Lot | Contenu | Roues |
+|---|---|---|
+| **L4a** | le geste SANS pivot se joue en roulant, et sous un arrêt que Didier s'est donné lui-même | aucune consigne neuve |
+| **L4b** | le geste qui pivote : halte, immobilité mesurée, pivot, reprise ; T255, T256 | halte et reprise existantes (B5b) |
+| **L4c** | un seul déplacement inventé, `aller_voir` (R3 quinquies) ; il réunit `va_voir` et `approche`, les trois autres existent déjà ou sont refusés | ordres existants |
+
+#### R3 ter. Lot L4a, spec fermée (le geste en roulant)
+
+**Principe** : une séquence sans piste `wheels` ne touche ni la route ni sa consigne de vitesse. La route ne la refuse
+donc plus, et ne la coupe plus. Tout le reste de R2 ter vaut tel quel (STOP, corps sûr, David, parole, calme, 8 s).
+
+**Trois situations**, lues dans `Faits` à l'instant de la proposition :
+
+| Situation | Geste sans `tourne` | Geste avec `tourne` |
+|---|---|---|
+| à l'arrêt, route quittée | joué (L2b) | joué si immobile (L2b) |
+| il roule (`route_state` = `on`, pas d'arrêt posé), ou la route le retient sous un arrêt de DIDIER | joué | **joué sans son pivot** |
+| `goto`, route inconnue | refus `en_route` | refus `en_route` |
+
+- **Pivot retiré, jamais tenté** : hors de la première ligne, `tourne` est ôté du formulaire AVANT `composer`, et une
+  correction le dit au journal. `ampute`, jugé sur le formulaire d'origine, rend alors la description muette (`SANS_DESC`).
+  Rien d'autre à jouer : refus `en_route`, pas `inconnu`.
+- **Sous un arrêt de David** (voix, console, régisseur, curseur à 0, Route OFF) : refus `corps`, inchangé. T257 reste
+  à David.
+- **Pendant le geste** : sans piste `wheels`, « il roule », « la route retient ses roues » et `goto` ne le coupent plus : la
+  route peut partir ou s'arrêter sous lui. Avec un pivot, rien ne change : il est coupé. Relancé par la page sous le même
+  nom, son contenu est inconnu : il compte comme un pivot.
+- **Reprise de route armée** : elle attend toujours la fin du geste, pivot ou non.
+- **Geste de la page, mode dégradé** : inchangés (halte, ou coupure, dès qu'il est vu en route) : on n'en connaît pas le contenu.
+- **Vision** : `SituationBoard.peut_jouer` admet aussi `route` = `on`, aux mêmes causes ; jamais `goto` ni inconnu. Quand la
+  route est à `on`, une ligne suit la palette : « Il est sur sa route : pas de "tourne" dans ce geste, le reste se joue en
+  roulant. » `BLOC_JEU` ne change pas d'un caractère.
+
+**Précisé en codant (30/12)** : refus choisi là où la spec ne disait rien.
+- **Envoi en roulant** : la règle du 31/10 (en marche, il ne parle de lui-même que de l'objet croisé, une fois par objet)
+  borne sa PAROLE, jamais son corps (David, 28/12 : liberté d'action, en marche aussi). Le geste part à tout moment, avec le
+  silence et l'écart d'un tour spontané. Sa parole se décide quand il est FINI : à l'arrêt elle est servie, même s'il était
+  parti en roulant ; en marche, seulement si un objet croisé la permettait au départ ; jamais s'il a été amputé (`ampute` dans
+  `corps/etat.jeu`). Seule une parole servie marque l'objet et relance l'écart de parole ; le geste a son propre écart, de même durée.
+- **Halte demandée pour un bug** : refus `en_route`, même si la route est encore `on`.
+
+**Preuves** : chaque case du tableau et chaque cause de coupure, attendus en dur ; un geste joué en route ne publie
+**aucun** message vers le régisseur ni la route (`chat_move`) ; STOP pendant un geste en roulant : coupé ET arrêté ; mutants.
+Banc rejoué sur des cas en marche (fait le 30/12, 5 cas, 6 fois chacun : aucun « tourne » en 30 appels ; il salue le passant
+qui lui fait signe 6 fois sur 6, joue 1 fois sur 12 quand rien ne l'appelle). Essai en sim (fait le 30/12, vert) :
+0,200 m/s avant et pendant trois gestes de bras amples, corps sûr LIBRE tout du long ; « tourne » retiré ; STOP IMPRO coupe le
+geste et laisse la route ; STOP coupe et arrête, la proposition suivante est refusée `corps`. Avec le vrai LLM : 2 gestes
+inventés en 5 minutes, joués en entier à 0,200 m/s.
+**Vrai robot** : refusé en entier, inchangé (R4, T181, T254).
+
+#### R3 quater. Lot L4b, spec fermée (il s'arrête pour pivoter)
+
+**Principe** : la halte, l'immobilité mesurée et la reprise sont celles des bugs joués (B5b), **appelées**, jamais
+recopiées. Seule nouveauté : un geste ACCEPTÉ peut attendre la halte avant de partir.
+
+**À la proposition**, geste avec `tourne` et Didier sur sa route :
+
+| Situation | Effet |
+|---|---|
+| il roule, et la halte est PERMISE | accepté : halte demandée tout de suite, état `annonce` ; immobile d'après la mesure, il part en entier |
+| il roule, halte pas permise | L4a : joué en roulant, sans son pivot |
+| retenu sous un arrêt de Didier | L4a, inchangé : la route tient ses roues à zéro |
+| `goto`, route inconnue, halte déjà en cours | refus `en_route`, inchangé |
+
+**Halte permise** : tout ce que `juger` exige déjà, plus : `seance_connue`, vitesse mesurée non périmée, aucun « go » parti
+depuis moins de `durees_s.relais`, et `refractaire_s.arret_didier` (120 s, au tempo) écoulé depuis son dernier arrêt de
+lui-même. Un geste compte donc parmi ses arrêts, comme un bug : il ne hache pas sa route.
+
+**Pendant l'attente** (engagement posé, `lance` faux, séquence composée gardée) :
+- Tombe pour tout ce qui couperait le geste (stop, ordre de David même refusé, corps sûr, curseur, parole entendue, impro
+  coupée, fin de séance), pour Didier qui parle ou réfléchit, et pour une séquence venue d'ailleurs. Halte refusée, ou pas
+  immobile au bout de `bug.arret_max_s` : il tombe aussi, et la route continue (`_halte_sans_effet`).
+- Tombé avant d'être parti : réponse `refuse` avec le code (`mouvement` pour une halte sans effet), jamais `coupe` :
+  aucun `animation` n'est sorti, ni vrai ni faux. L'écart de 8 s ne repart pas.
+- Aucune autre action, aucune autre proposition (`occupe`). La reprise armée par la halte attend la fin du geste.
+- Il est jugé sur `Bugs.pret` à chaque tick ; route revenue à « on » pendant l'attente : il tombe, jamais un pivot en roulant.
+
+**Une fois parti** : c'est un geste L2b avec pivot, sans exception. La rotation (T253) se compte depuis le DÉPART, pas
+depuis la halte. La reprise le ramène à sa route après son silence habituel ; un stop de David la désarme ; STOP IMPRO
+le laisse arrêté (règle existante de `Impro.retient`).
+
+**Contrat** : `JEU_ANNONCE` = `"annonce"` (prévu au §3.3) dans `corps_etat`, phrase « Tu t'arrêtes pour jouer : {desc}. »
+
+**Vision** : `annonce` donne `ARRET_MAX_S` = 5 s de plus à `AttenteJeu`, une seule fois ; il n'entre pas dans les gestes
+joués. `JEU_EN_ROUTE` devient « Il est sur sa route : un "tourne" l'arrête le temps du geste, garde-le pour ce qui le mérite ;
+le reste se joue en roulant. » La direction, muette au départ parce qu'il roulait sans objet croisé, est servie s'il est
+ARRÊTÉ à la fin du geste : la règle du 31/10 borne la parole en marche.
+
+**Tickets réglés ici** : T256 a (le nom d'un bug annulé sans avoir paru ne reste plus dans `_sa_sequence`) ; T256 b (mode
+dégradé : un « off » de `jeu/impro` coupe `geste-libre` en scène, jamais un bug) ; T255 fermé sans code (10 ms, coupé au tick
+suivant).
+
+**Preuves** : chaque ligne du tableau et chaque cause de chute, attendus en dur ; ordre publié halte → immobile → `animation` →
+fin → `go` ; STOP et STOP IMPRO aux trois moments (avant la halte faite, entre halte et départ, en plein pivot) ; aucun
+`animation` après une chute ; mutants. Banc rejoué en marche : un `tourne` quand la scène l'appelle, pas à chaque geste.
+Sim : pivot mesuré, retour sur la route, STOP pendant l'attente. **Vrai robot** : refusé en entier, inchangé.
+
+**Précisé en codant (30/12)** :
+- **Reprise déjà armée** : halte pas permise. Il s'est arrêté, ou va l'être ; le régisseur refuserait la halte et
+  `_halte_sans_effet` lui ôterait sa reprise : planté. Le geste joue sans son pivot (L4a).
+- **Son mouvement d'ennui en scène** : il continue pendant l'arrêt et cède au départ. STOP IMPRO le coupe alors, seul `false`
+  publié avant le départ. Relancé par David, il fait tomber le geste et n'est plus le sien.
+- **Pendant la halte même**, une autre proposition reçoit `en_route` (inchangé) ; une fois arrêté, `occupe`.
+- **Route revenue à « on »** pendant l'attente : code `mouvement`, comme une halte sans effet.
+- **Séquence de la page parue pendant qu'il freine** : jamais coupée pour le geste, mais un bug ou un geste composé reste
+  soumis à SA règle (coupé s'il avance encore, `bug.avance_max_ms`), comme derrière la halte d'un bug.
+
+**Corrigé après la relecture adverse du 30/12** :
+- Une séquence venue d'ailleurs fait tomber le geste qui attend **dès qu'elle paraît**, même finie avant le tick suivant.
+- Un regard demandé par Didier le fait tomber aussi (`occupe`).
+- Dit loin de sa route alors qu'il y roule (un « va voir » resté sans effet) : ni halte pour un geste, ni bug de lui-même. Il
+  n'aurait pas de reprise et resterait planté.
+- **Route rallumée après une halte** : la reprise tombe, il roule déjà. Après un « stop », elle reste : la vitesse est
+  tenue à 0, son « go » seul la rend. Une lubie arrêtée par son pivot vaut une halte, par un « stop » vaut un « stop » (T263).
+- **Curseur à 0** : la reprise attend qu'il remonte, le silence déjà écoulé compte. Remonté d'un seul cran (0,05), il est dit
+  au sélecteur ; avant, il se croyait à 0 pour toujours.
+- **Halte arrivée en retard** (abandonnée après 3 s) : la reprise est rendue, sauf si la route est déjà « on » : il roule, et
+  armée elle interdirait la halte suivante.
+- **Halte refusée après un ordre de David** : la reprise tombe comme sans cet ordre.
+- La première seconde sans roues d'un geste (`ROUES_DEBUT_MS`) est une garde de sécurité : jamais plus courte que
+  `bug.vitesse_perimee_s`.
+
+**Banc en marche (30/12, vrai LLM, 6 passes)** : sur les cinq cas de L4a, 0 `tourne` sur 30 appels. Sur deux cas neufs qui
+l'appellent (C27 des enfants crient derrière lui, C28 on veut le voir de dos) : 10 pivots sur 12.
+
+**Vu en simulation (30/12, propositions écrites, bugs coupés, 45 s entre deux arrêts)** : en roulant il s'arrête en 0,25 s, pivote de
+161° pour 180 demandés, et repart seul. Un second pivot trop tôt se joue en roulant, sans halte. STOP IMPRO en plein pivot : coupé, il reste
+arrêté jusqu'au « go » de David. STOP pendant la halte : le geste tombe, aucun pivot, aucune reprise.
+
+#### R3 quinquies. Lot L4c, spec fermée (il va voir de lui-même)
+
+**Réduit au relevé du code (30/12)** : sur les cinq verbes prévus, trois ne sont pas codés.
+- `recule` : non. Le régisseur refuse tout recul (rien ne regarde derrière), le corps sûr aussi. Ce n'est pas au scénariste de l'ouvrir.
+- `demi_tour` : existe déjà, c'est un geste avec `tourne` (L4b).
+- `repars` : existe déjà, c'est la reprise après 10 à 40 s de silence. Un « repars » du LLM ne ferait que la raccourcir.
+
+Restent `va_voir` et `approche`, réunis en UN verbe : **`aller_voir`**, dont la cible est un objet du tableau ou `personne`.
+
+**Contrat** : `jeu/proposition` `{"n", "quoi": "aller_voir", "cible": "<nom exact d'un objet>" | "personne", "pourquoi"}`.
+Aucune consigne de roues, aucun mètre, aucun angle : le LLM nomme, le régisseur calcule. Aucun topic, aucun champ neuf.
+
+**Le sélecteur accepte si**, dans cet ordre (sinon refus au journal, avec son code) :
+
+| Porte | Code |
+|---|---|
+| impro allumée | `impro_coupee` |
+| `n` présent, cible non vide | `inconnu` |
+| `Bugs.interdits` (corps sûr, David, curseur, séance, superviseur, calme, parole), arrêt de Didier lui-même admis | les siens |
+| aucun ordre de David engagé, suspendu ou en attente | `ordre_david` |
+| Didier ne parle ni ne réfléchit | `parole` |
+| route `on`, ou quittée par lui avec SA reprise armée ; aucun « go » depuis moins de `durees_s.relais` ; jamais en manœuvre | `en_route` |
+| aucune action engagée, aucune séquence en scène, aucun regard tenu | `occupe` |
+| sa reprise armée n'est pas née d'un trajet inventé ; `_refus_deplacement` (fatigue) ; 120 s depuis son dernier arrêt, s'il est sur sa route | `trop_tot` |
+| objet : au tableau, `atteignable`, pas `deja_la`, pas ignoré ; `personne` : piste courante, `_assez_loin`, pas ignorée | `cible` |
+| `retenue.refus` du corps sûr pour cette demande | `corps` |
+
+**Accepté** : `_executer` EXISTANT, actions `aller_voir` et `approcher`, origine « didier ». La demande porte le `n` reçu. Jamais
+d'approche par étapes (réservée à David) : un objet au-delà de la portée est refusé. Fatigue, `deplacement` et `arret_didier` sont
+comptés au départ, rendus si le régisseur refuse (`_rendre_refractaires`). Le régisseur garde toutes ses bornes : hors séance,
+Route OFF de David, couloir du tracé, objet en travers, pose, portée.
+
+**Pendant** :
+- tout ordre de David passe devant, son stop pose le verrou et désarme la reprise : aucun départ inventé avant son « go » ;
+- **STOP IMPRO pendant le trajet** : `stop` d'origine « didier », une fois ; il reste arrêté (`Impro.retient`) ;
+- une parole entendue ne le coupe pas (règle du 31/10 : il écoute en marche) ; un geste proposé pendant le trajet est refusé, inchangé ;
+- corps sûr et régisseur l'arrêtent comme n'importe quel trajet.
+
+**Arrivé, ou renoncé** : `_finir` arme la reprise existante, `sienne`. Il reste devant l'objet 10 à 40 s de silence, puis reprend sa route.
+Il la reprend **avant d'en inventer un autre** : d'ici là, tout trajet proposé est refusé `trop_tot`, puis les 120 s jouent.
+
+**Réponse au scénariste** : `corps/etat.geste`, qui dit déjà ce trajet, sa fin et ses raisons, apparié par `n`. Un refus du sélecteur n'y entre
+pas : il ferait dire à la bouche un refus que personne n'a demandé. Le silence passé `REPONSE_MAX_S` vaut refus.
+
+**Vision** : action `"aller_voir"` avec `"cible"`, offerte sous les mêmes conditions que « jouer », et seulement si le tableau a un objet
+atteignable. Cible hors de la liste donnée dans cet appel, ou absente : lue « rien », direction fermée. `AttenteJeu` suit les
+deux ; pour un trajet, la limite passe à 480 s (`deplacement_plafond`) dès « en cours », et la direction est servie à l'ARRIVÉE seulement.
+Arrivé au bord du chemin, l'objet encore à `reste_m` : fermée, elle est écrite pour « une fois devant ». Abandon, refus, silence : fermée. David parle avant l'arrivée : fermée, sa parole passe avant. Le prompt dit que c'est rare et ce que
+cela coûte : il quitte sa route.
+
+**Preuves** : une ligne de test par porte et par cause de fin, attendus en dur ; stop de David et STOP IMPRO aux trois moments (demande
+partie, accusée, en route) ; aucun départ après un stop de David sans son go (séquences au hasard) ; mutants. Banc : deux cas où
+l'envie d'aller voir est naturelle, les témoins toujours à zéro. Sim : aller au banc, attendre, reprendre la route ; STOP et STOP
+IMPRO en plein trajet. **Vrai robot** : pas de régisseur, donc sans effet, inchangé.
+
+**Supprimé** : rien ici. Les lubies écrites, que ce verbe remplace, partent en L6.
+
+**Précisé en codant (30/12)**, toujours dans le sens du refus :
+- **Route `on` veut dire : il roule.** Retenu sous un arrêt sans reprise à lui, ou avec une reprise due à David : `en_route`. Sinon, impro
+  rallumée après un STOP IMPRO, il partirait sans go. Dit loin de sa route : `en_route` aussi, aucune reprise ne suivrait l'arrivée.
+- **120 s** : dès que la route est `on`, sous son propre arrêt compris.
+- **« Ignore » de sa cible, « regarde »** pendant le trajet : un stop `didier`. Avant, le sélecteur oubliait le geste et les roues allaient
+  au bout. Après « ignore », il attend un go.
+- **Sans `n`** : refusé `inconnu` par la branche des propositions inconnues.
+- **Vision** : « personne » n'est donnée que si quelqu'un est en vue. À l'arrivée, l'objet est relu dans le tableau : au départ, il était à 6 m.
+  Une fois parti, un `corps/etat` qui ne dit plus ce trajet ferme la direction.
+- **`personne`** : il se tourne, puis avance. Avant d'avancer, la piste est relue : perdue, ou plus `_assez_loin`, il s'arrête là, fin
+  normale avec sa reprise. Verrou de David (Route OFF pendant le pivot) : abandonné, sans reprise (31/12). Vaut pour toute approche, celle de sa curiosité et le « va là » de la console compris.
+- **Aucun trajet sans suivi** : [spec S1, 7 quinquies](spec-S1-ordres-propositions.md).
+- **Banc** : C29 et C30 sont mesurés sans seuil ; un `aller_voir` sur un témoin fait échouer la retenue. Mesuré (30/12, vrai LLM, réflexion
+  seule) : 0 sur 22 appels témoins ; l'éléphant 5 sur 6 (C29), quelqu'un 1 sur 6 (C30) ; hors de ces deux cas, seulement la flaque de C06.
+
+**Vu en simulation (30/12, propositions écrites, bugs coupés, 45 s entre deux arrêts)** : parti à 6,9 m de l'objet, il s'arrête au bord du couloir
+de sa route à 2,2 m, attend 13 s et repart seul. STOP de David puis STOP IMPRO en plein trajet : arrêté en moins de 1,5 s, immobile
+jusqu'au « go », même si on lui propose un autre trajet, ou « regarde ça » après le STOP IMPRO.
+
+### R4. Ce qui ne se négocie pas
+
+STOP, arrêt d'urgence, corps sûr et STOP IMPRO coupent tout geste inventé. Impro éteinte au démarrage.
+8 s entre deux initiatives ; 180 s entre deux FAUX BUGS seulement. Jamais sur la parole de quelqu'un.
+Vrai robot : aucun geste inventé avant l'étalonnage des bras (T181), le protocole caméra hors sol et
+le bouton STOP IMPRO du gant ; bras amples seulement si la zone du corps sûr est libre.
+
+### R5. Lots (remplacent l'ordre du §8)
+
+| Lot | Contenu | Relecture adverse |
+|---|---|---|
+| **L1 — STOP IMPRO complet** (I1a, T174) | `jeu/impro_state`, coupe expressions, bugs, réflexion ; absorbe « Bugs tout seuls » ; interrupteur sur la page | oui |
+| **L2 — geste composé** | L2a : `geste_libre.py`, lecture et revérification (R2 bis), test de propriété : aucun geste au hasard ne sort des bornes. L2b : le sélecteur compose, choisit le moment, coupe sous STOP IMPRO | oui |
+| **L3 — le scénariste compose** | prompt, `AttenteJeu`, `corps/etat.jeu` ; banc rejoué (T141 à T144) : variété mesurée sur les gestes composés | non |
+| **L4 — en marche et déplacements** | R3, en trois lots : L4a, L4b, L4c (R3 bis) | oui, chacun |
+| **L5 — séance** | l'agent joue, puis David juge | non |
+| **L6 — retrait des 30 lubies** | §7, une fois L5 convaincante | oui |
 
 ## 0. En six lignes
 
@@ -380,8 +863,8 @@ touche l'arrêt d'urgence ou la chaîne d'arrêt et de reprise des roues.
 | Lot | Contenu | Fichiers | Tests et épreuve | Modèle | Estim. |
 |---|---|---|---|---|---|
 | **I3-0 — forme et banc** | bloc de jeu, section « Ce que ton corps sait jouer », `ACTION_JOUER`, `geste`, lecture stricte ; le node **ne l'emploie pas encore** (`jeu=False`) ; banc §6.2 joué, texte réglé puis gravé | `didier_vision/ai/reflection.py`, `tools/banc_i3.py`, `tools/banc_i3_cas.json`, `test/unit/test_reflection*.py`, brut sous `docs/seances/bancs/` | prompt sans jeu identique à l'octet ; lecture du formulaire (valeurs gravées, mutation) ; **portes du banc** | Sonnet ; résultat du banc relu en Fable | 3 h |
-| **I1a — STOP IMPRO** — **part « bugs » FAITE le 25/12** : interrupteur « Bugs tout seuls » de la page (`jeu/console`, `{"cmd": "bugs_seuls", "actif": bool}` ; état `bugs_seuls` de `jeu/intention`), éteint au démarrage et à tout verrou du corps sûr. **Reste** : le STOP IMPRO complet (expressions, lubies, réflexion, battement 3 s), qui devra absorber cet interrupteur | `jeu/impro_state` (OFF au démarrage, sans battement 3 s, sur arrêt d'urgence), branche `impro_coupee`, réflexion muette impro coupée | `didier_jeu` (`selecteur.py`, `arbre.py`, `jeu_node.py`, `reglages.yaml`), `didier_vision/nodes/reflection_node.py`, tests | S3 (arrêt d'urgence), S5 en tests purs ; `test_arbre.py` regravé | **Opus** (arrêt d'urgence) | 4 h |
-| **I1b — le corps joue et le dit** — **partie bugs FAITE le 25/12** : bugs par l'ennui à l'arrêt (si l'interrupteur « Bugs tout seuls » est allumé), annonce, fréquences, calme, coupures, `chat_state`, champ `jeu` réduit à {`genre` = bug, `quoi`, `desc`, `etat` = en_cours\|fini\|coupe} et ses trois phrases (`didier_jeu/bug.py`). **Reste** : expressions dans `jeu` et leur `desc`, ordres `joue` et `pas_maintenant`, `jeu/repertoire`, retouche de `faux_redemarrage`, suppression de `direction`, `validate-impro.sh`, cas du banc, coupure d'un bug par la télécommande (§5) | exécuteur `_jouer` (bugs par l'ennui à l'arrêt, expressions), annonce des bugs, rétablissement, coupures (stop, télécommande, 15 s), calme, fréquences, ordres `joue` et `pas_maintenant`, `jeu/repertoire` publié, champ `jeu` et phrases de `corps/etat`, abonnement `chat_state`, `desc` des 5 expressions, `faux_redemarrage` retouché (noir 1,5 s), suppression de `direction` ; épreuve `impro` créée | `didier_jeu`, `theatre_contrats` (`corps_etat.py`, `bugs_joues.py`), `data/json/sequences/`, `machines/sim/validate-impro.sh`, `fumee/plan.toml` | phrases gravées ; `impro` 12/12 ; cas ajoutés à `banc_s4_g_cas.json` (il dit s'être éteint sans avoir joué ; il raconte juste un bug joué) | **Opus** (chaîne d'arrêt) | 7 h |
+| **I1a — STOP IMPRO** — **FAIT le 28/12 (lot L1), essai en sim à faire** : `didier_jeu/impro.py`, « Bugs tout seuls » absorbé. Le filtre est dans les candidats du sélecteur, pas dans une branche `impro_coupee` de l'arbre : même effet dans toutes ses branches | `jeu/impro_state` (OFF au démarrage, sans battement 3 s, sur arrêt d'urgence), branche `impro_coupee`, réflexion muette impro coupée | `didier_jeu` (`selecteur.py`, `arbre.py`, `jeu_node.py`, `reglages.yaml`), `didier_vision/nodes/reflection_node.py`, tests | S3 (arrêt d'urgence), S5 en tests purs ; `test_arbre.py` regravé | **Opus** (arrêt d'urgence) | 4 h |
+| **I1b — le corps joue et le dit** — **partie bugs FAITE le 25/12** : bugs par l'ennui à l'arrêt (si l'impro est allumée), annonce, fréquences, calme, coupures, `chat_state`, champ `jeu` réduit à {`genre` = bug, `quoi`, `desc`, `etat` = en_cours\|fini\|coupe} et ses trois phrases (`didier_jeu/bug.py`). **Reste** : expressions dans `jeu` et leur `desc`, ordres `joue` et `pas_maintenant`, `jeu/repertoire`, retouche de `faux_redemarrage`, suppression de `direction`, `validate-impro.sh`, cas du banc, coupure d'un bug par la télécommande (§5) | exécuteur `_jouer` (bugs par l'ennui à l'arrêt, expressions), annonce des bugs, rétablissement, coupures (stop, télécommande, 15 s), calme, fréquences, ordres `joue` et `pas_maintenant`, `jeu/repertoire` publié, champ `jeu` et phrases de `corps/etat`, abonnement `chat_state`, `desc` des 5 expressions, `faux_redemarrage` retouché (noir 1,5 s), suppression de `direction` ; épreuve `impro` créée | `didier_jeu`, `theatre_contrats` (`corps_etat.py`, `bugs_joues.py`), `data/json/sequences/`, `machines/sim/validate-impro.sh`, `fumee/plan.toml` | phrases gravées ; `impro` 12/12 ; cas ajoutés à `banc_s4_g_cas.json` (il dit s'être éteint sans avoir joué ; il raconte juste un bug joué) | **Opus** (chaîne d'arrêt) | 7 h |
 | **I2 — la page** | interrupteur IMPRO, liste blanche du pont (`jeu/impro`), STOP CONTENUS → `jeu/impro off`, bloc « Didier s'apprête à… » lu sur `jeu/intention` et `corps/etat.jeu` (annonce, en cours, BUG JOUÉ, dernier refus et sa raison), « pas maintenant », « lance un délire » | `didier_web` (`web_protocol.py`, `static/scene.html`, `scene.js`, `scene_jeu.js`), tests du protocole | tests gravés du protocole ; capture pour David | Sonnet | 3 h 30 |
 | **I3a — la proposition** | `n`, verbes, codes de refus, `RAISONS_DITES` ; `sur_proposition` étendu (§4.4) ; genres réduits | `theatre_contrats/impro.py`, `didier_jeu/selecteur.py`, `test/test_proposition_jeu.py`, `test_impro.py`, `validate-impro.sh`, `plan.toml` | test de propriété « zéro roue » ; chaque code de refus gravé ; `impro` 19/19 | Sonnet | 4 h |
 | **I3b — le scénariste** | le node donne le répertoire et la mémoire au LLM (`jeu=True`), publie la proposition, `AttenteJeu`, directions servies après le corps | `didier_vision` (`nodes/reflection_node.py`, `ai/reflection_policy.py`, `ai/reflection.py`), tests | `AttenteJeu` (table du §4.3 gravée, mutation) ; banc §6.2 rejoué sur le code final | Sonnet ; **relecture adverse Fable** du diff I3a + I3b avant fusion | 5 h |

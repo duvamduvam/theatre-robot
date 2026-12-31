@@ -81,7 +81,11 @@ def generate_launch_description():
     wheels_server_node = Node(
         package="didier_core",
         executable="wheels_node",
-        name="wheels_node"
+        name="wheels_node",
+        # Mort (plantage, I²C raté au démarrage), le PCA9685 garde sa dernière consigne : le relancer
+        # vite, car il coupe les roues en démarrant. Ne couvre ni un nœud figé ni un Pi sans courant.
+        respawn=True,
+        respawn_delay=0.5,
     )
 
     neck_server_node = Node(

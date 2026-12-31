@@ -305,7 +305,8 @@ class GazeControl:
             return
         # Détection trop peu sûre : on l'ignore ENTIÈREMENT (ni mouvement, ni
         # rafraîchissement du timeout) -> z=0.2 ne bouge pas la tête.
-        if confidence < self.confidence_min:
+        # Azimut ou confiance non finis : pareil (T304), un seul NaN bloquerait le lissage en butée.
+        if not (math.isfinite(azimuth) and confidence >= self.confidence_min):
             return
         # Pendant le retour au centre d'un « regarder » : la personne reprend
         # la main, le geste est fini.
@@ -384,6 +385,8 @@ class GazeControl:
         # Consigne entière bornée aux limites servo (garde-fou méca).
         out = int(round(self.position))
         out = max(CONSIGNE_MIN, min(CONSIGNE_MAX, out))
+        if out == 1:
+            out = 2   # le servo lit 1 comme la fraction 100 % : les yeux sauteraient à l'autre bord (T304)
 
         # Anti-spam : on ne republie que si la consigne a CHANGÉ (le servo_node
         # loggue chaque message ; à cible fixe et cou convergé -> plus rien).

@@ -328,6 +328,35 @@ def test_s2c_pivot_refuse_repli_sur_stop(effet):
         (4.4, f"lubie « anneaux » : pivot refusé par le régisseur ({effet}) → il s'arrête sans se tourner")]
 
 
+def test_lubie_arretee_par_un_stop_garde_sa_reprise_quand_la_route_revient():
+    """Ce « stop » tient la vitesse à 0 : route éteinte (pilote relancé) puis rallumée par David, sans le « go » de la
+    reprise il resterait planté. T259 ne vaut donc pas pour toute lubie."""
+    sel = fabriquer()
+    out = jouer(sel, 0.0, 30.0, [(0.0, marche), (1.0, _poi("anneaux")), (4.4, reponse_pivot("anneaux", "deja_face")),
+                                 (6.0, lambda s, t: s.sur_route_state("off", t)), (7.0, lambda s, t: s.sur_route_state("on", t))])
+    assert [m for _, m in moves(out)] == [PIVOT_LUBIE("anneaux"), STOP_DIDIER, GO_DIDIER]
+
+
+@pytest.mark.parametrize("accuse", [reponse_pivot("anneaux"), lambda s, t: s.sur_route_state("goto", t)])
+def test_lubie_arretee_par_son_pivot_sa_reprise_tombe_quand_david_remet_la_route(accuse):
+    """T263 : le pivot ne tient pas la vitesse, il roule dès la Route ON. Plus rien n'est à reprendre."""
+    sel = fabriquer(pools={})
+    out = jouer(sel, 0.0, 40.0, [(0.0, marche), (1.0, _poi("anneaux")), (4.4, accuse),
+                                 (5.0, lambda s, t: s.sur_route_state("goto", t)), (7.0, lambda s, t: s.sur_route_state("arrived", t)),
+                                 (9.0, lambda s, t: s.sur_route_state("on", t))])
+    assert moves(out) == [(4.3, PIVOT_LUBIE("anneaux"))]
+    assert sel.reprise is None
+
+
+def test_un_stop_de_didier_apres_le_pivot_garde_la_reprise_quand_la_route_revient():
+    """Ce « stop »-là tient la vitesse à 0 : sans son « go », il resterait planté sur une route allumée."""
+    sel = fabriquer(pools={})
+    out = jouer(sel, 0.0, 40.0, [(0.0, marche), (1.0, _poi("anneaux")), (4.4, reponse_pivot("anneaux")),
+                                 (5.0, lambda s, t: s.sur_route_state("goto", t)), (7.0, lambda s, t: s.sur_route_state("arrived", t)),
+                                 (8.0, lambda s, t: s.envoyer_stop("didier", t)), (9.0, lambda s, t: s.sur_route_state("on", t))])
+    assert [m for _, m in moves(out)] == [PIVOT_LUBIE("anneaux"), STOP_DIDIER, GO_DIDIER]
+
+
 def test_s2c_regie_muette_repli_sur_stop_apres_3_s():
     """Ni réponse ni « goto » en durees_s.deplacement_accuse (3 s) : « stop ». La lubie ne finit pas
     avant (sa fin prévue, 6 s après son début, tombait AVANT le repli)."""
@@ -373,12 +402,11 @@ def _presence(s, t):
 
 def test_s2c_a1_superviseur_exigeant_absent_pas_de_pivot_stop():
     """2e relecture adverse (28/11) : le pivot DÉPLACE le corps — sans superviseur (mode
-    exigeant, aucun battement de console), pas de pivot, le « stop » d'avant S2c. Mutation :
-    garde retirée -> le pivot partait à 4,3 s."""
-    out = jouer(fabriquer({"superviseur.mode": "exigeant"}), 0.0, 9.0, [(0.0, marche), (1.0, _poi("anneaux"))])
-    assert moves(out) == [(4.3, STOP_DIDIER)]
-    assert [(t, p["pourquoi"]) for t, p in journal(out, "lubie_sans_pivot")] == [
-        (4.3, "lubie « anneaux » : pas de pivot, personne ne surveille (page fermée) → il s'arrête sans se tourner")]
+    exigeant, page fermée à 3,25 s), pas de pivot. Depuis le 31/12, sa route seule est arrêtée
+    d'abord, comme par David."""
+    out = jouer(fabriquer({"superviseur.mode": "exigeant"}), 0.0, 9.0, [(0.0, marche), (1.0, _poi("anneaux"))] + [
+        (0.25 + k / 2, lambda s, t: s.sur_console({"presence": True}, t)) for k in range(7)])
+    assert [m for _, m in moves(out)] == [STOP_DAVID]
 
 
 def test_s2c_a1_superviseur_exigeant_present_il_pivote():
@@ -420,10 +448,21 @@ def test_s2c_stop_de_david_pendant_le_pivot_ni_reprise_ni_go():
 def test_lubie_refusee_par_la_console_dans_les_3_s(ordre):
     out = jouer(fabriquer(), 0.0, 8.0, [(0.0, marche), (1.0, _poi("anneaux")),
                                         (2.5, lambda s, t: s.sur_console(ordre, t))])
-    assert STOP_DIDIER not in [m for _, m in moves(out)]
+    # À 5,6 s, c'est « va là » que le régisseur de ce banc laisse sans réponse (spec S1, 7 quinquies) : il roulait, il
+    # repartira après 17,1 s de silence.
+    va_la = ordre["cmd"] == "va_la"
+    assert [t for t, m in moves(out) if m == STOP_DIDIER] == ([5.6] if va_la else [])
+    assert [(t, p["delai_s"]) for t, p in journal(out, "reprise_armee")] == ([(5.6, 17.1)] if va_la else [])
     assert journal(out, "arret_didier") == []
     # Refusée À L'INSTANT de l'ordre (pas au choix suivant, 2 s plus tard).
     assert [(t, p["action"]) for t, p in journal(out, "annulation")] == [(2.5, "lubie")]
+
+
+def test_pas_de_lubie_tenu_arrete_sur_sa_route():
+    """STOP IMPRO puis impro rallumée : la route est « on », tenue, sans reprise. Une lubie en armerait une."""
+    tenu = {"seance": "en_cours", "arret_vocal": True}
+    out = jouer(fabriquer(pools={}), 0.0, 60.0, [(0.0, marche), (0.5, lambda s, t: s.sur_seance(tenu, t)), (1.0, _poi("anneaux"))])
+    assert moves(out) == [] and journal(out, "arret_didier") == []
 
 
 def test_pas_de_lubie_hors_route_ni_sous_verrou():
@@ -534,7 +573,7 @@ def _trois_deplacements(sel):
     for i, t0 in enumerate((1.0, 13.0, 25.0, 37.0)):
         evs.append((t0, lambda s, t: s.sur_chat_move_bouche({"cmd": "avancer", "metres": 1.0}, t)))
         evs.append((t0 + 1.0, lambda s, t: s.sur_route_state("goto", t)))
-        evs.append((t0 + 2.0, lambda s, t: s.sur_goto_result({"result": "arrived"}, t)))
+        evs.append((t0 + 2.0, lambda s, t: (s.sur_goto_result({"result": "arrived"}, t), s.sur_route_state("arrived", t))))
     return jouer(sel, 0.0, 45.0, evs)
 
 
@@ -607,15 +646,16 @@ def test_va_la_cible_inconnue_refusee():
 
 def test_superviseur_exigeant_absent_aucun_deplacement():
     sel = fabriquer({"superviseur.mode": "exigeant"})
-    out = jouer(sel, 0.0, 3.0, [(0.0, marche),
+    out = jouer(sel, 0.0, 3.0, [(0.0, marche), (0.0, lambda s, t: s.sur_route_state("off", t)),
                                 (1.0, lambda s, t: s.sur_console({"cmd": "va_la", "cible": "anneaux"}, t))])
     assert moves(out) == []
     sel2 = fabriquer({"superviseur.mode": "exigeant"})
-    out2 = jouer(sel2, 0.0, 3.0, [(0.0, marche),
+    out2 = jouer(sel2, 0.0, 3.0, [(0.0, marche), (0.0, lambda s, t: s.sur_route_state("off", t)),
                                   (1.0, lambda s, t: s.sur_console({"cmd": "va_la", "cible": "anneaux",
                                                                     "presence": True}, t))])
-    assert [m for _, m in moves(out2)] == [{"cmd": "aller_voir", "objet": "anneaux", "id": "carte/anneaux",
-                                           "origine": "david"}]
+    # Un seul battement, à 1,0 s : parti, puis arrêté.
+    assert moves(out2) == [(1.0, {"cmd": "aller_voir", "objet": "anneaux", "id": "carte/anneaux", "origine": "david"}),
+                           (2.1, STOP_DAVID)]
 
 
 def test_reviens_envoie_go():
@@ -726,7 +766,11 @@ def test_sans_parole_le_go_part_au_silence_tire():
 # ================================================================== approches bornées (David, 02/11)
 def jouer_avec_regisseur(sel, t1, evenements=(), continu=None):
     """Comme jouer(), mais chaque demande de manœuvre (chat_move objet) est
-    accusée (route_state goto) au tick suivant et arrivée 1 s après."""
+    accusée (route_state goto) au tick suivant et arrivée 1 s après : l'issue, puis l'état, comme le pilote."""
+    def arrive(t):
+        sel.sur_goto_result({"result": "arrived"}, t)
+        if sel.route_state == "goto":
+            sel.sur_route_state("arrived", t)
     evs = sorted(evenements, key=lambda e: e[0])
     out, a_faire = [], []
     for i in range(int(round(t1 / 0.1)) + 1):
@@ -744,7 +788,7 @@ def jouer_avec_regisseur(sel, t1, evenements=(), continu=None):
             out.append((t,) + so)
             if so[0] == "chat_move" and isinstance(so[1], dict):
                 a_faire.append((t + 0.1, lambda tt: sel.sur_route_state("goto", tt)))
-                a_faire.append((t + 1.0, lambda tt: sel.sur_goto_result({"result": "arrived"}, tt)))
+                a_faire.append((t + 1.0, arrive))
     return out
 
 
@@ -789,8 +833,8 @@ def _bouche_puis_lubie(**surcharges):
         (0.0, marche),
         (1.0, lambda s, t: s.sur_chat_move_bouche({"cmd": "aller_voir", "objet": "banc"}, t)),
         # David relance (go console) : la reprise armée tombe, seul le réfractaire commun reste.
-        (20.0, lambda s, t: s.sur_console({"cmd": "go"}, t)),
-        (20.5, lambda s, t: s.sur_route_state("on", t)),
+        (15.0, lambda s, t: s.sur_console({"cmd": "go"}, t)),       # avant la reprise de Didier, due à 19,1 s
+        (15.5, lambda s, t: s.sur_route_state("on", t)),
         (30.0, _poi("anneaux")),
         (45.0, lambda s, t: s.sur_chat_move_bouche({"cmd": "avancer", "metres": 1.0}, t)),
     ])
@@ -806,7 +850,7 @@ def test_demande_de_la_bouche_n_est_pas_un_arret_de_didier():
     out = _bouche_puis_lubie()
     assert [(t, p["kind"]) for t, p in journal(out, "arret_didier")] == [(33.3, "lubie")]
     assert decisions(out) == [(30.3, "lubie", "anneaux")]
-    assert moves(out) == [(1.0, {"cmd": "aller_voir", "objet": "banc"}), (20.0, GO_DAVID),
+    assert moves(out) == [(1.0, {"cmd": "aller_voir", "objet": "banc"}), (15.0, GO_DAVID),
                           (33.3, PIVOT_LUBIE("anneaux")), (45.0, {"cmd": "avancer", "metres": 1.0})]
 
 

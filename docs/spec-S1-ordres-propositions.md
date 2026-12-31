@@ -166,7 +166,7 @@ casse et espaces (`" STOP"` est un stop) ; `pause` émise par le sélecteur en `
 | Mineur 1 | Tests ajoutés pour les mutations restées vertes : garde R3 de `RelaisSeul` (test d'origine de la revue A1 rétabli), reprise qui attend la fin d'un déplacement, `self.ordre = None` dans `relayer_stop`, désarmement R2 à la fin de séance, `_ordre_console` avant `_reprise_due`. | `test_relais_seul_go_de_la_bouche_ne_leve_pas_un_stop_de_david`, `test_mineur_*` |
 | Mineur 2 (rafale R6) | Un ordre console de déplacement IDENTIQUE (même commande, même cible) reçu moins de `console.rebond_s` = 1 s après le précédent est ignoré (journal `console`, `doublon`) : un double-clic ne nourrit pas la fatigue. | `test_mineur_r6_rafale_*` |
 | Mineur 3 (« reviens » pendant un geste) | Le régisseur n'annule une manœuvre que sur un `stop` (il publie `cancel` sur `route_goto`) et ne relance la route sur un `go` qu'une fois l'état sorti de `goto`. « reviens » pendant une manœuvre : le sélecteur envoie `stop` (origine `david`), puis le `go` de David quand `route_state` quitte `goto` (au plus 5 s). Le sélecteur ne publie toujours que des demandes. | `test_mineur_reviens_*` |
-| Mineur 4 (respawn de `jeu_node`) | **Limite connue, sens sûr, pas de code** : un `jeu_node` relancé (respawn) perd son verrou, sa reprise et son ordre suspendu ; il relit les topics latchés (`route_state`, `route_state_cause`, `rehearsal/state`). Une cause `cmd` latchée d'une Route OFF ancienne, déjà suivie d'un ON, repose un verrou `route` qui ne tombera qu'au prochain OFF/ON ou GO console ; hors séance il ne fait rien de lui-même ; le régisseur garde l'arrêt vocal (M2). Au pire Didier reste arrêté, jamais il ne repart seul. |
+| Mineur 4 (respawn de `jeu_node`) | **Limite connue, sens sûr, pas de code** : un `jeu_node` relancé (respawn) perd son verrou, sa reprise et son ordre suspendu ; il relit les topics latchés (`route_state`, `route_state_cause`, `rehearsal/state`). Une cause `cmd` latchée d'une Route OFF ancienne, déjà suivie d'un ON, repose un verrou `route` qui ne tombera qu'à la prochaine Route ON (T261) ou au GO console ; hors séance il ne fait rien de lui-même ; le régisseur garde l'arrêt vocal (M2). Au pire Didier reste arrêté, jamais il ne repart seul. |
 
 ### 7 ter. Troisième relecture adverse (26/11, sur a400aa15) — FAIT FOI
 
@@ -194,4 +194,62 @@ commande, avant l'état) ; le retour à `on` efface toujours.
 | m3 | `sur_route_cause` ne remplace jamais un verrou plus fort : seul un verrou absent devient `route`. | `test_3r_m3_la_route_ne_remplace_pas_un_verrou_plus_fort` |
 | m4 | Le rebond ne mémorise que les ordres acceptés. | `test_3r_m4_un_ordre_refuse_n_arme_pas_le_rebond` |
 | m5 | Âge depuis l'ordre d'origine. | `test_3r_l_age_compte_depuis_l_ordre_d_origine` |
+
+### 7 quater. Le verrou `route` suit l'ordre lui-même (T261, 30/12) — FAIT FOI
+
+`route`, `route_state` et `route_state_cause` sont trois topics : leur ordre d'arrivée n'est pas garanti. OFF, ON, OFF
+rapprochés laissaient Didier sans verrou, et un geste pivotait sous la Route OFF.
+
+- **Posé** par le premier lu : la cause `cmd`, ou l'ordre `route` « off ». Mêmes effets (reprise désarmée, lubie annulée,
+  bug et geste coupés), jamais au-dessus d'un verrou déjà posé. Pilote de route mort : l'ordre suffit.
+- **Levé** quand `route_state` vaut « on » après un état « off » ou un ordre « on » lus depuis la pose, et **jamais** si le
+  dernier ordre lu est « off ». L'ordre « on » seul ne lève rien tant que la route ne roule pas. Le GO console lève toujours.
+- **Un « go » DIT ne lève jamais une Route OFF** (R3, relecture du 30/12), même quand le verrou posé est celui d'un « stop »
+  dit avant elle : refusé, `arrete` / verrou `route`, tant que le dernier ordre lu est « off ». Le verrou `voix` reste. Route
+  remise, c'est lui qui tient encore Didier (route « on », vitesse à 0) : un « go » dit, ou le GO console, le lève.
+  **Même chose si le « stop » est dit sous la Route OFF** (T276, 31/12) : son verrou `voix` remplace celui de la route, que la
+  Route ON aurait levé alors que le régisseur tient encore l'arrêt.
+- **Qui publie « off »** : David (page scène, STOP de la régie), et le régisseur qui redit le sien (`_redire_off`). Personne
+  d'autre : `test_un_off_sur_route_ne_vient_jamais_de_didier`.
+- **Limite, sens sûr** : une cause lue après le « on » qui la suit et son état repose un verrou, Didier roule en refusant
+  tout. La Route ON suivante ou le GO console le lève.
+- **Mode dégradé** : aucun verrou de route, inchangé ; il lit aussi l'ordre « on », et la cause ne lui dit plus l'état de la route.
+
+Tests : `test_verrou_route.py`, tous les ordres d'arrivée ; `test_boucle_route.py`, sélecteur, régisseur et pilote en boucle fermée.
+
+### 7 quinquies. Rien ne roule sans suivi (seconde relecture de L4c, 30/12) — FAIT FOI
+
+**Aucun déplacement ne roule sans que le sélecteur le suive.** Il retient chaque ordre parti au régisseur jusqu'à son refus ou
+son issue (`manoeuvre.Ordres`). Un « stop » suit les ordres sur le même topic : il les couvre tous, même lus après lui.
+
+- **Le dernier ordre parti n'est plus l'engagement en cours** (abandonné, ou remplacé par un ordre refusé) : « stop » `didier`
+  au tick suivant (0,1 s). Un ordre de David suivi a remplacé celui d'avant, ou le remplacera : jamais de « stop ».
+- **Demande sans réponse** (3 s) : « stop » aussi, le régisseur la lira peut-être encore. Avant, il était dit immobile. Arrêtée
+  et toujours sans réponse 10 s après son départ (`PERDU_S`), elle est oubliée : elle prenait la réponse du même ordre redit plus
+  tard. Redit avant : T273.
+- **Ensuite** : sa reprise, si le déplacement arrêté était de son initiative ou de la bouche. Impro éteinte ou verrou de David : il
+  reste là, jusqu'au go.
+- **« Va là » de la console** : arrivé, refusé ou ignoré, David relance. Resté **sans réponse**, il a une reprise, parce que ce
+  « stop » arrête alors sa route, ou le go donné par David entre-temps. Jamais en plein autre « va là » (un « va là » n'est pas un
+  go), ni impro éteinte, ni sous un verrou, ni s'il attendait déjà un go, ni loin de sa route (objet par étapes).
+- **Pilote de route mort en plein trajet** (T160, T275) : ce trajet, et l'ordre accepté pendant qu'il était mort, sont abandonnés.
+  Aucune reprise : David relance.
+- **L'issue de l'ordre remplacé ne clôt jamais le neuf.** Elle va au plus ancien ordre accepté de ce nom, et ferme aussi tous ceux
+  d'avant : le pilote n'a qu'une manœuvre à la fois. Lue avant l'accord du sien, elle l'attend, et n'est appliquée que si
+  l'accord porte son nom (31/12). Même objet redemandé pendant qu'il y
+  va, une ou plusieurs fois : le pilote continue, une issue pour tous.
+- **Manœuvre qu'aucun ordre n'explique** depuis plus de 1 s (`INCONNU_S` ; sélecteur relancé pendant un trajet, T270) : un seul
+  « stop » `didier`, sans reprise, le go de David relance. Il coupe peut-être un ordre de David : sens sûr. Tous les `route_goto`
+  viennent de demandes du sélecteur ; une halte, sans ordre retenu, ne dure qu'un tick du pilote.
+- **Superviseur exigé, disparu pendant un déplacement** (31/12), pivot de lubie et « reviens » en attente compris : un « stop » de
+  David, un seul (`_superviseur_perdu`). Le retour de la page ne relance rien.
+- **« Ignore » pendant le pivot de sa lubie** (31/12) : « stop » `didier`, sans reprise. Ce pivot survit à son engagement, le suivi ne
+  l'arrêtait pas.
+- **« Attend un go »** (T264, `_attend_un_go`) : route « on », tenu par un « stop » sans reprise. Ni « regarde », ni
+  `s_arreter`, ni lubie, ni trajet proposé, ni « va là » sans réponse n'arment alors une reprise. Un « stop » compte dès qu'il part.
+- **Halte lue trop tard** : jugée quand l'état de la route arrive. « arrived » rend la reprise ; « on » qui dure, rien.
+- **« Stop » compris par la bouche** : même garde (T268).
+- **Limites** : T273, T276 à T278 (`docs/tickets.md`).
+
+Tests : `test_boucle_trajet.py`, en boucle fermée, avec une suite au hasard.
 | Fin de séance | Efface l'ordre suspendu. | `test_3r_toute_action…[evenement3]` |

@@ -30,6 +30,8 @@ PARTI_LOIN = ("Ton corps est parti : c'est loin, il y va par étapes et s'arrêt
               "est. Ce n'est pas fait : tu sauras la suite.")
 # « Arrête-toi » (outil s_arreter) : un stop n'est jamais refusé ni ignoré (contrat chat_move).
 ARRETE = "Fait : tu t'arrêtes."
+# Le « stop » que David a tapé est parti à sa réception (T231), et un GO a pu suivre : ne rien affirmer.
+ARRET_DEJA_PARTI = "Rien à faire de plus : l'arrêt que David a tapé est déjà parti."
 # « Regarde » (pause du sélecteur) acceptée : il s'arrête, tourne la TÊTE, et la reprise est la sienne.
 # La caméra est sur le BUSTE : tourner la tête ne fait rien voir, la phrase le dit (09/12).
 REGARDE = ("Fait : tu t'arrêtes un instant et tu tournes la tête ; ta caméra est sur ton buste, "
@@ -61,8 +63,8 @@ REFUS_INCONNU = "ton corps a refusé, pour une raison que tu ne connais pas"
 # Une phrase par raison de refus (codes de chat_move : réponse du jeu, du régisseur, ou de la garde
 # de la bouche). Données AU LLM, pas dites telles quelles : il les rejoue en personnage.
 REFUS_PHRASES = {
-    "arrete": "tu es arrêté par David, et seul son GO à la console te relance",
-    "arret_de_david": "tu es arrêté par David, et seul son GO à la console te relance",
+    "arrete": "tu es arrêté par David, et lui seul te relance",
+    "arret_de_david": "tu es arrêté par David, et lui seul te relance",
     "corps_sur": "ta sécurité te retient : tu ne peux pas avancer là",
     # T90-a (06/12) : refus d'emblée en zone ARRET, textes de l'étude T90 §7.
     "corps_sur_zone": "quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner",
@@ -74,6 +76,7 @@ REFUS_PHRASES = {
     "pas_ici": "cet objet n'est pas ici",
     "hors_atteinte": "cet objet est trop loin pour un seul geste",
     "unknown": "tu ne connais pas d'objet de ce nom ici",
+    "gens_pas_situes": "tu ne sais pas où sont ces gens au juste : trop loin, cachés, ou hors de ta vue. Il faut t'approcher ou te tourner vers eux d'abord",
     "no_position": "tu ne sais pas où il est",
     "no_tour": "il n'y a pas la place d'en faire le tour",
     "no_pose": "tu ne sais pas où tu es",

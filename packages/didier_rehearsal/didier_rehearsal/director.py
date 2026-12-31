@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, List, Tuple
 
 from theatre_contrats import stringtime
@@ -150,13 +150,15 @@ class Director:
 
     def _begin(self, f: Fault, now_s: float, start_rel: float) -> List[Action]:
         """Démarre f (fin prévue à start_rel + durée) — ou la SAUTE si sa cible
-        est occupée, jamais empilée. Dans tous les cas elle quitte « pending »."""
-        if f.target in self._active_targets:
+        est occupée, jamais empilée, ou si un tick en retard la trouve déjà finie (ponctuelle : RETARD_MAX_S).
+        En retard, elle part avec sa durée RESTANTE. Dans tous les cas elle quitte « pending »."""
+        dur = min(f.duration_s, FAULT_MAX_DURATION_S[f.type])
+        reste = round(start_rel + (dur or RETARD_MAX_S) - (now_s - self._t0), 3)     # à la ms, comme les ordres aux exécuteurs
+        if f.target in self._active_targets or reste <= 0.0:
             self._status[f.id] = "skipped"
             return [Action("skip", f, now_s)]
         self._status[f.id] = "active"
-        actions = [Action("start", f, now_s)]
-        dur = min(f.duration_s, FAULT_MAX_DURATION_S[f.type])
+        actions = [Action("start", replace(f, duration_s=reste) if dur > 0.0 else f, now_s)]
         if dur <= 0.0:
             # Ponctuelle : start et stop dans le même tick.
             actions.append(self._stop(f.id, now_s))
@@ -171,12 +173,7 @@ class Director:
         rel = now_s - self._t0
         # 1. arrêts dus (avant les démarrages : libère les cibles)
         actions = self._due_stops(rel, now_s)
-        # 2. démarrages dus
-        for f in self.scenario.faults:
-            if self._status[f.id] != "pending" or rel < f.t_s:
-                continue
-            actions.extend(self._begin(f, now_s, f.t_s))
-        # 3. fin de scénario
+        # 2. fin de scénario (avant les démarrages : rien ne part après la fin, même en retard)
         if rel >= self.scenario.duration_s:
             for fid in list(self._active_targets.values()):
                 actions.append(self._stop(fid, now_s))
@@ -185,10 +182,17 @@ class Director:
                     self._status[fid] = "skipped"
             self._ended = True
             actions.append(Action("end", None, now_s))
+            return actions
+        # 3. démarrages dus
+        for f in self.scenario.faults:
+            if self._status[f.id] != "pending" or rel < f.t_s:
+                continue
+            actions.extend(self._begin(f, now_s, f.t_s))
         return actions
 
 
 MESSAGE_TYPES = ("instruction", "chat")
+RETARD_MAX_S = 5.0      # panne ponctuelle : au-delà, une reprise de gel la jouerait hors de sa scène
 
 
 def messages(f: Fault, kind: str) -> List[Tuple[str, str]]:
@@ -274,8 +278,10 @@ def fader_moved(value: float, reference: float) -> bool:
 def curseur_bouge(value: float, reference: float | None) -> bool:
     """David a-t-il bougé le curseur depuis `reference` (sa position à son dernier geste, pas la
     dernière reçue : un glissement lent finit par compter) ? Même seuil que fader_moved, plus
-    toute mise à 0 : c'est un arrêt, même d'un seul cran."""
-    return reference is None or fader_moved(value, reference) or value == 0 != reference
+    toute mise à 0 : c'est un arrêt, même d'un seul cran ; et toute sortie de 0 d'un cran entier (0,05, le pas de
+    la page) : tue, le sélecteur le croyait encore à 0. En dessous, c'est le bruit du boîtier au repos."""
+    return (reference is None or fader_moved(value, reference) or value == 0 != reference
+            or (reference == 0 and round(value, 6) >= EXTERNAL_SPEED_DELTA))
 
 
 def vitesse_tenue(*, arret_vocal: bool, panne_speed: float | None,
@@ -481,7 +487,8 @@ class VoiceMove:
                 and self._hold_origine == CHAT_MOVE_ORIGINE_DAVID):
             # AVANT l'anti-rebond : une proposition ignorée ne compte pas comme dernier ordre.
             return VoiceDecision("ignored", "arret_de_david")
-        if (cmd == "go" and self._last is not None and self._last[0] == "go"
+        # T269 : arrêté entre les deux par sa manœuvre (`rejoin`), le second n'est plus une redite.
+        if (cmd == "go" and not rejoin and self._last is not None and self._last[0] == "go"
                 and now_s - self._last[1] < self.debounce_s):
             return VoiceDecision("ignored", "rebond")
         self._last = (cmd, now_s)
@@ -644,7 +651,8 @@ class GotoPolicy:
        (par notre cancel : stop, abort) ou goto_abort (route_driver l'a
        abandonnée seul : délai, distance — la raison est dans son log) ;
      - autoriser la REPRISE (« go », fader) d'un Didier arrêté par elle :
-       rejoin_allowed, qui ne vaut JAMAIS contre un `off` de David ;
+       rejoin_allowed, qui ne vaut JAMAIS contre un `off` de David, connu par l'ordre ou par
+       sa seule cause (arrivé, elle vaut même si la manœuvre n'est plus « la nôtre », T262) ;
      - lever l'ambiguïté de la cause latchée : « cmd » peut dater d'un `off`
        de David suivi d'un `on` ; un état « off » qui SUIT notre manœuvre
        n'est pas un `off` de David (off_by_david).
@@ -675,6 +683,8 @@ class GotoPolicy:
         self._seen_goto = False
         self._cancel_by: str | None = None
         self._arrival_speed: float | None = None
+        self._cause_lue = False             # première cause reçue ? (latchée : elle peut être ancienne)
+        self._off_par_cause = False         # cause « cmd » publiée depuis la dernière manœuvre acceptée
 
     @property
     def owned(self) -> str | None:
@@ -686,6 +696,7 @@ class GotoPolicy:
         joué (cf. GO DIFFÉRÉ)."""
         self._reset(name)
         self._pivot_lubie = pivot_lubie
+        self._off_par_cause = False
 
     def cancel(self, by: str) -> None:
         """Nous envoyons « cancel » (stop vocal, abort) : l'issue sera goto_cancelled."""
@@ -775,14 +786,23 @@ class GotoPolicy:
         self.release()
         return event
 
-    def note_cause(self) -> None:
+    def note_cause(self, cause: str | None = None) -> None:
+        """Cause lue. « cmd » : David vient de couper la route, même si ni l'ordre ni l'état « off » ne sont encore
+        lus ; plus de reprise jusqu'à la prochaine manœuvre acceptée. Une Route ON n'a rien à effacer : elle met la
+        route à « on », et seule une manœuvre acceptée ramène « arrived » ; lue ici avant un `off` qui la suit, elle
+        rendrait la reprise contre lui. La toute première cause est la latchée du démarrage : elle ne dit rien de neuf."""
         self.release()
+        self._off_par_cause = self._off_par_cause or (cause == "cmd" and self._cause_lue)
+        self._cause_lue = True
 
     def rejoin_allowed(self, latched_state: str | None, off_by_cmd: bool) -> bool:
-        """« go » / fader peuvent-ils relancer la route ? Seulement si Didier
-        est arrêté par NOTRE manœuvre (arrivé, ou abandonnée -> « off ») et
-        qu'aucun `off` de David n'a été vu depuis."""
-        return self._name is not None and latched_state in ("arrived", "off") and not off_by_cmd
+        """« go » / fader peuvent-ils relancer la route ? Seulement si Didier est arrêté par une manœuvre
+        et qu'aucun `off` de David n'a été vu depuis. « arrived » suffit : nous seuls en ordonnons, même
+        si une Route ON lue en retard nous a retiré celle-ci (T262). « off » : il faut que ce soit la NÔTRE.
+        Un `off` connu par sa seule cause compte aussi (note_cause)."""
+        if off_by_cmd or self._off_par_cause:
+            return False
+        return latched_state == "arrived" or (latched_state == "off" and self._name is not None)
 
     def off_by_david(self, latched_state: str | None, cause: str | None, off_by_cmd: bool) -> bool:
         """Refus « route_off_by_david » (spec §3) : `off` vu sur `route`, ou

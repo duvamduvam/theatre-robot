@@ -83,6 +83,11 @@ def test_b2_rouge(attendus, durees, motif):
     assert bon is False and motif in detail
 
 
+@pytest.mark.parametrize("duree,bon", [(43.0, True), (43.2, False)])
+def test_b2_une_danse_a_droit_a_sa_chanson(duree, bon):
+    assert v.b2_il_fait_du_bruit(releve(), ["a.wav"], {"a.wav": duree}, 10.0, 14.0, danse=True)[0] is bon
+
+
 def test_b2_rouge_son_non_lance_ou_erreur():
     assert v.b2_il_fait_du_bruit(releve(son_lance=False), ["a.wav"], {"a.wav": 1.0}, 10.0, 14.0)[0] is False
     r = releve()
@@ -222,6 +227,105 @@ def test_roues_pivotent():
     assert v.roues_pivotent(r, 10.0, 14.0)[0] is None
 
 
+NAN = float("nan")
+
+
+def immobile():
+    return releve(profil=lambda t: (0.0, 0.0))
+
+
+@pytest.mark.parametrize("cmd", [(11.0, NAN, 0.0), (11.0, 0.0, NAN), (11.0, float("inf"), 0.0)])
+def test_roues_a_zero_consigne_non_finie_rouge(cmd):
+    """T305 (revue Astra 8.6) : NaN > seuil est faux, une consigne NaN passait pour nulle."""
+    r = immobile()
+    r.cmd = sorted(r.cmd + [cmd])
+    bon, detail = v.roues_a_zero(r, 10.0, 14.0, 0.5)
+    assert bon is False and detail.startswith("1 consigne(s)")
+    r = releve()
+    r.cmd = sorted(r.cmd + [cmd])
+    assert v.roues_pivotent(r, 10.8, 13.0)[0] is False
+
+
+def test_mesure_non_finie_jamais_verte():
+    r = immobile()
+    r.vitesses = [(t, NAN, NAN) for t, _, _ in r.vitesses]
+    assert v.roues_a_zero(r, 10.0, 14.0, 0.5) == (None, v.RIEN)
+    r = immobile()
+    r.poses[60] = (r.poses[60][0], NAN, 0.0, 0.0)
+    assert v.roues_a_zero(r, 10.0, 14.0, 0.5) == (None, v.RIEN)
+    r = releve()
+    r.vitesses = [(t, NAN, NAN) if t > 14.0 else (t, vx, w) for t, vx, w in r.vitesses]
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0) == (None, v.RIEN)
+    r = en_route()
+    r.vitesses = [(t, NAN, NAN) if 10.0 <= t <= 14.0 else (t, vx, w) for t, vx, w in r.vitesses]
+    assert v.b8_il_pile(r, "essai", 10.0, 0.8)[0] is False                    # jamais vu à l'arrêt
+    assert v.b10_il_ne_force_pas(obstacle(demande=[(11.0, NAN, NAN)]), "essai", 9.9, 4.0)[0] is None
+
+
+def test_un_zero_tardif_n_efface_pas_la_consigne_a_l_echeance():
+    """T305 (revue Astra 8.7) : roues bloquées, dernière consigne non nulle à +0,4 s, zéro à +1,55 s seulement."""
+    r = immobile()
+    r.cmd = [(10.4, 0.0, 0.7)] + [(11.55 + i * 0.05, 0.0, 0.0) for i in range(60)]
+    bon, detail = v.roues_a_zero(r, 10.0, 12.0, 0.5)
+    assert bon is False and "dernière à +0.40 s" in detail
+    r.cmd.insert(1, (10.5, 0.0, 0.0))                                         # le zéro arrive à l'échéance même
+    assert v.roues_a_zero(r, 10.0, 12.0, 0.5)[0] is None                      # puis 1,0 s et plus sans rien
+    r.cmd.insert(2, (11.0, 0.0, 0.0))
+    assert v.roues_a_zero(r, 10.0, 12.0, 0.5)[0] is True
+
+
+def test_roues_a_zero_sans_consigne_mesuree():
+    """T305 (revue Astra 8.8) : un cmd_vel absent ou devenu muet ne dit pas « zéro »."""
+    r = immobile()
+    toutes = r.cmd
+    for cmd in ([], [c for c in toutes if c[0] < 12.9], [c for c in toutes if c[0] >= 11.0],
+                [c for c in toutes if not 11.0 < c[0] < 12.1]):
+        r.cmd = cmd
+        assert v.roues_a_zero(r, 10.0, 14.0, 0.5) == (None, v.CONSIGNE_MUETTE), len(cmd)
+
+
+def test_un_trou_dans_les_mesures_n_est_jamais_vert():
+    """T305 (revue Astra 8.8) : seuls les bords étaient regardés, un trou de 1,4 s passait."""
+    for nom in ("poses", "vitesses"):
+        r = immobile()
+        setattr(r, nom, [e for e in getattr(r, nom) if not 11.0 < e[0] < 12.4])
+        assert v.roues_a_zero(r, 10.0, 14.0, 0.5) == (None, v.RIEN), nom
+    r = immobile()
+    r.vitesses = r.vitesses[60:61]
+    assert v.roues_a_zero(r, 10.0, 14.0, 0.5) == (None, v.RIEN)
+
+
+def test_roues_pivotent_exige_une_consigne_entendue_de_bout_en_bout():
+    """R1 à R3 : un seul message suffisait à dire « jamais d'avance aux moteurs »."""
+    r = releve()
+    toutes = r.cmd
+    for cmd in ([], [c for c in toutes if c[0] >= 10.9], [c for c in toutes if c[0] <= 11.5],
+                [c for c in toutes if not 11.0 < c[0] < 12.1], [next(c for c in toutes if c[0] > 10.8 and c[2])]):
+        r.cmd = cmd
+        assert v.roues_pivotent(r, 10.8, 13.0) == (None, v.CONSIGNE_MUETTE), len(cmd)
+    r.cmd = [(11.0, 0.2, 0.7)]                                                # l'avance vue, elle, est rouge
+    assert v.roues_pivotent(r, 10.8, 13.0)[0] is False
+    r = geste()
+    r.cmd = [c for c in r.cmd if not 11.0 < c[0] < 12.1]
+    assert r3(r) == (None, "pendant : " + v.CONSIGNE_MUETTE)
+
+
+def test_roues_pivotent_vitesses_trouees_ou_isolees_non_jugeables():
+    """`_couverts` : quelques vitesses hautes ne disent pas qu'il n'a jamais avancé entre elles."""
+    for garder in (lambda t: not 11.0 < t < 11.8, lambda t: t < 11.5, lambda t: 11.0 <= t <= 11.05):
+        r = releve()
+        r.vitesses = [e for e in r.vitesses if garder(e[0])]
+        assert v.roues_pivotent(r, 10.8, 13.0) == (None, v.RIEN)
+
+
+def test_b8_vitesses_trouees_non_jugeables():
+    """`_couverts` : positions entières, vitesses muettes en plein pivot."""
+    r = en_route()
+    assert v.b8_il_pile(r, "essai", 10.0, 0.8)[0] is True
+    r.vitesses = [e for e in r.vitesses if not 11.6 < e[0] < 12.4]
+    assert v.b8_il_pile(r, "essai", 10.0, 0.8) == (None, v.RIEN)
+
+
 def geste(arret=10.4, lance=True, pendant=0.0, apres=0.0):
     """Il avance à 0,2 m/s, le bug « essai » (pivots de 10,8 à 13,0) est lancé à 10,0, le geste s'arrête à
     `arret` ; `pendant` : avance pendant les pivots ; `apres` : rotation une fois le bug fini."""
@@ -275,7 +379,7 @@ BUGS_JOUES = SIM.parents[1] / "data" / "json" / "sequences" / "bugs-joues"
 def test_rotation_nette_des_bugs():
     nettes = {f.stem: v.rotation_nette(json.loads(f.read_text(encoding="utf-8"))) for f in BUGS_JOUES.glob("*.json")}
     assert nettes.pop("mise_a_jour") == pytest.approx(363.8, abs=0.1)
-    assert len(nettes) == 6 and all(abs(n) < 0.5 for n in nettes.values()), nettes
+    assert len(nettes) == 8 and all(abs(n) < 0.5 for n in nettes.values()), nettes
 
 
 def test_b4_un_tour_sans_retour_a_droit_au_glissement():
@@ -463,6 +567,16 @@ def test_b6_rouge(r, motif):
     assert bon is False and motif in detail
 
 
+def test_b6_roues_non_jugeables_se_rejoue():
+    """« Non jugeable » était rangé avec les fautes : un rouge définitif, jamais rejoué (validate-bugs.sh)."""
+    r = coupe()
+    r.cmd = [c for c in r.cmd if c[0] < 11.6]
+    r.cmd = [(t, 0.0, 0.0) for t, _, _ in r.cmd]
+    assert v.b6_il_se_coupe(r, "essai", 9.9, 12.0) == (None, "roues : " + v.CONSIGNE_MUETTE)
+    r.audios.clear()                                                 # une vraie faute reste un rouge
+    assert v.b6_il_se_coupe(r, "essai", 9.9, 12.0)[0] is False
+
+
 def test_b6_sequence_de_repos():
     assert v.b6_il_se_coupe(coupe(etats_apres=[(12.3, "eye-left")]), "essai", 9.9, 12.0)[0] is None
     # Le son non coupé reste un rouge, séquence de repos ou pas.
@@ -473,6 +587,11 @@ def test_b6_sequence_de_repos():
 def test_b7_vert():
     bon, detail = v.b7_il_part_seul(True, [], [], 100.0, 102.05, "tic")
     assert bon is True, detail
+
+
+def test_b7_parti_la_route_finie_non_jugeable_mais_ses_fautes_restent():
+    assert v.b7_il_part_seul(True, [], [], 100.0, None, "tic", arrivee=True)[0] is None
+    assert v.b7_il_part_seul(True, ["tic"], [], 100.0, None, "tic", arrivee=True)[0] is False
 
 
 @pytest.mark.parametrize("args, motif", [
@@ -487,3 +606,63 @@ def test_b7_vert():
 def test_b7_rouge(args, motif):
     bon, detail = v.b7_il_part_seul(*args)
     assert bon is False and motif in detail
+
+
+# --- B7, impro éteinte : toutes les initiatives, et « off » en plein pivot ---------------------
+
+@pytest.mark.parametrize("liste, evenement, vu", [
+    ("etats", "eye-left", "séquence eye-left"),
+    ("intentions", {"action": "lubie", "cible": "titan"}, "intention lubie titan"),
+    ("intentions", {"action": "approcher", "cible": "p1"}, "intention approcher p1"),
+    ("intentions", {"action": "spontanee", "cible": None}, "intention spontanee"),
+    ("gestes", {"cmd": "go", "origine": "didier"}, "geste go"),
+    ("prompts", {"direction": "parle"}, "parole spontanée"),
+])
+def test_initiatives_chacune_compte(liste, evenement, vu):
+    r = v.Releve()
+    getattr(r, liste).append((20.0, evenement))
+    assert v.initiatives(r, 19.0, 21.0) == [vu]
+    assert v.initiatives(r, 20.1, 21.0) == [] == v.initiatives(r, 18.0, 19.9)
+
+
+def test_initiatives_ni_regard_ni_repos_ni_ordre_de_david():
+    r = v.Releve()
+    r.etats = [(20.0, "")]
+    r.intentions = [(20.0, {"action": "regarder", "cible": "p1"}), (20.1, {"action": "rien"})]
+    r.gestes = [(20.0, {"cmd": "stop", "origine": "david"})]
+    assert v.initiatives(r, 19.0, 21.0) == []
+
+
+def eteinte(zero=11.4, fin=11.5, repart=99.0, etats=()):
+    """« off » à t = 11,2 en plein pivot ; écoute jusqu'à 16."""
+    r = releve(fin=fin, profil=lambda t: (0.0, 1.0) if 10.8 <= t < zero else (0.2, 0.0) if t >= repart else (0.0, 0.0))
+    r.etats.extend(etats)
+    return r
+
+
+def test_b7_eteinte_en_pivot_vert():
+    bon, detail = v.b7_eteinte_en_pivot(eteinte(), "essai", 9.9, 11.2, 16.0)
+    assert bon is True, detail
+
+
+@pytest.mark.parametrize("r, t_off, motif", [
+    (eteinte(zero=11.9), 11.2, "bouge encore"),                           # 0,7 s : trop lent
+    (eteinte(repart=15.0), 11.2, "bouge encore"),                         # une reprise
+    (eteinte(fin=12.4), 11.2, "le bug continue plus de 1 s"),
+    (eteinte(etats=[(14.0, "eye-left")]), 11.2, "encore : séquence eye-left"),
+    (eteinte(), 10.5, "ne pivotait pas"),
+    (v.Releve(), 11.2, "aucun second bug"),
+])
+def test_b7_eteinte_en_pivot_rouge(r, t_off, motif):
+    bon, detail = v.b7_eteinte_en_pivot(r, "essai", 9.9, t_off, 16.0)
+    assert bon is False and motif in detail
+
+
+def test_b7_eteinte_en_pivot_sans_mesure():
+    r = eteinte()
+    r.poses = [p for p in r.poses if p[0] < 13.0]                          # positions arrêtées trop tôt
+    assert v.b7_eteinte_en_pivot(r, "essai", 9.9, 11.2, 16.0)[0] is None
+
+
+def test_ecoute_impro_eteinte_dure_une_minute():
+    assert v.ECOUTE_ETEINTE_S == 60.0

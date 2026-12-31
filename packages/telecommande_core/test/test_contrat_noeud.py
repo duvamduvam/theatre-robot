@@ -68,7 +68,7 @@ def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
     assert "create_publisher(DiagnosticArray, DIAGNOSTICS, 10)" in noeud
     ros = _src(PKG / "telecommande_core" / "ros.py")
     assert "qos.volatile(10))" in ros and "qos.latched())" in ros
-    assert "create_publisher(Twist, contrat.CMD_VEL_REMOTE, qos.volatile(10))" in ros
+    assert "create_publisher(Twist, contrat.CMD_VEL_REMOTE, qos.volatile(1))" in ros
     # D23 : aucun éditeur Empty (plus de `superviseur/battement`) ; L4d-1a : UN abonnement Empty best
     # effort, profondeur 1, à `roues/battement` — la QoS de son éditeur, twist_deadman (didier_drive).
     assert "create_publisher(Empty" not in ros

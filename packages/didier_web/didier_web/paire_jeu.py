@@ -18,7 +18,13 @@ Ne lève jamais : un topic illisible vaut absent.
 """
 import json
 
-from theatre_contrats import corps_etat, seance, topics as contrats_topics
+from theatre_contrats import corps_etat, impro, seance, topics as contrats_topics
+
+
+def _impro(topics: dict) -> str:
+    """Impro éteinte : David a joué huit minutes sans un geste inventé, sans le savoir (T288, séance du 30/12)."""
+    lu = (topics.get(contrats_topics.JEU_IMPRO_STATE) or {}).get("msg")
+    return " · IMPRO éteinte, il n'invente rien" if isinstance(lu, dict) and lu.get("impro") == impro.OFF else ""
 
 
 def etat(topics: dict) -> dict:
@@ -28,11 +34,11 @@ def etat(topics: dict) -> dict:
     lu = corps_etat.INCONNU
     if isinstance(corps, dict) and isinstance(corps.get("age_s"), (int, float)):
         lu = corps_etat.lire(json.dumps(corps.get("msg")), 0.0, float(corps["age_s"]))
-    if lu is corps_etat.INCONNU:
+    if not corps_etat.exploitable(lu):      # périmé, illisible, ou l'écrivain ne sait pas lui-même
         return {"allume": None, "texte": "pas de retour du robot"}
     brut = (topics.get(contrats_topics.REHEARSAL_STATE) or {}).get("msg")
     valeur = brut.get("seance") if isinstance(brut, dict) else None
-    if valeur != seance.EN_COURS:
+    if valeur != seance.EN_COURS and not lu.suit:   # « Suis-moi » roule aussi hors séance (T232)
         return {"allume": None, "texte": "séance terminée · GO la relance" if valeur == seance.TERMINEE
                 else "séance pas lancée · GO la lance"}
     if lu.cause in corps_etat.CAUSES_VERROU:   # la table de la télécommande aussi (L5-2a, D37)
@@ -40,7 +46,7 @@ def etat(topics: dict) -> dict:
     if lu.cause in corps_etat.CAUSES_CORPS_SUR:    # T59 : ni GO (pas en route) ni STOP (un GO ne le lève pas)
         return {"allume": None, "texte": "retenu (" + corps_etat.MOT_CORPS_SUR + ")"}
     if lu.marche == corps_etat.EN_ROUTE:
-        return {"allume": "go", "texte": "en route"}
+        return {"allume": "go", "texte": "en route" + _impro(topics)}
     if lu.marche == corps_etat.GESTE:
         return {"allume": "go", "texte": "en plein geste"}
     didier = corps_etat.arret_de_didier(lu)

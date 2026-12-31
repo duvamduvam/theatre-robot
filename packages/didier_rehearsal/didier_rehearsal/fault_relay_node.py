@@ -8,6 +8,7 @@ seulement l'I/O : abonnement amont, publication aval, traduction du sentinel
 ZERO en message nul du bon type. Paramètre `relay` = clé de contracts.RELAYS.
 """
 import logging
+import math
 import os
 import time
 
@@ -15,7 +16,7 @@ import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
-from theatre_contrats import stringtime
+from theatre_contrats import qos, stringtime, topics
 
 from didier_rehearsal.contracts import HEARTBEAT_TOPIC, RELAYS, RELAY_CMD_TOPIC, check_domain
 from didier_rehearsal.fault_relay import ZERO, FaultRelay
@@ -44,6 +45,7 @@ class FaultRelayNode(Node):
         self.create_subscription(self.msg_type, upstream, self._on_msg, 1)
         self.create_subscription(StringTime, RELAY_CMD_TOPIC, self._on_cmd, 10)
         self.create_subscription(StringTime, HEARTBEAT_TOPIC, self._on_heartbeat, 10)
+        self.create_subscription(StringTime, topics.ROUTE_STATE, self._on_route_state, qos.latched())
         self.create_timer(0.05, self._tick)   # 20 Hz : relâche des retards + chien de garde
         self._last_op = "pass"
         # Le nom est le même que le node pour pouvoir en lancer plusieurs.
@@ -62,6 +64,10 @@ class FaultRelayNode(Node):
     def _tick(self):
         self._emit(self.relay.tick(_now_ms()))
 
+    def _on_route_state(self, msg):
+        if msg.msg == "off":
+            self._emit(self.relay.purger())
+
     def _on_heartbeat(self, _msg):
         self.relay.heartbeat(_now_ms())
 
@@ -76,9 +82,13 @@ class FaultRelayNode(Node):
         if not isinstance(cmd, dict) or cmd.get("relay") != self.relay.name:
             return   # pas pour moi
         now = _now_ms()
-        until = cmd.get("until_ms")
+        until, params = cmd.get("until_ms"), cmd.get("params") or {}
         try:
-            self.relay.set_op(str(cmd.get("op")), cmd.get("params") or {}, now,
+            # Mal typé : refusé ici ; une autre exception tuerait le relais.
+            if not isinstance(params, dict) or not (
+                    until is None or type(until) in (int, float) and abs(until) < math.inf):
+                raise ValueError(f"relais {self.relay.name} : commande mal typée {msg.msg!r}")
+            self.relay.set_op(str(cmd.get("op")), params, now,
                               None if until is None else now + int(until))
         except ValueError as e:
             self.get_logger().warning(str(e))

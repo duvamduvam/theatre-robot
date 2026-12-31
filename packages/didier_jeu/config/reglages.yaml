@@ -95,6 +95,11 @@ bug:
   arret_max_s: 3.0        # en route, il a demandé l'arrêt : pas immobile au bout de ce délai, pas de bug
   avance_parole_s: 2.0    # sa consigne part à la bouche ce temps avant direction_ms : la réponse du modèle (B5d)
 
+geste:
+  # Geste composé par le scénariste (lot L2b, didier_jeu/geste.py) : depuis la FIN du précédent, bras reposés compris.
+  # Le reste (calme, parole, immobilité, avance) est lu sous `bug`.
+  intervalle_min_s: 8.0
+
 lubie:
   # Réclamé en mots (jeu/intention) ET amorcé (regard) : le « stop » ne part
   # que si la console n'a dit ni ignore ni va_la pendant ce délai.
@@ -118,9 +123,14 @@ reprise:
 
 superviseur:
   # « suppose » (A1 sim, défaut) : présence supposée. « exigeant » : sans
-  # battement jeu/console depuis silence_max_s, aucune initiative de déplacement.
+  # battement jeu/console depuis silence_max_s, aucun déplacement ne part, celui qui
+  # roule (sa route comprise) est arrêté jusqu'au go de David, et un « go » dit ne relance rien.
+  # À PASSER EN « exigeant » avant le vrai robot (T301).
   mode: suppose
   silence_max_s: 1.0
+  # STOP IMPRO (étude improvisation §4.1), quel que soit le mode : page muette depuis ce délai, l'impro
+  # s'éteint. 3 s et non 1 : aucune roue ici, et un téléphone en Wi-Fi a ses trous.
+  impro_silence_max_s: 3.0
 
 console:
   ignore_s: 30.0          # « ignore » : aucune action vers la cible pendant 30 s (T4)

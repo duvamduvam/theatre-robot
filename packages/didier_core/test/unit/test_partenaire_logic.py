@@ -4,6 +4,7 @@ Valeurs attendues GRAVÉES, calculées à la main (1,2 m/s ; diagonale : 1,2 / �
 aucune n'est recalculée par la fonction testée.
 """
 import ast
+import math
 import pathlib
 import re
 
@@ -156,3 +157,17 @@ def test_a_nantes_il_part_devant_didier_ailleurs_a_sa_place_d_avant():
                if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
     assert ast.literal_eval(valeurs["PLACE_PARTENAIRE"]) == {"nantes": (3.0, 0.0)}
     assert ast.literal_eval(valeurs["PLACE_PARTENAIRE_DEFAUT"]) == (-3.0, -3.0) == DEPART
+
+
+def test_l_angle_de_la_vue_tourne_la_marche():
+    # Vue « Face » (la caméra regarde Didier) : haut s'éloigne de la caméra, donc va derrière lui.
+    m = Marche((0.0, 0.0), t=0.0)
+    m.commander(1, 0, 0.0, repere="didier", allure="normale", cap=0.0, angle=math.pi)
+    assert m.avancer(0.25) == pytest.approx((-0.3, 0.0))
+    # Vue changée flèche tenue : la direction suit la nouvelle image.
+    m.commander(1, 0, 0.25, repere="didier", allure="normale", cap=0.0, angle=0.0)
+    assert m.avancer(0.5) == pytest.approx((0.0, 0.0), abs=1e-9)
+    # Caméra fixe : repère du monde, le cap de Didier ne compte pas.
+    m = Marche((0.0, 0.0), t=0.0)
+    m.commander(1, 0, 0.0, allure="normale", cap=1.0, angle=math.pi / 2)
+    assert m.avancer(0.25) == pytest.approx((0.0, 0.3))

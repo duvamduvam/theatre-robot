@@ -56,8 +56,9 @@ def test_resume_et_critere():
 
 
 def test_t101_la_description_d_aller_voir_relie_viens_par_ici_au_partenaire():
-    """16/12, banc t-3 : sans cette phrase, « Viens par ici. » partait 4 fois sur 4 vers le banc
-    (passe 1, 6/10) ; avec, 10/10 (passe 2)."""
+    """16/12, banc t-3 : sans ce lien, « Viens par ici. » partait 4 fois sur 4 vers le banc
+    (passe 1, 6/10) ; avec, 10/10 (passe 2). Texte raccourci depuis : le banc est à rejouer."""
     from didier_vision.ai import outils
     d = next(o["description"] for o in outils.OUTILS_GESTES if o["name"] == "aller_voir")
-    assert "« Viens par ici », « rejoins-moi » : c'est ton partenaire qui t'appelle, va jusqu'à LUI" in d
+    phrase = next(p for p in d.split(". ") if "rejoins-moi" in p)
+    assert "Viens" in phrase and "partenaire" in phrase

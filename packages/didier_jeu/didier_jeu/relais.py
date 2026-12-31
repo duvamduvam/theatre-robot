@@ -19,11 +19,14 @@ règles d'origine ; un « stop » de Didier y est relayé SANS verrou NI reprise
 cours (`animation` false) : un bug joué tourne sur ses roues, et le sélecteur n'est plus là pour
 le couper ; une Route OFF de David aussi. Après un STOP de David et jusqu'à son go, ou curseur de
 vitesse à 0, un bug VU en scène est coupé (T194) ; de même tant que le dernier `rehearsal/state` dit un arrêt
-de David (`arret_david`, T207) : les faits viennent de `rehearsal/state` (latché), les
-noms des bugs du dossier bugs-joues/ (posés par le node, aucun JSON lu). Une demande de GESTE
+de David (`arret_david`, T207), et tant que la route conduit (T243 : ici personne ne demande la halte, le
+bug jouerait sans ses roues, en avançant) : les faits viennent de `rehearsal/state` (latché), les
+noms des bugs du dossier bugs-joues/ (posés par le node, aucun JSON lu), plus `geste-libre`, le geste composé
+(L2b), toujours surveillé, qu'un « off » de STOP IMPRO coupe aussi (T256 ; jamais un bug : David l'a lancé). Une demande de GESTE
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
+from theatre_contrats import geste_libre, impro
 from theatre_contrats.chat_move import (Dates, CHAT_MOVE_DIT_A, CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
                                         CHAT_MOVE_PAUSE, CHAT_MOVE_PAUSE_COTE, CHAT_MOVE_PAUSE_OBJET,
                                         CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DROPPED,
@@ -118,6 +121,15 @@ def reponse_bouche(demande, effet: str, code, distance_m=None, cote=None, verrou
     return out
 
 
+def suites_du_stop(origine, source, sequence_en_scene: bool) -> list:
+    """Derrière le « stop » DIT par David : la séquence en scène que rien d'autre ne coupe (danse,
+    spectacle), roues comprises, et un son qui déborde d'une séquence déjà finie (T175). La console n'en a pas besoin : ses
+    boutons STOP envoient leurs propres coupures, et le manche qui se désarme ne doit pas couper la musique."""
+    if origine != DAVID or source != "bouche":
+        return []
+    return ([("animation", False)] if sequence_en_scene else []) + [("audio", STOP)]
+
+
 class RelaisSeul:
     """Même interface d'entrées que Selecteur ; ne fait QUE relayer stop/go."""
 
@@ -126,10 +138,14 @@ class RelaisSeul:
         self.verrou = None          # None | VERROU_CONSOLE | VERROU_VOIX (mêmes règles que le sélecteur)
         self.bugs_connus = frozenset()   # noms des fichiers de bugs-joues/, posés par le node
         self._curseur_a_zero = False
+        self._cause_lue = False     # première route_state_cause lue ?
+        self._stop_lu = Dates()     # dernier « stop » de David lu ailleurs qu'à la console (mêmes règles que le sélecteur)
         self._etat_vu = False       # premier rehearsal/state lu
         self._arret_david = False   # arrêt de David d'après le dernier rehearsal/state (T207)
         self._en_scene = ""         # animation_state
-        self.sorties = []
+        self._route = None          # route_state ; None = jamais reçu, aucun pilote de route ne conduit
+        # Impro éteinte, et dite : `jeu/impro_state` est latché, un « on » d'avant la panne y resterait lu.
+        self.sorties = [("impro_state", impro.encoder_etat(impro.OFF, "demarrage", 0))]
         self._journal("degrade", f"le sélecteur n'a pas pu démarrer ({raison}) : il ne fait que "
                       "relayer stop et go, sans aucune initiative")
 
@@ -137,15 +153,17 @@ class RelaisSeul:
         payload["pourquoi"] = pourquoi
         self.sorties.append(("journal", type_, payload))
 
-    def _relayer(self, valeur, source, dit_a=None):
+    def _relayer(self, valeur, source, dates=Dates()):
         demande, origine = lire(valeur)
         if demande == PAUSE:
             demande = STOP     # mode dégradé : la pause est un stop, sans reprise
         if demande == STOP:
             if origine == DAVID:
+                self._stop_lu = self._stop_lu.dernier(dates) if source != "console" else self._stop_lu
                 self.verrou = VERROU_CONSOLE if source == "console" else (self.verrou or VERROU_VOIX)
-            self.sorties.append(("chat_move", marche(STOP, origine)))
+            self.sorties.append(("chat_move", marche(STOP, origine, dates.emis if origine == DAVID else None)))
             self.sorties.append(("animation", False))
+            self.sorties += suites_du_stop(origine, source, False)
             self._journal("relais_stop", f"stop ({origine}) de {source} relayé (mode dégradé, aucune reprise)",
                           source=source, origine=origine)
         elif demande == GO:
@@ -157,8 +175,11 @@ class RelaisSeul:
                 self._journal("refus", "« go » dit à Didier, mais David a arrêté à la console : seul un GO "
                               "console le relance (mode dégradé)", source=source, origine=origine)
                 return
+            if dates.avant(self._stop_lu):
+                self._journal("refus", "« go » de David dit avant l'arrêt, lu après : ignoré (mode dégradé)", source=source)
+                return
             self.verrou = None
-            self.sorties.append(("chat_move", marche(GO, DAVID, dit_a)))
+            self.sorties.append(("chat_move", marche(GO, DAVID, dates.dit)))
             self._journal("relais_go", f"go de David ({source}) relayé (mode dégradé)", source=source,
                           origine=origine)
         else:
@@ -167,22 +188,34 @@ class RelaisSeul:
             self._journal("refus", f"mode dégradé : demande de {source} ignorée ({valeur!r})", source=source)
 
     def sur_chat_move_bouche(self, valeur, now, dates=Dates()):
-        self._relayer(valeur, "bouche", dates.dit)
+        self._relayer(valeur, "bouche", dates)
 
     def sur_console(self, payload, now, dates=Dates()):
         # La console est David : ses ordres n'ont pas d'autre origine possible.
         cmd = payload.get("cmd") if isinstance(payload, dict) else None
         if cmd is not None:
-            self._relayer(marche(cmd, DAVID), "console", dates.dit)
+            self._relayer(marche(cmd, DAVID), "console", dates)
 
-    def sur_route_cause(self, cause, now):
-        if cause == "cmd":      # David a coupé la route (route_state_cause)
-            self.sur_route_off(now)
+    def sur_route_cause(self, cause, now, dates=Dates()):
+        if cause == "cmd":      # David a coupé la route ; son état dit la suite (lue après un « on », elle date)
+            self._route_coupee()
+        relue, self._cause_lue = not self._cause_lue, True
+        if cause == "muet" and not relue:       # mêmes règles que le sélecteur (T274)
+            self._relayer(marche(STOP, DAVID), "pilote", dates)
 
     def sur_route_off(self, now):
         """L'ordre `route` « off » lui-même (T195) : pilote de route mort, sa cause ne viendra pas."""
+        self._route = "off"         # mort sur « on », le pilote ne le dira pas
+        self._route_coupee()
+
+    def _route_coupee(self):
         self.sorties.append(("animation", False))
         self._journal("annulation", "David a coupé la route → séquence en cours coupée (mode dégradé)")
+
+    def sur_route_on(self, now):
+        """L'ordre « on » (T261) : lu après un « off » en retard sur l'état, celui-ci ne dit plus rien."""
+        self._route = "on"
+        self._couper_bug_interdit()
 
     def sur_seance(self, etat, now):
         """rehearsal/state (latché) ; illisible : le dernier état lu reste. Le PREMIER sous un arrêt posé vaut
@@ -197,14 +230,26 @@ class RelaisSeul:
         self._etat_vu = True
         self._couper_bug_interdit()
 
+    def sur_route_state(self, etat, now):
+        self._route = etat
+        self._couper_bug_interdit()
+
     def sur_animation_state(self, nom, now):
         self._en_scene = nom if isinstance(nom, str) else ""
         self._couper_bug_interdit()
 
+    def sur_impro(self, raw, now):
+        """STOP IMPRO (T256) : un geste composé en scène est coupé ; il n'y a rien d'autre à éteindre ici."""
+        if impro.decoder_commande(raw) == impro.OFF and self._en_scene == geste_libre.NOM:
+            self.sorties.append(("animation", False))
+            self._journal("annulation", "impro coupée → geste inventé coupé (mode dégradé)")
+
     def _couper_bug_interdit(self):
         arrete = self.verrou_david or self._arret_david
-        if self._en_scene in self.bugs_connus and (arrete or self._curseur_a_zero):
-            raison = "David l'a arrêté" if arrete else "le curseur de vitesse est à 0"
+        en_route = self._route in ("on", "goto")     # « on » aussi quand Didier s'est arrêté : elle tient les roues
+        if (self._en_scene in self.bugs_connus or self._en_scene == geste_libre.NOM) and (arrete or self._curseur_a_zero or en_route):
+            raison = ("David l'a arrêté" if arrete else "le curseur de vitesse est à 0" if self._curseur_a_zero
+                      else "la route tient ses roues")
             self.sorties.append(("animation", False))
             self._journal("annulation", f"bug joué « {self._en_scene} » coupé : {raison} (mode dégradé)")
 
@@ -213,7 +258,7 @@ class RelaisSeul:
         return self.verrou is not None
 
     def __getattr__(self, nom):
-        # Toute autre entrée (person_box, poi_event, route_state…) est ignorée.
+        # Toute autre entrée (person_box, poi_event…) est ignorée.
         if nom.startswith("sur_"):
             return lambda *a, **k: None
         raise AttributeError(nom)

@@ -18,7 +18,6 @@ Revue M1 (31/10) :
 T132 lot B (17/12) :
   - contrôle de calage retiré en ALIGN -> test_b1_pivot_d_align_fige_cale_en_2_s
   - contrôle gardé pour TurnOrder seul en FACE -> test_b4_pivot_final_face_fige_cale_en_2_s
-  - stall_ang_rads abaissé à 0,1 -> test_b3_pivot_d_align_sous_le_seuil_attend_le_delai
   - référence non reprise quand la pose tourne -> test_b2_pivot_d_align_qui_tourne_lentement_ne_cale_pas
   - contrôle retiré à l'entrée d'orbite -> test_goto_tour.py::test_b5_pivot_d_entree_d_orbite_fige_cale_en_2_s
 Relecture adverse T132 (17/12), mutants qui survivaient, chacun rougit désormais :
@@ -29,6 +28,16 @@ Relecture adverse T132 (17/12), mutants qui survivaient, chacun rougit désormai
   - `_stall_ref = None` retiré de la branche « pivot » de _checked
     -> test_c2d_reference_d_avance_effacee_pendant_le_pivot
   - ang_slew monté au-dessus de stall_ang_rads (0,25) -> test_m4_reprise_apres_retenue_sans_faux_calage
+T146 (28/12, calage relatif à la consigne) :
+  - stall_ang_min_rads monté à 0,2 (l'ancien trou) -> test_b3_pivot_d_align_a_fader_bas_cale_en_2_s
+  - stall_lin_min_ms monté à 0,1 -> test_t146_avance_lente_figee_calee_en_2_s
+  - stall_part_min retiré (seuil plein partout) -> test_t146_avance_lente_reduite_par_le_corps_sur
+  - stall_part_min abaissé à 0,02 -> test_t146_un_pas_d_odometrie_ne_cache_pas_le_calage
+  - seuil relatif au-dessus de 0,1 m/s -> test_t146_consigne_deja_couverte_garde_son_seuil
+  - `_ang_etabli` / `_lin_etabli` ignorés -> test_t146_depart_la_rampe_ne_compte_pas
+  - `_turn_stall_ref = None` retiré de « held » -> test_t146_retenue_pivot_lent_fenetre_neuve
+  - `_turn_stall_ref = None` retiré de « odom_stale » -> test_t146_trou_d_odometrie_pivot_fenetre_neuve
+  - branche « avance lente » de _checked rendue au pivot -> test_t146_avance_lente_figee_calee_en_2_s
 T157 (22/12, budget de l'aller voir proportionnel à la distance) :
   - budget fixe remis (timeout_s) -> test_t157_etape_10_m_budget_100_s_en_roulant
   - max(…, timeout_s) retiré -> test_t157_goto_3_m_plancher_60_s
@@ -281,6 +290,19 @@ def test_calage_abandon_stalled():
     assert _r(g.tick(2300, 1.0)) == (0.0, 0.0, ABORTED, "stalled")
 
 
+@pytest.mark.parametrize("cible", [ANNEAUX, GotoOrder("flaque", -10.0, 0.0, 1.5)], ids=["avance", "pivot"])
+def test_une_odometrie_illisible_repart_d_une_fenetre_neuve(cible):
+    g = _goto(cible)
+    for t in range(100, 1100, 100):
+        g.update_pose(0.0, 0.0, 0.0, t - 50)
+        assert g.tick(t, 1.0).reason == "ok", t
+    g.invalider_pose()
+    for t in range(1100, 2600, 100):
+        assert g.tick(t, 1.0).reason == "no_pose", t
+    g.update_pose(0.0, 0.0, 0.0, 2550)
+    assert g.tick(2600, 1.0).reason == "ok"
+
+
 def test_pas_de_calage_si_didier_avance():
     g = _goto(GotoOrder("x", 30.0, 0.0, 1.5))
     x = 0.0
@@ -316,15 +338,16 @@ def test_b2_pivot_d_align_qui_tourne_lentement_ne_cale_pas():
         assert g.tick(100 * k, 1.0).reason == "ok", 100 * k
 
 
-def test_b3_pivot_d_align_sous_le_seuil_attend_le_delai():
-    # P à 3,5 m derrière : budget = le plancher de 60 s (T157 : à 8,5 m, 85 s).
+def test_b3_pivot_d_align_a_fader_bas_cale_en_2_s():
+    # Remplace test_b3_…_sous_le_seuil_attend_le_delai, qui gravait le trou de T146
+    # (abandon « timeout » à 60 s). Fader 0,1 : |ω| = plancher 0,15, établi dès 100 ms.
     g = _goto(GotoOrder("flaque", -5.0, 0.0, 1.5))
-    for t in range(100, 60100, 100):           # fader 0,1 : |ω| = plancher 0,15 ≤ 0,2
+    for t in range(100, 2100, 100):
         g.update_pose(0.0, 0.0, 0.0, t - 50)
         out = g.tick(t, 0.1)
         assert (round(out.ang, 6), out.reason) == (0.15, "ok"), t
-    g.update_pose(0.0, 0.0, 0.0, 60050)
-    assert _r(g.tick(60100, 0.1)) == (0.0, 0.0, ABORTED, "timeout")
+    g.update_pose(0.0, 0.0, 0.0, 2050)
+    assert _r(g.tick(2100, 0.1)) == (0.0, 0.0, ABORTED, "stalled")
 
 
 def test_b4_pivot_final_face_fige_cale_en_2_s():
@@ -413,9 +436,8 @@ def test_c2d_reference_d_avance_effacee_pendant_le_pivot():
 
 
 def test_m4_reprise_apres_retenue_sans_faux_calage():
-    # Couplage écrit près de GotoConfig.stall_ang_rads : pivot d'ALIGN qui TOURNE (0,06 rad par tick),
-    # retenu 3 s (fader 0, pose figée), puis repris : le 1er tick sort |ω| = ang_slew 0,15 ≤ 0,2 et
-    # efface la référence d'avant la retenue. Mutant ang_slew 0,25 : « stalled » au 1er tick de reprise.
+    # Pivot d'ALIGN qui TOURNE (0,06 rad par tick), retenu 3 s (fader 0, pose figée), puis repris : la
+    # retenue a effacé la référence (T146), et le 1er tick sort |ω| = ang_slew 0,15 ≤ 0,2, en rampe.
     assert GotoConfig().ang_slew <= GotoConfig().stall_ang_rads
     g = _goto(GotoOrder("flaque", -10.0, 0.0, 1.5))
     yaw = 0.0
@@ -432,6 +454,120 @@ def test_m4_reprise_apres_retenue_sans_faux_calage():
         yaw -= 0.06
         g.update_pose(0.0, 0.0, yaw, t - 50)
         assert g.tick(t, 1.0).reason == "ok", t
+
+
+# --- T146 (28/12) : une consigne lente se juge à sa mesure ------------------------------
+# Attendu en 2 s : 0,2 × consigne × 2 s (au plus 0,05 m ou 0,05 rad). Ticks toutes les
+# 100 ms, pose fraîche (50 ms avant le tick).
+
+def _roule(g, fader, t0, t1, part=0.0, fige_a=None):
+    """Didier fait `part` de la consigne (0 = figé, ou figé dès fige_a ms). -> {t: sortie}."""
+    x, y, yaw = g._pose
+    outs, v, w = {}, 0.0, 0.0
+    for t in range(t0, t1, 100):
+        k = 0.0 if fige_a is not None and t >= fige_a else part
+        yaw += k * w * 0.1
+        x, y = x + k * v * 0.1 * math.cos(yaw), y + k * v * 0.1 * math.sin(yaw)
+        g.update_pose(x, y, yaw, t - 50)
+        out = g.tick(t, fader)
+        outs[t], v, w = _r(out), out.lin, out.ang
+        if g.finished:
+            break
+    return outs
+
+
+@pytest.mark.parametrize("fader, omega, cale_ms", [(0.2, 0.15, 2100), (0.3, 0.18, 2200), (0.33, 0.198, 2200)])
+def test_t146_pivot_fader_bas_fige_cale(fader, omega, cale_ms):
+    outs = _roule(_goto(GotoOrder("flaque", -10.0, 0.0, 1.5)), fader, 100, 5000)
+    assert outs[2000] == (0.0, omega, ALIGN, "ok")
+    assert max(outs) == cale_ms and outs[cale_ms] == (0.0, 0.0, ABORTED, "stalled")
+
+
+def test_t146_petit_ecart_de_cap_fige_cale_en_2_s():
+    # Fader 1, écart de 0,12 rad : ω = 1,5 × 0,12 = 0,18, sous 0,2. Avant : ~10,5 s, le délai.
+    g = _goto(ForwardOrder("avancer 0.1 m", 0.1, 0.12))
+    outs = _roule(g, 1.0, 100, 5000)
+    assert outs[2100] == (0.0, 0.18, ALIGN, "ok")
+    assert max(outs) == 2200 and outs[2200] == (0.0, 0.0, ABORTED, "stalled")
+
+
+def test_t146_avance_lente_figee_calee_en_2_s():
+    # Fader 0,15 : v = 0,075 (établie à 200 ms) ; avant : 60 s et plus.
+    outs = _roule(_goto(), 0.15, 100, 5000)
+    assert outs[2100] == (0.075, 0.0, DRIVE, "ok")
+    assert max(outs) == 2200 and outs[2200] == (0.0, 0.0, ABORTED, "stalled")
+
+
+def test_t146_planchers_graves():
+    assert (GotoConfig().stall_lin_min_ms, GotoConfig().stall_ang_min_rads) == (0.05, 0.1)
+
+
+def test_t146_plancher_0_05_ms_pas_juge():
+    outs = _roule(_goto(), 0.1, 100, 10000)        # v = 0,05 : le délai couvre
+    assert outs[9900] == (0.05, 0.0, DRIVE, "ok")
+
+
+def test_t146_un_pas_d_odometrie_ne_cache_pas_le_calage():
+    # Près du plancher (v = 0,055 : 0,022 m attendus), la pose figée saute d'un pas (19,6 mm) à 1 s.
+    g = _goto()
+    for t in range(100, 2200, 100):
+        g.update_pose(0.0196 if t >= 1000 else 0.0, 0.0, 0.0, t - 50)
+        assert g.tick(t, 0.11).reason == "ok", t
+    g.update_pose(0.0196, 0.0, 0.0, 2150)
+    assert _r(g.tick(2200, 0.11)) == (0.0, 0.0, ABORTED, "stalled")
+
+
+def test_t146_consigne_deja_couverte_garde_son_seuil():
+    # v = 0,11 (> 0,1), Didier patine à 0,0225 m/s : 0,045 m en 2 s, sous 0,05 -> calé comme
+    # avant T146 (le seuil relatif, 0,044, l'aurait laissé passer).
+    outs = _roule(_goto(), 0.22, 100, 5000, part=0.2045)
+    assert outs[300] == (0.11, 0.0, DRIVE, "ok")
+    assert max(outs) == 2300 and outs[2300] == (0.0, 0.0, ABORTED, "stalled")
+
+
+def test_t146_avance_lente_reduite_par_le_corps_sur():
+    # Un quart de la consigne (RALENTI × 0,5, sim à mi-vitesse) : 0,0375 m en 2 s. Seuil plein
+    # (0,05 m) : faux calage. Puis bloqué à 10 s : calé 2 s après la dernière référence.
+    outs = _roule(_goto(), 0.15, 100, 20000, part=0.25, fige_a=10000)
+    assert all(outs[t][3] == "ok" for t in range(100, 10000, 100))
+    assert outs[max(outs)][3] == "stalled" and 10000 < max(outs) <= 12000
+
+
+@pytest.mark.parametrize("fader", [0.05, 0.1, 0.2, 0.33, 0.34, 0.5, 1.0])
+@pytest.mark.parametrize("order", [GotoOrder("flaque", -3.0, 0.5, 1.5), TurnOrder("pivot +20°", math.radians(20)),
+                                   ForwardOrder("avancer 1 m", 1.0, 0.12)])
+def test_t146_aucun_faux_calage_a_mi_consigne(order, fader):
+    # Départ, avance, fin de pivot qui ralentit : corps sûr en RALENTI (× 0,5) du début à la fin.
+    g = _goto(order)
+    _roule(g, fader, 100, 200000, part=0.5)
+    assert g.reason in ("arrived", "timeout")      # lent, il peut manquer de temps ; jamais « bloqué »
+    if fader >= 0.5:
+        assert g.reason == "arrived"
+
+
+def test_t146_depart_la_rampe_ne_compte_pas():
+    # Fader 1 : 0,15 rad/s au 1er tick (rampe), 0,05 et 0,1 m/s aux deux premiers. La fenêtre
+    # s'ouvre à la même consigne qu'avant : 0,3 rad/s à 200 ms, 0,15 m/s à 300 ms.
+    assert max(_roule(_goto(GotoOrder("flaque", -10.0, 0.0, 1.5)), 1.0, 100, 5000)) == 2200
+    assert max(_roule(_goto(), 1.0, 100, 5000)) == 2300
+
+
+def test_t146_retenue_pivot_lent_fenetre_neuve():
+    # Pivot à 0,15 rad/s qui tourne, retenu 3 s : à la reprise, la consigne est lente d'emblée.
+    g = _goto(GotoOrder("flaque", -10.0, 0.0, 1.5))
+    _roule(g, 0.1, 100, 1100, part=1.0)
+    assert set(o[3] for o in _roule(g, 0.0, 1100, 4100).values()) == {"held"}
+    outs = _roule(g, 0.1, 4100, 9000)              # figé cette fois : 2 s pleines
+    assert outs[4100][3] == "ok" and max(outs) == 6100 and outs[6100][3] == "stalled"
+
+
+def test_t146_trou_d_odometrie_pivot_fenetre_neuve():
+    g = _goto(GotoOrder("flaque", -10.0, 0.0, 1.5))
+    _roule(g, 0.1, 100, 1100, part=1.0)
+    for t in range(1800, 4100, 100):
+        assert g.tick(t, 0.1).reason == "odom_stale", t
+    outs = _roule(g, 0.1, 4100, 9000)
+    assert outs[4100][3] == "ok" and max(outs) == 6100 and outs[6100][3] == "stalled"
 
 
 # --- T157 (22/12) : budget de l'aller voir = max(60 s, |pose − P| / 0,1 m/s) ----------------
@@ -483,17 +619,19 @@ def test_t157_budget_compte_depuis_l_ordre():
     assert _r(g.tick(100001, 0.1)) == (0.0, 0.0, ABORTED, "timeout")   # pas à 150 s
 
 
-def test_t157_tourner_avancer_inchanges():
-    # Pivot de 90° : 15 s ; avancer 5 m : 10 + 4 × 5 = 30 s — pas 50 s (5 m / 0,1).
-    for order, budget_ms in ((TurnOrder("pivot +90°", math.pi / 2), 15000),
-                             (ForwardOrder("avancer 5 m", 5.0), 30000)):
+def test_t283_tourner_et_avancer_ont_60_s():
+    # Séance du 30/12 : 15 s et 10 + 4 s/m coupaient des gestes qui avançaient, freinés par RALENTI.
+    for order, budget_ms in ((TurnOrder("demi-tour", math.pi), 60000), (ForwardOrder("avancer 5 m", 5.0), 60000)):
         g = _goto(order)
         assert g.tick(100, 0.1).reason == "ok"
         assert g.approach_timeout_s * 1000.0 == budget_ms
-        for t in range(200, budget_ms + 100, 100):  # fader 0,1 : sous les deux seuils de calage
-            g.update_pose(0.0, 0.0, 0.0, t - 50)
+        # Fader 0,1. Pivot : il tourne à 0,04 rad/s, sans finir (T146 : figé, il calerait en 2 s) ;
+        # avance : 0,05 m/s, sous le plancher de calage.
+        w = 0.04 if isinstance(order, TurnOrder) else 0.0
+        for t in range(200, budget_ms + 100, 100):
+            g.update_pose(0.0, 0.0, w * (t - 50) / 1000.0, t - 50)
             assert g.tick(t, 0.1).reason == "ok", (order, t)
-        g.update_pose(0.0, 0.0, 0.0, budget_ms + 1)
+        g.update_pose(0.0, 0.0, w * budget_ms / 1000.0, budget_ms + 1)
         assert _r(g.tick(budget_ms + 1, 0.1)) == (0.0, 0.0, ABORTED, "timeout")
 
 

@@ -8,6 +8,8 @@ didier_drive ; les constantes se comparent au contrat (theatre_contrats), source
 import ast
 import pathlib
 
+import pytest
+
 from theatre_contrats.keys import BACKWARD, FORWARD, LEFT, RIGHT, SPEED, STOP
 from theatre_contrats.organs import WHEELS
 from theatre_contrats.topics import ANIMATION
@@ -112,3 +114,16 @@ def test_constantes_alignees_avec_le_contrat():
     for name in ("STOP", "FORWARD", "BACKWARD", "LEFT", "RIGHT", "SPEED"):
         assert getattr(wheels_payload, name) == getattr(keys, name), name
     assert wheels_payload.WHEELS == organs.WHEELS
+
+
+@pytest.mark.parametrize("roues", [
+    [float("nan"), float("nan")], [0.5, float("nan")], [float("inf"), 0.5], [None, 0], [True, True], ["1", 1], [[], 1],
+    {"left": float("nan"), "right": 10}, {"left": None, "right": None}, {"left": True, "right": True},
+    [10 ** 400, 0]])
+def test_une_consigne_illisible_vaut_stop(roues):
+    """T304, T310 : NaN devenait (1.0, 1.0), l'avance pleine ; null tuait le pont."""
+    assert payload_to_pair({"wheels": roues}) == "stop"
+
+
+def test_les_pourcents_sont_bornes_aussi():
+    assert payload_to_pair({"wheels": {"left": 500, "right": -500}}) == (1.0, -1.0)

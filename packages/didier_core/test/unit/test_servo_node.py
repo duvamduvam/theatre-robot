@@ -20,10 +20,13 @@ import rclpy_factice
 class Enregistreur:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
-        self.updates, self.process_appels, self.leve = [], 0, None
+        self.updates, self.process_appels, self.leve, self.figes = [], 0, None, 0
 
     def update(self, msg):
         self.updates.append(msg)
+
+    def figer(self):
+        self.figes += 1
 
     def process(self):
         self.process_appels += 1
@@ -35,7 +38,7 @@ class Enregistreur:
 def module(monkeypatch):
     banc = rclpy_factice.installer(monkeypatch)
     # Ce que le launch passe au nœud du cou (didier_bringup/launch/robot_app.launch.py).
-    banc.parametres.update({"name": "neck", "head pwm nb": 3, "default_pos": 50, "max_pos": 180})
+    banc.parametres.update({"name": "neck", "head_pwm_nb": 3, "default_pos": 50, "max_pos": 180})
     m = banc.importer("didier_core.nodes.servo_node")
     monkeypatch.setattr(m.logging.config, "dictConfig", lambda conf: None)    # aucun fichier de journal
     monkeypatch.setattr(m, "Servo", Enregistreur)
@@ -55,7 +58,7 @@ def test_quatre_parametres_declares_par_leur_type(module, monkeypatch):
     monkeypatch.setattr(module.Node, "declare_parameter",
                         lambda self, nom, defaut: (appels.append((nom, defaut)), declarer(self, nom, defaut)))
     module.ServosNode()
-    assert appels == [("name", "STRING"), ("head pwm nb", "INTEGER"), ("default_pos", "INTEGER"),
+    assert appels == [("name", "STRING"), ("head_pwm_nb", "INTEGER"), ("default_pos", "INTEGER"),
                       ("max_pos", "INTEGER")]
 
 
@@ -69,10 +72,33 @@ def test_servo_construit_avec_les_parametres_et_la_config(module):
 def test_abonnement_au_topic_du_servo_stringtime_profondeur_10(module):
     module.banc.parametres["name"] = "left_eye"
     noeud = module.ServosNode()
-    assert set(noeud.abonnements) == {"left_eye"} and noeud.publishers == {}
+    assert set(noeud.abonnements) == {"left_eye", "e_stop"} and noeud.publishers == {}
     abo = noeud.abonnements["left_eye"]
     assert abo.type is rclpy_factice.StringTime and abo.qos == 10
     assert abo.rappel == noeud.listener_callback
+
+
+def test_e_stop_bool_fiable_volatile_profondeur_10(module):
+    """T177 : même nom relatif et même QoS que l'abonnement du corps sûr."""
+    abo = module.ServosNode().abonnements["e_stop"]
+    assert abo.type is rclpy_factice.Bool
+    assert (abo.qos.depth, abo.qos.reliability, abo.qos.durability) == (10, "RELIABLE", "VOLATILE")
+
+
+def test_e_stop_fige_et_ignore_les_ordres_jusqu_a_la_levee(module):
+    noeud = module.ServosNode()
+    ordre = noeud.abonnements["neck"].rappel
+    noeud.abonnements["e_stop"].rappel(rclpy_factice.Bool(data=False))
+    assert noeud.servo.figes == 0
+    noeud.abonnements["e_stop"].rappel(rclpy_factice.Bool(data=True))
+    assert noeud.servo.figes == 1
+    for texte in ("45", '"stop"', '{"default": 20}'):
+        ordre(rclpy_factice.StringTime(msg=texte))
+    assert noeud.servo.updates == []
+    noeud.abonnements["e_stop"].rappel(rclpy_factice.Bool(data=False))
+    assert noeud.servo.updates == [] and noeud.servo.figes == 1
+    ordre(rclpy_factice.StringTime(msg="46"))
+    assert noeud.servo.updates == [{"neck": 46, "animation": False}]
 
 
 def test_minuteur_de_50_ms_sur_l_horloge_du_noeud(module):

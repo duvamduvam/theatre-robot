@@ -104,6 +104,9 @@ class FollowControl:
     """
 
     def __init__(self, config: FollowConfig = FollowConfig(), *, enabled=False):
+        for nom, valeur in vars(config).items():
+            if not math.isfinite(valeur):       # min(nan, plafond) rend nan : la vitesse dérivait sans borne
+                raise ValueError(f"suivi : {nom} doit être un nombre fini ({valeur})")
         self.config = config
         # Plafonds effectifs : les valeurs de config sont bornées par les
         # plafonds ABSOLUS — des paramètres exotiques ne passent pas.

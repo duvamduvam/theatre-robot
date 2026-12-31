@@ -8,7 +8,8 @@ Deux topics (theatre_contrats.topics) :
     {"dx", "dy"} : la direction TENUE, chacun -1, 0 ou 1. Renvoyée à 10 Hz tant
     qu'une flèche est tenue ; s'en taire = il s'arrête (partenaire_logic.SILENCE_ARRET_S).
     FACULTATIFS (spec-suiveur-sim.md §2) : "repere", "monde" (défaut) ou "didier" (dx = devant lui,
-    dy = à sa gauche), et "allure", "normale" (défaut) ou "lente".
+    dy = à sa gauche), "allure", "normale" (défaut) ou "lente", et "angle" (rad, 0 par défaut) : de
+    combien la direction est tournée dans ce repère (la page y met l'orientation de la vue affichée).
   - `scene/partenaire`, StringTime JSON {"x", "y", "repere": "monde", "t_ms"} : la position du
     partenaire, d'où qu'elle vienne (en sim, la vérité terrain : ce que le nœud vient de poser).
     Aucun éditeur hors sim dans ce lot. Lue par l'écrivain du tableau des objets SEUL
@@ -24,6 +25,8 @@ Python PUR, stdlib seulement.
 """
 import json
 import math
+
+from theatre_contrats import stringtime
 
 # Identifiant de l'objet au tableau : pas de préfixe « carte/ » (la régie y chercherait un POI).
 ID = "partenaire"
@@ -63,7 +66,7 @@ def _fini(v, nom):
 
 def _objet_json(texte) -> dict:
     try:
-        brut = json.loads(texte)
+        brut = stringtime.loads(texte)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"JSON illisible : {texte!r:.80}") from exc
     if not isinstance(brut, dict):
@@ -94,6 +97,14 @@ def lire_commande(texte):
             raise ValueError(f"{k} : -1, 0 ou 1 attendu, reçu {v!r:.20}")
         sortie.append(v)
     return tuple(sortie)
+
+
+def lire_angle(texte) -> float:
+    """Payload de `sim/partenaire_cmd` -> rotation de la direction dans son repère (rad) ; absent = 0, ValueError sinon."""
+    angle = _fini(_objet_json(texte).get("angle", 0.0), "angle")
+    if abs(angle) > math.pi:
+        raise ValueError(f"angle : au plus pi en valeur absolue, reçu {angle!r:.20}")
+    return angle
 
 
 def lire_options(texte):

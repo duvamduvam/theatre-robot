@@ -300,3 +300,12 @@ def test_real_parle_keyframes_still_arm_random(clock):
     # elles changent dans le JSON, ce test doit être mis à jour -- c'est voulu.
     assert servo.random_move_min == 35
     assert servo.random_move_max == 80
+
+
+@pytest.mark.parametrize("valeur", [float("nan"), float("inf"), float("-inf")])
+def test_une_cible_non_finie_est_ignoree(valeur):
+    """T304 : bornée, NaN devenait 99, la butée haute."""
+    servo = object.__new__(Servo)
+    servo.servo_type, servo.target_pos = "neck", 40
+    servo.set_target(valeur)
+    assert servo.target_pos == 40

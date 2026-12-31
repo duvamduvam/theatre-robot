@@ -70,6 +70,37 @@ def test_doublon_jouable_refuse_doublon_sans_emploi_liste(tmp_path):
         par_emploi(candidates(tmp_path), emplois)
 
 
+@pytest.mark.parametrize("chemin, data", [
+    ("bugs/salut.json", {"types": ["bug"], "wheels": [[1, {"x": 1}]]}),
+    ("b/salut.json", {"types": ["bonjour"], "wheels": [[1, {"x": 1}]]}),
+    ("b/salut.json", {"duration": 1000}),
+    ("bugs-joues/salut.json", {"types": ["bug-joue"]}),
+], ids=["bugs", "a_roues", "sans_types", "bug_joue"])
+def test_homonyme_d_une_sequence_ecartee_refuse(tmp_path, chemin, data):
+    """[sécurité] animations_node ne connaît que le nom : l'autre fichier jouerait peut-être, roues comprises."""
+    from didier_jeu.repertoire import ambigues, candidates
+    _ecrire(tmp_path, "a/salut.json", {"types": ["bonjour"]})
+    _ecrire(tmp_path, "a/seule.json", {"types": ["bonjour"]})
+    _ecrire(tmp_path, chemin, data)
+    assert [s.chemin for s in candidates(tmp_path)] == ["a/seule.json"]
+    assert {nom: sorted(c) for nom, c in ambigues(tmp_path).items()} == {"salut": sorted(["a/salut.json", chemin])}
+
+
+def test_aucun_homonyme_dans_les_vraies_sequences():
+    from didier_jeu.repertoire import ambigues
+    assert ambigues(SEQUENCES) == {}
+
+
+def test_le_noeud_avertit_d_un_homonyme(monkeypatch, tmp_path, caplog):
+    from test_bug import lancer_node
+    _ecrire(tmp_path, "json/sequences/a/salut.json", {"types": ["random"]})
+    _ecrire(tmp_path, "json/sequences/bugs/salut.json", {"types": ["bug"], "wheels": [[1, {"x": 1}]]})
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    assert noeud.sel.pools == {}
+    assert [r.message for r in caplog.records if "salut" in r.message and r.levelname == "WARNING"] == [
+        "séquences refusées, nom porté aussi par une séquence hors du jeu : {'salut': ['a/salut.json', 'bugs/salut.json']}"]
+
+
 def test_emplois_grave():
     from conftest import donnees_reglages
     from didier_jeu.repertoire import candidates, par_emploi
@@ -141,13 +172,13 @@ def test_bugs_joues_jamais_jouables_comme_du_jeu_ordinaire(tmp_path):
 
 def test_inventaire_des_bugs_joues_lu_depuis_le_dossier_des_sequences():
     """Le nœud ne connaît que `sequences_dir` : les références se lisent deux niveaux plus haut.
-    Les 7 bugs, sans refus (valeurs gravées, inventaire complet côté contrat)."""
+    Les 7 bugs et les 2 danses, sans refus (valeurs gravées, inventaire complet côté contrat)."""
     from theatre_contrats.donnees import dossier_audios_prives
     from didier_jeu.repertoire import bugs_joues
     inventaire = bugs_joues(SEQUENCES, dossier_audios_prives())
     assert inventaire.refuses == ()
     assert [b.id for b in inventaire.acceptes] == ["begaiement", "coupure", "court_circuit",
-                                                   "faux_redemarrage", "mise_a_jour", "tete_figee", "tic"]
+                                                   "danse_reality", "danse_staying_alive", "faux_redemarrage", "mise_a_jour", "tete_figee", "tic"]
 
 
 def test_sequence_piegee_refusee_par_le_repertoire(tmp_path):
@@ -167,4 +198,4 @@ def test_sequence_piegee_refusee_par_le_repertoire(tmp_path):
     inventaire = bugs_joues(tmp_path / "json" / "sequences", "/nulle-part")
     assert inventaire.refuses == (("bugs-joues/tourne.json",
                                    ("wheels[0] : [0.2, 0.2] n'est pas un pivot (gauche = -droite, ni avance ni recul)",)),)
-    assert len(inventaire.acceptes) == 7
+    assert len(inventaire.acceptes) == 9

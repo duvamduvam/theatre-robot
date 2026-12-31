@@ -23,7 +23,7 @@ import math
 # d'appareils ci-dessous (pas de recopie : spec L3 décision 19). theatre_contrats est pur.
 from theatre_contrats import appareils
 # L5-2a (D4) : noms de la séance et de la console, ordres de la console : le contrat seul.
-from theatre_contrats import console, topics as contrats_topics
+from theatre_contrats import console, impro, topics as contrats_topics
 from theatre_contrats.domaine import DOMAINE_ROBOT, DOMAINE_SIM
 
 # --- Whitelist des topics publiables --------------------------------------
@@ -53,8 +53,11 @@ WHITELIST_SPECTACLE = {"animation", "face", "audio", "robot_lights"} | set(
 # chat_instruction -- le pont ne peut pas distinguer la consigne de la régie de
 # celle du régisseur ; la page « scène » ne doit donc JAMAIS afficher ce topic
 # (David ne voit pas le tirage).
+# "jeu/impro" (28/12, lot L1) : STOP IMPRO, l'interrupteur des initiatives de Didier ("on"/"off"),
+# consommé par le sélecteur de jeu. Robot réel compris (étude improvisation §4.3) : il ne touche ni
+# aux roues ni à la route, il retient. Lu sur `jeu/impro_state` (TOPICS_LECTURE), jamais sur le clic.
 WHITELIST_TECHNIQUE = {"relay", "neck", "left_eye", "right_eye", "left_arm", "right_arm", "gaze", "chat", "persona", "system",
-                       "chat_text", "chat_instruction"} | set(appareils.topics_ordres(appareils.RELAIS))
+                       "chat_text", "chat_instruction", contrats_topics.JEU_IMPRO} | set(appareils.topics_ordres(appareils.RELAIS))
 WHITELIST = WHITELIST_SPECTACLE | WHITELIST_TECHNIQUE
 
 # Topics de RÉPÉTITION SIMULÉE (page « scène », 2026-10-14) : cheminement de
@@ -72,8 +75,8 @@ WHITELIST = WHITELIST_SPECTACLE | WHITELIST_TECHNIQUE
 # raison que camera_enable : sim seulement, jamais écrivable sur le vrai robot.
 # jeu/console (02/11, lot A1) : ordres macro du panneau « Jeu » vers le
 # sélecteur de jeu (didier_jeu, SIM-ONLY, refus hors domaine 43) — va_la,
-# joue_avec, ignore, reviens, plus_lent, stop, go —, interrupteur « Bugs tout seuls »
-# {"cmd": "bugs_seuls", "actif": bool} et battement {"presence": true} à 2 Hz. Même prudence que la route : sim seulement par construction.
+# joue_avec, ignore, reviens, plus_lent, stop, go — et battement
+# {"presence": true} à 2 Hz. Même prudence que la route : sim seulement par construction.
 # sim/partenaire_cmd (15/12, lot T101) : flèches tenues de la page scène, {"dx", "dy"} à 10 Hz,
 # vers partenaire_sim_node (refus hors domaine 43) ; le partenaire de scène n'existe qu'en sim.
 # follow (29/12, spec-suiveur-sim.md §3) : « Suis-moi », "on"/"off" vers person_follower — il conduit les
@@ -95,6 +98,15 @@ TOPICS_SILENCIEUX = frozenset({contrats_topics.SIM_PARTENAIRE_CMD})
 # en scène + régisseur, repliable pour s'entraîner à l'aveugle) -- par les
 # topics de lecture/flux dédiés ci-dessous, pas en levant ce masque.
 TOPICS_MASQUES = frozenset({"chat_instruction", "route_speed"})
+
+
+def sans_non_finis(valeur):
+    """NaN et infinis -> None : json.dumps les écrit tels quels, JSON.parse refuse alors tout le message d'état."""
+    if isinstance(valeur, float):
+        return valeur if math.isfinite(valeur) else None
+    if isinstance(valeur, dict):
+        return {c: sans_non_finis(v) for c, v in valeur.items()}
+    return [sans_non_finis(v) for v in valeur] if isinstance(valeur, list) else valeur
 
 
 def snapshot_visible(topics: dict) -> dict:
@@ -147,7 +159,7 @@ def effective_whitelist(rehearsal_enabled: bool) -> frozenset:
 # incompatible avec un publieur VOLATILE (les topics volatils vont en FLUX).
 TOPICS_LECTURE = {"chat_state", "persona_state", "route_state", "chat_audio_chain", contrats_topics.FOLLOW_STATE,
                   contrats_topics.FOLLOW_INFO, contrats_topics.REHEARSAL_STATE, "camera_state", "camera_source_state",
-                  "camera_sources", "jeu/intention", "rehearsal/objects",
+                  "camera_sources", "jeu/intention", contrats_topics.JEU_IMPRO_STATE, "rehearsal/objects",
                   "deploy_sha", "mission_state",
                   # Lot A0-5 (24/11) : l'état du corps sûr (latché, JSON du nœud corps_sur :
                   # etat, cause, zone, d_min_m, vue…), affiché sur la page scène.
@@ -304,6 +316,12 @@ def _parse_drive(msg: dict) -> dict:
     return {"type": "drive", "x": _clamp(x, -1.0, 1.0), "z": _clamp(z, -1.0, 1.0)}
 
 
+def plafond_valide(valeur) -> bool:
+    """Un plafond de conduite : fini et positif (NaN, infini ou négatif donneraient un Twist non fini
+    ou inversé, que le bornage des consignes ne rattrape pas)."""
+    return math.isfinite(valeur) and valeur > 0
+
+
 def drive_to_twist(x: float, z: float, max_linear: float, max_angular: float) -> tuple:
     """Consignes normalisées [-1, 1] -> (linéaire m/s, angulaire rad/s)
     PLAFONNÉES. C'EST le plafond de sécurité du plan ("clamp dans le backend",
@@ -371,14 +389,19 @@ def _parse_data_edit(msg: dict) -> dict:
 
 
 def _parse_valider_roues(msg: dict) -> dict:
-    """{type: "valider_roues", id, name} -> la demande {id, name} publiée sur
-    validation_sim_demande. Forme seulement : l'observateur juge le nom et l'état."""
+    """{type: "valider_roues", id, name[, empreinte]} -> la demande {id, name[, empreinte]} publiée
+    sur validation_sim_demande (empreinte = la version vue, T296). Forme seulement : l'observateur juge le nom et l'état."""
     id_demande, name = msg.get("id"), msg.get("name")
     if not isinstance(id_demande, str) or not id_demande:
         raise ProtocolError("valider_roues.id doit être un texte non vide")
     if not isinstance(name, str) or not name:
         raise ProtocolError("valider_roues.name doit être un texte non vide")
-    return {"type": "valider_roues", "brut": serialiser_demande({"id": id_demande, "name": name}),
+    demande = {"id": id_demande, "name": name}
+    if "empreinte" in msg:
+        if not isinstance(msg["empreinte"], str) or not msg["empreinte"]:
+            raise ProtocolError("valider_roues.empreinte doit être un texte non vide")
+        demande["empreinte"] = msg["empreinte"]
+    return {"type": "valider_roues", "brut": serialiser_demande(demande),
             "id": id_demande, "name": _texte_court(name)}
 
 
@@ -481,7 +504,8 @@ def stop_all_commands(rehearsal_enabled: bool = False, whitelist=None) -> list:
          sinon des Twists après `route off`). Puis, toujours, `animation=false` : seule
          commande publiable qui coupe les pistes roues des séquences (cmd_vel_anim) ; le Twist
          nul web (priorité 50) ne les masque que 0,5 s (délai du twist_mux) ;
-      2. le reste de l'arrêt général d'avant L3a (audio, visage, cou, yeux, bras) ;
+      2. le reste de l'arrêt général d'avant L3a (audio, visage, cou, yeux, bras), puis
+         `jeu/impro off` (28/12) : après un arrêt général, Didier ne reprend plus d'initiative ;
       3. les appareils du registre (stop_appareils_commands, lot L3a).
     `whitelist` : celle du nœud (filtre des appareils) ; par défaut effective_whitelist().
     Le deadman reste derrière dans tous les cas."""
@@ -501,6 +525,7 @@ def stop_all_commands(rehearsal_enabled: bool = False, whitelist=None) -> list:
         ("right_eye", "stop"),
         ("left_arm", "stop"),
         ("right_arm", "stop"),
+        (contrats_topics.JEU_IMPRO, impro.OFF),
     ]
     commands += stop_appareils_commands(whitelist)
     return commands
@@ -513,7 +538,7 @@ def scene_stop_commands(rehearsal_enabled: bool = False) -> list:
     pistes roues des séquences), puis `jeu/console stop` (répétition activée : verrou S1 R3), et
     `audio stop` en dernier (B2a : `animation=false` ne tait plus un son qui déborde de sa séquence).
     Ni `route off` ni le reste : la règle S1 validée par David en séance, « seul un GO console
-    le relance », doit continuer à faire repartir Didier."""
+    le relance », doit continuer à faire repartir Didier. L'impro reste donc comme elle est."""
     commands = [("animation", False)]
     if rehearsal_enabled:
         commands.insert(0, (contrats_topics.FOLLOW, "off"))
@@ -714,6 +739,8 @@ class SessionManager:
         ignoré (il n'a rien à réarmer)."""
         if client_id != self.writer_id:
             return False
+        if now_s - self._sessions[client_id].last_hb_s > WRITE_TIMEOUT_S:
+            return False    # trop tard : check_timeouts va libérer l'écriture, un battement ne la ressuscite pas
         self._sessions[client_id].last_hb_s = now_s
         return True
 
@@ -743,6 +770,10 @@ class SessionManager:
             self.writer_id = None
         return was_writer
 
+    def est_authentifie(self, client_id: str) -> bool:
+        session = self._sessions.get(client_id)
+        return session is not None and session.authenticated
+
     def is_writer(self, client_id: str) -> bool:
         return client_id == self.writer_id
 
@@ -769,6 +800,24 @@ class DriveFlow:
     def __init__(self):
         self._last_drive_s = None   # horloge du dernier on_drive(), None si aucun
         self._zero_pending = False  # un zéro reste à émettre après la salve courante
+        self._stoppe = False        # STOP reçu : la salve en cours est refusée jusqu'à son silence
+        self._refuse_s = None       # horloge de la dernière consigne refusée
+
+    def stop(self, now_s: float) -> None:
+        """STOP : une manette restée poussée ne relance rien. La conduite reprend quand les consignes
+        non nulles se sont tues DRIVE_TIMEOUT_S (la main a lâché), puis recommencent."""
+        self._stoppe, self._refuse_s = True, now_s
+
+    def admet(self, x: float, z: float, now_s: float) -> bool:
+        """Cette consigne peut-elle partir ? (toujours pour un zéro, qui ne vaut pas relâchement : la
+        page en envoie un avec son STOP)"""
+        if not self._stoppe or (x == 0 and z == 0):
+            return True
+        if now_s - self._refuse_s > DRIVE_TIMEOUT_S:
+            self._stoppe = False
+            return True
+        self._refuse_s = now_s
+        return False
 
     def on_drive(self, now_s: float) -> None:
         """Mémorise une consigne de drive reçue (réarme l'échéance du zéro)."""

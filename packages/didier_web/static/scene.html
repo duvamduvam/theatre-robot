@@ -108,10 +108,11 @@
          data-onglet sur un bloc = les onglets où il paraît (scene_onglets.js). La pastille dit
          qu'il s'y passe quelque chose : réplique non lue, corps sûr en alerte. STOP, GO et la
          route n'y sont jamais : ils restent sous l'image.
-         data-config = rangé derrière ⚙ (28/12) : fermé, il reste Jouer et Bugs. -->
+         data-config = rangé derrière ⚙ (28/12) : fermé, il reste Jouer, Bugs et Chorégraphies. -->
     <nav id="scene-onglets" class="scene-onglets" role="tablist" aria-label="Panneau">
       <button type="button" role="tab" data-onglet-cible="jouer" aria-selected="true">Jouer</button>
       <button type="button" role="tab" data-onglet-cible="bugs" aria-selected="false">Bugs</button>
+      <button type="button" role="tab" data-onglet-cible="danses" aria-selected="false">Chorégraphies</button>
       <button type="button" role="tab" data-onglet-cible="reglages" data-config aria-selected="false">Réglages</button>
       <button type="button" role="tab" data-onglet-cible="coulisses" data-config aria-selected="false">Coulisses</button>
       <button type="button" role="tab" data-onglet-cible="technique" data-config aria-selected="false">Technique</button>
@@ -124,7 +125,7 @@
          reste DEUX boutons (contrôle segmenté) : le segment allumé est l'ÉTAT RÉEL,
          qui arrive avec 2 s de retard -- un interrupteur enverrait l'inverse de ce
          qu'on veut (même raison que STOP/GO distincts, revue A1). -->
-    <details id="scene-preparer" class="scene-rail" data-onglet="bugs reglages" open>
+    <details id="scene-preparer" class="scene-rail" data-onglet="bugs danses reglages" open>
       <summary class="scene-rail-titre">Préparer</summary>
       <!-- Un <details> n'applique pas display:flex à son contenu : d'où ce corps. -->
       <div class="scene-rail-corps">
@@ -189,9 +190,8 @@
 
       <!-- Bugs joués (lot I0, étude improvisation §2) : un bouton par bug ACCEPTÉ par le
            contrat (GET /api/bugs-joues), qui le joue tout de suite (`animation` <id>) pour le
-           visuel de David ; « Couper » = `animation` false. « Bugs tout seuls » : l'interrupteur
-           du sélecteur (sim seulement, éteint au démarrage ; scene_jeu.js), sans effet sur les
-           boutons. Aucun bug n'a de piste roues (refus au chargement) : le groupe vit aussi
+           visuel de David ; « Couper » = `animation` false. L'IMPRO éteinte (panneau « Jeu »)
+           ne les empêche pas. Aucun bug n'a de piste roues (refus au chargement) : le groupe vit aussi
            sur le vrai robot. Sous chaque bug, l'avis de David (lot B2 bis) : état, note,
            « Garder » / « À refaire » (sim seulement), créés par scene_led.js et rangés derrière ⚙. -->
       <div id="scene-bugs" class="scene-groupe" data-onglet="bugs">
@@ -199,10 +199,28 @@
           <h2>Bugs joués</h2>
           <button id="bugs-couper" type="button" title="arrêter la séquence en cours (animation false)">Couper</button>
         </div>
-        <button id="bugs-seuls" class="scene-repetition" data-config type="button" hidden title="Didier joue des bugs de lui-même, à l'arrêt. Éteint au démarrage et après un arrêt d'urgence.">Bugs tout seuls : ?</button>
         <p id="bugs-main" class="scene-note scene-raison" hidden>Clique sur « Prendre la main », en haut, pour jouer un bug.</p>
         <span id="groupe-bugs" class="scene-boutons scene-grille2"></span>
         <p id="bugs-refuses" class="scene-note" hidden></p>
+      </div>
+
+      <!-- Chorégraphies (28/12, demande de David) : les bugs joués de type « danse », mêmes boutons,
+           même avis, à part. En simulation seulement (le robot les refuse, bugs_joues.bloque_hors_sim). -->
+      <div id="scene-danses" class="scene-groupe" data-onglet="danses">
+        <div class="scene-groupe-tete">
+          <h2>Chorégraphies</h2>
+          <button id="danses-couper" type="button" title="arrêter la danse en cours (animation false) et sa musique">Couper</button>
+        </div>
+        <p id="danses-main" class="scene-note scene-raison" hidden>Clique sur « Prendre la main », en haut, pour lancer une danse.</p>
+        <span id="groupe-danses" class="scene-boutons scene-grille2"></span>
+      </div>
+
+      <!-- T296 (31/12) : une danse ou un bug à roues joué jusqu'au bout propose ici la validation de ses
+           roues, sans ouvrir l'éditeur. Même demande (valider_roues), même registre ; sim seulement.
+           EN DERNIER dans la colonne : son apparition ne déplace aucun bouton. -->
+      <div id="scene-roues" class="scene-groupe" data-onglet="bugs danses" hidden>
+        <div class="scene-groupe-tete"><h2>Roues à valider</h2></div>
+        <div id="roues-lignes" aria-live="polite"></div>
       </div>
 
       </div>
@@ -220,7 +238,7 @@
         <!-- Caméra extérieure, LECTURE SEULE, SIM-ONLY : pour juger comment Didier bouge. Un
              bouton par vue (data-cam = video.VUES_EXTERIEURES). Masquée tant que le serveur n'annonce pas hello.exterior. -->
         <div id="scene-exterieur" class="scene-tuile principale" data-vue="exterieur" hidden>
-          <h2 class="scene-tuile-titre" title="Didier filmé par des caméras qui le suivent">Extérieur</h2>
+          <h2 class="scene-tuile-titre" title="Didier filmé par des caméras qui le suivent, sauf « Public », fixe">Extérieur</h2>
           <div class="video-wrap">
             <img id="exterieur" alt="Didier vu de l'extérieur">
             <div id="exterieur-placeholder" class="video-placeholder">pas de vidéo</div>
@@ -232,6 +250,7 @@
               <button type="button" data-cam="droite" title="de profil, côté droit">Droite</button>
               <button type="button" data-cam="large" title="Didier dans son décor">Large</button>
               <button type="button" data-cam="dessus" title="vu d'en haut : sa trajectoire">Dessus</button>
+              <button type="button" data-cam="public" title="caméra fixe, à la place d'un spectateur (monde nantes, départ anneaux)">Public</button>
             </div>
             <button id="btn-exterieur-refresh" type="button" title="Recharger le flux">⟳</button>
           </div>
@@ -353,17 +372,22 @@
              il précède GO dans le document (ordre gravé par les tests), GO est
              remonté au-dessus par CSS. Lot L4c : la touche ALLUMÉE dit l'état (jeu_paire du
              `state`, jugé par le pont : didier_web/paire_jeu.py) — affichage seul, les deux
-             restent cliquables et le STOP part toujours pareil. -->
+             restent cliquables et le STOP part toujours pareil.
+             IMPRO (28/12) : l'unique interrupteur des initiatives de Didier, à part du STOP (bleu,
+             jamais rouge) ; il n'arrête pas les roues, et le STOP ne l'éteint pas. -->
         <div class="jeu-urgence">
           <button type="button" class="jeu-bouton jeu-stop" data-jeu="stop">STOP</button>
           <button type="button" class="jeu-bouton jeu-go" data-jeu="go">GO</button>
           <span id="jeu-paire" class="jeu-paire-texte"></span>
+          <button type="button" id="impro" title="Ce que Didier fait de lui-même : bugs, lubies, expressions, prises de parole. N'arrête pas la route.">IMPRO ?</button>
         </div>
       </section>
     </section>
 
     <!-- ================= ÉCOUTER + SOUFFLER : la conversation ================= -->
-    <section class="scene-conversation">
+    <!-- Même case de grille que « Préparer » : sans data-onglet, cette section vide restait
+         posée sur ses boutons et prenait leurs clics (T215). -->
+    <section class="scene-conversation" data-onglet="jouer coulisses technique">
       <div class="scene-parole" data-onglet="jouer">
         <h2>Conversation</h2>
         <span id="scene-etat-chat" class="badge badge-off" title="état de la conversation (chat_state)"></span>
@@ -384,7 +408,7 @@
                autocomplete="off" aria-label="Texte entendu par Didier">
         <button type="submit">Dire</button>
       </form>
-      <p class="scene-touches scene-repetition" data-onglet="jouer" hidden>Entrée : écrire · Échap : sortir du champ, puis STOP · Flèches : marcher (vu de Didier) · Maj : plus vite</p>
+      <p class="scene-touches scene-repetition" data-onglet="jouer" hidden>Entrée : écrire · Échap : sortir du champ, puis STOP · Flèches : marcher (dans l'image) · Maj : plus vite</p>
 
       <!-- Consigne de jeu courante (jamais prononcée) ; « Lever » envoie "".
            Péremption locale côté Didier si on l'oublie. Le champ garde le texte

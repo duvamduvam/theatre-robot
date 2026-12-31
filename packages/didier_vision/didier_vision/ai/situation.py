@@ -24,6 +24,7 @@ import math
 from typing import Optional
 
 from didier_vision.ai.reflection_contract import SITUATION_MAX_CHARS
+from theatre_contrats import corps_etat
 
 # Plafonds PAR SECTION, en-tête compris (le total ne doit jamais dépasser
 # SITUATION_MAX_CHARS).
@@ -44,6 +45,11 @@ AZIMUTH_SIDE = 0.33
 HEIGHT_CLOSE = 0.6
 HEIGHT_MEDIUM = 0.3
 
+# Causes de corps/etat sous lesquelles un geste peut être offert au scénariste : arrêté sans raison particulière, ou de
+# lui-même. Les autres (verrou de David, corps sûr, hors séance) le feraient refuser. Liste des ADMISES : une cause
+# neuve ferme l'offre tant qu'on ne l'a pas jugée.
+CAUSES_JOUABLES = (corps_etat.AUCUNE, *corps_etat.REPRISES)
+
 
 def _cap(text: str, max_chars: int) -> str:
     """Tronque à max_chars en finissant par « … » (jamais de coupe muette)."""
@@ -58,6 +64,8 @@ class SituationBoard:
     def __init__(self):
         self._person: Optional[tuple] = None   # (azimut, hauteur, confiance, t)
         self._route: Optional[str] = None
+        self._route_quittee = False
+        self._corps: Optional[tuple] = None    # (EtatCorps, heure de réception)
         self._speed: Optional[float] = None    # route_speed ; None = inconnue
         self._poi_in: dict = {}                # poi -> heure de l'enter
         self._situation: Optional[str] = None
@@ -75,13 +83,17 @@ class SituationBoard:
         """`"on"` = Didier marche, `"off"` = arrêté ; toute autre valeur =
         état inconnu (la phrase est omise plutôt que devinée)."""
         self._route = state if state in ("on", "off") else None
+        self._route_quittee = state in ("off", "arrived")
+
+    def set_corps(self, etat: corps_etat.EtatCorps, now_s: float) -> None:
+        self._corps = (etat, now_s)
 
     def set_speed(self, speed: Optional[float]) -> None:
         """Facteur de vitesse de route (topic `route_speed`, 0..1) ; None =
         inconnue (valeur initiale : jamais reçue)."""
         self._speed = speed
 
-    def moving(self) -> bool:
+    def moving(self, now_s: float, retenu_compte: bool = True) -> bool:
         """Didier roule VRAIMENT : route "on" ET vitesse > 0. Revue
         adversariale du 23/10 (I2/M3) : route "on" seule ne suffit pas — le
         régisseur arrête Didier par route_speed 0 en laissant la route "on"
@@ -92,8 +104,39 @@ class SituationBoard:
         (en marche : seulement la remarque sur un objet croisé, décision du
         31/10, cf. SpontaneousPolicy), pas en accorder. Ce n'est qu'une règle de
         PAROLE : le tableau, lui, ne dit rien de la route tant que la vitesse
-        est inconnue (cf. perception_text)."""
-        return self._route == "on" and (self._speed is None or self._speed > 0)
+        est inconnue (cf. perception_text).
+        Retenu par le corps sûr, il ne roule pas (T285) : muet et immobile plus d'une minute devant David.
+        `retenu_compte` faux : la route seule juge, l'arrêt du corps sûr pouvant cesser au milieu d'une phrase."""
+        return self._suit() or self._route == "on" and (self._speed is None or self._speed > 0) \
+            and not (retenu_compte and self._retenu(now_s))
+
+    def _retenu(self, now_s: float) -> bool:
+        """Le corps sûr retient les roues, route « on » ou pas. Corps muet : on ne sait plus, donc non."""
+        return self._corps is not None and now_s - self._corps[1] <= corps_etat.PEREMPTION_S \
+            and self._corps[0].cause in corps_etat.CAUSES_CORPS_SUR
+
+    def _suit(self) -> bool:
+        """« Suis-moi » le fait rouler, route coupée (T232)."""
+        return self._corps is not None and self._corps[0].suit and self._corps[0].marche == corps_etat.EN_ROUTE
+
+    def sur_sa_route(self) -> bool:
+        """Route « on », même tenue à zéro par un arrêt : un geste s'y joue sans pivoter."""
+        return self._route == "on"
+
+    def peut_jouer(self, now_s: float) -> bool:
+        """Le scénariste peut proposer un geste : sur sa route (« on », L4a) ou route quittée (« off », ou « arrived »
+        devant l'objet qu'il vient d'atteindre), jamais en manœuvre ; et `corps/etat` frais sans
+        cause qui le ferait refuser. Vitesse à 0 sur sa route sans cause dite (le curseur de David) : non. Corps muet,
+        illisible ou inconnu : non. Sans offre Didier parle ; offert à tort, le refus le ferait taire à ce tour."""
+        if not (self.sur_sa_route() or self._route_quittee) or self._corps is None \
+                or now_s - self._corps[1] > corps_etat.PEREMPTION_S:
+            return False
+        etat = self._corps[0]
+        if self.sur_sa_route() and not self.moving(now_s) and etat.cause == corps_etat.AUCUNE:
+            return False
+        if etat.suit:
+            return False      # il suit David (T232) : tout geste serait refusé
+        return etat.marche != corps_etat.EMPECHE and etat.cause in CAUSES_JOUABLES
 
     def set_poi(self, poi: str, event: str, now_s: float) -> None:
         if event == "enter":
@@ -134,12 +177,15 @@ class SituationBoard:
 
     # -- lecture -------------------------------------------------------------
 
+    def personne_en_vue(self, now_s: float) -> bool:
+        return self._person is not None and now_s - self._person[3] <= PERSON_FRESH_S
+
     def perception_text(self, now_s: float) -> str:
         """Perception de la boucle 0 en clair, sans en-tête (aussi donnée au
         LLM de réflexion)."""
         parts = []
         person = self._person
-        if person is not None and now_s - person[3] <= PERSON_FRESH_S:
+        if self.personne_en_vue(now_s):
             azimuth, height = person[0], person[1]
             if azimuth < -AZIMUTH_SIDE:
                 where = "à ta gauche"
@@ -159,11 +205,13 @@ class SituationBoard:
         # « Tu marches. » seulement si Didier roule vraiment (cf. moving) ;
         # « Tu es arrêté. » sur route off OU vitesse nulle ; route "on" à
         # vitesse inconnue (ou route inconnue) : phrase omise plutôt que devinée.
-        if self._route == "on" and self._speed is not None and self._speed > 0:
+        if self._suit() and now_s - self._corps[1] <= corps_etat.PEREMPTION_S:
+            parts.append("Tu marches.")
+        elif self._route == "on" and self._speed is not None and self._speed > 0 and not self._retenu(now_s):
             # Pas self.moving() : lui compte la vitesse inconnue comme une
             # marche (prudence de PAROLE) ; le tableau, lui, ne devine pas.
             parts.append("Tu marches.")
-        elif self._route == "off" or self._speed == 0:
+        elif self._route == "off" or self._speed == 0 or self._retenu(now_s):
             parts.append("Tu es arrêté.")
         recent = [(t, poi) for poi, t in self._poi_in.items() if now_s - t <= POI_FRESH_S]
         if recent:

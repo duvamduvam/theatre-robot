@@ -64,7 +64,7 @@ AUTRES_APPELS = {
     "lights_server_node": "Node(package='didier_core', executable='lights_node', name='lights_node')",
     "relays_server_node": "Node(package='didier_core', executable='relays_node', name='relays_node')",
     "system_server_node": "Node(package='didier_core', executable='system_node', name='system_node')",
-    "wheels_server_node": "Node(package='didier_core', executable='wheels_node', name='wheels_node')",
+    "wheels_server_node": "Node(package='didier_core', executable='wheels_node', name='wheels_node', respawn=True, respawn_delay=0.5)",
     "neck_server_node": "Node(package='didier_core', executable='servo_node', name='{}_node'.format(NECK), "
                         "parameters=[{NAME: NECK}, {HEAD_PWM_NB: config[HEAD_PWM_NB]}, {DEFAULT_POS: 50}, {MAX_POS: 180}])",
     "left_arm_server_node": "Node(package='didier_core', executable='servo_node', name='{}_node'.format(LEFT_ARM), "
@@ -134,21 +134,27 @@ def test_les_sept_arguments_sont_declares_avec_les_defauts_d_avant():
                         **ARGUMENT_BARRIERE, **ARGUMENT_LIDAR}
 
 
-def _lidar_node(arbre):
+def _noeud_lance(arbre, nom):
     (appel,) = [c for c in ast.walk(arbre) if isinstance(c, ast.Call) and getattr(c.func, "id", None) == "Node"
-                and any(k.arg == "name" and isinstance(k.value, ast.Constant) and k.value.value == "lidar_node"
+                and any(k.arg == "name" and isinstance(k.value, ast.Constant) and k.value.value == nom
                         for k in c.keywords)]
     return {k.arg: k.value for k in appel.keywords}
 
 
 def test_le_lidar_reel_a_ses_parametres_graves_et_se_relance_seul():
-    k = _lidar_node(_arbre())
+    k = _noeud_lance(_arbre(), "lidar_node")
     assert ast.literal_eval(k["package"]) == "sllidar_ros2"
     assert ast.literal_eval(k["executable"]) == "sllidar_node"
     assert ast.literal_eval(k["parameters"]) == [LIDAR_PARAMETRES]
     assert ast.literal_eval(k["respawn"]) is True
     assert ast.literal_eval(k["respawn_delay"]) == 5.0
     assert ast.unparse(k["condition"]) == "IfCondition(LaunchConfiguration('lidar_materiel'))"
+
+
+def test_le_noeud_des_roues_mort_est_relance_vite():
+    """Relecture du 31/12 : mort seul, il laissait la dernière consigne au PCA9685 ; il coupe en démarrant."""
+    k = _noeud_lance(_arbre(), "wheels_node")
+    assert (ast.literal_eval(k["respawn"]), ast.literal_eval(k["respawn_delay"])) == (True, 0.5)
 
 
 def test_pilote_absent_de_l_image_le_bringup_continue_sans_lidar():

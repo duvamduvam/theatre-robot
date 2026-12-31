@@ -6,7 +6,7 @@ import os
 
 import rclpy
 from rclpy.node import Node
-from std_msgs.msg import String
+from std_msgs.msg import Bool, String
 
 from dadou_utils_ros.logging_conf import LoggingConf
 from theatre_contrats.organs import RELAY, AUDIO, FACE, ROBOT_LIGHTS, NECK, LEFT_EYE, RIGHT_EYE, LEFT_ARM, \
@@ -19,7 +19,8 @@ from didier_core.nodes.payload import decode
 from didier_core.robot_config import config
 from didier_core.robot_static import TICK_PERIOD_S
 from didier_core.move.gaze_control import parse_look
-from didier_core.sequences.animation_manager import LAISSER_LE_SON, AnimationManager, exiger_validation_roues
+from didier_core.sequences.animation_manager import LAISSER_LE_SON, SONS_DE_FIN, AnimationManager, \
+    exiger_validation_roues
 from theatre_interfaces.msg._string_time import StringTime
 from theatre_contrats import donnees, qos, topics
 
@@ -95,6 +96,11 @@ class AnimationsNode(Node):
         # gaze_follower : un vieux regard rejoué n'a plus de sens scénique.
         self.create_subscription(StringTime, LOOK_TOPIC, self.look_callback, 10)
 
+        # T177 : l'arrêt d'urgence coupe ici, sans passer par le sélecteur de jeu (qui peut être figé).
+        # Jamais reçu = faux, comme le mux et le corps sûr (T84).
+        self.e_stop = False
+        self.create_subscription(Bool, topics.E_STOP, self.e_stop_callback, qos.volatile(10))
+
         self.timer = self.create_timer(TICK_PERIOD_S, self.timer_callback)
 
         # Publie l'état de repos "" dès le boot : un abonné latché voit
@@ -106,6 +112,9 @@ class AnimationsNode(Node):
         logging.info("input : {}".format(ros_msg))
         value = decode(ros_msg, ANIMATION)
         if value is None:
+            return
+        if self.e_stop and value:      # false (arrêter) passe toujours
+            logging.warning("animation {!r} REFUSÉE : arrêt d'urgence en cours".format(value))
             return
         animation_msg = {ANIMATION: value}
         if ros_msg.time != 0:
@@ -119,6 +128,17 @@ class AnimationsNode(Node):
         # façon deadman si ce node meurt en pleine séquence) — sans
         # re-publication, leur garde-fou expirerait en pleine séquence vivante.
         self._publish_state(force=True)
+
+    def e_stop_callback(self, ros_msg):
+        """Arrêt d'urgence (T177) : même coupure que `animation false`. La levée ne relance rien."""
+        arret = bool(ros_msg.data)
+        if arret != self.e_stop:
+            logging.warning("arrêt d'urgence {}".format(
+                "REÇU : séquence coupée, toute séquence refusée" if arret else "levé : séquences de nouveau acceptées"))
+        self.e_stop = arret
+        if arret and self.animations_manager.state_name():
+            self.send_msgs(self.animations_manager.update({ANIMATION: False}))
+            self._publish_state()
 
     def look_callback(self, ros_msg):
         # Seule la tenue compte ici (l'angle est l'affaire de gaze_follower) : course quelconque.
@@ -182,6 +202,8 @@ class AnimationsNode(Node):
                 if p == AUDIO and animations_msg.get(LAISSER_LE_SON):
                     continue   # ce son n'est pas à une séquence coupée : il finit seul (B2a)
                 self.action_publishers[p].publish(msg)
+            for son in animations_msg.get(SONS_DE_FIN, []):     # après l'arrêt des roues et des servos
+                self.action_publishers[AUDIO].publish(StringTime(msg=json.dumps(son)))
             return
 
         if isinstance(animations_msg, dict):

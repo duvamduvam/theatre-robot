@@ -14,6 +14,8 @@ import asyncio
 import json
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import types
@@ -96,7 +98,9 @@ def test_whitelist_est_l_union_spectacle_technique():
     assert WHITELIST_SPECTACLE == {"animation", "face", "audio", "robot_lights", "sono/audio"}
     assert WHITELIST_TECHNIQUE == {"relay", "neck", "left_eye", "right_eye", "left_arm",
                                     "right_arm", "gaze", "chat", "persona", "system",
-                                    "chat_text", "chat_instruction", "sono/relais"}
+                                    "chat_text", "chat_instruction", "sono/relais",
+                                    # STOP IMPRO (28/12, lot L1) : la commande, robot réel compris.
+                                    "jeu/impro"}
 
 
 def test_topics_lecture_jamais_publiables():
@@ -115,6 +119,8 @@ def test_topics_lecture_jamais_publiables():
                               "rehearsal/state", "camera_state", "camera_source_state",
                               "camera_sources", "jeu/intention", "rehearsal/objects",
                               "deploy_sha", "mission_state",
+                              # jeu/impro_state (28/12, lot L1) : STOP IMPRO, écrit par le sélecteur, LATCHÉ.
+                              "jeu/impro_state",
                               # corps_sur/etat (24/11, lot A0-5) : état du corps sûr, LATCHÉ.
                               "corps_sur/etat",
                               # corps/etat (27/11, lot S2a) : état du corps écrit par le sélecteur, LATCHÉ.
@@ -259,7 +265,7 @@ ORGANES_AVANT_L3A = [
 
 
 def test_stop_all_commands_liste_et_ordre_exacts():
-    assert stop_all_commands() == ORGANES_AVANT_L3A + [("sono/audio", "stop"), ("sono/relais", "stop")]
+    assert stop_all_commands() == ORGANES_AVANT_L3A + [("jeu/impro", "off"), ("sono/audio", "stop"), ("sono/relais", "stop")]
     assert stop_all_commands(False) == stop_all_commands()
 
 
@@ -270,7 +276,7 @@ def test_stop_all_commands_repetition_route_console_seance_avant_animation():
     assert stop_all_commands(True) == (
         [("route", "off"), ("follow", "off"), ("jeu/console", {"cmd": "stop"}), ("rehearsal/cmd", "stop")]
         + ORGANES_AVANT_L3A
-        + [("sono/audio", "stop"), ("sono/relais", "stop")])
+        + [("jeu/impro", "off"), ("sono/audio", "stop"), ("sono/relais", "stop")])
     assert {"jeu/console", "route", "follow", "rehearsal/cmd"} <= WHITELIST_REPETITION
 
 
@@ -630,6 +636,8 @@ WHITELIST_BASE_GRAVEE = {
     "chat", "persona", "system", "chat_text", "chat_instruction",
     # Lot L3a (28/11) : ordres des appareils du registre (sono).
     "sono/audio", "sono/relais",
+    # Lot L1 (28/12) : STOP IMPRO.
+    "jeu/impro",
 }
 TOPICS_REPETITION_GRAVES = {"route", "route_speed", "rehearsal/cmd", "camera_enable",
                             "camera_source", "jeu/console",
@@ -826,12 +834,23 @@ def test_scene_onglets_ne_cachent_jamais_stop_go_ni_la_route():
     analyse = Analyse()
     analyse.feed(_lire("scene.html"))
     onglets = re.findall(r'data-onglet-cible="(\w+)"', _lire("scene.html"))
-    assert onglets == ["jouer", "bugs", "reglages", "coulisses", "technique"]
+    assert onglets == ["jouer", "bugs", "danses", "reglages", "coulisses", "technique"]
     assert analyse.vises == set(onglets)
     for nom in ("stop", "go", "route", "scene-vitesse", "scene-arret-vocal", "scene-alerte-corps", "scene-media"):
         assert analyse.sous_onglet[nom] is False, nom
     assert analyse.sous_onglet["corps-sur-rearmer"] is True   # l'analyse voit bien les onglets
     assert not re.search(r"envoyer(Cmd|Saisie)?\(", _lire("scene_onglets.js"))   # affichage seul
+
+
+def test_scene_deux_blocs_du_panneau_jamais_ouverts_ensemble():
+    """« Préparer » et la conversation partagent une case de grille : ouvertes ensemble, l'une
+    couvre l'autre et prend ses clics (T215, danses et bugs impossibles à lancer)."""
+    html = _lire("scene.html")
+    rail, conversation = (
+        set(re.search(rf'<{balise}[^>]*class="{classe}" data-onglet="([^"]+)"', html).group(1).split())
+        for balise, classe in (("details", "scene-rail"), ("section", "scene-conversation")))
+    assert rail == {"bugs", "danses", "reglages"}
+    assert conversation == {"jouer", "coulisses", "technique"}
 
 
 def test_scene_coulisses_ids_graves_et_ouvert_par_defaut():
@@ -845,7 +864,7 @@ def test_scene_coulisses_ids_graves_et_ouvert_par_defaut():
     bloc = re.search(r'<section class="([^"]*)"[^>]*\bhidden\b[^>]*>\s*<h3>Régisseur</h3>', html)
     assert bloc is not None and "scene-repetition" in bloc.group(1).split()
     # Le panneau est dans la colonne conversation, APRÈS le fil.
-    colonne = html[html.index('<section class="scene-conversation">'):]
+    colonne = html[html.index('<section class="scene-conversation"'):]
     assert colonne.index('id="scene-fil"') < colonne.index('id="scene-coulisses"')
 
 
@@ -975,16 +994,18 @@ def test_scene_ne_lit_que_les_topics_d_etat_publics():
     corps/etat (27/11, lot S2a) : l'état du corps écrit par le SÉLECTEUR (verrou de David,
     reprise de Didier, corps sûr, séance) — de même nature que jeu/intention, déjà public ; le
     jeu tourne sans lubie du scénario (spec-S1 §3 : fault_skip), aucun tirage n'y passe.
+    jeu/impro_state (28/12, lot L1) : l'interrupteur de David et la cause d'une extinction.
     follow_state (29/12) : le suivi aux roues, « on » ou « off », pour le bouton « Suis-moi » ;
     follow_info : ce qu'il fait ou pourquoi il s'est arrêté, aucun tirage n'y passe."""
     lus = re.findall(r'valeurTopic\(msg\.topics, "([^"]+)"\)', _lire_scene())
     assert sorted(lus) == ["camera_source_state", "camera_sources", "camera_state",
                            "chat_audio_chain", "chat_state", "corps/etat", "corps_sur/etat", "follow_info", "follow_state",
-                           "jeu/intention",
+                           "jeu/impro_state", "jeu/intention",
                            "mission_state",
                            "persona_state", "rehearsal/objects", "rehearsal/state", "route_state"]
-    # Et aucun autre accès direct aux topics du message state.
-    assert len(re.findall(r"msg\.topics", _lire_scene())) == len(lus)
+    # Et un seul accès direct aux topics du message state : l'âge de follow_state (suiveur muet, T236).
+    assert re.findall(r"msg\.topics[.\[][^;]*;", _lire_scene()) == ["msg.topics.follow_state;"]
+    assert len(re.findall(r"msg\.topics", _lire_scene())) == len(lus) + 1
 
 
 def test_scene_personas_graves():
@@ -1000,7 +1021,7 @@ def test_scene_publie_seulement_des_topics_de_la_whitelist_effective():
     # animation, face, robot_lights (L1d-3) : bouton « Rejouer » de l'éditeur.
     assert topics == {"chat", "persona", "chat_text", "chat_instruction",
                       "route", "route_speed", "rehearsal/cmd", "camera_enable", "camera_source",
-                      "jeu/console", "animation", "face", "robot_lights", "follow"}
+                      "jeu/console", "jeu/impro", "animation", "face", "robot_lights", "follow"}
     assert topics <= effective_whitelist(True)
 
 
@@ -1029,9 +1050,9 @@ def test_scene_boutons_de_repetition_masques_par_defaut():
             # Panneau « Jeu » (lot A1) : ses boutons publient jeu/console via scene.js.
             if "jeu-bouton" in classes:
                 self.trouves.append((attrs.get("data-jeu"), sous_protection))
-            # Interrupteur « Bugs tout seuls » (25/12) : jeu/console aussi, dans un groupe visible partout.
-            if attrs.get("id") == "bugs-seuls":
-                self.trouves.append(("bugs-seuls", sous_protection))
+            # STOP IMPRO (28/12) : dans le panneau « Jeu », donc en simulation seulement.
+            if attrs.get("id") == "impro":
+                self.trouves.append(("impro", sous_protection))
 
         def handle_endtag(self, tag):
             for i in range(len(self.pile) - 1, -1, -1):
@@ -1042,11 +1063,10 @@ def test_scene_boutons_de_repetition_masques_par_defaut():
     analyse = Analyse()
     analyse.feed(_lire("scene.html"))
     # 3 route + 1 séance (« Finir » ; GO lance, 09/12) + 2 webcam + 2 source + 1 curseur + 7 boutons du panneau « Jeu »
-    # (va là, joue avec, ignore, reviens, plus lent, STOP, GO — STOP et GO distincts) + l'interrupteur des bugs.
+    # (va là, joue avec, ignore, reviens, plus lent, STOP, GO — STOP et GO distincts) + l'interrupteur de l'impro.
     assert len(analyse.trouves) == 17
-    assert ("bugs-seuls", True) in analyse.trouves
-    assert [x[0] for x in analyse.trouves[-7:]] == ["va_la", "joue_avec", "ignore", "reviens",
-                                                    "plus_lent", "stop", "go"]
+    assert [x[0] for x in analyse.trouves[-8:]] == ["va_la", "joue_avec", "ignore", "reviens",
+                                                    "plus_lent", "stop", "go", "impro"]
     assert [x for x in analyse.trouves if not x[1]] == []
 
 
@@ -1196,7 +1216,7 @@ def test_une_seule_camera_exterieure_abonnee_et_large_par_defaut(pont, monkeypat
     for vue, camera in (("face", "camera_face/image_raw"), ("dos", "camera_ext/image_raw"),
                         ("visage", "camera_visage/image_raw"), ("gauche", "camera_gauche/image_raw"),
                         ("droite", "camera_droite/image_raw"), ("large", "camera_large/image_raw"),
-                        ("dessus", "camera_dessus/image_raw")):
+                        ("dessus", "camera_dessus/image_raw"), ("public", "camera_public/image_raw")):
         noeud.choisir_vue_exterieure(vue)
         noeud.reveil_exterieur.rappel()         # le thread spin
         assert _cameras_exterieures(noeud) == [camera]
@@ -1291,6 +1311,39 @@ def test_la_page_a_un_bouton_par_vue_exterieure():
     from didier_web import video
     page = (pathlib.Path(video.__file__).parents[1] / "static" / "scene.html").read_text(encoding="utf-8")
     assert re.findall(r'data-cam="(\w+)"', page) == list(video.VUES_EXTERIEURES)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node absent : scene_vues.js non joué")
+def test_la_page_dit_quand_le_decor_n_a_pas_de_vue_public():
+    """T218 : hors du monde `nantes`, « Public » n'a pas de caméra ; les autres vues gardent leur message."""
+    from didier_web import video
+    static = pathlib.Path(video.__file__).parents[1] / "static"
+    script = """
+const elements = {};
+const element = (cam) => ({ dataset: { cam }, ecoutes: {}, textContent: "", setAttribute() {},
+  addEventListener(nom, f) { this.ecoutes[nom] = f; } });
+const $ = (id) => elements[id] || (elements[id] = element());
+const boutons = { large: element("large"), public: element("public") };
+const document = { querySelectorAll: () => Object.values(boutons) };
+const localStorage = { getItem: () => null, setItem() {} };
+const urlHttp = (chemin) => chemin;
+const urls = [];
+const creerFluxMjpeg = (img, placeholder, url) => ({ charger() { urls.push(url().replace(/ts=[0-9]+/, "")); } });
+""" + (static / "scene_vues.js").read_text(encoding="utf-8") + """
+installerExterieur();
+const textes = [];
+const evenement = (nom) => { $("exterieur").ecoutes[nom](); textes.push($("exterieur-placeholder").textContent); };
+evenement("error");                                          // large, sim pas prête
+boutons.public.ecoutes.click(); evenement("error");          // décor sans la caméra
+evenement("load"); evenement("error");                       // image reçue, puis flux tombé
+boutons.large.ecoutes.click(); evenement("error");
+console.log(JSON.stringify([urls, textes]));
+"""
+    sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    urls, textes = json.loads(sortie.stdout)
+    assert urls == ["/exterior?&vue=public", "/exterior?&vue=large"]
+    absente = "pas de vue Public dans ce décor"
+    assert textes == ["pas de vidéo", absente, absente, "pas de vidéo", "pas de vidéo"]
 
 
 def test_derniere_frame_jpeg_throttle(pont):
@@ -1809,8 +1862,11 @@ def test_parse_data_edit_refuse_une_enveloppe_fausse(brut):
 def test_parse_valider_roues():
     assert parse_client_message('{"type":"valider_roues","id":"v1","name":"bugs/x","autre":1}') == {
         "type": "valider_roues", "brut": '{"id":"v1","name":"bugs/x"}', "id": "v1", "name": "bugs/x"}
+    assert parse_client_message('{"type":"valider_roues","id":"v1","name":"bugs/x","empreinte":"e1"}')["brut"] == \
+        '{"id":"v1","name":"bugs/x","empreinte":"e1"}'
     for brut in ('{"type":"valider_roues","name":"bugs/x"}', '{"type":"valider_roues","id":"v1"}',
-                 '{"type":"valider_roues","id":"","name":"x"}', '{"type":"valider_roues","id":"v","name":2}'):
+                 '{"type":"valider_roues","id":"","name":"x"}', '{"type":"valider_roues","id":"v","name":"x","empreinte":""}',
+                 '{"type":"valider_roues","id":"v","name":"x","empreinte":null}', '{"type":"valider_roues","id":"v","name":2}'):
         with pytest.raises(ProtocolError):
             parse_client_message(brut)
 
@@ -2061,12 +2117,39 @@ def test_pont_api_data_de_bout_en_bout(pont, monkeypatch, donnees_banc):
     asyncio.run(scenario())
 
 
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+def test_pont_un_disque_lent_ne_retient_pas_la_boucle(pont, monkeypatch, donnees_banc):
+    """La même boucle envoie le zéro de la conduite web."""
+    import threading
+    from aiohttp.test_utils import TestClient, TestServer
+    from didier_web import api_lecture
+
+    noeud = _creer_noeud(pont, monkeypatch, data_dir=str(donnees_banc))
+    fini = threading.Event()
+    lent = lambda *_: [{"attendu": fini.wait(5)}]  # noqa: E731
+    monkeypatch.setattr(api_lecture.lecture_donnees, "lister", lent)
+    monkeypatch.setattr(api_lecture.lecture_donnees, "bugs_joues", lent)
+    monkeypatch.setattr(api_lecture, "build_catalog", lent)
+
+    async def scenario():
+        async with TestServer(pont.build_app(noeud)) as serveur, TestClient(serveur) as client:
+            for url in ("/api/data?kind=sequence", "/api/bugs-joues", "/api/catalog"):
+                fini.clear()
+                demande = asyncio.create_task(client.get(url))
+                await asyncio.sleep(0.1)        # la boucle tourne pendant la lecture : c'est elle qui la libère
+                assert not demande.done(), url
+                fini.set()
+                assert await (await demande).json() == [{"attendu": True}], url
+
+    asyncio.run(scenario())
+
+
 # --- La page : panneau masqué, une seule voie d'écriture ---
 
 def test_scene_editeur_masque_par_defaut_dans_la_colonne_conversation():
     html = _lire("scene.html")
     assert '<details id="scene-editeur" class="scene-editeur" hidden>' in html
-    conversation = html[html.index('<section class="scene-conversation">'):html.index("</main>")]
+    conversation = html[html.index('<section class="scene-conversation"'):html.index("</main>")]
     assert 'id="scene-editeur"' in conversation
     # Les quatre familles, dans cet ordre, et les deux zones d'image du contrat.
     familles = re.findall(r'<option value="(\w+)"', html[html.index('id="editeur-famille"'):])[:4]
@@ -2074,6 +2157,17 @@ def test_scene_editeur_masque_par_defaut_dans_la_colonne_conversation():
     assert re.findall(r'<option value="(\w+)"', html[html.index('id="editeur-image-zone"'):])[:2] == [
         "mouth", "eye"]
     assert 'id="editeur-valider-roues" type="button" hidden' in html
+
+
+def test_scene_editeur_garde_sa_hauteur_et_le_panneau_defile():
+    """T215 : à 1300 × 800, audio et oreille dépliés, l'éditeur tombait à 172 px pour 493 de contenu."""
+    def regles(selecteur):
+        corps = re.findall(r"^" + re.escape(selecteur) + r" \{(.*?)\}", _lire("scene.css"), re.M | re.S)
+        assert len(corps) == 1, selecteur
+        return dict(re.findall(r"([\w-]+): ([^;]+);", corps[0]))
+
+    assert regles(".scene-editeur[open]") == {"flex": "1 0 auto"}      # grandit, ne rétrécit jamais
+    assert regles(".scene-conversation")["overflow-y"] == "auto"
 
 
 def test_scene_editeur_suit_le_hello_et_l_ecriture():
@@ -2093,7 +2187,7 @@ def test_scene_editeur_suit_le_hello_et_l_ecriture():
 def test_scene_editeur_n_ecrit_que_par_data_edit_et_valider_roues():
     js = _lire_scene()
     assert 'envoyer({ type: "data_edit", demande: demande });' in js
-    assert 'envoyer({ type: "valider_roues", id: id, name: name });' in js
+    assert 'envoyer({ type: "valider_roues", id: id, name: name, empreinte: empreinte });' in js
     assert not re.search(r'envoyer(Cmd|Saisie)\("(data_edit|validation_sim_demande)"', js)
     assert "const EDITEUR_ATTENTE_MS = 5000;" in js
     # JSON illisible : erreur locale, AUCUN envoi (le return précède la construction).
@@ -2336,7 +2430,8 @@ console.log(JSON.stringify(traces));"""
     assert _jouer_js(script) == [
         ["ws", {"type": "scene_stop"}],
         ["saisie", "jeu/console", {"cmd": "go", "presence": True}],
-        ["attente", "btn-stop"]]
+        ["attente", "btn-stop"],
+        ["ws", {"type": "scene_stop"}]]         # sans la main aussi
 
 
 @pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : scene_led.js non joué")
@@ -2388,7 +2483,7 @@ STOP_REPETITION = [
     ("route", '"off"'), ("follow", '"off"'), ("jeu/console", '{"cmd": "stop"}'), ("rehearsal/cmd", '"stop"'),
     ("animation", "false"), ("audio", '"stop"'), ("face", '"stop"'), ("neck", '"stop"'),
     ("left_eye", '"stop"'), ("right_eye", '"stop"'), ("left_arm", '"stop"'), ("right_arm", '"stop"'),
-    ("sono/audio", '"stop"'), ("sono/relais", '"stop"'),
+    ("jeu/impro", '"off"'), ("sono/audio", '"stop"'), ("sono/relais", '"stop"'),
 ]
 STOP_SANS_REPETITION = [e for e in STOP_REPETITION if e[0] not in ("route", "follow", "jeu/console", "rehearsal/cmd")]
 SCENE_STOP_REPETITION = [("cmd_vel_web", (0.0, 0.0)), ("follow", '"off"'), ("animation", "false"),
@@ -2457,13 +2552,53 @@ def test_pont_stop_un_envoi_qui_leve_n_empeche_ni_les_suivants_ni_l_ack(pont, mo
 
 
 @pytest.mark.parametrize("bouton", ["stop_all", "scene_stop"])
-def test_pont_stop_refuse_en_lecture_seule_rien_ne_part(pont, monkeypatch, bouton):
+def test_pont_stop_part_sans_la_main_mais_pas_sans_authentification(pont, monkeypatch, bouton):
+    """Relecture du 31/12 : un Wi-Fi calé 3 s fait perdre la main, jamais le STOP."""
     noeud, ws = _stop(pont, monkeypatch, rehearsal_enabled=True)
     noeud.sessions.authenticate("c2", token=None, now_s=0.0)   # c1 garde la main
     ordre = _espionner(noeud, monkeypatch)
+    _appuyer(pont, noeud, ws, bouton, client="inconnu")
+    assert ordre == [] and ws.envoyes == [pont.build_err(pont.ERR_LECTURE_SEULE)]
     _appuyer(pont, noeud, ws, bouton, client="c2")
-    assert ordre == []
-    assert ws.envoyes == [pont.build_err(pont.ERR_LECTURE_SEULE)]
+    assert ordre == dict(BOUTONS_STOP)[bouton]
+
+
+def test_pont_le_stop_de_la_telecommande_coupe_la_conduite_web(pont, monkeypatch):
+    noeud, _ws = _stop(pont, monkeypatch)
+    ordre = _espionner(noeud, monkeypatch)
+    horloge = [10.0]
+    monkeypatch.setattr(pont.time, "monotonic", lambda: horloge[0])
+    noeud.on_drive_received(1.0, 0.0, 10.0)
+    ordre.clear()
+    message = types.SimpleNamespace(msg='{"cmd": "stop"}', time=0)
+    noeud.abonnements["jeu/console"].rappel(message)
+    assert ordre == [("cmd_vel_web", (0.0, 0.0))]
+    for k in range(1, 20):                              # manette restée poussée, 15 Hz
+        noeud.on_drive_received(1.0, 0.0, 10.0 + k * 0.066)
+    assert ordre == [("cmd_vel_web", (0.0, 0.0))]
+    noeud.on_drive_received(1.0, 0.0, 12.0)             # lâchée, puis reprise
+    assert len(ordre) == 2 and ordre[1][1][0] > 0
+
+
+@pytest.mark.parametrize("texte", ["[" * 100000, "1" * 5000, '{"brightness": 1' + "0" * 400 + "}", '"\\ud800"', '{"v": NaN}'],
+                         ids=["imbrique", "entier_geant", "hors_flottant", "surrogat", "nan"])
+@pytest.mark.parametrize("topic", ["chat_transcript", "robot_lights", "face", "corps/etat", "ticket"])
+def test_pont_aucun_texte_recu_ne_tue_le_fil_ros(pont, monkeypatch, tmp_path, topic, texte):
+    noeud = _creer_noeud(pont, monkeypatch, tickets_dir=str(tmp_path))
+    noeud.abonnements[topic].rappel(types.SimpleNamespace(msg=texte, time=0))
+
+
+def test_pont_un_nan_recu_ne_fige_pas_la_page(pont, monkeypatch):
+    noeud = _creer_noeud(pont, monkeypatch)
+    noeud.abonnements["corps/etat"].rappel(types.SimpleNamespace(msg='{"v": [NaN, 1e999, 2.5, "a"]}', time=0))
+    assert noeud.snapshot_topics()["corps/etat"]["msg"] == {"v": [None, None, 2.5, "a"]}
+
+
+def test_pont_un_apercu_qui_leve_ne_tue_pas_le_fil_ros(pont, monkeypatch):
+    noeud = _creer_noeud(pont, monkeypatch)
+    noeud.apercu_lumieres.recevoir = lambda *a: float("vite")
+    noeud.abonnements["robot_lights"].rappel(types.SimpleNamespace(msg='"rouge"', time=0))
+    assert noeud.last_topics["robot_lights"]["msg"] == "rouge" and len(_erreurs(noeud)) == 1
 
 
 @pytest.mark.parametrize("bouton", ["stop_all", "scene_stop"])
@@ -2541,6 +2676,112 @@ def test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues(pont, monkeypat
     asyncio.run(pont.handle_client_message(noeud, {"clients": {}}, "c1", ws, '{"type":"stop_all"}'))
     assert envois == ["cmd_vel_web", ("animation", False), ("audio", "stop"), ("face", "stop"),
                       ("neck", "stop"), ("left_eye", "stop"), ("right_eye", "stop"), ("left_arm", "stop"),
-                      ("right_arm", "stop"), ("sono/audio", "stop"), ("sono/relais", "stop")]
+                      ("right_arm", "stop"), ("jeu/impro", "off"), ("sono/audio", "stop"),
+                      ("sono/relais", "stop")]
     assert ws.envoyes == [{"type": "ack", "topic": "stop_all", "rates": []}]
 
+
+
+# --- Revue externe du 31/12 : STOP et conduite, plafonds, écriture périmée, client lent ----
+def test_stop_puis_manette_restee_poussee_ne_roule_pas(pont, monkeypatch):
+    """5.1 : la page continue d'émettre à 15 Hz après le STOP ; rien ne repart avant 0,3 s de silence."""
+    noeud = _creer_noeud(pont, monkeypatch, drive_enabled=True)
+    envoyes = []
+    noeud.publish_twist = lambda lin, ang: envoyes.append((lin, ang))
+    noeud.on_drive_received(1.0, 0.0, 10.0)
+    assert envoyes.pop()[0] > 0
+    monkeypatch.setattr(pont.time, "monotonic", lambda: 10.0)
+    commandes = sys.modules["didier_web.commandes_ws"]
+    commandes._envoyer_stop(noeud, [])
+    assert envoyes == [(0.0, 0.0)]
+    noeud.on_drive_received(0.0, 0.0, 10.01)        # le zéro que la page envoie avec son STOP ne lève rien
+    for i in range(1, 60):
+        noeud.on_drive_received(1.0, 0.0, 10.0 + i * 0.066)
+    assert set(envoyes) == {(0.0, 0.0)}
+    noeud.on_drive_received(1.0, 0.0, 10.0 + 59 * 0.066 + 0.31)     # lâchée, puis reprise
+    assert envoyes[-1][0] > 0
+
+
+@pytest.mark.parametrize("plafond", [float("nan"), float("inf"), -0.3, 0.0])
+def test_un_plafond_non_fini_ou_negatif_refuse_le_pilotage(pont, monkeypatch, plafond):
+    noeud = _creer_noeud(pont, monkeypatch, drive_enabled=True, max_linear=plafond)
+    assert noeud.drive_enabled is False and noeud.twist_pub is None
+
+
+def test_un_battement_trop_tard_ne_ressuscite_pas_l_ecriture():
+    """5.5 : battement à 3,9 s, contrôle à 4 s : l'écriture devait tomber à 3 s."""
+    sessions = web_protocol.SessionManager("")
+    sessions.authenticate("c1", None, 0.0)
+    assert sessions.heartbeat("c1", 3.0) is True
+    assert sessions.heartbeat("c1", 6.9) is False
+    assert sessions.check_timeouts(7.0) == "c1"
+
+
+def test_un_client_qui_ne_lit_plus_est_coupe(pont, monkeypatch):
+    """5.5 : sans délai, il bloquait la boucle qui publie « perte d'écriture -> Twist nul »."""
+    diffusion = sys.modules["didier_web.diffusion_ws"]
+    monkeypatch.setattr(diffusion, "ENVOI_MAX_S", 0.02)
+    coupes = []
+
+    class Lent:
+        closed = False
+        _req = types.SimpleNamespace(transport=types.SimpleNamespace(abort=lambda: coupes.append(1)))
+
+        async def send_json(self, _payload):
+            await asyncio.sleep(3600)
+    vif = _ClientFactice()
+
+    async def scenario():
+        await asyncio.wait_for(diffusion._broadcast({"clients": {"a": Lent(), "b": vif}}, {"type": "state"}), 2)
+    asyncio.run(scenario())
+    assert coupes == [1] and vif.recus == [{"type": "state"}]
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : app.js non joué")
+def test_page_apres_stop_la_manette_doit_revenir_au_repos():
+    source = (PACKAGE_WEB / "static" / "app.js").read_text(encoding="utf-8")
+    fonction = source[source.index("function consignePilotage()"):source.index("function lireManette()")]
+    stop = source[source.index('$("btn-stop-contenus")'):source.index("// --- Système (double")]
+    script = """
+    const drive = { padActive: false, attendRelache: false };
+    let manche = { x: 1, z: 0 };
+    function lireManette() { return manche; }
+    let presser; const $ = () => ({ addEventListener: (_e, f) => { presser = f; } });
+    const envoyer = () => {}; const arreterPilotage = () => {};
+    %s
+    %s
+    const vus = [consignePilotage()];
+    presser();
+    vus.push(consignePilotage(), consignePilotage());
+    manche = null; vus.push(consignePilotage());
+    manche = { x: 1, z: 0 }; vus.push(consignePilotage());
+    console.log(JSON.stringify(vus));
+    """ % (fonction, stop)
+    sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    assert json.loads(sortie.stdout) == [{"x": 1, "z": 0}, None, None, None, {"x": 1, "z": 0}]
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : commun.js non joué")
+def test_page_un_flux_video_fini_est_dit_et_redemande():
+    """5.13 : la dernière image d'une caméra morte restait affichée comme vivante."""
+    source = (PACKAGE_WEB / "static" / "commun.js").read_text(encoding="utf-8")
+    code = source[source.index("const FLUX_RETRY_MS"):source.index("// --- Vidéo (flux MJPEG /video)")]
+    script = """
+    const minuteurs = []; let n = 0;
+    globalThis.setInterval = () => 0; globalThis.clearInterval = () => {};
+    globalThis.setTimeout = (f, ms) => { minuteurs.push({ id: ++n, f, ms }); return n; };
+    globalThis.clearTimeout = (id) => { const i = minuteurs.findIndex((m) => m.id === id);
+                                        if (i >= 0) { minuteurs.splice(i, 1); } };
+    const ecoutes = {}; const srcs = [];
+    const img = { naturalWidth: 640, addEventListener: (e, f) => { ecoutes[e] = f; }, set src(u) { srcs.push(u); } };
+    const placeholder = { hidden: false };
+    const $ = (id) => (id === "img" ? img : placeholder);
+    %s
+    creerFluxMjpeg("img", "p", () => "/video").charger();
+    ecoutes.load(); ecoutes.load();
+    const vu = [placeholder.hidden, minuteurs.map((m) => m.ms), srcs.length];
+    minuteurs[0].f();
+    console.log(JSON.stringify([vu, placeholder.hidden, minuteurs.length, srcs.length]));
+    """ % code
+    sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    assert json.loads(sortie.stdout) == [[True, [3000], 1], False, 0, 2]

@@ -435,7 +435,9 @@ def test_secours_openrouter_requete_et_evenements_graves():
     assert o.last_stop_reason == "tool_calls"
     assert client.requetes == [{
         "model": HAIKU, "max_tokens": 400, "stream": True,
-        "messages": [{"role": "system", "content": "PERSONA\n\nCORPS"},
+        "messages": [{"role": "system", "content": [
+            {"type": "text", "text": "PERSONA", "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": "CORPS"}]},
                      {"role": "user", "content": "Bonjour"}],
         "tools": [{"type": "function", "function": {"name": "dire", "description": "D",
                                                     "parameters": {"type": "object"}}}],

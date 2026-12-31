@@ -23,8 +23,8 @@ AVANCER_3 = {"cmd": "avancer", "metres": 3}
 
 # Consignes gravées (T135) : arrivée ; abandon ou refus qui poursuit ; abandon ou refus qui ferme.
 def _tail_arrivee(demande=DEMANDE):
-    return (f"Ta tâche, demandée par David : « {demande} ». Si elle n'est pas finie, dis où tu en es en "
-            "quelques mots et fais le geste suivant ; si elle est finie, dis-le en une phrase, avec `dire` seul.")
+    return (f"Ta tâche, demandée par David : « {demande} ». Si elle n'est pas finie, fais le geste suivant. Si elle est finie, tout "
+            "le monde l'a vu : ne l'annonce pas. Avec `dire` seul, une phrase courte à la personne, ou sur ce que tu vois vraiment.")
 
 
 def _tail_echec(demande=DEMANDE):
@@ -389,6 +389,19 @@ def test_reponse_arrivee_avant_la_notation_du_geste():
     assert task.pop_suite() == ECHEC_NO_TOUR
 
 
+@pytest.mark.parametrize("autre", [{"cmd": "curseur", "origine": "david"}, {"cmd": "halte", "origine": "didier"}],
+                         ids=["curseur", "halte"])
+def test_curseur_et_halte_n_effacent_pas_une_reponse_precoce(autre):
+    """T192 : le régisseur dit le geste du curseur sur le même topic. Glissé entre la réponse et la notation du
+    geste, il effaçait la réponse, et Didier disait 8 s plus tard « personne n'a donné suite »."""
+    reponse = dict(_reponse("accepted", demande=autre), name=None)
+    task = MoveTask()
+    task.on_reply(_reponse("accepted"), T0)
+    assert task.on_reply(reponse, T0 + 0.01) is None
+    task.gesture_emitted(DEMANDE_ELEPHANT, False, T0 + 0.02, gesture=dict(ELEPHANT))
+    assert task.check_ack(T0 + 9.0) is None and task.pop_suite() is None
+
+
 def test_reponse_precoce_perimee_ou_autre_ignoree():
     assert move_task_module.EARLY_REPLY_S == 2.0
     task = MoveTask()
@@ -619,3 +632,12 @@ def test_t132_avancer_au_bord_du_chemin_dit_ce_qui_manquait_et_son_refus():
 def test_t166_objet_en_travers_nomme_a_la_bouche():
     assert move_task_module.refusal_reason({"effect": "obstacle", "obstacle": "table_basse"}) == (
         "« table basse » est en travers du chemin, et tu ne sais pas contourner")
+
+
+def test_suite_permise_jusqu_a_180_s_puis_la_tache_se_ferme():
+    # Revue externe 6.5 : la suite rangée à 179 s attendait la voix et le LLM, et son geste partait à 201 s.
+    task = MoveTask()
+    task.gesture_emitted("fais le tour", False, 1000.0)
+    assert task.suite_permise(1179.9) is True
+    assert task.suite_permise(1180.0) is False
+    assert not task.is_open() and task.last_close == "budget"

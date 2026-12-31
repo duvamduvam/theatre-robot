@@ -15,9 +15,13 @@ Encodage : StringTime LATCHÉ (qos.latched() des DEUX côtés, profondeur 1), ms
     {"v": 2, "t_ms": <horloge de l'écrivain>, "marche", "cause", "qui_relance", "repart_dans_s",
      "geste": null | {"demande", "etat", "raison", "parcouru_m"[, "reste_m"][, "obstacle"]},
      "ici": {"sur": <nom> | null, "proches": [{"nom", "cote", "distance_m"}]}[,
-     "jeu": {"genre": "bug", "quoi", "desc", "etat": "en_cours"|"fini"|"coupe"}], "phrase"}
+     "jeu": {"genre": "bug"|"geste", "quoi", "desc", "etat": "en_cours"|"fini"|"coupe"}], "phrase"}
 `jeu` (lot I1b, spec I3 §3.3) est FACULTATIF, sans changement de version (comme `reste_m`) : absent ou
-null = rien de joué ces JEU_MEMOIRE_S dernières secondes ; un lecteur ancien l'ignore.
+null = rien de joué ces JEU_MEMOIRE_S dernières secondes ; un lecteur ancien l'ignore. Genre « geste » (geste
+composé, lot L2b) : c'est aussi la RÉPONSE au scénariste, avec `n` (sa proposition ; null si elle vient d'ailleurs),
+`raison` (code de theatre_contrats.impro, null sinon) et l'état « refuse », jamais dit dans la phrase ; `ampute`: true si
+le corps en a retiré une part, absent sinon.
+`suit` (T232) est FACULTATIF de même : true pendant « Suis-moi », absent sinon.
 republié à chaque changement (`cle`) et AU PLUS TARD toutes les PERIODE_MAX_S : un lecteur qui
 n'a rien reçu depuis PEREMPTION_S tient l'état pour INCONNU (`lire`), jamais pour le dernier vu.
 
@@ -40,10 +44,10 @@ Python PUR, stdlib seulement.
 """
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Optional, Tuple
 
-from theatre_contrats import objets
+from theatre_contrats import objets, stringtime
 from theatre_contrats.bugs_joues import DESC_MAX_CHARS
 from theatre_contrats.chat_move import CHAT_MOVE_DEJA_LA, CHAT_MOVE_DEJA_LA_MODES
 
@@ -83,13 +87,24 @@ QUI_RELANCE = (QUI_DAVID_CONSOLE, QUI_DAVID, QUI_DIDIER, QUI_PERSONNE)
 GESTE_EN_COURS, GESTE_ARRIVE, GESTE_ABANDONNE, GESTE_REFUSE = "en_cours", "arrive", "abandonne", "refuse"
 GESTE_ETATS = (GESTE_EN_COURS, GESTE_ARRIVE, GESTE_ABANDONNE, GESTE_REFUSE)
 
-# Ce que Didier JOUE (lot I1b) : un bug joué n'est pas une panne, et il le sait.
-JEU_BUG = "bug"
-JEU_EN_COURS, JEU_FINI, JEU_COUPE = "en_cours", "fini", "coupe"
+# Ce que Didier JOUE (lot I1b) : un bug joué n'est pas une panne, et il le sait. Genre -> état -> phrase (None :
+# aucune, ce que le corps n'a pas fait n'est pas à raconter).
+JEU_BUG, JEU_GESTE = "bug", "geste"
+JEU_EN_COURS, JEU_FINI, JEU_COUPE, JEU_REFUSE = "en_cours", "fini", "coupe", "refuse"
+JEU_ANNONCE = "annonce"         # geste accepté en roulant (L4b) : il s'arrête d'abord, rien n'est encore joué
 PHRASES_JEU = {
-    JEU_EN_COURS: "Tu es en train de jouer un faux bug : {desc}.",
-    JEU_FINI: "Tu viens de jouer un faux bug : {desc}.",
-    JEU_COUPE: "Tu jouais un faux bug ({desc}), coupé avant la fin.",
+    JEU_BUG: {
+        JEU_EN_COURS: "Tu es en train de jouer un faux bug : {desc}.",
+        JEU_FINI: "Tu viens de jouer un faux bug : {desc}.",
+        JEU_COUPE: "Tu jouais un faux bug ({desc}), coupé avant la fin.",
+    },
+    JEU_GESTE: {
+        JEU_ANNONCE: "Tu t'arrêtes pour jouer : {desc}.",
+        JEU_EN_COURS: "Tu es en train de jouer : {desc}.",
+        JEU_FINI: "Tu viens de jouer : {desc}.",
+        JEU_COUPE: "Tu jouais ({desc}), coupé avant la fin.",
+        JEU_REFUSE: None,
+    },
 }
 
 # Genres du verrou de David (lot S1, R3) : littéraux GRAVÉS avec didier_jeu.relais (test du jeu).
@@ -173,11 +188,15 @@ class Geste:
 
 @dataclass(frozen=True)
 class Jeu:
-    """La séquence que Didier joue ou vient de jouer (lot I1b : bugs joués seulement)."""
-    genre: str                      # JEU_BUG
+    """La séquence que Didier joue ou vient de jouer (bug joué, geste composé), ou le geste qu'il a refusé."""
+    genre: str                      # clés de PHRASES_JEU
     quoi: str                       # id de la séquence
     desc: str                       # ce que le public voit
-    etat: str                       # clés de PHRASES_JEU
+    etat: str                       # clés de PHRASES_JEU[genre]
+    n: Optional[int] = None         # geste : la proposition à laquelle il répond
+    raison: Optional[str] = None    # geste : code du refus ou de la coupure
+    vu_en_scene: bool = True        # geste coupé sans avoir paru : aucune phrase (pas sur le fil, la phrase y est)
+    ampute: bool = False            # geste joué sans une part demandée : la parole qui l'accompagnait ne vaut plus
 
 
 @dataclass(frozen=True)
@@ -222,6 +241,7 @@ class Faits:
     ici: Ici = Ici()
     immobile_depuis_s: Optional[float] = None
     jeu: Optional[Jeu] = None
+    suit: bool = False              # T232 : le suiveur (follow_state, frais) conduit
 
 
 @dataclass(frozen=True)
@@ -234,6 +254,7 @@ class EtatCorps:
     ici: Ici
     phrase: str
     jeu: Optional[Jeu] = None
+    suit: bool = False              # « Suis-moi » conduit, même route coupée, hors séance ou retenu par le corps sûr
 
     def en_dict(self) -> dict:
         g = self.geste
@@ -247,7 +268,11 @@ class EtatCorps:
                 "ici": {"sur": self.ici.sur, "proches": [{"nom": p.nom, "cote": p.cote, "distance_m": p.distance_m}
                                                          for p in self.ici.proches]},
                 **({} if self.jeu is None else {"jeu": {"genre": self.jeu.genre, "quoi": self.jeu.quoi,
-                                                        "desc": self.jeu.desc, "etat": self.jeu.etat}}),
+                                                        "desc": self.jeu.desc, "etat": self.jeu.etat,
+                                                        **({} if self.jeu.genre == JEU_BUG else
+                                                           {"n": self.jeu.n, "raison": self.jeu.raison}),
+                                                        **({"ampute": True} if self.jeu.ampute else {})}}),
+                **({"suit": True} if self.suit else {}),
                 "phrase": self.phrase}
 
 
@@ -257,12 +282,13 @@ INCONNU = EtatCorps(EMPECHE, AUCUNE, None, None, None, Ici(), PHRASE_INCONNU)
 # ---------------------------------------------------------------- la règle
 def etablir(f: Faits) -> EtatCorps:
     """Marche et UNIQUE cause, par priorité (spec §2) : source manquante -> INCONNU ; corps sûr
-    (verrou, puis zone) ; verrou de David (son genre) ; geste en cours (un ordre de David peut
+    (verrou, puis zone) ; suivi de David (`suit`) ; verrou de David (son genre) ; geste en cours (un ordre de David peut
     partir sur une reprise armée : il roule, il n'attend plus) ; reprise armée ; hors séance et à
     l'arrêt ; en route ; sinon arrêté sans cause connue (seul un go de David le relance).
     ValueError sur un genre de verrou ou une reprise hors contrat (erreur de l'écrivain)."""
     if f.route_state is None or f.corps_sur is None or not f.seance_connue:
-        return INCONNU
+        # La réponse au scénariste part quand même (le geste y est refusé « corps » ou « en_route »).
+        return replace(INCONNU, jeu=f.jeu) if f.jeu is not None and f.jeu.genre == JEU_GESTE else INCONNU
     repart = None
     if f.corps_sur.verrouille:
         marche, cause, qui = EMPECHE, CORPS_SUR_VERROU, QUI_PERSONNE
@@ -270,6 +296,9 @@ def etablir(f: Faits) -> EtatCorps:
         marche, cause, qui = EMPECHE, cause_zone(f.corps_sur, f.immobile_depuis_s), QUI_PERSONNE
         if cause == CORPS_SUR_COINCE:
             qui = QUI_DAVID
+    elif f.suit:
+        # Avant le verrou : « Suis-moi » coupe la route, et tout STOP coupe le suivi. S'il suit, David l'a voulu depuis.
+        marche, cause, qui = EN_ROUTE, AUCUNE, None
     elif f.verrou is not None:
         if f.verrou not in VERROU_CAUSE:
             raise ValueError(f"genre de verrou hors contrat : {f.verrou!r}")
@@ -287,8 +316,14 @@ def etablir(f: Faits) -> EtatCorps:
         marche, cause, qui = ARRETE, SEANCE_NON_LANCEE, QUI_DAVID_CONSOLE
     else:
         marche, cause, qui = ARRETE, AUCUNE, QUI_DAVID
-    phrase = composer(marche, cause, repart, f.geste, f.ici, f.reprise_cible, f.jeu)
-    return EtatCorps(marche, cause, qui, repart, f.geste, f.ici, phrase, f.jeu)
+    phrase = composer(marche, cause, repart, f.geste, f.ici, f.reprise_cible, f.jeu, suit=f.suit)
+    return EtatCorps(marche, cause, qui, repart, f.geste, f.ici, phrase, f.jeu, f.suit)
+
+
+def exploitable(etat: EtatCorps) -> bool:
+    """Faux pour INCONNU (illisible, périmé, source manquante, avec ou sans `jeu`) : `empeche` a toujours
+    une cause, sauf quand l'écrivain ne sait pas. Un lecteur ne doit pas le lire « arrêté »."""
+    return not (etat.marche == EMPECHE and etat.cause == AUCUNE)
 
 
 def arret_de_didier(etat: EtatCorps) -> Optional[str]:
@@ -335,7 +370,7 @@ def cle(etat: EtatCorps) -> tuple:
     g = etat.geste
     return (etat.marche, etat.cause, etat.qui_relance,
             None if g is None else (json.dumps(g.demande, sort_keys=True, ensure_ascii=False), g.etat, g.raison),
-            etat.ici.sur, tuple((p.nom, p.cote) for p in etat.ici.proches), etat.jeu)
+            etat.ici.sur, tuple((p.nom, p.cote) for p in etat.ici.proches), etat.jeu, etat.suit)
 
 
 # ---------------------------------------------------------------- la phrase (textes gravés en test)
@@ -343,8 +378,8 @@ REPART = "Tu repars dans {n} s si personne ne parle."
 REPART_SANS_DELAI = "Tu repartiras seul après un silence."
 PHRASES_CAUSE = {
     DAVID_STOP_VOIX: ("Tu es arrêté : David t'a dit stop.", "Seul un go de David te relance."),
-    DAVID_STOP_CONSOLE: ("Tu es arrêté : David t'a arrêté à la console.", "Seul son bouton GO te relance."),
-    DAVID_ROUTE_OFF: ("Tu es arrêté : David a coupé ta route.", "Seul David la relance, sur la page."),
+    DAVID_STOP_CONSOLE: ("Tu es arrêté : David t'a arrêté.", "Seul David te relance ; te dire de continuer ne suffit pas."),
+    DAVID_ROUTE_OFF: ("Tu es arrêté : David a coupé ta route.", "Seul David la rouvre ; te dire de continuer ne suffit pas."),
     DIDIER_LUBIE: ("Tu es arrêté, attiré par « {cible} » : c'est toi qui t'es arrêté.", REPART),
     DIDIER_PAUSE: ("Tu es arrêté pour regarder : c'est toi qui t'es arrêté.", REPART),
     DIDIER_STOP: ("Tu es arrêté : c'est toi qui t'es arrêté.", REPART),
@@ -366,6 +401,7 @@ PHRASES_CAUSE = {
     SEANCE_NON_LANCEE: ("Tu es arrêté : la séance n'est pas lancée.",
                         "Tu ne bouges que si David te le demande."),
 }
+PHRASE_SUIT = "Tu suis David : il t'a demandé de le suivre."
 PHRASE_EN_ROUTE = "Tu roules sur ta route."
 PHRASE_GESTE = "Tu es en plein geste : {geste}."
 PHRASE_GESTE_SANS_DEMANDE = "Tu es en pleine manœuvre."
@@ -543,7 +579,7 @@ def _phrases_ici(ici: Ici, en_mouvement: bool) -> list:
 
 
 def composer(marche: str, cause: str, repart_dans_s: Optional[float] = None, geste: Optional[Geste] = None,
-             ici: Ici = Ici(), reprise_cible: Optional[str] = None, jeu: Optional[Jeu] = None) -> str:
+             ici: Ici = Ici(), reprise_cible: Optional[str] = None, jeu: Optional[Jeu] = None, suit: bool = False) -> str:
     """La phrase (spec §2) : une à PHRASES_MAX phrases, PHRASE_MAX_CHARS au plus. Ordre de
     priorité : l'état et sa cause, le bug EN COURS, le dernier geste fini, le bug fini ou coupé, l'objet sous
     Didier, les objets proches — ce qui déborde est retiré par la FIN, jamais coupé au milieu d'une phrase."""
@@ -556,14 +592,15 @@ def composer(marche: str, cause: str, repart_dans_s: Optional[float] = None, ges
         if phrases[-1] == REPART:
             phrases[-1] = REPART_SANS_DELAI if n is None else REPART.format(n=n)
     elif marche == EN_ROUTE:
-        phrases = [PHRASE_EN_ROUTE]
+        phrases = [PHRASE_SUIT if suit else PHRASE_EN_ROUTE]
     elif marche == GESTE:
         en_cours = geste is not None and geste.etat == GESTE_EN_COURS
         phrases = [PHRASE_GESTE.format(geste=geste_dit(geste.demande)) if en_cours else PHRASE_GESTE_SANS_DEMANDE]
     else:
         phrases = list(PHRASE_ARRETE)
     dit = phrase_geste(geste) if geste is not None and marche != GESTE else None
-    joue = None if jeu is None else PHRASES_JEU[jeu.etat].format(desc=jeu.desc)
+    modele = None if jeu is None or not jeu.vu_en_scene else PHRASES_JEU[jeu.genre][jeu.etat]
+    joue = None if jeu is None or modele is None else modele.format(desc=jeu.desc)
     # Pendant qu'il le joue, le bug passe avant le dernier geste (à l'arrêt, l'état prend déjà deux phrases).
     suite = (joue, dit) if jeu is not None and jeu.etat == JEU_EN_COURS else (dit, joue)
     phrases += [p for p in suite if p is not None]
@@ -593,13 +630,15 @@ def _geste_lu(d) -> Optional[Geste]:
 
 
 def _jeu_lu(d) -> Optional[Jeu]:
-    if not isinstance(d, dict) or d.get("genre") != JEU_BUG or not isinstance(d.get("etat"), str) \
-            or d["etat"] not in PHRASES_JEU:
+    if not isinstance(d, dict) or not isinstance(d.get("genre"), str) or not isinstance(d.get("etat"), str) \
+            or d["etat"] not in PHRASES_JEU.get(d["genre"], {}):
         return None
     quoi, desc = d.get("quoi"), d.get("desc")
     if not (isinstance(quoi, str) and quoi and isinstance(desc, str) and desc.strip()):
         return None
-    return Jeu(JEU_BUG, quoi, desc[:DESC_MAX_CHARS], d["etat"])
+    n, raison = d.get("n"), d.get("raison")
+    return Jeu(d["genre"], quoi, desc[:DESC_MAX_CHARS], d["etat"], n if type(n) is int else None,
+               raison if isinstance(raison, str) else None, ampute=d.get("ampute") is True)
 
 
 def _ici_lu(d) -> Ici:
@@ -622,7 +661,7 @@ def decoder(raw) -> EtatCorps:
     (pas de geste, rien autour, pas de délai) ; phrase absente, trop longue ou vide -> recomposée
     depuis les champs lus."""
     try:
-        v = json.loads(raw)
+        v = stringtime.loads(raw)
     except (ValueError, TypeError):
         return INCONNU
     if not isinstance(v, dict) or v.get("v") != VERSION or v.get("marche") not in MARCHES \
@@ -632,10 +671,10 @@ def decoder(raw) -> EtatCorps:
     repart = _nombre(v.get("repart_dans_s"))
     repart = repart if repart is not None and repart >= 0 else None
     geste, ici, jeu = _geste_lu(v.get("geste")), _ici_lu(v.get("ici")), _jeu_lu(v.get("jeu"))
-    phrase = v.get("phrase")
+    suit, phrase = v.get("suit") is True, v.get("phrase")
     if not isinstance(phrase, str) or not phrase.strip() or len(phrase) > PHRASE_MAX_CHARS:
-        phrase = composer(v["marche"], v["cause"], repart, geste, ici, jeu=jeu)
-    return EtatCorps(v["marche"], v["cause"], qui, repart, geste, ici, phrase, jeu)
+        phrase = composer(v["marche"], v["cause"], repart, geste, ici, jeu=jeu, suit=suit)
+    return EtatCorps(v["marche"], v["cause"], qui, repart, geste, ici, phrase, jeu, suit)
 
 
 def lire(raw, recu_t: Optional[float], now: float) -> EtatCorps:

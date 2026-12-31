@@ -44,8 +44,8 @@ question 3 du §12.3, oui de David le 30/11) — sans la conduite depuis L4d-1a.
    `"stop"` et `animation` `false`. Les playlists existent en **deux copies** (`data/json/playlists/`
    et `legacy/dadou_control_ros/json/playlists/`), dont deux fichiers diffèrent
    (`didier20_bis.json`, `pub1.json`). Le robot ne les publie pas.
-6. **Impro.** `jeu/impro` et `jeu/impro_state` sont contractés, sans aucun nœud derrière (lots
-   impro gelés).
+6. **Impro.** `jeu/impro` et `jeu/impro_state` sont écrits et lus par le sélecteur
+   depuis le 28/12 (lot L1, STOP IMPRO) ; la télécommande ne les emploie pas encore.
 7. **Marquer un instant.** Seul mécanisme : le ticket « Noter un problème » de la page scène
    (`didier_web/tickets.py`), par WebSocket, qui écrit un fichier avec un instantané des topics.
 8. **Gabarit.** `nouvel_appareil.py <nom>` produit **un** paquet `<nom>_core`, `machines/<nom>/` et
@@ -460,9 +460,9 @@ Les décisions continuent la numérotation du §2. Trois d'entre elles attendaie
       encore en main ;
     - un lien coupé dans un seul sens (la télécommande entend le robot, pas l'inverse) : le
       deadman arrête, la télécommande reste armée ;
-    - `cmd_vel_remote` est publié en fiable, profondeur 10 : au retour d'un lien, jusqu'à dix
-      Twist en attente partent d'un coup. Après un désarmement les cinq derniers sont les zéros :
-      l'à-coup dure quelques millisecondes ; C3 (b) le regarde à la caméra.
+    - `cmd_vel_remote` est publié en fiable, profondeur 1 (T307, 31/12 ; dix avant) : au
+      retour d'un lien, seul le dernier Twist part ; après un désarmement c'est un zéro. C3 (b) le
+      regarde à la caméra.
 
 #### Un seul écrivain sur l'entrée 100 du mux
 
@@ -499,7 +499,7 @@ Les décisions continuent la numérotation du §2. Trois d'entre elles attendaie
     - jamais nourri : un Twist nul à chaque tic ;
     - nourri à t = 1 000 ms : rien au tic de 1 400, un nul à 1 401 puis à **chaque** tic suivant ;
     - l'horloge est celle du nœud (`get_clock`), pas l'heure du système ;
-    - noms relatifs `cmd_vel_mux` et `cmd_vel`, type Twist, profondeur 10, tic de 50 ms,
+    - noms relatifs `cmd_vel_mux` et `cmd_vel`, type Twist, profondeur 1 (T307, 31/12 ; 10 avant), tic de 50 ms,
       `timeout_ms` 400 par défaut ;
     - `roues/battement` : un `Empty` par appel du second minuteur (200 ms, horloge monotone),
       nourri ou non, expiré ou non ; QoS best effort, profondeur 1 ; nom égal au contrat.

@@ -146,6 +146,7 @@
 .scene-onglets {
   grid-area: onglets;
   display: flex;
+  flex-wrap: wrap;          /* ⚙ ouvert : six onglets, deux lignes */
   gap: 0.15rem;
   padding: 0.2rem;
   background: var(--bg-carte);
@@ -166,8 +167,8 @@
 .scene-onglets button[aria-selected="true"] { background: var(--scene-didier); color: #1b1206; font-weight: 700; }
 .scene-onglets .scene-config { flex: 0 0 38px; font-size: 1.05rem; }
 .scene-config[aria-pressed="true"] { color: var(--texte); background: var(--bg-carte-2); }
-/* Rangé derrière ⚙ (28/12) ; « Bugs tout seuls » allumé reste visible, pour pouvoir l'éteindre. */
-body:not(.config-ouverte) [data-config]:not(.bugs-allumes) { display: none; }
+/* Rangé derrière ⚙ (28/12). */
+body:not(.config-ouverte) [data-config] { display: none; }
 body:not(.config-ouverte) .bug-carte { padding: 0; border: 0; }
 .onglet-neuf::after, .onglet-alerte::after {
   content: "";
@@ -509,6 +510,10 @@ body:not(.config-ouverte) .bug-carte { padding: 0; border: 0; }
   font-weight: 800;
   box-shadow: 0 0 14px var(--ok);
 }
+/* STOP IMPRO (28/12) : bleu allumé, neutre éteint ; ni le rouge du STOP ni le vert du GO. La cause
+   d'une extinction subie passe à la ligne sans élargir la colonne. */
+#impro { width: 0; min-width: 100%; font-size: 0.8rem; }
+#impro.impro-allumee { background: var(--accent); border-color: #9dbdff; color: #fff; font-weight: 800; }
 /* width 0 + min-width 100 % : le texte suit la largeur des touches sans élargir la colonne. */
 .jeu-paire-texte { width: 0; min-width: 100%; font-size: 0.75rem; color: var(--texte-doux); text-align: center; }
 
@@ -543,6 +548,8 @@ body:not(.config-ouverte) .bug-carte { padding: 0; border: 0; }
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  overflow-y: auto;   /* Technique, tous blocs dépliés : c'est le panneau qui défile (T215) */
+  color-scheme: dark;
 }
 /* Titre, état et ON / OFF de la parole sur une ligne. */
 .scene-parole { display: flex; align-items: center; gap: 0.5rem; }
@@ -734,6 +741,7 @@ body:not(.config-ouverte) .bug-carte { padding: 0; border: 0; }
   }
   .jeu-urgence .jeu-go { flex: 1; }
   .jeu-urgence .jeu-stop { flex: 2; min-height: 56px; }
+  .jeu-urgence #impro { flex: 1; min-width: 0; }
   .jeu-urgence .jeu-paire-texte { display: none; }   /* la barre du pouce : les touches seules */
   /* Réserve la place de la barre STOP pour ne rien cacher en bas de page. */
   .scene-page:has(#scene-jeu:not([hidden])) { padding-bottom: 5.5rem; }
@@ -742,18 +750,13 @@ body:not(.config-ouverte) .bug-carte { padding: 0; border: 0; }
 }
 
 /* --- Éditeur des données (lot L1d-3) ------------------------------------------
-   Dans la colonne de droite, replié par défaut. Ouvert, il prend la hauteur du fil
-   de conversation (qui garde une bande) : le poste reste sans défilement et STOP,
-   au centre, n'est jamais couvert. */
+   Dans la colonne de droite, replié par défaut. Ouvert, il prend la hauteur libre, jamais
+   moins que son contenu : sinon les blocs du dessus l'écrasent (T215). Le panneau défile,
+   pas la page : STOP, au centre, n'est jamais couvert. */
 
 .scene-editeur { font-size: 0.85em; }
 .scene-editeur > summary { cursor: pointer; font-weight: bold; color: var(--texte-doux); }
-.scene-editeur[open] {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-  color-scheme: dark;
-}
+.scene-editeur[open] { flex: 1 0 auto; }
 
 .scene-editeur-corps {
   display: flex;
@@ -850,12 +853,10 @@ body:not(.config-ouverte) .bug-carte { padding: 0; border: 0; }
 .scene-tuile:not(.principale) .scene-lumieres-legende { display: none; }
 
 /* --- Bugs joués (lot I0) ------------------------------------------------------------------ */
-#scene-bugs .bouton-catalogue { min-height: 56px; font-size: 1rem; font-weight: 700; color: #1b1206;
+#scene-bugs .bouton-catalogue, #scene-danses .bouton-catalogue { min-height: 56px; font-size: 1rem; font-weight: 700; color: #1b1206;
   background: var(--scene-didier); border-color: var(--scene-didier); }
-#scene-bugs .bouton-catalogue::before { content: "▶ "; }
-#bugs-couper { min-height: 40px; padding: 0.2rem 1rem; font-size: 0.9rem; font-weight: 700; }
-#bugs-seuls { width: 100%; margin-bottom: 0.4rem; font-size: 0.8rem; }
-#bugs-seuls.bugs-allumes { border-color: var(--ok); background: #133a24; color: #d7ffe0; }
+#scene-bugs .bouton-catalogue::before, #scene-danses .bouton-catalogue::before { content: "▶ "; }
+#bugs-couper, #danses-couper { min-height: 40px; padding: 0.2rem 1rem; font-size: 0.9rem; font-weight: 700; }
 /* Avis de David (lot B2 bis) : la bordure et le mot disent l'état, la note grandit avec le texte. */
 .bug-carte { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; padding: 0.3rem;
   border: 1px solid var(--bord); border-radius: 8px; }

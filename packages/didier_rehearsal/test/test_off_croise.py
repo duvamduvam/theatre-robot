@@ -110,6 +110,25 @@ def test_un_off_vu_avant_notre_on_l_empeche(regisseur, monkeypatch, tmp_path):  
     assert _publie(n, "route") == []
 
 
+def test_go_entre_la_cause_et_l_ordre_d_un_off_apres_l_arrivee_ne_part_pas(regisseur, monkeypatch, tmp_path):  # noqa: F811
+    """Arrivé, la reprise vaut sans que la manœuvre soit la nôtre (T262), mais pas contre un off dont seule la cause est
+    lue : ni le « go » de Didier, ni celui de David, ni le curseur (boucle fermée : didier_jeu, test_boucle_route.py)."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
+    _fader(n, "0.5")
+    _etat_route(n, "on", cause="boot")
+    _demander(n)
+    _arriver(n)
+    _recevoir(n, "route_state_cause", '"cmd"')
+    _marche(n, "go", "didier", 1020.0)
+    _marche(n, "go", "david", 1023.0)
+    _fader(n, "0.9")
+    _ticks(n, 1024.0, 1026.0)
+    assert _publie(n, "route") == [] and n.voice.relaunching is False
+    _recevoir(n, "route", "off")
+    _etat_route(n, "off", cause="cmd")
+    _rien_ne_repart(n, 1026.0)
+
+
 def test_route_on_de_david_apres_l_off_redit_gagne(reprise):
     n = reprise
     _recevoir(n, "route", "off")

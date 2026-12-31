@@ -53,6 +53,9 @@ def write_wav_tempfile(pcm: bytes, sample_rate: int) -> str:
 
 # Délai de sécurité au-delà de la durée d'un son annoncée à `on_voix` : ouverture de la carte son.
 MARGE_VOIX_MS = 1000
+# Délai (s) laissé à un aplay interrompu pour mourir, avant SIGKILL ; puis attente du lecteur à l'arrêt.
+COUPURE_MAX_S = 1.0
+ARRET_LECTEUR_S = 2.0
 
 
 class AudioPlayer:
@@ -75,6 +78,8 @@ class AudioPlayer:
         self._epoch = 0
         self._current = None
         self._hors_file = None          # dernier aplay de play_async_raw (les bips)
+        self._en_panne = False          # aplay ne se lance plus (cf. _lancer)
+        self._muet = False              # aplay se lance mais échoue (carte son absente)
         # Thread daemon : ne bloque jamais l'arrêt du process si stop()
         # n'était pas appelé explicitement (garde-fou, stop() reste la voie
         # normale de terminaison propre).
@@ -90,11 +95,24 @@ class AudioPlayer:
         duree_ms = len(pcm) * 500 // sample_rate       # int16 mono : 2 octets par échantillon
         self._queue.put((path, epoch, duree_ms))
 
+    def _lancer(self, path: str):
+        """Lance `aplay`, ou None s'il ne se lance pas (absent, plus de ressources) : la phrase est
+        perdue, jamais le thread qui la porte. Journalisé une fois par panne, pas à chaque phrase."""
+        try:
+            proc = self._run_cmd(["aplay", "-q", "-D", self._device, path])
+        except OSError as exc:
+            if not self._en_panne:
+                logging.error("voix impossible à jouer, aplay ne se lance pas : %s", exc)
+            self._en_panne = True
+            return None
+        self._en_panne = False
+        return proc
+
     def play_async_raw(self, path) -> None:
         """Fire-and-forget : lance `aplay` directement sur un fichier déjà
         existant, SANS passer par la file ni attendre la fin de lecture (voir
         docstring de module — POURQUOI hors-file)."""
-        self._hors_file = self._run_cmd(["aplay", "-q", "-D", self._device, str(path)])
+        self._hors_file = self._lancer(str(path))
 
     def couper_hors_file(self) -> None:
         """Coupe le son de play_async_raw : Didier a compris qu'on ne lui parlait pas, il cesse de
@@ -125,11 +143,11 @@ class AudioPlayer:
                 # l'interruption). Popen ne fait que fork/exec : bref.
                 with self._lock:
                     if epoch == self._epoch:
-                        proc = self._run_cmd(["aplay", "-q", "-D", self._device, path])
+                        proc = self._lancer(path)
                         self._current = proc
                 if proc is not None:
                     self._annoncer_voix(duree_ms + MARGE_VOIX_MS)
-                    proc.wait()
+                    self._juger_fin(proc.wait(), epoch)
             finally:
                 with self._lock:
                     self._current = None
@@ -144,6 +162,16 @@ class AudioPlayer:
                 except OSError:
                     pass
                 self._queue.task_done()
+
+    def _juger_fin(self, code, epoch) -> None:
+        """Dit une fois par panne qu'aplay a échoué ; une coupure voulue (interrupt) n'en est pas une."""
+        with self._lock:
+            coupe = epoch != self._epoch
+        if coupe:
+            return
+        if code and not self._muet:
+            logging.error("voix non jouée : aplay a échoué (code %s) sur %s", code, self._device)
+        self._muet = bool(code)
 
     def _annoncer_voix(self, duree_ms: int) -> None:
         """Une bouche en panne ne doit jamais tuer le thread qui porte la voix."""
@@ -164,7 +192,7 @@ class AudioPlayer:
         (arrêt d'urgence vocal pendant une réplique, cf. didier_vision.ai.conversation
         — 31/10). Le thread lecteur, lui, CONTINUE : un play() ultérieur joue
         normalement. À ne pas confondre avec stop(), qui termine le lecteur
-        pour de bon APRÈS avoir tout joué (sentinelle en fin de file).
+        pour de bon.
         Les fichiers sautés sont quand même supprimés et comptés (task_done) :
         drain() revient dès que le lecteur a vidé la file. Appelable depuis
         n'importe quel thread, idempotent, jamais d'exception (process déjà
@@ -177,8 +205,41 @@ class AudioPlayer:
                     proc.terminate()
                 except (OSError, AttributeError):
                     pass
+                # aplay sourd à SIGTERM (suspendu) : sans ça, le lecteur et drain() l'attendraient toujours.
+                tueur = threading.Timer(COUPURE_MAX_S, self._tuer, args=(proc,))
+                tueur.daemon = True
+                tueur.start()
+
+    def _tuer(self, proc) -> None:
+        with self._lock:
+            if self._current is proc:       # sinon il est mort à temps
+                proc.kill()
+
+    def vider_file(self) -> int:
+        """Retire les sons encore en file SANS couper celui qui joue (STOP IMPRO : la phrase commencée
+        finit, aucune autre ne suit). -> combien ont été retirés. Appelable depuis n'importe quel thread."""
+        retires = 0
+        while True:
+            try:
+                item = self._queue.get_nowait()
+            except queue.Empty:
+                return retires
+            if item is None:            # la sentinelle de stop() reste au lecteur
+                self._queue.put(None)
+                self._queue.task_done()
+                return retires
+            try:
+                os.remove(item[0])
+            except OSError:
+                pass
+            self._queue.task_done()
+            retires += 1
 
     def stop(self) -> None:
-        """Termine le thread lecteur proprement (sentinelle None + join)."""
+        """Coupe le son et termine le thread lecteur, en un temps borné. La sentinelle AVANT la
+        coupure : tout ce qui la précède dans la file est alors sauté."""
         self._queue.put(None)
-        self._thread.join()
+        self.interrupt()
+        self._thread.join(ARRET_LECTEUR_S)
+        if self._thread.is_alive():
+            logging.error("aplay ne meurt pas, même tué : lecteur audio abandonné")

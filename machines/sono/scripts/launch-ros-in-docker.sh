@@ -11,7 +11,14 @@ cd /home/ros2_ws/
 CHANGE_FILE=/home/ros2_ws/src/sono_core/change
 if [ -f "$CHANGE_FILE" ] || [ ! -f /home/ros2_ws/install/setup.bash ]; then
     echo "CHANGE file or empty workspace. Running colcon build..."
-    colcon build
+    if ! colcon build; then
+        # Rien n'est lancé (T306). colcon pose install/setup.bash même raté : la sentinelle gardée,
+        # ou posée sur un workspace vierge, fait recompiler au prochain démarrage.
+        touch "$CHANGE_FILE"
+        echo "ERREUR : colcon build a échoué, rien n'est lancé (sentinelle $CHANGE_FILE gardée)." >&2
+        sleep 10    # le conteneur peut se relancer (restart:) : ne pas marteler
+        exit 1
+    fi
     rm -f "$CHANGE_FILE"
 else
     echo "$CHANGE_FILE file not found. Skipping colcon build."

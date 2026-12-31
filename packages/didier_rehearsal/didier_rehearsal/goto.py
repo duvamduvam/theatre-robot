@@ -26,7 +26,11 @@ est (0, 0) :
     sinon (v ≤ stall_lin_ms : pivot) |ω| > stall_ang_rads et rotation <
     stall_turn_rad pendant stall_window_ms -> « stalled » aussi. Contrôle
     commun à TOUTE sortie « ok » (_checked), toutes phases, tous ordres
-    (T132 lot B, 17/12 : un pivot d'ALIGN figé attendait les 60 s du délai) ;
+    (T132 lot B, 17/12 : un pivot d'ALIGN figé attendait les 60 s du délai).
+    Sous ces seuils (T146, 28/12 : fader bas, petit écart de cap), le mouvement
+    mesuré doit atteindre stall_part_min de la consigne sur la même fenêtre ;
+    v ≤ stall_lin_min_ms et |ω| ≤ stall_ang_min_rads ne se jugent pas : le
+    délai les couvre ;
   - pose non finie (NaN, inf) IGNORÉE : elle vieillit -> odométrie périmée
     -> zéro ; P et la borne de distance ne sont jamais calculés dessus ;
   - plafonds ABS_MAX_LIN / ABS_MAX_ANG appliqués au constructeur, et pivots
@@ -44,15 +48,17 @@ roulée droit à ~0,2 m/s après ~15 s de pivot, abandonnée « timeout » à
 soit 100 s pour une étape de 10 m, le plancher de 60 s sous 6 m. Seule la
 durée change : calage, distance parcourue, odométrie périmée, cancel, fader
 et vitesses abandonnent ou retiennent comme avant, sans attendre le délai.
-« Tourner » (TURN_TIMEOUT_S) et « avancer » (FORWARD_TIMEOUT_*) gardent le
-leur.
+« Tourner » et « avancer » : timeout_s (T283, 31/12). Leurs délais courts (15 s,
+10 s + 4 s/m) supposaient 0,25 m/s et aucun RALENTI : séance du 30/12, trois
+gestes sur neuf coupés alors qu'ils avançaient. Un Didier bloqué est arrêté en 2 s
+par le CALAGE, poussé par la borne de distance : le délai n'est que le dernier filet.
 
 GESTES CHIFFRÉS (lot M2, spec §7.2-§7.3) — même machine, mêmes bornes :
   TurnOrder    pivot seul : démarre en FACE, cap visé = cap de la première
                pose fraîche + turn_rad (+ = gauche, ROS). La rotation est
                INTÉGRÉE pas à pas (somme des wrap(Δyaw)), pas recalculée par
                wrap(cible − cap) : un demi-tour (π) aurait sinon un sens
-               choisi au bruit de la pose près. Délai TURN_TIMEOUT_S ;
+               choisi au bruit de la pose près. Délai timeout_s ;
                translation bornée à min_travel_m (poussé = abandon).
                Calage du pivot (revue M2, étendu à tous les pivots par T132
                lot B) : |ω| consigné > stall_ang_rads et rotation <
@@ -62,8 +68,7 @@ GESTES CHIFFRÉS (lot M2, spec §7.2-§7.3) — même machine, mêmes bornes :
                déplacement sur ce cap atteint m (à forward_tol_m près) — pas
                de FACE, et jamais de pivot de retour s'il dépasse (revue
                M2 : viser un point P le faisait s'arrêter 0,3 m avant, et
-               faire demi-tour au-delà). Délai FORWARD_TIMEOUT_BASE_S +
-               FORWARD_TIMEOUT_PER_M_S × m ; distance parcourue ≤
+               faire demi-tour au-delà). Délai timeout_s ; distance parcourue ≤
                GOTO_MAX_TRAVEL_FACTOR × m ; calage, fader, croisière : ceux
                du DRIVE. Jamais de recul (m ≥ FORWARD_MIN_M).
                Cap de l'ORDRE (heading_rad, relecture adverse T132 C1, 17/12) :
@@ -117,11 +122,10 @@ from typing import Optional, Tuple, Union
 from theatre_contrats.chat_move import CHAT_MOVE_HALTE_CMD
 
 from didier_rehearsal.contracts import (ABS_MAX_ANG, ABS_MAX_LIN, FORWARD_MAX_M, FORWARD_MIN_M,
-                                       FORWARD_TIMEOUT_BASE_S,
-                                       FORWARD_TIMEOUT_PER_M_S, GOTO_MAX_ANG, GOTO_MAX_DISTANCE_M,
+                                       GOTO_MAX_ANG, GOTO_MAX_DISTANCE_M,
                                        GOTO_MAX_TRAVEL_FACTOR, GOTO_MIN_STANDOFF_M, GOTO_TIMEOUT_S,
                                        TOUR_CRUISE_MS, TOUR_MAX_DEV_M, TOUR_MAX_RADIUS_M, TOUR_MIN_MS,
-                                       TOUR_MIN_RADIUS_M, TURN_MAX_DEG, TURN_TIMEOUT_S)
+                                       TOUR_MIN_RADIUS_M, TURN_MAX_DEG)
 from didier_rehearsal.route import RouteConfig, wrap_angle
 
 ALIGN = "align"
@@ -326,13 +330,19 @@ class GotoConfig:
     # Calage d'un PIVOT (toute sortie à v ≤ stall_lin_ms, T132 lot B) : |ω|
     # consigné au-dessus de ce seuil (rad/s) et rotation sous stall_turn_rad
     # pendant stall_window_ms.
-    # COUPLAGE (relecture adverse T132, M4) : une retenue (fader 0, « held ») ou
-    # un trou d'odométrie remet ω à 0 sans effacer la référence du pivot ; à la
-    # reprise, le PREMIER tick sort |ω| = ang_slew (0,15) ≤ stall_ang_rads, ce
-    # qui efface cette référence périmée. ang_slew > stall_ang_rads = faux
-    # calage immédiat à la reprise (gravé : test_m4_reprise_apres_retenue_sans_faux_calage).
     stall_ang_rads: float = 0.2
     stall_turn_rad: float = 0.05
+    # Consigne LENTE (sous les deux seuils ci-dessus, T146) : calé si le
+    # mouvement reste sous cette part de la consigne × stall_window_ms. Le corps
+    # sûr en RALENTI en laisse la moitié : 0,2 garde 2,5 fois de marge (sim lente).
+    stall_part_min: float = 0.2
+    # Planchers : sous eux, on ne juge pas. Le pas de l'odométrie prévue est de
+    # 19,6 mm au sol (docs/etude-odometrie.md) : à 0,05 m/s, 0,2 × 0,05 × 2 s =
+    # 20 mm, un pas ; plus bas, un pas de bruit suffirait à cacher le calage. En
+    # rotation, un pas = 0,034 rad (voie 0,58 m) : à 0,1 rad/s, 0,04 rad. Tout pivot
+    # établi est au-dessus (1,5 × heading_tol_rad et pivot_min_ang valent 0,15).
+    stall_lin_min_ms: float = 0.05
+    stall_ang_min_rads: float = 0.1
     # Pivots : plancher du plafond |ω| au fader (rad/s), si facteur > 0.
     pivot_min_ang: float = 0.15
     # Ligne droite : arrivée quand il reste moins que ça à parcourir (m).
@@ -363,12 +373,7 @@ class GotoManeuver:
 
     def __init__(self, order: Order, now_ms: int, config: GotoConfig = GotoConfig()):
         self.order = order
-        # Délai propre au geste (spec §7) : jamais au-dessus de celui de la config.
         timeout_s = config.timeout_s
-        if isinstance(order, TurnOrder):
-            timeout_s = min(timeout_s, TURN_TIMEOUT_S)
-        elif isinstance(order, ForwardOrder):
-            timeout_s = min(timeout_s, FORWARD_TIMEOUT_BASE_S + FORWARD_TIMEOUT_PER_M_S * order.metres)
         # Tour : deux budgets (cf. docstring de module, DÉLAIS) ; tour et aller
         # voir : timeout_s reste celui de l'approche avant la première pose
         # (_first_pose l'allonge à la distance) ; tourner, avancer : le seul.
@@ -381,8 +386,7 @@ class GotoManeuver:
         self.config = GotoConfig(
             **{**config.__dict__,
                "max_lin": min(config.max_lin, ABS_MAX_LIN),
-               "max_ang": min(config.max_ang, GOTO_MAX_ANG, ABS_MAX_ANG),
-               "timeout_s": timeout_s})
+               "max_ang": min(config.max_ang, GOTO_MAX_ANG, ABS_MAX_ANG)})
         self._start_ms = int(now_ms)
         # Pivot : FACE seul ; ligne droite : DRIVE seul ; aller voir : dès ALIGN.
         self._phase = (FACE if isinstance(order, TurnOrder)
@@ -399,8 +403,10 @@ class GotoManeuver:
         self._travelled = 0.0
         self._lin = 0.0
         self._ang = 0.0
+        # La rampe a-t-elle atteint la cible (v, ω) ? Une consigne lente ne se juge qu'ensuite.
+        self._lin_etabli = self._ang_etabli = False
         # Calage : (instant, pose) de référence tant que la consigne dépasse
-        # stall_lin_ms ; None dès qu'elle retombe.
+        # stall_lin_min_ms ; None dès qu'elle retombe.
         self._stall_ref: Optional[Tuple[int, float, float]] = None
 
     # --- état ----------------------------------------------------------------
@@ -465,6 +471,11 @@ class GotoManeuver:
                 self._swept = max(0.0, self._swept + o.direction * dtheta)
         self._pose = (x, y, yaw)
         self._pose_ms = int(now_ms)
+
+    def invalider_pose(self) -> None:
+        """Odométrie illisible : zéro (« no_pose ») jusqu'à la prochaine bonne ; les délais courent."""
+        self._pose_ms = None
+        self._stall_ref = self._turn_stall_ref = None   # un trou d'odométrie n'est pas un calage
 
     def cancel(self) -> None:
         """stop / route off / cancel : zéro franc, terminal, sur-le-champ."""
@@ -566,7 +577,7 @@ class GotoManeuver:
         if self._pose is None or self._pose_ms is None:
             return self._zero("no_pose")
         if now_ms - self._pose_ms > c.odom_timeout_ms:
-            self._stall_ref = None   # un trou d'odométrie n'est pas un calage
+            self._stall_ref = self._turn_stall_ref = None   # un trou d'odométrie n'est pas un calage
             return self._zero("odom_stale")
         if self._stop is None:
             self._first_pose()
@@ -582,7 +593,8 @@ class GotoManeuver:
         except (TypeError, ValueError):
             factor = 0.0
         if not math.isfinite(factor) or factor == 0.0:
-            self._stall_ref = None
+            # Une retenue non plus : à la reprise, fenêtre neuve (relecture adverse T132, M4).
+            self._stall_ref = self._turn_stall_ref = None
             return self._zero("held")
 
         x, y, yaw = self._pose
@@ -691,43 +703,54 @@ class GotoManeuver:
 
     def _checked(self, now_ms: int, out: GotoOutput) -> GotoOutput:
         """Calage, contrôle commun à toute sortie « ok » (T132 lot B) : avance
-        commandée (v > stall_lin_ms) -> _stalled ; sinon c'est un pivot (ALIGN,
-        DRIVE dont l'erreur de cap annule v, entrée d'orbite, FACE) ->
-        _turn_stalled. La référence de l'autre détecteur est remise à zéro :
-        un pivot qui suit une avance repart d'une fenêtre neuve. Calé :
-        abandon « stalled », zéro franc."""
-        if out.lin > self.config.stall_lin_ms:
-            self._turn_stall_ref = None
-            stalled = self._stalled(now_ms, out.lin)
-        else:
+        commandée (v > stall_lin_ms) -> _stalled ; sinon, s'il tourne, c'est un
+        pivot (ALIGN, DRIVE dont l'erreur de cap annule v, entrée d'orbite,
+        FACE) -> _turn_stalled ; sinon une avance lente (T146) -> _stalled.
+        La référence de l'autre détecteur est remise à zéro : un pivot qui suit
+        une avance repart d'une fenêtre neuve. Calé : abandon « stalled », zéro franc."""
+        c = self.config
+        if out.lin <= c.stall_lin_ms and abs(out.ang) > c.stall_ang_min_rads:
             self._stall_ref = None
             stalled = self._turn_stalled(now_ms, out.ang)
+        else:
+            self._turn_stall_ref = None
+            stalled = self._stalled(now_ms, out.lin)
         if stalled:
             self._end(ABORTED, "stalled")
             return self._zero("stalled")
         return out
 
-    def _turn_stalled(self, now_ms: int, ang: float) -> bool:
-        """Pivot : |ω| consigné > stall_ang_rads sans rotation de stall_turn_rad
-        depuis stall_window_ms ? (Didier coincé : la pose ne tourne plus.)"""
+    def _attendu(self, consigne: float, plein: float) -> float:
+        """Consigne lente (T146) : mouvement attendu en stall_window_ms, jamais plus que le seuil plein."""
         c = self.config
-        if abs(ang) <= c.stall_ang_rads:
-            self._turn_stall_ref = None
-            return False
-        if self._turn_stall_ref is None or abs(self._turned - self._turn_stall_ref[1]) >= c.stall_turn_rad:
+        return min(plein, c.stall_part_min * consigne * c.stall_window_ms / 1000.0)
+
+    def _turn_stalled(self, now_ms: int, ang: float) -> bool:
+        """Pivot : |ω| consigné > stall_ang_min_rads sans la rotation attendue
+        depuis stall_window_ms ? (Didier coincé : la pose ne tourne plus.)"""
+        c, w = self.config, abs(ang)
+        lent = w <= c.stall_ang_rads
+        attendu = self._attendu(w, c.stall_turn_rad) if lent else c.stall_turn_rad
+        if self._turn_stall_ref is None and lent and not self._ang_etabli:
+            return False   # départ : la rampe passe par les consignes lentes
+        if self._turn_stall_ref is None or abs(self._turned - self._turn_stall_ref[1]) >= attendu:
             self._turn_stall_ref = (int(now_ms), self._turned)
             return False
         return now_ms - self._turn_stall_ref[0] >= c.stall_window_ms
 
     def _stalled(self, now_ms: int, lin: float) -> bool:
-        """Consigne v > stall_lin_ms sans déplacement de stall_dist_m depuis
+        """Consigne v > stall_lin_min_ms sans le déplacement attendu depuis
         stall_window_ms ? Référence reprise à chaque déplacement suffisant."""
         c = self.config
         x, y, _yaw = self._pose
-        if lin <= c.stall_lin_ms:
+        if lin <= c.stall_lin_min_ms:
             self._stall_ref = None
             return False
-        if self._stall_ref is None or math.hypot(x - self._stall_ref[1], y - self._stall_ref[2]) >= c.stall_dist_m:
+        lent = lin <= c.stall_lin_ms
+        attendu = self._attendu(lin, c.stall_dist_m) if lent else c.stall_dist_m
+        if self._stall_ref is None and lent and not self._lin_etabli:
+            return False   # départ : la rampe passe par les consignes lentes
+        if self._stall_ref is None or math.hypot(x - self._stall_ref[1], y - self._stall_ref[2]) >= attendu:
             self._stall_ref = (int(now_ms), x, y)
             return False
         return now_ms - self._stall_ref[0] >= c.stall_window_ms
@@ -740,6 +763,7 @@ class GotoManeuver:
         self._lin = self._slew(self._lin, lin_target, c.lin_slew)
         ang_target = max(-cap, min(cap, c.ang_gain * err + curvature * self._lin))
         self._ang = self._slew(self._ang, ang_target, c.ang_slew)
+        self._lin_etabli, self._ang_etabli = self._lin == lin_target, self._ang == ang_target
         # Ceinture finale : jamais au-delà des plafonds absolus, quoi qu'il arrive au-dessus.
         lin = max(-ABS_MAX_LIN, min(ABS_MAX_LIN, self._lin))
         ang = max(-ABS_MAX_ANG, min(ABS_MAX_ANG, self._ang))

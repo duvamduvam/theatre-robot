@@ -40,7 +40,7 @@ objet de carte est son CENTRE, pas l'ancre) et `emprise` (rayon d'emprise au sol
 centre = orbite − TOUR_CLEARANCE_M, majorant de la collision ; revue O1 du 19/11 — avant :
 `rayon`, le rayon de l'ORBITE, pris à tort pour la taille de l'objet). chat_node (mouvement à la voix branché) en
 tire la section « ce qui t'entoure » (`personas.entourage_prompt` : ce qu'il voit, ce qui est
-autour, un résumé du lointain, ≤ 900 caractères), qui remplace les deux listes (30 objets,
+autour, un résumé du lointain, ≤ 1 200 caractères), qui remplace les deux listes (30 objets,
 tours) et la ligne des objets proches du 15/11. La session LLM n'est PAS réinitialisée.
 
 **Lot S4-f (14/12, T118) — l'objet a une EMPRISE, l'ancre ne sert qu'au déclenchement.** Chaque POI
@@ -158,6 +158,13 @@ Sûreté (tests gravés + mutation) :
   consigne, dans TOUTES les phases (ALIGN, DRIVE, entrée d'orbite, FACE) et pour tous les ordres
   (T132 lot B, 17/12 : un pivot d'ALIGN figé attendait les 60 s du délai, « en plein geste »).
   Un pivot sous 0,2 rad/s (fader bas, plancher 0,15) n'est pas jugé : le délai couvre.
+- Reprise (go), qui y a droit : `arrived` suffit, sans `off` de David depuis (T262, 30/12). Le régisseur ordonne seul les
+  manœuvres ; une Route ON de David lue en retard lui retirait celle-ci et Didier restait planté. Sur `off`, il faut
+  toujours que la manœuvre soit la nôtre. Le curseur, lui, ne relance que s'il connaît la vitesse à l'arrivée.
+  Un `off` connu par sa seule cause (`cmd`, que route_driver publie avant l'état, et que le régisseur peut lire avant
+  l'ordre) interdit la reprise tout autant, jusqu'à la prochaine manœuvre acceptée ; la première cause lue au démarrage,
+  latchée donc peut-être ancienne, ne compte pas. Une Route ON relance la route elle-même et n'efface rien.
+  Limite, sens sûr : la cause d'une Route OFF ancienne lue après l'acceptation d'une manœuvre bloque sa reprise, jusqu'à une Route ON.
 - Reprise (go) : le suivi d'itinéraire repart vers le **waypoint le plus
   proche devant** la pose courante (pas vers l'ancien index s'il est
   derrière). **Depuis le 22/11 (A0-4, CONV D5), il rejoint D'ABORD le point du chemin le plus
@@ -239,7 +246,7 @@ est du jeu, seul le corps qui pivote fait VOIR ailleurs.
   de goto.py) : rotation INTÉGRÉE depuis la première pose fraîche (pas de
   repli ±π : le sens d'un demi-tour ne dépend pas du bruit), |ω| ≤ 0,6 ×
   facteur du fader (plancher 0,15 rad/s si facteur > 0 ; s'applique aussi
-  aux pivots d'« aller voir »), fader 0 = rien, timeout 15 s, translation
+  aux pivots d'« aller voir »), fader 0 = rien, timeout 60 s (T283, 31/12 : 15 s coupait un demi-tour en RALENTI), translation
   ≤ 1 m (poussé = abandon), calage (|ω| > 0,2 et rotation < 0,05 rad sur
   2 s -> `stalled`), pose non finie/périmée = zéro, stop/off/cancel = zéro
   immédiat -> `arrived`.
@@ -269,8 +276,8 @@ est du jeu, seul le corps qui pivote fait VOIR ailleurs.
   sans `heading_rad`, ancien émetteur : cap de la première pose fraîche), sans FACE ; `arrived` dès que la
   projection du déplacement sur ce cap atteint m (à 0,05 m près) — jamais de
   pivot de retour s'il dépasse (revue M2). Mêmes bornes : fader,
-  croisière, calage 2 s, distance parcourue ≤ 1,5 × m, timeout = 10 s +
-  4 s/m, pose non finie/périmée = zéro, stop/off/cancel = zéro immédiat ->
+  croisière, calage 2 s, distance parcourue ≤ 1,5 × m, timeout = 60 s
+  (T283), pose non finie/périmée = zéro, stop/off/cancel = zéro immédiat ->
   `arrived`. Pas d'évitement (§5).
 - Jamais en tour spontané.
 
@@ -417,8 +424,8 @@ la voix n'existe qu'au domaine 43).
     geste ; un refus : `refused_text`), p. ex. « Ton dernier geste (avancer de 1,0 m) a été abandonné
     après 0,2 m : tu étais bloqué. ». Un pivot ne dit pas de distance.
   - `consigne` = la direction : arrivée « Ta tâche, demandée par David : « {request} ». Si elle n'est
-    pas finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est finie, dis-le en
-    une phrase, avec `dire` seul. » ; abandon par une borne (la liste ci-dessus) : consigne des
+    pas finie, fais le geste suivant. Si elle est finie, tout le monde l'a vu : ne l'annonce pas. Avec
+    `dire` seul, une phrase courte à la personne, ou sur ce que tu vois vraiment. » (T286) ; abandon par une borne (la liste ci-dessus) : consigne des
     refus (« … Dis-le en personnage… ne prétends JAMAIS l'avoir fait. Ne redemande pas ce geste-là… »),
     la tâche reste ouverte et le dernier geste est en ÉCHEC (une réplique sans geste ferme
     « échec : geste refusé ou abandonné », jamais « fini ») ; autre abandon : tâche close, consigne

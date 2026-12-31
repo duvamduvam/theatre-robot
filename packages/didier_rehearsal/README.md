@@ -39,6 +39,10 @@ dernière consigne, zero = arrêt net, drop = à-coups, delay = réagit en retar
 reboot-prétexte), `speed` (batterie faible), `instruction` (canal joué,
 publié sur `chat_instruction` depuis le lot R3 — ex-`rehearsal/instruction`).
 
+Régisseur en retard (31/12) : la fin de séance passe avant tout démarrage, une panne dont la fenêtre est
+passée est sautée (`fault_skip`), une panne entamée ne dure que ce qu'il en reste ; une ponctuelle
+(durée 0) part encore. Gardien d'une pause impossible à créer : les processus arrêtés reprennent aussitôt.
+
 Commandes : `rehearsal/cmd` = `start` | `stop` | `abort`. Le journal de la
 séance est la **source de vérité du débrief** (ce qui a été tiré, quand) — à
 lire **après**, jamais pendant (étude §4.3).
@@ -93,7 +97,9 @@ Le régisseur écoute **toujours** **`jeu/chat_move`** (publié par le sélecteu
 `packages/didier_jeu`) : un seul décideur du corps (lot S1 : la bouche transmet les
 ordres de David, son `stop` est toujours relayé). De `rehearsal/chat_move`, il ne lit en
 direct que le **`stop` de David** (T190, 27/12, `director.stop_direct`), pour que la route
-s'arrête même si `jeu_node` est mort ; tout le reste y est ignoré, stop de Didier compris.
+s'arrête même si `jeu_node` est mort ; tout le reste y est ignoré, stop de Didier compris. Même chose pour le STOP des
+pages et de la télécommande, lu sur `jeu/console` (T279, 30/12). **Régisseur mort ou figé** (T274) : le pilote de route
+n'entend plus son battement (`rehearsal/heartbeat`) et coupe ce qui roule en 1 s ; cause `muet`, qui vaut un « stop » de David.
 Reçu deux fois (direct puis relayé), c'est le même arrêt redit (deux lignes `voice_move`) ; lu
 en retard, arrivé plus de 1 s avant un `go` de David déjà traité, il est `ignored`
 (`go_plus_recent`), sauf si ce `go` avait été **dit** avant lui ou moins de 1 s après (T207 : `dit_a`, posé par le
@@ -147,7 +153,10 @@ agit par `route` / `route_speed`. Tout ordre est journalisé
   est posé, le régisseur ne publie **jamais** de vitesse non nulle, sauf par
   « go » ou levée au fader — une panne
   `speed` ne publie rien (`"suppressed_by": "voice_hold"` au journal).
-- Vitesse en vigueur : celle d'une panne `speed` active, sinon le fader.
+- **Verrou chez le pilote** (31/12) : l'arrêt vocal part aussi, latché, sur `route_arret` (JSON `true` |
+  `false`). Tant qu'il est posé, `route_driver` garde la vitesse 0, même si le boîtier redit sa position sur
+  `route_speed` ; un geste du fader ou un « go » le fait lever par le régisseur.
+- Vitesse en vigueur : celle d'une panne `speed` active, jamais au-dessus du fader ; sinon le fader.
   Le fader lève l'arrêt vocal sans rien publier. Abort / fin de séance le
   **gardent** (lot S1, M2 : avant, ils le levaient en silence et le `go` de David
   qui suivait ne rendait plus rien) et annulent une salve de relance.
@@ -167,8 +176,14 @@ agit par `route` / `route_speed`. Tout ordre est journalisé
   kill et l'arrêt vocal restent tels quels (accepté, l'ordre partait dans le vide et
   annulait la relance).
 
-`route_driver` publie `route_state_cause` (latché, JSON `"boot"` | `"cmd"`) :
-`boot` au démarrage, `cmd` à chaque extinction par commande, tout format.
+`route_driver` publie aussi `route_speed_state` (latché : sa vitesse, la position du curseur, l'arrêt tenu), qu'un régisseur
+relancé seul lit une fois à sa naissance pour retrouver le curseur et l'arrêt de David (T280).
+
+`route_driver` publie `route_state_cause` (latché, JSON `"boot"` | `"cmd"` | `"muet"`) :
+`boot` au démarrage, `cmd` à chaque extinction par commande, tout format, `muet` quand il coupe faute de régisseur (T274).
+`route_driver` naît toujours éteint, relancé après un crash compris (l'argument `enabled` du launch est
+supprimé : il était rejoué à chaque renaissance). Lue par le régisseur, la cause `cmd` annule comme un
+`off` les relances en attente, et aucun `on` ne part ensuite tant que la route n'a pas été rallumée.
 
 Tests : `test_director.py` (logique pure) et `test_director_node.py` (node), section I1.
 
@@ -208,7 +223,7 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
   (`decisions_gestes.ordre_deja_la` : route_goto à la distance actuelle, pivot face au bord si « pivot »,
   droit devant sinon). Accepté en séance comme hors séance ; l'arrêt vocal
   est levé à la vitesse du « go » (jamais au-dessus du fader ni d'une
-  batterie).
+  batterie), une fois l'ordre parti ; s'il ne part pas, l'arrêt reste.
 - **Ordre** : `route_goto` (`{"name","x","y","standoff"}` ou `"cancel"`). **Standoff**
   (`director.standoff_pour`) = `max(1,5 ; emprise + 0,5 + 0,5 ; emprise + garde + 0,5)` du CENTRE
   de l'objet — pour un objet à emprise rectangle (S4-f), du point de son **bord** le plus proche,
@@ -239,7 +254,7 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
 - **Arrêt** : « stop » vocal et abort publient `cancel` ; `cancel`,
   `route off`, `route on` -> zéro franc immédiat. Ceinture : route_driver
   refuse aussi un ordre tant que la route est OFF par David.
-- **Reprise** : « go », Route ON ou geste du fader devant l'objet -> la route
+- **Reprise** (arrivé : permise même si une Route ON lue en retard nous a retiré la manœuvre, T262 ; jamais contre un `off` de David, même connu par sa seule cause) : « go », Route ON ou geste du fader devant l'objet -> la route
   rejoint D'ABORD le point du chemin le plus proche (projection sur le segment courant,
   `RouteFollower.rejoin_point`, décision du 22/11), puis repart vers le waypoint le plus proche
   DEVANT (le long du chemin).
@@ -271,9 +286,11 @@ passent alors le mux, ce qu'un « stop » interdit (zéro continu, « held », i
 route comme après toute manœuvre ; un geste du curseur aussi (le sélecteur coupe alors le bug).
 Journal : `halte`, puis `goto_arrived` / `goto_result` au nom « halte ». Tests : `test_halte.py`.
 
-**Curseur** : tout geste de David sur `route_speed` (plus de 0,05 depuis son dernier geste, ou une mise à 0) est dit au
+**Curseur** : tout geste de David sur `route_speed` (plus de 0,05 depuis son dernier geste, une mise à 0, ou une sortie de 0 d'un cran, 0,05) est dit au
 sélecteur sur `rehearsal/chat_move_reply`, `{"cmd": "curseur", "origine": "david"}` et `valeur` ; il coupe alors un bug, et à 0 n'en laisse jouer aucun.
 `rehearsal/state` (latché) porte aussi ce fait, `curseur_a_zero` (vitesse du launch comprise, jamais une panne) : un sélecteur relancé l'y retrouve (T194).
+Limite : régisseur relancé pendant que le curseur est à 0, il repart de la vitesse du launch ; remonté tout près d'elle, ou pendant qu'il est mort,
+le curseur n'est pas dit, et le sélecteur le croit encore à 0 (ni bug ni reprise, sens sûr) jusqu'au geste suivant de plus de 0,05.
 `arret_david` y dit que l'arrêt vocal est celui de David (ou d'un auteur inconnu), pas de Didier : aucun bug joué tant qu'il est vrai (T207).
 
 **Route OFF croisée** : un `off` de David vu dans la demi-seconde qui suit un « route on » du régisseur a pu être lu
@@ -301,7 +318,10 @@ un planificateur), angle **+ = gauche** (ROS). Même canal que M1.
   `heading_rad`, celui de la première pose —, arrivée à la projection, sans FACE, 10 s + 4 s/m, ≤ 1,5 × m
   parcourus, calage 2 s). Pivots (y compris ceux d'« aller voir ») : |ω| ≤
   0,6 × fader, plancher 0,15 ; un pivot figé (|ω| > 0,2, moins de 0,05 rad en
-  2 s) finit `stalled` dans toutes les phases (T132 lot B, 17/12). Un geste redemandé = nouvel ordre (pas de cumul). Noms d'état
+  2 s) finit `stalled` dans toutes les phases (T132 lot B, 17/12). Consigne plus lente
+  (fader bas, petit écart de cap), pivot ou avance : calé sous 20 % de la consigne en 2 s,
+  jusqu'à 0,1 rad/s et 0,05 m/s ; à 0,05 m/s et moins (fader ≤ 0,1), seul le délai couvre
+  (T146, 28/12, `docs/spec-t132.md` §7). Un geste redemandé = nouvel ordre (pas de cumul). Noms d'état
   communs aux deux nodes : `pivot +90°`, `avancer 2 m` (`goto.turn_name` /
   `forward_name`).
 - « Regarder » (tête) n'est PAS ici : topic `look`, consommé par

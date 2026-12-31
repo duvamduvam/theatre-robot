@@ -120,7 +120,7 @@ def _lire_json(chemin):
 
 # ================================================================ bugs joués (lot I0)
 def bugs_joues(data_dir, dossier_audios=None):
-    """{"acceptes": [{id, desc, apres_protocole_camera, duree_s, direction,
+    """{"acceptes": [{id, desc, danse, apres_protocole_camera, duree_s, direction,
     pistes, avis}], "refuses": [{chemin,
     erreurs}], "avis_erreur"} : l'inventaire du contrat, mis en forme pour la page (boutons du visuel).
     `avis` : {valeur, note, empreinte} de David sur cette version, None = pas encore vu. Registre
@@ -132,7 +132,7 @@ def bugs_joues(data_dir, dossier_audios=None):
     except (OSError, ValueError) as e:
         avis_erreur = str(e)
     return {
-        "acceptes": [{"id": b.id, "desc": b.desc, "apres_protocole_camera": b.apres_protocole_camera,
+        "acceptes": [{"id": b.id, "desc": b.desc, "danse": b.danse, "apres_protocole_camera": b.apres_protocole_camera,
                       "duree_s": b.duree_s,
                       "direction": b.direction, "pistes": list(b.pistes), "avis": avis.get(b.id)} for b in inventaire.acceptes],
         "refuses": [{"chemin": chemin, "erreurs": list(erreurs)} for chemin, erreurs in inventaire.refuses],

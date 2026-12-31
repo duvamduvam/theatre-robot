@@ -226,9 +226,10 @@ def test_reflexion_invalide_leve():
 def test_config_reflexion_valeurs_gravees():
     from didier_vision.vision_config import config
     assert config["chat_reflection_enabled"] is False
-    assert config["reflection_model"] == "anthropic/claude-haiku-5.5"
+    # Banc i3 du 30/12 : Sonnet, réflexion courte, pour la réflexion ordinaire.
+    assert config["reflection_model"] == "anthropic/claude-sonnet-5.5"
     assert config["reflection_deep_model"] == "anthropic/claude-sonnet-5.5"
-    assert config["reflection_extra_body"] == {"reasoning": {"effort": "medium"}}
+    assert config["reflection_extra_body"] == {"reasoning": {"effort": "low"}}
     assert config["reflection_max_tokens"] == 3000
     assert config["reflection_use_image"] is True
 
@@ -282,8 +283,9 @@ def test_llm_model_sol_reflexion_minimale():
 
 def test_llm_model_haiku_garde_la_reflexion_coupee():
     overrides = vision_config.chat_env_overrides({"CHAT_LLM_MODEL": "anthropic/claude-haiku-5.5"})[0]
-    assert "chat_llm_extra_body" not in overrides
-    assert "chat_llm_max_tokens" not in overrides
+    # Réflexion coupée OBLIGATOIRE pour Haiku (Didier muet le 22/10) : la config est réglée pour Sonnet.
+    assert overrides["chat_llm_extra_body"] == {"reasoning": {"enabled": False}}
+    assert overrides["chat_llm_max_tokens"] == 400
 
 
 def test_llm_model_inconnu_refuse():
@@ -324,3 +326,28 @@ def test_micro_de_confiance_reserve_au_domaine_43():
     # Défaut du robot, sans variable : gate conservé.
     assert vision_config.config["chat_mic_trusted"] is False
     assert vision_config.chat_env_overrides({})[0]["chat_mic_trusted"] is False
+
+
+# --- « Suis-moi » dit ou tapé (CHAT_SUIVI, T230, spec-suiveur-sim.md §3 ter règle 3) --------
+
+@pytest.mark.parametrize("env, attendu", [
+    ({"CHAT_SUIVI": "true", "CHAT_MOUVEMENT": "true", "ROS_DOMAIN_ID": "43"}, True),
+    ({"CHAT_SUIVI": "true", "CHAT_MOUVEMENT": "true", "ROS_DOMAIN_ID": "42"}, False),
+    ({"CHAT_SUIVI": "true", "CHAT_MOUVEMENT": "true"}, False),
+    # Sans le mouvement à la voix, un « stop » dit ne partirait pas.
+    ({"CHAT_SUIVI": "true", "ROS_DOMAIN_ID": "43"}, False),
+    ({"CHAT_SUIVI": "false", "CHAT_MOUVEMENT": "true", "ROS_DOMAIN_ID": "43"}, False),
+    ({"CHAT_MOUVEMENT": "true", "ROS_DOMAIN_ID": "43"}, False),
+    ({}, False),
+])
+def test_suis_moi_seulement_en_sim_et_demande(env, attendu):
+    overrides, warnings = vision_config.chat_env_overrides(env)
+    assert overrides["chat_suivi_enabled"] is attendu
+    refuse = env.get("CHAT_SUIVI") == "true" and not attendu
+    assert any("CHAT_SUIVI IGNORÉ" in w for w in warnings) is refuse
+
+
+def test_suis_moi_absent_par_defaut_et_valeur_inconnue_refusee():
+    assert vision_config.config["chat_suivi_enabled"] is False
+    with pytest.raises(ValueError, match="CHAT_SUIVI"):
+        vision_config.chat_env_overrides({"CHAT_SUIVI": "peut-être", "ROS_DOMAIN_ID": "43"})

@@ -26,7 +26,8 @@ faults:
   - {id: arret_net,           type: relay, t: random, duration_s: 6,  relay: cmd_vel_follow, op: zero}
   - {id: pause_syndicale,     type: relay, t: random, duration_s: 4,  relay: cmd_vel_follow, op: freeze}
   - {id: acoups,              type: relay, t: random, duration_s: 10, relay: cmd_vel_follow, op: drop, p: 0.7}
-  - {id: retard,              type: relay, t: random, duration_s: 10, relay: cmd_vel_follow, op: delay, delay_ms: 1500}
+  # 800 ms au plus (T149) : gain de cap 1,5 x retard doit rester sous ~1,5, sinon le cap oscille (±42° à 1500).
+  - {id: retard,              type: relay, t: random, duration_s: 10, relay: cmd_vel_follow, op: delay, delay_ms: 800}
   - {id: batterie,            type: speed, t: random, duration_s: 20, value: 0.4}
   - {id: fader_mort,          type: speed, t: random, duration_s: 8,  value: 0.0}
   - {id: emballement,         type: speed, t: random, duration_s: 6,  value: 1.0}

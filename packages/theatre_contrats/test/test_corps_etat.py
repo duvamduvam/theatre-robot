@@ -34,9 +34,9 @@ AV_BANC = {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": 
     (faits(verrou="voix"), "arrete", "david_stop_voix", "david",
      "Tu es arrêté : David t'a dit stop. Seul un go de David te relance."),
     (faits(verrou="console"), "arrete", "david_stop_console", "david_console",
-     "Tu es arrêté : David t'a arrêté à la console. Seul son bouton GO te relance."),
+     "Tu es arrêté : David t'a arrêté. Seul David te relance ; te dire de continuer ne suffit pas."),
     (faits(verrou="route", route_state="off"), "arrete", "david_route_off", "david_console",
-     "Tu es arrêté : David a coupé ta route. Seul David la relance, sur la page."),
+     "Tu es arrêté : David a coupé ta route. Seul David la rouvre ; te dire de continuer ne suffit pas."),
     (faits(reprise="didier_lubie", reprise_cible="banc", repart_dans_s=12.0, arret_vocal=True), "arrete",
      "didier_lubie", "didier",
      "Tu es arrêté, attiré par « banc » : c'est toi qui t'es arrêté. Tu repars dans 12 s si personne ne parle."),
@@ -62,10 +62,24 @@ AV_BANC = {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": 
     (faits(en_seance=False, route_state="off"), "arrete", "seance_non_lancee", "david_console",
      "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande."),
     (faits(), "en_route", "aucune", None, "Tu roules sur ta route."),
+    # T232 : « Suis-moi » coupe la route, et il se disait arrêté en roulant derrière David.
+    *[(faits(verrou=v, route_state="off", suit=True), "en_route", "aucune", None,
+       "Tu suis David : il t'a demandé de le suivre.") for v in (None, "route", "console", "voix")],
+    (faits(suit=True, corps_sur=ce.CorpsSur("ARME", "ARRET", pivot_possible=True)), "empeche", "corps_sur_zone", "personne",
+     "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner."),
 ], ids=lambda v: v if isinstance(v, str) and v in ce.CAUSES else None)
 def test_1_une_phrase_gravee_par_cause(f, marche, cause, qui, phrase):
     e = ce.etablir(f)
     assert (e.marche, e.cause, e.qui_relance, e.phrase) == (marche, cause, qui, phrase)
+
+
+def test_suit_passe_sur_le_fil_et_s_y_tait_sinon():
+    suivant = ce.etablir(faits(route_state="off", suit=True))
+    assert ce.decoder(ce.encoder(suivant, 0)) == suivant and suivant.suit
+    assert json.loads(ce.encoder(suivant, 0))["suit"] is True
+    assert "suit" not in json.loads(ce.encoder(ce.etablir(faits()), 0))
+    assert not ce.decoder(json.dumps({**json.loads(ce.encoder(suivant, 0)), "suit": "oui"})).suit
+    assert ce.cle(suivant) != ce.cle(dataclasses.replace(suivant, suit=False))
 
 
 def test_1_les_quatorze_causes_sont_couvertes():
@@ -92,7 +106,7 @@ def test_1_exemples_de_la_spec_aux_guillemets_pres():
         "par sécurité.")
     refus = ce.Geste(AV_BANC, "refuse", "arrete", 0.0)
     assert ce.etablir(faits(verrou="console", geste=refus)).phrase == (
-        "Tu es arrêté : David t'a arrêté à la console. Seul son bouton GO te relance. Ton dernier geste (aller "
+        "Tu es arrêté : David t'a arrêté. Seul David te relance ; te dire de continuer ne suffit pas. Ton dernier geste (aller "
         "voir « banc ») a été refusé, tu n'as pas bougé : tu étais arrêté par David.")
 
 
@@ -182,7 +196,7 @@ def test_1_plafond_de_300_caracteres_par_phrases_entieres():
     ici = ce.Ici(long_, (ce.Proche(long_, "devant", 4.0), ce.Proche(long_ + "y", "gauche", 5.0)))
     geste = ce.Geste({"cmd": "tour_de", "objet": long_ * 20}, "abandonne", "max_travel", 12.25)
     e = ce.etablir(faits(verrou="console", geste=geste, ici=ici))
-    assert e.phrase == ("Tu es arrêté : David t'a arrêté à la console. Seul son bouton GO te relance. Ton dernier "
+    assert e.phrase == ("Tu es arrêté : David t'a arrêté. Seul David te relance ; te dire de continuer ne suffit pas. Ton dernier "
                         f"geste (faire le tour de « {long_} ») a été abandonné après 12,2 m : tu as fait trop de "
                         "chemin sans arriver.")
     assert len(e.phrase) <= 300
@@ -465,3 +479,43 @@ def test_t166_obstacle_aller_retour():
     for nom, lu in (("table_basse", "table_basse"), (None, None), ("  ", None), (3, None)):
         etat = dataclasses.replace(ce.INCONNU, geste=ce.Geste(demande, ce.GESTE_REFUSE, "obstacle", 0.0, obstacle=nom))
         assert ce.decoder(ce.encoder(etat, 1)).geste.obstacle == lu
+
+
+# ---------------------------------------------------------------- le geste composé (lot L2b, 30/12)
+@pytest.mark.parametrize("etat, raison, phrase", [
+    ("annonce", None, " Tu t'arrêtes pour jouer : il cherche."),
+    ("en_cours", None, " Tu es en train de jouer : il cherche."), ("fini", None, " Tu viens de jouer : il cherche."),
+    ("coupe", "parole", " Tu jouais (il cherche), coupé avant la fin."), ("refuse", "trop_tot", "")])
+def test_geste_publie_relu_et_dit(etat, raison, phrase):
+    e = ce.etablir(faits(jeu=ce.Jeu("geste", "geste-libre", "il cherche", etat, 7, raison)))
+    assert e.phrase == "Tu roules sur ta route." + phrase
+    v = json.loads(ce.encoder(e, 1))
+    assert v["jeu"] == {"genre": "geste", "quoi": "geste-libre", "desc": "il cherche", "etat": etat, "n": 7, "raison": raison}
+    assert ce.decoder(ce.encoder(e, 1)) == e
+
+
+def test_geste_refuse_la_reponse_part_meme_corps_inconnu():
+    """Corps sûr jamais reçu : c'est là que le geste est refusé ; un bug, lui, n'y est toujours pas dit."""
+    e = ce.etablir(faits(corps_sur=None, jeu=ce.Jeu("geste", "geste-libre", "il cherche", "refuse", 7, "corps")))
+    assert (e.jeu.raison, e.phrase, e.marche) == ("corps", ce.INCONNU.phrase, "empeche")
+    assert ce.decoder(ce.encoder(e, 1)) == e
+    assert ce.etablir(faits(corps_sur=None, jeu=ce.Jeu("bug", "coupure", NOIR, "en_cours"))) == ce.INCONNU
+
+
+def test_geste_ampute_dit_sur_le_fil_seulement_s_il_l_est():
+    e = ce.etablir(faits(jeu=ce.Jeu("geste", "geste-libre", "un geste inventé", "fini", 7, ampute=True)))
+    v = json.loads(ce.encoder(e, 1))
+    assert (v["v"], v["jeu"]["ampute"], ce.decoder(ce.encoder(e, 1)).jeu.ampute) == (2, True, True)
+    for illisible in (None, 0, 1, "true"):
+        v["jeu"]["ampute"] = illisible
+        assert ce.decoder(json.dumps(v)).jeu.ampute is False
+    del v["jeu"]["ampute"]
+    assert ce.decoder(json.dumps(v)).jeu.ampute is False
+
+
+def test_un_bug_n_est_jamais_refuse_et_n_illisible_vaut_null():
+    base = {"v": 2, "marche": "arrete", "cause": "aucune", "phrase": "Tu es arrêté."}
+    jeu = {"genre": "bug", "quoi": "a", "desc": "b", "etat": "refuse"}
+    assert ce.decoder(json.dumps(dict(base, jeu=jeu))).jeu is None
+    lu = ce.decoder(json.dumps(dict(base, jeu=dict(jeu, genre="geste", n=True, raison=3)))).jeu
+    assert (lu.etat, lu.n, lu.raison) == ("refuse", None, None)

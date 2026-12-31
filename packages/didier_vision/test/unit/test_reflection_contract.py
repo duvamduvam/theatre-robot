@@ -56,6 +56,10 @@ def test_reflect_aller_retour_et_invalide():
 
 
 def test_consigne_de_bug_portee_par_le_meme_topic():
+    due = rc.encode_prompt("Il s'appelle Titan.", "demande", due=True)
+    assert (rc.decode_prompt(due), rc.decode_prompt_due(due)) == ("Il s'appelle Titan.", True)
+    for initiative in (rc.encode_prompt("Relance.", "silence"), '{"direction": "x", "due": "true"}', "[]"):
+        assert rc.decode_prompt_due(initiative) is False
     raw = rc.encode_prompt("Tu râles.", "bug joué", bug="tic")
     assert (rc.decode_prompt(raw), rc.decode_prompt_bug(raw)) == ("Tu râles.", "tic")
     # Une direction du metteur en scène reste ce qu'elle était.

@@ -62,11 +62,15 @@ class ReenablePolicy:
         # mais quand il a été vu, il interdit la relance vocale même après
         # un reboot. Inchangé par note_state.
         self._off_by_cmd = False
+        # Le même `off`, connu par sa seule cause « cmd » (l'ordre pas encore lu, ou manqué). Levé par l'état
+        # « on » ou « goto » : la route a été rallumée depuis.
+        self._off_par_cause = False
         # BRETELLES (revue I1, 22/10) : état et cause LATCHÉS publiés par
         # route_driver (None = jamais reçus). Seuls « off » + « boot » (route
         # éteinte par un respawn) autorisent la relance vocale.
         self._latched_state: str | None = None
         self._cause: str | None = None
+        self._allumee_a: float | None = None    # émission du dernier état « on » ou « goto » lu
         self._pending: List[Reenable] = []
         # Relances rendues inutiles par un « on » venu d'ailleurs AVANT tout envoi de notre
         # part (relecture du 28/11 : jamais de route_reenable quand rien n'est parti).
@@ -78,7 +82,7 @@ class ReenablePolicy:
 
     @property
     def off_by_cmd(self) -> bool:
-        return self._off_by_cmd
+        return self._off_by_cmd or self._off_par_cause
 
     @property
     def cause(self) -> str | None:
@@ -88,9 +92,16 @@ class ReenablePolicy:
     def latched_state(self) -> str | None:
         return self._latched_state
 
-    def note_cause(self, cause) -> None:
+    def note_cause(self, cause, emis: float | None = None) -> None:
         """Cause latchée de l'état (route_state_cause) ; valeur hors
-        ROUTE_STATE_CAUSES ignorée (la dernière connue tient)."""
+        ROUTE_STATE_CAUSES ignorée (la dernière connue tient). « cmd » : David a coupé la route,
+        les relances en attente tombent comme à la lecture de son `off`. La toute première cause
+        est la latchée du démarrage, peut-être suivie d'un « on » : elle n'interdit rien ensuite. De même
+        une cause émise (`emis`, horloge du pilote) avant le dernier « on » déjà lu : OFF puis ON rapprochés."""
+        depassee = None not in (emis, self._allumee_a) and emis < self._allumee_a
+        if cause == "cmd" and not depassee:
+            self._pending.clear()
+            self._off_par_cause = self._cause is not None
         if cause in ROUTE_STATE_CAUSES:
             self._cause = cause
 
@@ -105,10 +116,10 @@ class ReenablePolicy:
         « goto », cause inconnue) ; contre un `off` de David (vu sur `route`, ou état figé « off »
         de cause « cmd »), toujours refusé."""
         if corps_mort:
-            if self._off_by_cmd or (self._latched_state == "off" and self._cause == "cmd"):
+            if self.off_by_cmd or (self._latched_state == "off" and self._cause == "cmd"):
                 return "route_off_par_david"
             return None
-        if self._off_by_cmd or self._cause == "cmd":
+        if self.off_by_cmd or self._cause == "cmd":
             return "route_off_par_david"
         if self._cause is None:
             return "cause_inconnue"
@@ -119,7 +130,7 @@ class ReenablePolicy:
     def voice_may_relaunch(self) -> bool:
         return self.voice_relaunch_refusal() is None
 
-    def note_state(self, state: str, now_s: float) -> List[str]:
+    def note_state(self, state: str, now_s: float, emis: float | None = None) -> List[str]:
         """État latché de route_driver. « on » reçu après not_before CONFIRME
         les relances en attente (-> leurs ids). « off » (route_driver respawné
         qui démarre éteint) n'annule RIEN. « goto » / « arrived » (lot M1) :
@@ -129,6 +140,8 @@ class ReenablePolicy:
             return []
         self._latched_state = state
         self._route_on = state == "on"
+        if state in ("on", "goto"):
+            self._off_par_cause, self._allumee_a = False, emis
         if state != "on":
             return []
         due = [r for r in self._pending if now_s >= r.not_before_s]

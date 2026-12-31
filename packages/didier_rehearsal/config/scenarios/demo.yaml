@@ -20,4 +20,4 @@ faults:
   - {id: reboot,      type: kill,        t: 70,  process: route_driver, reenable: true}
   - {id: acoups,      type: relay,       t: 100, duration_s: 10, relay: cmd_vel_follow, op: drop, p: 0.7}
   - {id: liaison,     type: pause,       t: 120, duration_s: 5,  process: route_driver}
-  - {id: retard,      type: relay,       t: 135, duration_s: 10, relay: cmd_vel_follow, op: delay, delay_ms: 1500}
+  - {id: retard,      type: relay,       t: 135, duration_s: 10, relay: cmd_vel_follow, op: delay, delay_ms: 800}

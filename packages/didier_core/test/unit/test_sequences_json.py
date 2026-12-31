@@ -54,6 +54,7 @@ def test_pistes_roues_de_data_gravees():
             sequence = json.load(f)
         if sequence.get("wheels"):
             a_roues[os.path.relpath(path, SEQUENCES_DIR)[:-5]] = sequence["wheels"][-1]
-    assert len(a_roues) == 31
+    # T209 (27/12) : +2, les danses.
+    assert len(a_roues) == 33
     assert a_roues["eternel-show/seq1"] == [1, [0, 0]]
     assert a_roues["eternel-show/iloveyou2"] == [1, [0, 0]]

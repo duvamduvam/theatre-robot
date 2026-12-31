@@ -7,7 +7,8 @@ Un verdict est (bon, détail) : `True` vert, `False` rouge, `None` = NON JUGEABL
 sélecteur a lancé une séquence de repos par-dessus la mesure. Un None n'est jamais un vert : le
 pilote rejoue, puis déclare le banc faux. Rien d'observé après l'arrivée de cette séquence ne
 compte : elle pourrait ramener au repos un corps que le bug avait laissé de travers. Un verdict de
-roues sans mesure (positions absentes ou arrêtées trop tôt) rend aussi None, jamais un vert.
+roues sans mesure (positions, vitesses ou consignes absentes, trouées ou non finies) rend aussi None,
+jamais un vert ; une consigne non finie (NaN) envoyée aux moteurs est un rouge (T305).
 
 Les roues se jugent sur DEUX choses : la consigne finale envoyée aux moteurs (`cmd_vel`) et la
 vitesse vraie, dérivée des positions de la vérité terrain (pas du `twist` de gz, moyenné sur une
@@ -24,6 +25,7 @@ REPOS_DEG = 0.9
 TOL_REPOS_DEG = 3.0
 MOUVEMENT_MIN_DEG = 10.0
 SON_MAX_S = 4.0
+DANSE_SON_MAX_S = 43.0         # une danse (type "danse") se joue sur une chanson
 TOL_DUREE_S = 1.0
 # Roues (§11.6). L'essieu est 10 cm devant base_link (URDF, corps_sur x_essieu) : un pivot fait
 # décrire à base_link un cercle de 20 cm de diamètre, « il ne s'éloigne pas » se mesure à l'essieu.
@@ -44,13 +46,20 @@ REPRISE_MAX_S = 45.0          # repart seul : reprise tirée entre 10 et 40 s, e
 TOL_CONSIGNE_S = 0.5          # B9 : la consigne part à l'heure
 VITESSE_BASE_NS = 100_000_000  # base de temps (0,1 s de sim) d'une vitesse dérivée
 STOP_AVANT_PILOTE_S = 1.5     # bug.STOP_AVANT_S et sa marge : avant de lancer, après un ordre
-TROU_MAX_S = 0.5              # positions plus vieilles que ça au bout d'une fenêtre : pas mesuré
+TROU_MAX_S = 0.5              # positions ou vitesses : un trou plus long, au bord ou dedans = pas mesuré
+CONSIGNE_MUETTE_MAX_S = 1.0   # cmd_vel : une consigne tient 0,4 s de sim avant les zéros du deadman (0,52 s
+                              # au plus relevé sur 14 fumées) ; plus longtemps sans rien = pas mesuré
 DELAI_REPOS_FIN_S = 1.5       # B5 : après la fin, le temps de ramener les bras
 DELAI_COUPURE_S = 1.0         # B6 : « tout revient au repos en moins de 1 s »
 TENUE_REPOS_S = 0.3           # au repos = y rester : un cou qui ne fait que passer au centre ne compte pas
 ANNONCE_MIN_S, ANNONCE_MAX_S = 1.5, 3.0   # annonce « 2 s avant » (bug.annonce_s), tick et transport compris
 AU_REPOS = ("default", "stop")   # visage et rubans : « stop » y ramène l'entrée default
 MARGE_TOPICS_S = 0.2          # deux topics n'ont pas d'ordre garanti
+# B7 : ce que le sélecteur annonce quand il prend une initiative ; « rien » et « regarder » n'en sont pas.
+INITIATIVES = ("accueil", "spontanee", "approcher", "aller_voir", "lubie", "bug")
+# Écoute impro éteinte : l'ennui est plein en 10 s, deux expressions sont à 8 s au moins. En 60 s il en
+# sortirait plusieurs, et la route fait passer des objets à lubie (12 m à 0,2 m/s) ; 20 s n'en laissaient qu'une.
+ECOUTE_ETEINTE_S = 60.0
 
 
 class Releve:
@@ -68,6 +77,9 @@ class Releve:
         self.temps_sim = []   # (t, s de sim)       horloge de la sim, prise sur les positions
         self.vitesses = []    # (t, vx, w)          dérivées des positions (vitesse_entre)
         self.consignes = []   # (t, id du bug)      chat_prompt
+        self.prompts = []     # (t, direction)      chat_prompt : tous, consignes de bug comprises
+        self.gestes = []      # (t, ordre)          jeu/chat_move
+        self.intentions = []  # (t, intention)      jeu/intention
         self.charges = []     # (t, fichier)        « load sound » au journal d'audio_node
         self.erreurs = []     # (t, ligne)          ERROR d'audio_node
 
@@ -165,7 +177,7 @@ def plus_long_son(intervalles):
     return plus_long
 
 
-def b2_il_fait_du_bruit(r, attendus, durees, debut, fin):
+def b2_il_fait_du_bruit(r, attendus, durees, debut, fin, danse=False):
     """`attendus` : les fichiers de la piste audios (avec leurs répétitions) ; `durees` : {fichier: s}
     lues dans les wav."""
     t0, t1 = debut - MARGE_TOPICS_S, fin + 0.5
@@ -188,7 +200,7 @@ def b2_il_fait_du_bruit(r, attendus, durees, debut, fin):
     if inconnus:
         fautes.append("durée illisible : " + ", ".join(inconnus))
     affilee = plus_long_son([(t, t + durees[f]) for t, f in ordres if f in durees])
-    if affilee > SON_MAX_S:
+    if affilee > (DANSE_SON_MAX_S if danse else SON_MAX_S):
         fautes.append("{:.1f} s de son d'affilée".format(affilee))
     if fautes:
         return False, " ; ".join(fautes)
@@ -251,20 +263,35 @@ def _entre(evenements, depuis, jusqu):
     return [e for e in evenements if depuis <= e[0] <= jusqu]
 
 
-def _mesure(r, depuis, jusqu):
-    """Positions de [depuis, jusqu], ou None si elles ne vont pas jusqu'au bout : rien n'est mesuré."""
-    poses = _entre(r.poses, depuis, jusqu)
-    if len(poses) < 3 or poses[-1][0] < jusqu - TROU_MAX_S or poses[0][0] > depuis + TROU_MAX_S:
+def _finie(evenement):
+    return all(math.isfinite(x) for x in evenement[1:])
+
+
+def _troue(instants, trou_max_s):
+    return any(b - a > trou_max_s for a, b in zip(instants, instants[1:]))
+
+
+def _couverts(evenements, depuis, jusqu):
+    """Événements de [depuis, jusqu], ou None si rien n'est mesuré : moins de trois, un trou de plus de
+    TROU_MAX_S (bords compris), ou une valeur non finie."""
+    vus = _entre(evenements, depuis, jusqu)
+    if len(vus) < 3 or _troue([depuis] + [e[0] for e in vus] + [jusqu], TROU_MAX_S) or not all(map(_finie, vus)):
         return None
-    return poses
+    return vus
 
 
+def _mesure(r, depuis, jusqu):
+    """Positions de [depuis, jusqu], ou None : rien n'est mesuré."""
+    return _couverts(r.poses, depuis, jusqu)
+
+
+# Écrits à l'envers (« pas nulle », « pas arrêté ») : un NaN, faux à toute comparaison, n'est jamais un zéro.
 def _non_nulle(cmd):
-    return abs(cmd[1]) > 1e-6 or abs(cmd[2]) > 1e-6
+    return not (abs(cmd[1]) <= 1e-6 and abs(cmd[2]) <= 1e-6)
 
 
 def _bouge_encore(vitesse):
-    return abs(vitesse[1]) > V_NULLE_MS or abs(vitesse[2]) > W_NULLE_RADS
+    return not (abs(vitesse[1]) <= V_NULLE_MS and abs(vitesse[2]) <= W_NULLE_RADS)
 
 
 def _pivote_a(r, t):
@@ -272,7 +299,8 @@ def _pivote_a(r, t):
     return any(abs(w) >= W_PIVOT_RADS for _, _, w in _entre(r.vitesses, t - 0.3, t + 0.05))
 
 
-RIEN = "rien mesuré (positions de la vérité terrain absentes ou arrêtées trop tôt)"
+RIEN = "rien mesuré (positions de la vérité terrain absentes, trouées ou non finies)"
+CONSIGNE_MUETTE = "consigne aux moteurs non mesurée (cmd_vel absent, ou muet plus de {:g} s)".format(CONSIGNE_MUETTE_MAX_S)
 
 
 def rythme(r, debut, fin):
@@ -296,8 +324,8 @@ def b4_les_roues_jouent(r, debut, fin, nette_deg=0.0):
     """`nette_deg` : la rotation nette écrite. Sans retour, le glissement ne se compense pas : 10 % en sont admis."""
     limite = fin + DELAI_REPOS_FIN_S
     poses = _mesure(r, debut, limite)
-    a_la_fin = _entre(r.vitesses, fin + 0.5, limite)
-    if poses is None or not a_la_fin:
+    a_la_fin = _couverts(r.vitesses, fin + 0.5, limite)
+    if poses is None or a_la_fin is None:
         return None, RIEN
     caps = cap_deplie(poses)
     excursion = max(abs(c) for c in caps)
@@ -343,19 +371,25 @@ def reste_a_pivoter(sequence, depuis_s):
     return sum(b - max(a, depuis_s) for a, b in pivots(sequence) if b > depuis_s)
 
 
+def _consigne_muette(r, depuis, jusqu):
+    """Vrai si cmd_vel ne dit pas ce qui valait aux moteurs sur TOUT [depuis, jusqu] : rien avant, ou un trou."""
+    avant = [c[0] for c in r.cmd if c[0] <= depuis][-1:]
+    return not avant or _troue(avant + [c[0] for c in r.cmd if depuis < c[0] <= jusqu] + [jusqu], CONSIGNE_MUETTE_MAX_S)
+
+
 def roues_a_zero(r, depuis, jusqu, delai_s):
     """(bon, détail) : à partir de depuis + delai_s et jusqu'à `jusqu`, ni consigne aux moteurs, ni
-    vitesse vraie, ni changement de cap."""
+    vitesse vraie, ni changement de cap. La consigne qui vaut à l'échéance est la dernière envoyée avant
+    elle : un zéro arrivé plus tard ne l'efface pas (T305)."""
     limite = depuis + delai_s
     poses = _mesure(r, limite, jusqu)
-    vitesses = _entre(r.vitesses, limite, jusqu)
-    if poses is None or not vitesses:
+    vitesses = _couverts(r.vitesses, limite, jusqu)
+    if poses is None or vitesses is None:
         return None, RIEN
     fautes = []
-    consignes = [c for c in _entre(r.cmd, limite, jusqu) if _non_nulle(c)]
-    avant = [c for c in r.cmd if c[0] < limite]
-    if avant and _non_nulle(avant[-1]) and not _entre(r.cmd, limite, jusqu):
-        consignes = [avant[-1]]     # la dernière envoyée aux moteurs reste celle-là
+    a_l_echeance = [c for c in r.cmd if c[0] <= limite][-1:]
+    tenues = a_l_echeance + [c for c in r.cmd if limite < c[0] <= jusqu]
+    consignes = [c for c in tenues if _non_nulle(c)]
     if consignes:
         t, v, w = consignes[-1]
         fautes.append("{} consigne(s) non nulle(s) aux moteurs, dernière à +{:.2f} s ({:.2f} m/s, {:.2f} rad/s)".format(
@@ -369,21 +403,29 @@ def roues_a_zero(r, depuis, jusqu, delai_s):
         fautes.append("cap changé de {:.1f}°".format(cap))
     if fautes:
         return False, " ; ".join(fautes)
+    if _consigne_muette(r, limite, jusqu):
+        return None, CONSIGNE_MUETTE
     return True, "roues à zéro et immobile de +{:g} s à +{:.1f} s (cap {:.1f}°)".format(delai_s, jusqu - depuis, cap)
 
 
 def roues_pivotent(r, depuis, jusqu):
     """R1, R2 : la consigne et la vitesse vraie sont des pivots purs, et il a vraiment tourné."""
     cmd = _entre(r.cmd, depuis, jusqu)
-    vitesses = _entre(r.vitesses, depuis, jusqu)
-    if _mesure(r, depuis, jusqu) is None or not vitesses or not cmd:
+    vitesses = _couverts(r.vitesses, depuis, jusqu)
+    if _mesure(r, depuis, jusqu) is None or vitesses is None:
         return None, RIEN
+    if not cmd:
+        return None, CONSIGNE_MUETTE
+    if not all(map(_finie, cmd)):
+        return False, "consigne non finie (NaN ou infinie) aux moteurs"
     avance = max(abs(c[1]) for c in cmd)
     tourne_cmd = max(abs(c[2]) for c in cmd)
     vx = max(abs(v[1]) for v in vitesses)
     w = max(abs(v[2]) for v in vitesses)
     detail = "consigne : {:.2f} m/s et {:.2f} rad/s au plus ; vrai : vx {:.2f} m/s, {:.2f} rad/s".format(
         avance, tourne_cmd, vx, w)
+    if avance <= 1e-6 and vx <= VX_PIVOT_MAX_MS and _consigne_muette(r, depuis, jusqu):
+        return None, CONSIGNE_MUETTE     # une avance VUE reste un rouge ; « jamais d'avance » exige d'avoir écouté
     return avance <= 1e-6 and tourne_cmd > W_NULLE_RADS and vx <= VX_PIVOT_MAX_MS and w >= W_PIVOT_RADS, detail
 
 
@@ -440,11 +482,11 @@ def b8_il_pile(r, nom, t_ordre, premier_pivot_s):
         fautes.append("à zéro après {:.2f} s".format(zero - t_ordre))
     if zero > debut + premier_pivot_s:
         fautes.append("à zéro {:.2f} s après le premier pivot écrit".format(zero - debut - premier_pivot_s))
-    poses = _mesure(r, zero, fin)
-    if poses is None:
+    poses, vitesses = _mesure(r, zero, fin), _couverts(r.vitesses, zero, fin)
+    if poses is None or vitesses is None:
         return None, RIEN
     excursion = max(abs(c) for c in cap_deplie(poses))
-    w = max((abs(v[2]) for v in _entre(r.vitesses, zero, fin)), default=0.0)
+    w = max(abs(v[2]) for v in vitesses)
     if excursion < EXCURSION_MIN_DEG or w < W_PIVOT_RADS:
         fautes.append("ne pivote pas vraiment : {:.0f}°, {:.2f} rad/s".format(excursion, w))
     repart = next((t for t, vx, _ in r.vitesses if t > fin and vx >= ROULE_MS), None)
@@ -479,7 +521,7 @@ def b10_il_ne_force_pas(r, nom, t0, duree_s):
     debut, fin = fenetre(r, nom, t0)
     if debut is None or fin is None:
         return False, "le bug n'a pas été vu en entier"
-    if not any(_non_nulle(d) for d in _entre(r.demande, debut, fin)):
+    if not any(_finie(d) and _non_nulle(d) for d in _entre(r.demande, debut, fin)):
         return None, "la piste roues n'a rien demandé (cmd_vel_anim muet) : rien n'est prouvé"
     bon, detail = roues_a_zero(r, debut, fin, 0.0)
     if bon and abs((fin - debut) - duree_s) > TOL_DUREE_S:
@@ -530,12 +572,12 @@ def b6_il_se_coupe(r, nom, t0, t_coupe):
     autre = parasite(r, nom, t_coupe)
     horizon = autre[0] if autre else float("inf")
     fautes = []
-    roues = "roues à zéro"
+    bon, roues = True, "roues à zéro"
     if not _pivote_a(r, t_coupe):
         fautes.append("il ne pivotait pas à l'instant du « stop »")
     else:
         bon, roues = roues_a_zero(r, t_coupe, limite, COUPURE_ROUES_S)
-        if not bon:
+        if bon is False:
             fautes.append("roues : " + roues)
     if not any(t_coupe - MARGE_TOPICS_S <= t <= limite and f == "stop" for t, f in r.audios):
         fautes.append("aucun « stop » envoyé au son")
@@ -546,12 +588,47 @@ def b6_il_se_coupe(r, nom, t0, t_coupe):
         fautes.append("pas au repos en {:g} s : {}".format(DELAI_COUPURE_S, _ecarts(r, min(limite, horizon - 1e-3))))
     if fautes:
         return False, " ; ".join(fautes)
+    if bon is None:
+        return None, "roues : " + roues
     return True, "au repos {:.2f} s après la coupure ; {}".format(vu - t_coupe, roues)
 
 
-def b7_il_part_seul(eteint_au_demarrage, sortis_eteint, sortis_verrou, t_annonce, t_halte, nom):
-    """`sortis_*` : les bugs annoncés ou joués pendant la phase ; `t_annonce` / `t_halte` : l'annonce de
-    celui sorti une fois permis, et la halte qui l'arrête en route (`nom` : celui joué, ou None)."""
+def initiatives(r, depuis, jusqu):
+    """Tout ce que Didier a pris sur lui dans la fenêtre : séquence, intention, geste, parole spontanée."""
+    vues = ["séquence " + n for _, n in _entre(r.etats, depuis, jusqu) if n]
+    vues += ["intention {} {}".format(i["action"], i.get("cible") or "").strip()
+             for _, i in _entre(r.intentions, depuis, jusqu) if i.get("action") in INITIATIVES]
+    vues += ["geste " + str(g.get("cmd")) for _, g in _entre(r.gestes, depuis, jusqu)
+             if g.get("origine") == "didier"]
+    vues += ["parole spontanée"] * len(_entre(r.prompts, depuis, jusqu))
+    return sorted(set(vues))
+
+
+def b7_eteinte_en_pivot(r, nom, t0, t_off, jusqu):
+    """« off » de l'impro en plein pivot du bug sorti seul à partir de t0 : roues à zéro comme à B6, bug
+    fini, puis ni reprise ni initiative jusqu'à `jusqu`."""
+    debut, fin = fenetre(r, nom, t0)
+    if debut is None:
+        return False, "« off » : aucun second bug à couper"
+    bon, detail = r_coupe_en_pivot(r, t_off, jusqu)
+    if bon is None:
+        return None, detail
+    fautes = [] if bon else [detail]
+    if fin is None or fin - t_off > DELAI_COUPURE_S:
+        fautes.append("le bug continue plus de {:g} s".format(DELAI_COUPURE_S))
+    apres = initiatives(r, t_off + DELAI_COUPURE_S, jusqu)
+    if apres:
+        fautes.append("puis il en prend encore : " + ", ".join(apres))
+    if fautes:
+        return False, "« off » en plein pivot : " + " ; ".join(fautes)
+    return True, "« off » en plein pivot : {}, aucune initiative ensuite".format(detail)
+
+
+def b7_il_part_seul(eteint_au_demarrage, sortis_eteint, sortis_verrou, t_annonce, t_halte, nom, arrivee=False):
+    """`sortis_eteint` : les initiatives prises impro éteinte ; `sortis_verrou` : les bugs annoncés ou joués
+    sous « stop » (les expressions y restent permises) ; `t_annonce` / `t_halte` : l'annonce de
+    celui sorti une fois permis, et la halte qui l'arrête en route (`nom` : celui joué, ou None).
+    `arrivee` : une manœuvre finie l'avait déjà arrêté quand il est parti, sans halte à demander : non jugeable."""
     fautes = []
     if not eteint_au_demarrage:
         fautes.append("l'interrupteur n'est pas éteint au démarrage")
@@ -563,10 +640,12 @@ def b7_il_part_seul(eteint_au_demarrage, sortis_eteint, sortis_verrou, t_annonce
         fautes.append("permis, aucun bug n'est sorti")
     elif t_annonce is None:
         fautes.append("« {} » est sorti sans annonce".format(nom))
-    elif t_halte is None:
+    elif t_halte is None and not arrivee:
         fautes.append("« {} » est parti sans halte de sa route".format(nom))
-    elif not ANNONCE_MIN_S <= t_halte - t_annonce <= ANNONCE_MAX_S:
+    elif t_halte is not None and not ANNONCE_MIN_S <= t_halte - t_annonce <= ANNONCE_MAX_S:
         fautes.append("annoncé {:.1f} s avant au lieu de 2 s".format(t_halte - t_annonce))
     if fautes:
         return False, " ; ".join(fautes)
+    if t_halte is None:
+        return None, "« {} » est parti après une manœuvre finie, sans halte à juger".format(nom)
     return True, "rien éteint ni sous « stop » ; « {} » seul, annoncé {:.1f} s avant".format(nom, t_halte - t_annonce)

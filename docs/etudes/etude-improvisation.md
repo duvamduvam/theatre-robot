@@ -25,6 +25,8 @@ code le 21/11 (§1).*
 > le dit (champ `jeu`), la parole vient après. Là où la spec et les §3, §6 et §10 ci-dessous se
 > contredisent, **la spec fait foi** ; le §7 (lots) est mis à jour.
 
+> **28/12 : liberté d'action.** Didier compose ses gestes au lieu de choisir dans une liste, en marche aussi ; lots L1 à L6 dans la [spec révisée](../spec-I3-scenariste.md).
+
 ## 0. Réponse courte
 
 1. **Un bug joué est une entrée du répertoire**, pas une panne : une séquence courte (15 s au

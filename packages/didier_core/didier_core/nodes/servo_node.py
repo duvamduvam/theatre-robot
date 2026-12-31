@@ -6,14 +6,19 @@ Le servo est choisi au lancement par les paramètres NAME (= le topic StringTime
 message d'action est dans `message_action` (pur), comme pour audio, system et relays : ANIMATION et
 DURATION y alimentent le deadman servo (`Servo.update`, échéance d'arrêt de secours). Avant L5-5c,
 ce nœud recopiait cette règle ; nom, paramètres, topic, QoS, cadence et `Servo` sont inchangés.
+
+Arrêt d'urgence (`e_stop`, T177) : à vrai, le servo se fige où il est (`Servo.figer`, PWM maintenu) et
+tout ordre est ignoré jusqu'à la levée, « stop » compris (il ramènerait au repos, donc bougerait).
 """
 import logging
 import logging.config
 
 import rclpy
 from rclpy.node import Node
+from std_msgs.msg import Bool
 
 from dadou_utils_ros.logging_conf import LoggingConf
+from theatre_contrats import qos, topics
 from theatre_contrats.keys import NAME
 from didier_core.robot_static import LOGGING_FILE_NAME
 from didier_core.actions.servo import Servo
@@ -55,9 +60,24 @@ class ServosNode(Node):
             self.listener_callback,
             10)
 
+        # Jamais reçu = faux, comme le mux et le corps sûr (T84).
+        self.e_stop = False
+        self.create_subscription(Bool, topics.E_STOP, self.e_stop_callback, qos.volatile(10))
+
         self.timer = self.create_timer(TICK_PERIOD_S, self.timer_callback)
 
+    def e_stop_callback(self, ros_msg):
+        arret = bool(ros_msg.data)
+        if arret != self.e_stop:
+            logging.warning("{} : arrêt d'urgence {}".format(
+                self.servo_type, "REÇU, figé, ordres ignorés" if arret else "levé, attend un ordre neuf"))
+        self.e_stop = arret
+        if arret:
+            self.servo.figer()
+
     def listener_callback(self, ros_msg):
+        if self.e_stop:
+            return
         msg = decode(ros_msg, self.servo_type)
         if msg is None:
             return

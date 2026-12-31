@@ -7,7 +7,7 @@ h 1,7 m ; nom interne du monde : `stage` pour tous) par le service gz /world/sta
 appelé à 20 Hz pendant qu'il marche, via les liaisons Python de gz-transport.
 
     sim/partenaire_cmd (entrée, StringTime) : JSON {"dx", "dy"}, la direction TENUE aux flèches de
-                       la page scène (pont web), -1/0/1, plus "repere" et "allure" facultatifs —
+                       la page scène (pont web), -1/0/1, plus "repere", "allure" et "angle" facultatifs —
                        theatre_contrats.partenaire
     ground_truth/odom  (entrée, Odometry) : le cap vrai de Didier, pour le repère "didier"
     scene/partenaire   (sortie, StringTime, 5 Hz) : JSON {"x", "y", "repere": "monde", "t_ms"}, la
@@ -75,10 +75,11 @@ class PartenaireSim(Node):
         try:
             dx, dy = partenaire.lire_commande(m.msg)
             repere, allure = partenaire.lire_options(m.msg)
+            angle = partenaire.lire_angle(m.msg)
         except ValueError as exc:
             self.get_logger().warning("commande refusée : %s" % exc)
             return
-        if not self._marche.commander(dx, dy, self._maintenant(), repere, allure, self._cap_didier):
+        if not self._marche.commander(dx, dy, self._maintenant(), repere, allure, self._cap_didier, angle):
             # Commande renvoyée à 10 Hz tant que la flèche est tenue : dit une fois toutes les 5 s.
             self.get_logger().warning("cap de Didier inconnu (ground_truth/odom muet) : le partenaire ne bouge pas",
                                       throttle_duration_sec=5.0)

@@ -327,7 +327,7 @@ def test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides():
 
 def test_valeurs_attendues_du_plan_gravees():
     du_plan = {e.id: e.attendu for e in PLAN if e.attendu is not None}
-    # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12). F2 : pannes 12 (V-R2).
+    # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12). F2 : pannes 12 (V-R2) ; 13 le 31/12 (T319).
     # L4b : telecommande 10 -> 16 (TC8-TC12, l'ordre « roues » de la spec L4 §4 ; TC16, l'arrêt du service).
     # L4c : 16 -> 19 (TC15 et TC17 la paire STOP / GO de la page, TC18 le BUG ; l'arrêt devient TC19).
     # L4d-1a : 19 -> 22 (TC19 liaison perdue, TC20 le lien revient, TC21 un seul écrivain ; l'arrêt, TC22).
@@ -341,8 +341,8 @@ def test_valeurs_attendues_du_plan_gravees():
     # B5e (26/12) : bugs 49 -> 66 (les roues : B1-B6 et B9 par bug ; B7, B8 x2, B10, R1-R6 une fois).
     # 26/12 soir : 66 -> 59, bras_en_greve supprimé (7 verdicts).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
-                       "audio": 10, "corps_sur": 29, "pannes": 12, "chantiers": 12, "a1": 18, "telecommande": 24,
-                       "bugs": 59, "objets": 19, "conversation": 22}
+                       "audio": 10, "corps_sur": 29, "pannes": 13, "chantiers": 12, "a1": 18, "telecommande": 24,
+                       "bugs": 73, "objets": 19, "conversation": 22}
     # Script, motif et délai de chaque épreuve-script (F3, 29/11 : gravés ici, fumee.sh n'est plus).
     assert [(e.id, e.script, e.motif, e.delai_s) for e in PLAN if e.type == "script"] == [
         ("namespace", "validate-namespace.sh", "validate-namespace", 300),
@@ -355,7 +355,7 @@ def test_valeurs_attendues_du_plan_gravees():
         ("pannes", "validate-rehearsal-faults.sh", "=== V-R2", 900),
         ("chantiers", "validate-rehearsal-chantiers.sh", "=== V-R3", 1500),
         ("a1", "validate-jeu-a1.sh", "=== A1", 1500),
-        ("bugs", "validate-bugs.sh", "=== BUGS", 900),
+        ("bugs", "validate-bugs.sh", "=== BUGS", 1500),
         ("telecommande", "validate-telecommande.sh", "=== TELECOMMANDE", 400),   # T6 : TC23-TC24
         ("objets", "validate-objets.sh", "=== OBJ", 900),
         ("conversation", "validate-conversation.sh", "=== CONV", 600)]
@@ -1633,6 +1633,19 @@ def test_minuterie_reporte_dans_une_plage_sans_commit(banc):
 ])
 def test_plages_sans_commit(texte, jour, heure, dedans):
     assert minuterie.dans_plage(texte, jour, heure) is dedans
+
+
+def test_verrou_pose_par_un_autre_au_meme_instant_refuse(tmp_path, monkeypatch):
+    """Continuer sans le verrou, c'était supprimer les conteneurs de sa sim."""
+    verrou = tmp_path / "sim-occupee"
+
+    def ouvrir(*args, **kw):
+        verrou.write_text("séance 20:00\n")
+        return open(*args, **kw)
+    monkeypatch.setattr(bancs, "open", ouvrir, raising=False)
+    with pytest.raises(bancs.Refus, match="réservée"):
+        bancs.verrou_sim(verrou, False, [])
+    assert verrou.read_text() == "séance 20:00\n"
 
 
 def test_minuterie_rappel_quand_reportee_au_plus_toutes_les_12_h(banc):

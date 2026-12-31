@@ -18,9 +18,9 @@ les tests d'équivalence le prouvent) :
 - decode_or_raw : TOLÉRANT. Payload invalide = la chaîne brute (log DEBUG),
   pour les commandes tapées à la main (`on`/`off` sans guillemets). Attrape
   ValueError et TypeError, comme les sites gaze/follow/route/director.
-  RecursionError (imbrication hostile) PROPAGE : c'est à l'appelant de s'en
-  garder s'il le faut (gaze_control le fait).
-- loads : l'analyse nue, qui lève comme json.loads. Pour les sites qui ont
+  Une imbrication hostile (RecursionError de json) est un JSON illisible comme un autre.
+- loads : l'analyse nue ; tout JSON illisible lève ValueError, imbrication hostile comprise
+  (revue externe du 31/12, constat 3.10 : elle tuait le nœud qui porte le STOP). Pour les sites qui ont
   leur PROPRE traitement de l'échec (warning + return, strip du brut, KeyError
   dans le même try…) : ils gardent leur except tel quel.
 
@@ -31,15 +31,18 @@ import logging
 
 
 def loads(raw):
-    """Analyse d'un payload StringTime ; lève exactement comme json.loads."""
-    return json.loads(raw)
+    """Analyse d'un payload StringTime ; ValueError (illisible) ou TypeError (pas un texte)."""
+    try:
+        return json.loads(raw)
+    except RecursionError:
+        raise ValueError("JSON trop imbriqué") from None
 
 
 def decode_payload(raw, topic):
     """STRICT sur la chaîne : valeur JSON, ou None (avec log ERROR explicite)."""
     try:
-        return json.loads(raw)
-    except (json.JSONDecodeError, TypeError):
+        return loads(raw)
+    except (ValueError, TypeError):
         logging.error("payload invalide sur '%s' (JSON attendu, ex. '\"nom\"' avec "
                       "guillemets) : %r", topic, raw)
         return None
@@ -53,7 +56,7 @@ def decode(ros_msg, topic):
 def decode_or_raw(raw, topic=""):
     """TOLÉRANT sur la chaîne : valeur JSON, sinon `raw` lui-même (log DEBUG)."""
     try:
-        return json.loads(raw)
+        return loads(raw)
     except (ValueError, TypeError):
         logging.debug("payload non JSON sur '%s', pris brut : %r", topic, raw)
         return raw

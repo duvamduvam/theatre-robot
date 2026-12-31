@@ -19,14 +19,26 @@ from __future__ import annotations
 import io
 import logging
 import os
+import re
 import tempfile
 import time
+import unicodedata
 import wave
 from typing import Callable, Optional, Protocol
 
+from didier_vision.ai.emergency import stop_words_in
 from didier_vision.vision_config import get_secret
 
 logger = logging.getLogger(__name__)
+
+# « stop » allongé ou aux lettres des deux alphabets, et ses traductions : jamais « стопка » (une pile).
+_STOP_RUSSE = re.compile(r"\b(?:[сcs]+[тt]+[оo]+[пp]+|сто+й(?:те)?|останови\w*)\b", re.IGNORECASE)
+_MOT = re.compile(r"[^\W\d_]+")
+ORDRE_COURT_S = 4.0     # avec le silence gardé autour (1 s) ; plus long que toute tranche de l'écoute garde
+
+
+def _autre_ecriture(mot: str) -> bool:
+    return any(ch.isalpha() and not unicodedata.name(ch, "").startswith("LATIN") for ch in mot)
 
 
 class SttEngine(Protocol):
@@ -189,5 +201,19 @@ class FallbackStt:
             logger.info("STT distant rétabli.")
         self._failures = 0
         self._cooldown_until = None
+        # Le distant ignore language="fr" sur un mot court : « Stop ! » revenait « Стоп. » (31/12), jeté comme
+        # du bruit (T167), et l'arrêt était perdu. Reconnu, il part sans attendre personne : seuls restent les mots
+        # latins, et les règles d'arrêt jugent la phrase comme n'importe quelle autre. Sinon le local, qui écrit en
+        # français, relit l'énoncé, s'il est court comme un ordre (Didier est sourd pendant ce temps).
+        etranger = _autre_ecriture(text)
+        lisible = _MOT.sub(lambda m: "" if _autre_ecriture(m[0]) else m[0], _STOP_RUSSE.sub("stop", text)).strip()
+        if etranger and stop_words_in(lisible):
+            logger.info("Arrêt entendu dans une autre écriture : %r", text)
+            self.last_source = "distant"
+            return lisible
+        if etranger and len(pcm) <= 2 * sample_rate * ORDRE_COURT_S:
+            logger.info("STT distant dans une autre écriture (%r) : retranscrit en local.", text)
+            self.last_source = "repli"
+            return self._fallback.transcribe(pcm, sample_rate)
         self.last_source = "distant"
         return text

@@ -65,6 +65,14 @@ def test_un_bug_joue_a_la_cinematique_du_pont(pont):
     assert sim["couverture"]["w_max_aveugle"] == 1.0
 
 
+@pytest.mark.parametrize("texte", ["pas du json", "[" * 100000, "1" * 5000], ids=["illisible", "imbrique", "entier_geant"])
+def test_un_texte_illisible_ne_tue_pas_le_pont(pont, texte):
+    message = _wheels("stop", True)
+    message.msg = texte
+    pont.abonnements["wheels"].rappel(message)
+    assert pont.publishers["cmd_vel_anim"].messages == []
+
+
 def test_le_reglage_de_vitesse_n_a_plus_d_effet(pont):
     """`speed_factor` est parti avec la branche (fait 4) : les animations sortent à pleine échelle."""
     recevoir = pont.abonnements["wheels"].rappel
@@ -128,3 +136,13 @@ def _editeurs_cmd_vel_remote():
 
 def test_un_seul_editeur_de_cmd_vel_remote_dans_packages():
     assert _editeurs_cmd_vel_remote() == {"telecommande_core"}
+
+
+def test_un_payload_casse_coupe_ou_se_tait_mais_ne_tue_jamais_le_pont(pont):
+    """T310 : `[null, 0]` levait dans le rappel, le nœud sortait et personne ne le relance."""
+    recevoir = pont.abonnements["wheels"].rappel
+    for brut in ("[null, 0]", "[NaN, NaN]", '{"left": "x", "right": 1}'):
+        recevoir(types.SimpleNamespace(msg=brut, time=0, anim=True))
+    for brut in ("[" * 100_000, "{", "", "null", "[]", "[1, 2, 3]", "3"):
+        recevoir(types.SimpleNamespace(msg=brut, time=0, anim=True))
+    assert [(t.linear.x, t.angular.z) for t in pont.publishers["cmd_vel_anim"].messages] == [(0.0, 0.0)] * 3

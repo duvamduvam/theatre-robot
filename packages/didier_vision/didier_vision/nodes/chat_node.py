@@ -99,8 +99,9 @@ POURQUOI CHAT_MOVE_TOPIC (lot I1 « mouvement à la voix », 22/10 ; gestes M1-M
        la bouche depuis le lot S4-a, didier_vision.ai.outils) : Didier demande un geste (aller voir
        un objet NOMMÉ du tableau des objets, SCENE_OBJETS_TOPIC, faire le tour, pivoter, avancer,
        regarder = pause, s'arrêter, repartir) ; ce node publie l'intention au contrat chat_move et
-       RIEN d'autre -- jamais route, route_speed ni cmd_vel (la vision ne commande jamais les
-       moteurs). Consommateurs : le sélecteur de jeu et le régisseur (domaine 43), qui décident.
+       RIEN d'autre -- jamais route_speed ni cmd_vel (la vision ne commande jamais les moteurs), et
+       `route` « off » seulement, avec `follow`, pour « suis-moi » en sim (didier_vision.ai.suivi).
+       Consommateurs : le sélecteur de jeu et le régisseur (domaine 43), qui décident.
        Publisher (et LOOK_TOPIC, coups d'œil du jeu de réflexion) créé SEULEMENT si config["chat_move_enabled"]
        (CHAT_MOUVEMENT ET ROS_DOMAIN_ID=43, cf. vision_config.chat_env_overrides) : sur le Pi, ni
        outil de geste, ni topic. Abonnements (même condition) : la FIN d'un geste, lue dans
@@ -125,6 +126,7 @@ POURQUOI les topics du METTEUR EN SCÈNE INTÉRIEUR (lot P, 2026-10-23, spec
        prompt ou une demande rejoués à un abonné tardif seraient périmés.
 """
 import asyncio
+import functools
 import json
 import logging
 import os
@@ -135,9 +137,11 @@ import rclpy
 from aiohttp import web
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from rclpy.qos import QoSProfile, ReliabilityPolicy
+from sensor_msgs.msg import CompressedImage
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import corps_etat, dementi, qos, stringtime, topics
+from theatre_contrats import corps_etat, dementi, impro, qos, stringtime, topics
 
 from theatre_contrats.topics import ANIMATION, ANIMATION_STATE, BOUCHE, FACE
 
@@ -147,6 +151,7 @@ from didier_vision.ai.llm_stream import StreamingBrain
 from didier_vision.ai.move_task import TASK_MAX_STEPS, MoveTask
 from didier_vision.ai.performance import RosMessage
 from didier_vision.ai import hearing
+from didier_vision.ai.suivi import TOPICS_STOP, Suivi, est_un_stop, heure_d_arrivee
 from didier_vision.ai.stt import FallbackStt, FasterWhisperStt, OpenRouterStt
 from didier_vision.ai.thinking_show import ThinkingShow
 from didier_vision.ai.tts_piper import PiperTts
@@ -771,6 +776,7 @@ class ChatNode(Node):
                 f"stt_backend={stt_backend!r} inconnu : attendu 'openrouter' ou 'local'")
             raise ChatStartupError("stt_backend inconnu")
 
+        self._image = None      # (octets JPEG, heure d'arrivée), cf. _vue
         # --- Cerveau LLM streamé (Anthropic + secours OpenRouter, ou OpenRouter)
         try:
             # system_prompt = contrat technique + socle + personnalité (lot
@@ -793,6 +799,7 @@ class ChatNode(Node):
                 apres_corps_model=config["chat_llm_apres_corps_model"],          # lot S4-a
                 apres_corps_extra_body=config["chat_llm_apres_corps_extra_body"],
                 gestes_openrouter=config["chat_gestes_openrouter"],              # T125
+                yeux=self._vue if config["chat_use_image"] else None,
             )
         except Exception as exc:  # noqa: BLE001
             self.get_logger().error(
@@ -895,6 +902,12 @@ class ChatNode(Node):
         # Coups d'œil du jeu de réflexion (cf. LOOK_TOPIC) : même condition, choix prudent du lot M2.
         self._look_pub = (self.create_publisher(StringTime, LOOK_TOPIC, 10)
                           if config["chat_move_enabled"] else None)
+        # « Suis-moi » dit ou tapé (didier_vision.ai.suivi) : CHAT_SUIVI et domaine 43 seulement, sinon
+        # ces topics n'existent pas ici. Volatiles, comme les ordres du bouton.
+        self._suivi_pubs = ({topics.ROUTE: self.create_publisher(StringTime, topics.ROUTE, 10),
+                             topics.FOLLOW: self.create_publisher(StringTime, topics.FOLLOW, 10)}
+                            if config["chat_suivi_enabled"] else None)
+        self._suivi = Suivi(self._publish_suivi) if self._suivi_pubs is not None else None
         # Demandes de réflexion (cf. docstring de module, metteur en scène) :
         # créé SEULEMENT si la réflexion est activée, comme le bloc de prompt
         # qui apprend `demande_au_regisseur` au LLM.
@@ -917,7 +930,7 @@ class ChatNode(Node):
 
         # --- Régie du chat (cf. docstring de module POURQUOI les topics de
         # RÉGIE) : créé AVANT ConversationEngine, qui le reçoit en kwarg.
-        self._stage = stage.StageState()
+        self._stage = stage.StageState(impro_suivie=True)
         # Tâche en cours (lot M4, cf. _on_corps_etat) : même condition
         # que le mouvement à la voix — None = aucune continuation possible.
         self._move_task = MoveTask() if self._move_pub is not None else None
@@ -967,7 +980,7 @@ class ChatNode(Node):
             on_reflect=self._publish_reflect if self._reflect_pub is not None else None,
             # Tâche en cours (cf. _on_corps_etat) : None si désactivé.
             move_task=self._move_task,
-            sequence_en_scene=self._sequence_en_scene,
+            sequence_en_scene=self._sequence_en_scene, suivi=self._suivi,
         )
         self._mic = mic
         self._player = player
@@ -976,6 +989,7 @@ class ChatNode(Node):
         # (re-cliquer le bouton déjà actif sur la console ne doit pas
         # réinitialiser la session de conversation en cours).
         self._brain = brain
+        self._inventer_lubies(persona_name)
         self._persona = persona_name
         # État initial de la personnalité publié tout de suite (latché) : un
         # abonné tardif (console) doit voir le défaut « bougon » actif dès le
@@ -989,6 +1003,11 @@ class ChatNode(Node):
         self.create_subscription(StringTime, CHAT_CMD_TOPIC, self._on_chat_cmd, 10)
         self.create_subscription(StringTime, PERSONA_TOPIC, self._on_persona, 10)
         self.create_subscription(StringTime, CHAT_TEXT_TOPIC, self._on_chat_text, 10)
+        # Un rappel à deux arguments reçoit l'heure d'ARRIVÉE du message (suivi.heure_d_arrivee), comme chat_text.
+        if self._suivi is not None:
+            for topic in TOPICS_STOP:
+                self.create_subscription(StringTime, topic, functools.partial(self._on_stop_suivi, topic), 10)
+            self.create_subscription(StringTime, topics.CORPS_SUR_ETAT, self._on_corps_sur, qos.latched())
         self.create_subscription(
             StringTime, CHAT_INSTRUCTION_TOPIC, self._on_chat_instruction, 10)
         self.create_subscription(StringTime, CHAT_FAULT_TOPIC, self._on_chat_fault, 10)
@@ -1018,16 +1037,22 @@ class ChatNode(Node):
             self.create_subscription(
                 StringTime, reflection_contract.PROMPT_TOPIC, self._on_prompt, 10)
 
+        if config["chat_use_image"]:
+            # BEST_EFFORT comme reflection_node : une image perdue est remplacée par la suivante.
+            self.create_subscription(
+                CompressedImage, reflection_contract.VIDEO_TOPIC, self._on_image,
+                QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
+
         # Lot S2b : l'état du corps écrit par le sélecteur (corps/etat, latché) — la
         # SEULE source de ce que la bouche dit de son corps (spec S2 §4), et depuis S4-b
         # de la fin de ses gestes (MoveTask.on_fin_geste).
         self.create_subscription(
             StringTime, topics.CORPS_ETAT, self._on_corps_etat,
             qos.latched())
-        # Lot S4-g : la réflexion démentit la dernière réplique (volatile, comme chat_prompt). Hors du
-        # bloc « réflexion activée » ci-dessus (que test_chat_node grave à deux abonnements) : sans
-        # réflexion, personne ne publie sur ce topic, l'abonnement reste muet.
+        # Hors du bloc « réflexion activée » (que test_chat_node grave à deux abonnements), sans effet
+        # sans réflexion : le démenti de la dernière réplique (S4-g, volatile) et STOP IMPRO (latché).
         self.create_subscription(StringTime, dementi.TOPIC, self._on_dementi, 10)
+        self.create_subscription(StringTime, topics.JEU_IMPRO_STATE, self._on_impro_state, qos.latched())
 
         # --- Arbitrage amont (2026-07-12, cf. docstring de module POURQUOI) :
         # None = jamais reçu (topic ANIMATION_STATE absent ou robot pas encore
@@ -1086,7 +1111,7 @@ class ChatNode(Node):
             f"{'/' + stt_remote_model if stt_backend == 'openrouter' else ''}, whisper_model={whisper_model}, "
             f"mic_device={mic_device}, out_device={out_device}, "
             f"persona={persona_name}, partenaire={config['chat_partner']}, "
-            f"mouvement={config['chat_move_enabled']}, "
+            f"mouvement={config['chat_move_enabled']}, suis-moi={config['chat_suivi_enabled']}, "
             f"réflexion={config['chat_reflection_enabled']}) -> topics {FACE}/{ANIMATION}, toggle sur "
             f"'{CHAT_CMD_TOPIC}' (on/off), persona sur '{PERSONA_TOPIC}' "
             f"({'/'.join(personas.persona_names())}), état publié sur "
@@ -1105,10 +1130,13 @@ class ChatNode(Node):
         except (ValueError, TypeError):
             value = raw
         if value in ("on", True, 1, "1"):
+            if self._suivi is not None:
+                self._suivi.annuler(time.monotonic())   # ni celui tapé pendant la pause
             self._enabled.set()
             self.get_logger().info("chat ON : mode interactif activé")
         elif value in ("off", False, 0, "0"):
             self._enabled.clear()
+            self._engine.couper_gestes()    # sa phrase finit, un geste encore au LLM ne part plus
             # Interrompt une ÉCOUTE en cours : read_frame() bloquant retourne
             # None dès que le subprocess arecord meurt, la boucle run_forever
             # voit alors enabled baissé et se met en attente. Une RÉPLIQUE en
@@ -1121,6 +1149,8 @@ class ChatNode(Node):
             # pas d'elle-même à la reprise, longtemps après).
             if self._move_task is not None:
                 self._move_task.close("chat OFF")
+            if self._suivi is not None:
+                self._suivi.annuler(time.monotonic())   # un « suis-moi » en attente ne part pas à la reprise
             self.get_logger().info("chat OFF : mode interactif désactivé (micro coupé)")
         else:
             self.get_logger().warning(f"commande chat inconnue : {raw!r}")
@@ -1149,9 +1179,15 @@ class ChatNode(Node):
             return
         self._brain.reconfigure(prompt)
         self._persona = name
+        self._inventer_lubies(name)
         self._publish_persona_state()
         self.get_logger().info(
             f"persona changée : {name!r} (nouvelle session de conversation)")
+
+    def _inventer_lubies(self, persona: str) -> None:
+        """En tâche de fond (quelques secondes) : Didier parle déjà, ses lubies arrivent ensuite."""
+        threading.Thread(target=self._brain.inventer_lubies, args=(personas.PERSONAS[persona].strip(),),
+                         daemon=True, name="lubies").start()
 
     def _publish_persona_state(self) -> None:
         """Publie la personnalité ACTIVE sur PERSONA_STATE_TOPIC (latché) —
@@ -1161,22 +1197,19 @@ class ChatNode(Node):
             StringTime(msg=self._persona, time=0, anim=False))
         self._publish_chain()   # le branchement porte la persona active
 
-    def _on_chat_text(self, ros_msg):
-        """Texte tapé par la régie (cf. CHAT_TEXT_TOPIC) : SEULEMENT enfilé.
+    def _on_chat_text(self, ros_msg, info):
+        """Texte tapé par la régie (cf. CHAT_TEXT_TOPIC) : enfilé ; s'il arrête, l'arrêt part d'abord, d'ici (T231).
 
-        PAS de mic.stop() ici (décision du 2026-10-14) : MicCapture n'est pas
-        sûr entre threads -- son stop() appelé depuis CE thread (rclpy.spin)
-        pendant que le thread de conversation lit ou arrête le micro laisse
-        une fenêtre où `self._process` passe à None entre un test et son
-        usage (AttributeError : thread de conversation mort = Didier sourd
-        en silence, ou callback qui fait tomber rclpy.spin). La course
-        existe déjà pour le toggle OFF ; on ne l'élargit pas à chaque texte
-        tapé. Inutile de toute façon : ConversationEngine sonde la file à
-        CHAQUE trame micro (30 ms), interrompt l'écoute lui-même et arrête
-        le micro depuis SON thread. Pendant que Didier parle, le texte
-        attend le tour suivant ; chat OFF, il attend la reprise."""
+        PAS de mic.stop() ici (14/10) : MicCapture n'est pas sûr entre threads,
+        un stop() depuis CE thread (rclpy.spin) peut tuer celui de la conversation
+        (Didier sourd en silence) ou rclpy.spin. Inutile : le moteur sonde la file à CHAQUE trame (30 ms).
+        Didier parle : le texte attend le tour suivant ; chat OFF, la reprise. Un « stop » n'attend ni l'un ni l'autre."""
+        recu, texte = heure_d_arrivee(info), stage.decode_text_payload(ros_msg.msg)
+        if self._suivi is not None:
+            self._suivi.texte_recu(texte, recu or time.monotonic())
         try:
-            self._stage.push_text(stage.decode_text_payload(ros_msg.msg))
+            self._engine.arret_tape(texte)      # avant push_text : servi, il ne doit plus rien couper
+            self._stage.push_text(texte, recu, traite=True)
         except ValueError as exc:
             self.get_logger().warning(f"chat_text refusé : {exc} ({ros_msg.msg!r})")
             return
@@ -1256,6 +1289,18 @@ class ChatNode(Node):
         self._move_pub.publish(StringTime(msg=json.dumps(cmd), time=0, anim=False))
         self.get_logger().info(f"ordre de marche publié : {cmd}")
 
+    def _publish_suivi(self, topic: str, valeur: str) -> None:
+        """Callback de Suivi (deux threads, cf. _publish_move) : même forme que la page."""
+        self._suivi_pubs[topic].publish(StringTime(msg=json.dumps(valeur), time=0, anim=False))
+        self.get_logger().info(f"suis-moi : {topic} {valeur}")
+
+    def _on_stop_suivi(self, topic: str, ros_msg, info):
+        if est_un_stop(topic, ros_msg.msg):
+            self._suivi.stop_vu(heure_d_arrivee(info) or time.monotonic())     # illisible : sens sûr, maintenant
+
+    def _on_corps_sur(self, ros_msg, info):
+        self._suivi.corps_recu(ros_msg.msg, heure_d_arrivee(info) or time.monotonic())
+
     def _publish_look(self, payload: dict) -> None:
         """Coup d'œil du jeu de réflexion (cf. LOOK_TOPIC, _thinking_play) : {"angle_deg",
         "hold_ms"} déjà borné par thinking_show, publié en JSON sur LOOK_TOPIC. Journalisé (trace
@@ -1263,6 +1308,14 @@ class ChatNode(Node):
         animation a la main (animation_state). Le regard DEMANDÉ ne passe plus par ici (S4-b)."""
         self._look_pub.publish(StringTime(msg=json.dumps(payload), time=0, anim=False))
         self.get_logger().info(f"regard publié : {payload}")
+
+    def _on_image(self, ros_msg):
+        self._image = (bytes(ros_msg.data), time.monotonic())
+
+    def _vue(self):
+        """La dernière image de la caméra, None si elle manque ou date (reflection_contract.IMAGE_MAX_AGE_S)."""
+        image = self._image         # une seule lecture : écrite par le thread rclpy.spin
+        return image[0] if image and time.monotonic() - image[1] <= reflection_contract.IMAGE_MAX_AGE_S else None
 
     def _on_scene_objets(self, ros_msg):
         """Tableau des objets (cf. SCENE_OBJETS_TOPIC) : décodé par theatre_contrats.objets
@@ -1279,7 +1332,8 @@ class ChatNode(Node):
             self.get_logger().warning(f"{SCENE_OBJETS_TOPIC} : {alerte}")
         premier = self._tableau_at is None
         self._tableau_at = time.monotonic()
-        self._brain.set_objects_prompt(personas.entourage_prompt(tableau))
+        self._brain.set_objects_prompt(
+            personas.entourage_prompt(tableau), personas.entourage_prompt(tableau, yeux=True))
         self._engine.set_objets(tableau)
         if premier:
             self.get_logger().info(f"tableau des objets reçu : {len(tableau.objets)} objet(s)")
@@ -1346,26 +1400,31 @@ class ChatNode(Node):
         self._stage.set_situation(text, time.monotonic())
 
     def _on_prompt(self, ros_msg):
-        """Direction de tour spontané (reflection_contract.PROMPT_TOPIC) :
-        SEULEMENT rangée (un seul emplacement, cf. StageState.push_prompt).
-        Même règle que _on_chat_text : jamais de mic.stop() depuis ce thread,
-        c'est le moteur qui la sert pendant une écoute silencieuse. Champ
-        `bug` (lot B5d) : la consigne d'un bug joué, rangée à part."""
+        """Direction de tour spontané (reflection_contract.PROMPT_TOPIC) : SEULEMENT rangée, ou jetée si
+        c'est une initiative et l'impro éteinte (cf. StageState.push_prompt). Même règle que
+        _on_chat_text : jamais de mic.stop() depuis ce thread, le moteur la sert pendant une écoute
+        silencieuse. Champ `bug` (lot B5d) : la consigne d'un bug joué, rangée à part."""
         direction = reflection_contract.decode_prompt(ros_msg.msg)
         if direction is None:
             self.get_logger().warning(f"tour spontané refusé : {ros_msg.msg!r}")
             return
-        bug = reflection_contract.decode_prompt_bug(ros_msg.msg)
+        bug, due = reflection_contract.decode_prompt_bug(ros_msg.msg), reflection_contract.decode_prompt_due(ros_msg.msg)
         if bug is not None:
-            self._stage.push_consigne_bug(direction, bug, time.monotonic())
+            self._stage.push_consigne_bug(direction, bug, time.monotonic(), due)
             self.get_logger().info(f"consigne du bug joué {bug} en attente : {direction!r}")
             return
-        self._stage.push_prompt(direction, time.monotonic())
+        if not self._stage.push_prompt(direction, time.monotonic(), due):
+            self.get_logger().info(f"tour spontané jeté, impro éteinte : {direction!r}")
+            return
         self.get_logger().info(f"tour spontané en attente : {direction!r}")
         # La réponse est là : fin du jeu de réflexion (le tour posera son visage).
         with self._thinking_lock:
             self._thinking_armed_s = None
             self._thinking.stop()
+
+    def _on_impro_state(self, ros_msg):
+        """STOP IMPRO : illisible = éteinte ; heure de réception locale (sa péremption se compte ici)."""
+        self._stage.set_impro(impro.impro_allumee(impro.decoder_etat(ros_msg.msg)), time.monotonic())
 
     def _on_dementi(self, ros_msg):
         """Démenti de la dernière réplique (theatre_contrats.dementi, lot S4-g) : SEULEMENT rangé
@@ -1526,6 +1585,10 @@ class ChatNode(Node):
         stop_event = getattr(self, "_stop_event", None)
         if stop_event is not None:
             stop_event.set()
+
+        engine = getattr(self, "_engine", None)
+        if engine is not None:
+            engine.couper_gestes()
 
         mic = getattr(self, "_mic", None)
         if mic is not None:

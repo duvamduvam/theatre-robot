@@ -62,8 +62,11 @@ def _recevoir(noeud, topic, texte):
     noeud.abonnements[topic].rappel(rclpy_factice.StringTime(msg=texte))
 
 
-def _tick(noeud, ms):
+def _tick(noeud, ms, regisseur=True):
+    """`regisseur` : son battement est arrivé depuis le tick d'avant (T274)."""
     noeud.horloge["ms"] = ms
+    if regisseur:
+        _recevoir(noeud, "rehearsal/heartbeat", "1")
     noeud._tick()
 
 

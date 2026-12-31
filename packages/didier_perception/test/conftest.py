@@ -12,6 +12,7 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.dirname(ICI)
 MONO = os.path.dirname(os.path.dirname(PKG))
 for chemin in (PKG, os.path.join(MONO, "packages", "theatre_contrats"),
-               os.path.join(MONO, "packages", "didier_rehearsal")):
+               os.path.join(MONO, "packages", "didier_rehearsal"),
+               os.path.join(MONO, "tests", "factices")):
     if chemin not in sys.path:
         sys.path.insert(0, chemin)

@@ -20,6 +20,7 @@ TOPICS_BOUCHE = {"BOUCHE": "bouche"}
 # Nouveaux au lot L1a (anciens littéraux absolus de la vision) : PAS repris de utils_static.
 TOPICS_PERCEPTION = {
     "VISION_PERSON": "vision/person", "VISION_PERSON_BOX": "vision/person_box",
+    "VISION_PERSONNES": "vision/personnes",
     "VISION_STATUS": "vision/status",
     # Lot L4a-2 : le topic `designate` (ancien, côté vision), nommé pour que la télécommande l'écrive.
     "DESIGNATE": "designate",
@@ -50,7 +51,8 @@ TOPICS_PORTE_SIM = {"VALIDATION_SIM": "validation_sim", "VALIDATION_SIM_DEMANDE"
 TOPICS_CORPS_SUR = {"SCAN": "scan", "CMD_VEL_ANIM_SUR": "cmd_vel_anim_sur",
                     "CMD_VEL_FOLLOW_SUR": "cmd_vel_follow_sur", "CMD_VEL_WEB_SUR": "cmd_vel_web_sur",
                     "SUPERVISEUR_BATTEMENT": "superviseur/battement", "CORPS_SUR_ETAT": "corps_sur/etat",
-                    "CORPS_SUR_REARMER": "corps_sur/rearmer"}
+                    "CORPS_SUR_REARMER": "corps_sur/rearmer",
+                    "E_STOP": "e_stop"}     # T177 : nom ancien (verrou du mux), versé au contrat
 # Nouveaux au lot L3a (appareils du parc, theatre_contrats/appareils.py, spec docs/spec-L3-gabarit-sono.md
 # décision 9) : PAS repris de utils_static.
 TOPICS_APPAREILS = {"SONO_AUDIO": "sono/audio", "SONO_RELAIS": "sono/relais", "SONO_ETAT": "sono/etat",
@@ -70,7 +72,7 @@ TOPICS_TELECOMMANDE = {"TICKET": "ticket", "CMD_VEL_REMOTE": "cmd_vel_remote"}
 TOPICS_ROUES = {"ROUES_BATTEMENT": "roues/battement"}
 # Robot suiveur en sim (spec-suiveur-sim.md §3).
 TOPICS_SUIVI = {"FOLLOW": "follow", "FOLLOW_STATE": "follow_state",
-                "FOLLOW_INFO": "follow_info", "ROUTE_STATE": "route_state"}
+                "FOLLOW_INFO": "follow_info", "ROUTE_STATE": "route_state", "ROUTE": "route"}
 CLES = {
     "A": "A", "ANGLO": "anglo", "AUDIOS": "audios", "B": "B", "BACKWARD": "backward",
     "BRIGHTNESS": "brightness", "COLOR": "color", "DEFAULT": "default", "DEVICES": "devices",

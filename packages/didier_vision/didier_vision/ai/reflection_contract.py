@@ -36,6 +36,10 @@ from typing import Optional
 
 from theatre_contrats import stringtime, tour_spontane
 
+# Ce que voit la caméra, joint aux appels du metteur en scène ET de la bouche.
+VIDEO_TOPIC = "camera/image_raw/compressed"
+IMAGE_MAX_AGE_S = 3.0       # au-delà, l'image est trop vieille pour être jointe
+
 SITUATION_TOPIC = "chat_situation"
 PROMPT_TOPIC = tour_spontane.TOPIC
 REFLECT_TOPIC = "chat_reflect"
@@ -108,6 +112,12 @@ def decode_prompt_bug(raw) -> Optional[str]:
     """Identifiant du bug joué dont ce tour spontané (déjà accepté par decode_prompt) est la consigne ;
     None = une direction du metteur en scène."""
     return _clean((_load_object(raw, PROMPT_TOPIC) or {}).get(tour_spontane.CLE_BUG), DIRECTION_MAX_CHARS)
+
+
+def decode_prompt_due(raw) -> bool:
+    """Vrai si ce tour spontané est la réponse promise à une demande, ou celui d'un bug lancé par David ;
+    au doute, une initiative."""
+    return (_load_object(raw, PROMPT_TOPIC) or {}).get(tour_spontane.CLE_DUE) is True
 
 
 def encode_reflect(demande: str) -> str:

@@ -280,6 +280,11 @@ def test_voix_anti_rebond_2_s_sur_go_seulement():
     w = VoiceMove()
     w.decide("go", 0.0, **_ctx()); w.decide("stop", 0.5, **_ctx())
     assert w.decide("go", 1.0, **_ctx()) == VoiceDecision("resume", speed=0.7)
+    # T269 : sa manœuvre l'a arrêté entre les deux (`rejoin`) : le second repart.
+    x = VoiceMove()
+    x.decide("go", 0.0, **_ctx())
+    assert x.decide("go", 1.0, **_ctx(rejoin=True)) == VoiceDecision("rejoin", rejoin=True)
+    assert x.decide("go", 1.5, **_ctx()) == VoiceDecision("ignored", "rebond")
 
 
 def test_s1_7_un_stop_n_est_jamais_ignore_le_go_de_didier_ne_leve_que_son_arret():

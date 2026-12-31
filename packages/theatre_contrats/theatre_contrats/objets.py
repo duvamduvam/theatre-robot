@@ -51,6 +51,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional, Tuple
 
+from theatre_contrats import stringtime
+
 
 VERSION = 1
 SOURCES = ("carte", "vu")
@@ -149,6 +151,11 @@ def cote(azimut_deg: float) -> str:
     return "derriere"
 
 
+# Les mots pour les gens : alias des passants, et refus qui le dit quand aucun n'est situé.
+GENS = ("passant", "gens", "personne", "personnes", "quelqu'un", "passants", "passante", "public", "monsieur", "dame")
+PASSANT = "passant/"      # début d'`id` d'une personne vue par la caméra (didier_perception.tableau)
+
+
 @dataclass(frozen=True)
 class Objet:
     id: str
@@ -169,6 +176,11 @@ class Objet:
     tour: bool = False
     atteignable: bool = False
     par_etapes: bool = False          # position sûre, au-delà de PORTEE_M : par étapes (S4-d suite)
+
+    @property
+    def passant(self) -> bool:
+        """Quelqu'un que la caméra voit (T282), pas un objet."""
+        return self.id.startswith(PASSANT)
 
     @property
     def a_portee(self) -> bool:
@@ -259,6 +271,9 @@ def resoudre(tableau: Tableau, texte) -> Resolution:
     if not candidats:
         return Resolution(INCONNU)
     ici = [o for o in candidats if o.ici]
+    if ici and all(o.passant for o in ici):
+        # « Les gens » : le plus proche, jamais passer à côté de lui pour un autre plus loin (T282). Son nom exact d'abord.
+        return Resolution(ICI, min(ici, key=lambda o: (normaliser_nom(o.nom) != cle, o.distance_m is None, o.distance_m or 0.0, o.id)))
     if ici:
         return Resolution(ICI, min(ici, key=lambda o: (not o.a_portee, abs(o.azimut_deg) if o.azimut_deg
                                                         is not None else 999.0, o.id)))
@@ -319,6 +334,9 @@ def garde_geste(tableau: Tableau, intent) -> Garde:
     r = resoudre(tableau, intent.get("objet"))
     o = r.objet
     if r.statut == INCONNU or o is None:
+        dit = normaliser_nom(intent.get("objet")) + " "
+        if any(dit.startswith(normaliser_nom(mot) + " ") for mot in GENS):       # « passant 2 » disparu, ou « les gens » que rien ne situe
+            return Garde("dropped", "gens_pas_situes", o)
         return Garde("unknown", None, o)
     if cmd == "aller_voir" and o.par_etapes:
         return Garde(None, None, o)
@@ -415,7 +433,7 @@ def decoder(raw) -> Tableau:
     compté (`rejetes`), les autres passent. Ids en double : le premier gagne (compté). Un nombre
     absurde ne lève jamais : défaut sûr, compté (`anomalies`) — cf. tête de module."""
     try:
-        v = json.loads(raw)
+        v = stringtime.loads(raw)
     except (ValueError, TypeError) as exc:
         raise ValueError(f"scene/objets illisible (objet JSON attendu) : {raw!r:.120}") from exc
     if not isinstance(v, dict) or v.get("v") != VERSION or not isinstance(v.get("objets"), list):

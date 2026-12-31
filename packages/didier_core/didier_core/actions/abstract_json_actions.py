@@ -10,6 +10,7 @@ from theatre_contrats.keys import KEY, KEYS, NAME, LOOP, DURATION, TYPE
 from dadou_utils_ros.constantes import JSON_DIRECTORY
 from didier_core.robot_static import BASE_PATH
 from didier_core.actions.action import Action
+from theatre_contrats.bugs_joues import est_bug_joue
 
 
 def signature_disque(chemin):
@@ -130,6 +131,9 @@ class AbstractJsonActions(Action):
     def get_random_sequence(self, type):
         random_sequences = []
         for sequence in self.sequences_name:
+            # Un bug joué ou une danse ne part que nommé (sélecteur, page), jamais d'un tirage.
+            if est_bug_joue(self.sequences_name[sequence]):
+                continue
             if TYPES in self.sequences_name[sequence] and type in self.sequences_name[sequence][TYPES]:
                 random_sequences.append(sequence)
         if len(random_sequences) > 0:

@@ -15,7 +15,7 @@ Package ROS 2 du robot Didier, autonome (aucun import `robot.*` ni `dadou_utils_
 | — | `panneau_appareils` | **lot L3a** (28/11) : jugement pur de la tuile « Appareils » de la page scène (une ligne par appareil du registre `theatre_contrats.appareils`, dans `state.appareils`) |
 | — | `paire_jeu` | **lot L4c** (30/11) : la grande paire STOP / GO de la page scène, allumée selon `corps/etat` et `rehearsal/state` (dans `state.jeu_paire`) — affichage seul, le STOP ne change pas ; **T56** (05/12) : l'accusé du gros STOP se lit dans `scene_jeu.js` sur `jeu/intention` (topics du state, champ `verrou`) — cliqué avec un jeu vivant, le bouton clignote jusqu'à une intention neuve verrouillée, puis gris jusqu'à ce que Didier reparte ; « STOP non reçu · retente » au-delà de 5 s ; GO ferme le cycle ; **T59** (06/12) : sous le corps sûr (verrou ou zone), rien d'allumé, « retenu (corps sûr) » — plus « en route » ; **09/12** : arrêté par Didier (lubie, pause, stop, geste fini), rien d'allumé et « arrêté par Didier (lubie) · repart seul dans 4 s » (`corps_etat.arret_de_didier`) ; hors séance « séance pas lancée · GO la lance » (le GO de la page la lance) |
 | — | `tickets` | « Noter un problème » : contenu, nom, écriture atomique dans `log/tickets/`, pare-rafale de 2 s commun à la page (message WebSocket `ticket`) et, depuis **L4c**, à la télécommande (topic `ticket`, origine `telecommande`) |
-| — | `video` | **L4c** (D20) : retour vidéo sorti du pont — dernière frame JPEG par flux, `/video`, `/perception`, `/exterior` en MJPEG ; **25/12** (SIM-ONLY) : `GET /exterior?vue=` (dos, face, visage, gauche, droite, large, dessus : liste fermée `VUES_EXTERIEURES`, 400 sinon ; sans `vue`, la vue en cours) choisit la caméra extérieure pour tous les clients — `web_bridge_node` détruit l'abonnement de la précédente (dans le thread spin, réveillé par une condition de garde) et repart d'un tampon vide ; paramètre `exterior_topic` (de dos ; vide = tout le panneau absent, 404) |
+| — | `video` | **L4c** (D20) : retour vidéo sorti du pont — dernière frame JPEG par flux, `/video`, `/perception`, `/exterior` en MJPEG ; **25/12** (SIM-ONLY) : `GET /exterior?vue=` (dos, face, visage, gauche, droite, large, dessus, public (fixe, monde `nantes` seul) : liste fermée `VUES_EXTERIEURES`, 400 sinon ; sans `vue`, la vue en cours) choisit la caméra extérieure pour tous les clients — `web_bridge_node` détruit l'abonnement de la précédente (dans le thread spin, réveillé par une condition de garde) et repart d'un tampon vide ; paramètre `exterior_topic` (de dos ; vide = tout le panneau absent, 404) |
 | — | `diffusion_ws` | **L5-7a** (D11) : sorti du pont — envoi à un client, à tous, et file du flux (thread spin → asyncio, consommateur unique) |
 | — | `commandes_ws` | **L5-7a** (D11) : sorti du pont — handlers des messages clients (session, STOP, `cmd`, `drive`, ticket, données) ; la table type → handler et le réarmement du corps sûr restent dans le nœud |
 | — | `relais_audio` | **L5-7a** (D11) : sorti du pont — onglet « Audio » (sim seulement) : relais de la veille du banc PC, `GET /api/audio`, réouverture du micro de la tête |
@@ -119,16 +119,18 @@ ne fait que relayer, `data_edit_node` juge et écrit.
 - **À gauche, la scène** : l'image au format des caméras (4/3), aussi grande que l'écran le permet, les
   autres vues en vignettes. Dessous, la barre de jeu : ce que Didier fait, la route et sa vitesse, GO et STOP.
   Elle reste visible quel que soit l'onglet (test `test_scene_onglets_ne_cachent_jamais_stop_go_ni_la_route`).
-- **À droite, cinq onglets** (`scene_onglets.js`, choix mémorisé) : **Jouer** (conversation, dire, consigne),
-  **Bugs**, **Réglages** (personnalité, vision, corps sûr, appareils), **Coulisses** (envies, journaux, metteur
+- **À droite, six onglets** (`scene_onglets.js`, choix mémorisé) : **Jouer** (conversation, dire, consigne),
+  **Bugs**, **Chorégraphies** (les danses, sim seulement), **Réglages** (personnalité, vision, corps sûr, appareils), **Coulisses** (envies, journaux, metteur
   en scène, régisseur), **Technique** (audio, oreille, éditeur, liaison).
-- **⚙** (28/12, demande de David) : fermé, il ne reste que **Jouer** et **Bugs**, et sous Bugs un gros bouton ▶
-  par bug et « Couper ». Ouvert, paraissent Réglages, Coulisses, Technique, et sous chaque bug son avis et sa
+- **⚙** (28/12, demande de David) : fermé, il ne reste que **Jouer**, **Bugs** et **Chorégraphies**, et sous ces
+  deux-là un gros bouton ▶ par bug ou par danse et « Couper ». Ouvert, paraissent Réglages, Coulisses, Technique, et sous chaque bug son avis et sa
   note. Un bloc se range derrière ⚙ avec `data-config`. L'alerte du corps sûr ouvre ⚙ d'elle-même au clic.
 - Un onglet fermé prévient : pastille bleue sur Jouer (réplique non lue), rouge sur Réglages quand le corps sûr
   est en alerte, et la même alerte en clair sous l'image.
 - La page restée ouverte pendant une relance de la sim redemande ses images dès que le serveur revient
   (`creerFluxMjpeg`, `commun.js`) : avant, le visage restait figé sur sa dernière expression.
+- Technique, tous blocs dépliés : l'éditeur garde sa hauteur et c'est le panneau qui défile, jamais la page
+  (T215, 28/12) ; avant, à 1300 × 800, l'éditeur était écrasé.
 - Un bloc choisit ses onglets par `data-onglet="…"` ; `hidden` garde la priorité (sim seulement, flux absents).
 
 ## Page scène : bandes LED et bugs joués (lot I0, 22/11)
@@ -154,13 +156,18 @@ afficherait d'après TOUS les `robot_lights` reçus (page, séquences, télécom
 - Relevé en le faisant : `scan` et `transfer` ne montrent jamais leur arc-en-ciel (brique de
   durée nulle) ; `trip` reste 10 s sur `sea colorcycle`, identique à `color cycle`.
 
-**Bugs joués** (onglet « Bugs ») : un bouton par bug ACCEPTÉ (`GET /api/bugs-joues`),
+**Bugs joués** (onglet « Bugs » ; ceux de type `danse` dans « Chorégraphies », mêmes boutons) : un bouton par bug ACCEPTÉ (`GET /api/bugs-joues`),
 qui publie `animation` <id> ; « Couper » publie `animation` false. Infobulle : ce que le public
 voit, durée, mention « vrai robot : après le protocole caméra », réplique prévue ensuite. Les refusés s'affichent avec leurs raisons.
-**« Bugs tout seuls : ÉTEINTS / ALLUMÉS »** (25/12, sim seulement) : l'interrupteur du sélecteur, envoyé
-sur `jeu/console` (`{"cmd": "bugs_seuls", "actif": bool}`), sans effet sur ces boutons. Le libellé dit
-`bugs_seuls` de `jeu/intention`, jamais le clic (jusqu'à 2 s de retard, le rythme du `state`) ; « ? » si
-le jeu est muet ou n'a rien dit, et le clic éteint alors. Tests : `test/test_bugs_seuls.py`.
+**IMPRO** (28/12, panneau « Jeu », sous STOP / GO, sim seulement) : l'unique interrupteur des initiatives de
+Didier (bugs, lubies, expressions, prises de parole), envoyé sur `jeu/impro` (`"on"` / `"off"`), sans effet
+sur les boutons de bugs ni sur les roues. Bleu allumé, jamais rouge. Le libellé dit `jeu/impro_state`, jamais
+le clic (jusqu'à 2 s de retard, le rythme du `state`), et la cause d'une extinction subie (« IMPRO ÉTEINTE ·
+arrêt d'urgence ») ; « ? » si le jeu est muet ou n'a rien dit, et le clic éteint alors. Le clic n'allume que sur un état « éteint »
+affiché et sans autre demande en attente de confirmation (5 s) : allumer puis éteindre vite envoie `on` puis `off`.
+Le STOP général
+(`stop_all`, page `/`) l'éteint aussi, après les roues ; le gros STOP de la scène, non. `jeu/impro` est dans la
+liste blanche du pont sur le vrai robot aussi. Tests : `test/test_impro_page.py`.
 **Avis de David** (lot B2 bis, 25/12) : sous chaque bug, l'état (« pas encore vu », « garder », « à
 refaire »), une note de 120 caractères au plus et les boutons « Garder » / « À refaire » (sim seulement,
 avec la main). Type WebSocket `avis_bug`, même topic et même écrivain que la validation des roues

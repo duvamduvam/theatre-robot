@@ -11,11 +11,11 @@ from theatre_contrats.organs import AUDIO, NECK, FACE, WHEELS, LEFT_ARM, RIGHT_A
 from theatre_contrats.topics import ANIMATION, LIGHTS
 from theatre_contrats.keys import AUDIOS, KEY, KEYS, FACES, NAME, DURATION, RANDOM, STOP, TYPE
 from dadou_utils_ros.constantes import JSON_DIRECTORY
-from didier_core.robot_static import SEQUENCES_DIRECTORY
+from didier_core.robot_static import AUDIOS_DIRECTORY, SEQUENCES_DIRECTORY
 from didier_core.actions.abstract_json_actions import AbstractJsonActions, signature_disque
 from didier_core.sequences.track import Track
 from didier_core.sequences.random_animation_start import RandomAnimationStart
-from theatre_contrats import bugs_joues, donnees
+from theatre_contrats import bugs_joues, donnees, geste_libre
 from theatre_contrats.domaine import est_sim
 
 # Lot S4-b (T94, décision du 08/12 : le dodelinement de « parle » est GARDÉ, un regard demandé passe
@@ -35,6 +35,8 @@ RAISON_ROUES_NON_VALIDEES = "non_validee_sim"
 # breakdown…), il finit seul. `animation false` (update) : la bouche en envoie un à chaque fin de
 # phrase ; il n'arrête que le son de la séquence qu'il coupe. Un vrai STOP envoie « stop » à `audio`.
 LAISSER_LE_SON = "laisser_le_son"
+# Même dict, fin NORMALE seulement : sons pas encore émis (keyframe à 100 %), à émettre une fois (T178).
+SONS_DE_FIN = "sons_de_fin"
 
 
 def exiger_validation_roues(parametre, environ):
@@ -86,13 +88,15 @@ class AnimationManager(AbstractJsonActions):
         self.load_random_animation_sequences()
         self.relire_registre()
 
+    def data_dir(self):
+        return os.path.dirname(os.path.normpath(self.config[JSON_DIRECTORY]))
+
     def relire_registre(self):
         """Registre des validations sim (json/validations-sim.json), relu au démarrage et après
         chaque séquence écrite par le robot. Illisible = ERROR et registre vide : aucune piste
         roues ne joue (sens sûr)."""
-        data_dir = os.path.dirname(os.path.normpath(self.config[JSON_DIRECTORY]))
         try:
-            self.registre = donnees.lire_registre(data_dir)
+            self.registre = donnees.lire_registre(self.data_dir())
         except (OSError, ValueError) as e:
             logging.error("registre des validations sim illisible, aucune piste roues ne jouera : %s", e)
             self.registre = donnees.registre_vide()
@@ -211,6 +215,8 @@ class AnimationManager(AbstractJsonActions):
         elif RANDOM in msg:
             logging.info("activate random {}".format(msg[RANDOM]))
             self.config[RANDOM] = msg[RANDOM]
+        elif ANIMATION in msg and isinstance(msg[ANIMATION], dict) and geste_libre.CLE in msg[ANIMATION]:
+            return self.jouer_geste(msg[ANIMATION]) or msg
         elif ANIMATION in msg and isinstance(msg[ANIMATION], dict) and TYPE in msg[ANIMATION]:
             logging.info("random animation {}".format(msg[ANIMATION][TYPE]))
             rand_sequence = self.get_random_sequence(msg[ANIMATION][TYPE])
@@ -255,6 +261,41 @@ class AnimationManager(AbstractJsonActions):
                                 animation[NAME])
                 return {}
 
+        duree = animation[DURATION]
+        if DURATION in msg and msg[DURATION] != 0:
+            if bugs_joues.est_bug_joue(animation):
+                # Étirer un bug étirerait ses pivots : le contrat a borné la durée du FICHIER.
+                logging.warning("durée demandée %r ignorée : le bug joué %s dure %s ms (son fichier)",
+                                msg[DURATION], animation[NAME], duree)
+            else:
+                duree = msg[DURATION]
+        return self._demarrer(animation, duree)
+
+    def jouer_geste(self, demande):
+        """Geste composé (L2a, contrat theatre_contrats.geste_libre), reçu entier et sans fichier. Rejugé ici :
+        l'émetteur n'est pas cru. La durée du message est ignorée (l'étirer étirerait ses pivots). -> comme
+        get_animation. Refusé, la séquence en cours continue."""
+        # Vrai robot : aucun, tant que les bras ne sont pas étalonnés (T181) ni le protocole caméra passé (spec I3 R4).
+        if not est_sim(os.environ.get("ROS_DOMAIN_ID")):
+            logging.warning("geste composé REFUSÉ : simulation seulement")
+            return {}
+        try:
+            references = donnees.charger_references(self.data_dir(), self.config[AUDIOS_DIRECTORY])
+        except (OSError, ValueError) as e:
+            logging.error("geste composé REFUSÉ, données du robot illisibles : %s", e)
+            return {}
+        geste = demande[geste_libre.CLE]
+        erreurs = geste_libre.verifier(geste, references)
+        if len(demande) != 1:
+            erreurs.append("« {} » est la seule clé attendue".format(geste_libre.CLE))
+        if erreurs:
+            logging.warning("geste composé REFUSÉ, hors contrat : %s", " ; ".join(erreurs[:5]))
+            return {}
+        return self._demarrer(geste, geste[DURATION])
+
+    def _demarrer(self, animation, duree):
+        """Le SEUL chemin de construction des pistes : un fichier (get_animation) ou un geste composé, déjà jugé.
+        -> les « stop » de la séquence remplacée."""
         coupures = self.couper_remplacee(animation[NAME])
         self.current_animation = animation
         logging.info('start animation {}'.format(self.current_animation[NAME]))
@@ -263,15 +304,7 @@ class AnimationManager(AbstractJsonActions):
 
         self.playing = True
         self.start = True
-
-        self.duration = self.current_animation[DURATION]
-        if DURATION in msg and msg[DURATION] != 0:
-            if bugs_joues.est_bug_joue(animation):
-                # Étirer un bug étirerait ses pivots : le contrat a borné la durée du FICHIER.
-                logging.warning("durée demandée %r ignorée : le bug joué %s dure %s ms (son fichier)",
-                                msg[DURATION], animation[NAME], self.duration)
-            else:
-                self.duration = msg[DURATION]
+        self.duration = duree
 
         self.last_time = TimeUtils.current_milli_time()
         self.last_random = TimeUtils.current_milli_time()
@@ -309,14 +342,15 @@ class AnimationManager(AbstractJsonActions):
         refusait même celui de la suivante (Servo.update). Seulement les pistes qu'ELLE avait. La même
         relancée (« parle », à chaque phrase) garde les siennes : recentrer le cou à chaque phrase se
         verrait. Roues : le pont en fait un Twist nul tout de suite, sans attendre le deadman (400 ms) ; la même
-        relancée aussi, un bug relancé en plein pivot recommence par l'arrêt."""
+        relancée aussi, un bug relancé en plein pivot recommence par l'arrêt. Deux gestes composés portent le même
+        nom sans être le même : le second coupe tout, sinon un bras levé par le premier y resterait."""
         if not self.state_name():
             return {}
         pistes = {AUDIO: self.audios_animation, NECK: self.necks_animation,
                   LEFT_ARM: self.left_arm_animation, RIGHT_ARM: self.right_arm_animation,
                   LEFT_EYE: self.left_eye_animation, RIGHT_EYE: self.right_eye_animation,
                   WHEELS: self.wheels_animation}
-        if self.state_name() == nom:
+        if self.state_name() == nom and nom != geste_libre.NOM:
             pistes = {WHEELS: self.wheels_animation}
         return {cle: STOP for cle, piste in pistes.items() if piste.has_data}
 
@@ -370,9 +404,9 @@ class AnimationManager(AbstractJsonActions):
 
     def process(self):
         if self.playing and TimeUtils.is_time(self.last_time, self.duration):
-            audios = self.current_animation.get(AUDIOS)
-            # Une séquence qui finit sur « stop » (eternel-show/stop) demande, elle, le silence.
-            return {**self.stop(), LAISSER_LE_SON: not (audios and audios[-1][1] == STOP)}
+            # Le son SEUL est soldé : une keyframe roues, cou ou bras à 100 % ne doit rien relancer.
+            # Une séquence qui finit sur « stop » (eternel-show/stop) l'obtient par ce même chemin.
+            return {**self.stop(), LAISSER_LE_SON: True, SONS_DE_FIN: self.audios_animation.solder()}
 
         if not self.playing:
             return {}

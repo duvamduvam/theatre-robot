@@ -42,7 +42,7 @@ testé) ; documenté dans `docs/interfaces.md`.
 
 Exemples de `phrase` (gravés) :
 - « Tu roules sur ta route. Tu traverses : la flaque. Devant toi à 6 m : le banc. »
-- « Tu es arrêté : David t'a arrêté à la console. Seul son bouton GO te relance. Tu n'as pas bougé. »
+- « Tu es arrêté : David t'a arrêté à la console. Seul David te relance ; te dire de continuer ne suffit pas (texte du 31/12). Tu n'as pas bougé. »
 - « Tu es arrêté devant le banc : c'est toi qui t'es arrêté. Tu repars dans 12 s si personne ne parle. »
 - « Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande. »
 - « Ton dernier geste (aller voir la grue) a été abandonné après 0,0 m : ton corps est verrouillé par sécurité. »

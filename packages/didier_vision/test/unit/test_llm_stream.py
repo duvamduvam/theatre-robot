@@ -97,7 +97,8 @@ def test_apres_la_reponse_du_corps_dire_seul_par_le_modele_apres_corps(brain):
     assert r2["tours"][-1] == {"role": "user", "content": [
         {"type": "tool_result", "tool_use_id": "toolu_g1",
          "content": "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."},
-        {"type": "text", "text": "(Maintenant tu parles : réponds par l'outil `dire`, sans autre geste.)"}]}
+        {"type": "text", "text": outils.RAPPEL_DIRE}]}
+    assert "`dire`" in outils.RAPPEL_DIRE and "Geste refusé : dis-le" in outils.RAPPEL_DIRE
     tour.clore()
     assert brain.historique() == [
         {"role": "user", "content": "Va voir les anneaux."},
@@ -127,8 +128,7 @@ def test_tour_de_rattrapage_dire_seul_force_par_le_modele_apres_corps(brain):
     r = brain.apres.requetes[0]
     assert r["outils"] == ["dire"]
     assert r["choix"] == {"type": "tool", "name": "dire"}
-    assert r["tours"][-1]["content"][-1] == {
-        "type": "text", "text": "(Maintenant tu parles : réponds par l'outil `dire`, sans autre geste.)"}
+    assert r["tours"][-1]["content"][-1] == {"type": "text", "text": outils.RAPPEL_DIRE}
 
 
 def test_tour_sans_apres_corps_garde_le_modele_de_la_bouche(brain):
@@ -202,6 +202,26 @@ def test_dire_du_tour_precedent_recoit_son_resultat_au_tour_suivant(brain):
                                            "input": {"emotion": "happy", "texte": "Salut."}}]},
         {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_a", "content": "Dit."},
                                      {"type": "text", "text": "Ça va ?"}]}]
+
+
+@pytest.mark.parametrize("morceaux", [1, None], ids=["flux_coupe", "replique_entiere"])
+def test_une_initiative_coupee_ne_range_que_ce_qui_a_ete_joue(brain, morceaux):
+    brain.bouche._reponses = [_dire("Un. Deux. Trois."), _dire("Bien.")]
+    tour = brain.tour("(relance)", mode="spontane")
+    flux = tour.reponse()
+    if morceaux:
+        next(flux)
+        flux.close()
+    else:
+        list(flux)
+    tour.clore("Un.")
+    _joue(brain.tour("Ça va ?"))
+    relance, dit, suite = brain.bouche.requetes[1]["tours"]
+    ident = dit["content"][0].pop("id")
+    assert relance == {"role": "user", "content": [{"type": "text", "text": "(relance)"}]}
+    assert dit == {"role": "assistant", "content": [
+        {"type": "tool_use", "name": "dire", "input": {"texte": "Un."}}]}
+    assert suite["content"][0] == {"type": "tool_result", "tool_use_id": ident, "content": "Dit."}
 
 
 def test_outil_non_offert_ignore_et_reponse_vide(brain):
@@ -298,9 +318,9 @@ def test_modele_apres_corps_sur_le_meme_fournisseur(tmp_path):
 
 def test_config_prod_bouche_et_apres_corps():
     from didier_vision.vision_config import config
-    assert config["chat_llm_model"] == "anthropic/claude-haiku-5.5"
-    assert config["chat_llm_extra_body"] == {"reasoning": {"enabled": False}}
-    assert config["chat_llm_max_tokens"] == 400
+    assert config["chat_llm_model"] == "anthropic/claude-sonnet-5.5"
+    assert config["chat_llm_extra_body"] == {"reasoning": {"effort": "minimal"}}
+    assert config["chat_llm_max_tokens"] == 600
     assert config["chat_llm_apres_corps_model"] == "anthropic/claude-sonnet-5.5"
     assert config["chat_llm_apres_corps_extra_body"] == {"reasoning": {"effort": "minimal"}}
 
@@ -505,3 +525,51 @@ def test_t202_se_taire_jamais_offert_si_personne_n_a_parle(brain, mode, apres_co
     requete = (brain.bouche.requetes + brain.apres.requetes)[0]
     assert "se_taire" not in requete["outils"]
     assert tour.s_est_tu is False
+
+
+# --- La bouche voit la caméra (30/12) ---
+
+def test_image_jointe_a_la_derniere_parole_jamais_rangee(brain):
+    brain.bouche._reponses = [_dire("Une casquette jaune !"), _dire("Encore elle.")]
+    brain.set_objects_prompt("SANS IMAGE", "AVEC IMAGE")
+    brain.yeux = lambda: b"jpeg"
+    for parole in ("Tu vois quoi ?", "Et maintenant ?"):
+        tour = brain.tour(parole)
+        _joue(tour)
+        tour.clore()
+    deuxieme = brain.bouche.requetes[1]
+    images = [(m["role"], b["source"]["data"]) for m in deuxieme["tours"] for b in m["content"] if b["type"] == "image"]
+    assert images == [("user", "anBlZw==")]
+    assert deuxieme["tours"][-1]["content"][-1]["type"] == "image"
+    assert deuxieme["system"][2] == "AVEC IMAGE" and "SANS IMAGE" not in deuxieme["system"]
+    assert "image" not in str(brain.historique())
+
+
+def test_sans_image_fraiche_le_tableau_seul_comme_avant(brain):
+    brain.bouche._reponses = [_dire("Je ne sais pas.")]
+    brain.set_objects_prompt("SANS IMAGE", "AVEC IMAGE")
+    brain.yeux = lambda: None
+    _joue(brain.tour("Tu vois quoi ?"))
+    requete, = brain.bouche.requetes
+    assert requete["system"] == ["PERSONA", "SANS IMAGE"]
+    assert [b["type"] for b in requete["tours"][-1]["content"]] == ["text"]
+
+
+def test_image_traduite_pour_openrouter_apres_le_resultat_du_corps():
+    messages = outils.vers_openai_messages("S", [{"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "t1", "content": "Parti."},
+        {"type": "text", "text": "Parle."}, outils.bloc_image(b"jpeg")]}])
+    assert messages[1:] == [
+        {"role": "tool", "tool_call_id": "t1", "content": "Parti."},
+        {"role": "user", "content": [
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,anBlZw=="}},
+            {"type": "text", "text": "Parle."}]}]
+
+
+# --- Les lubies du soir ---
+
+def test_lubie_rappelee_de_temps_en_temps_jamais_avec_une_direction(brain):
+    brain._lubies.inventer(lambda consigne: '["Tu comptes les pigeons."]', "naïf")
+    rappels = [any("Tu comptes les pigeons." in v for v in brain.tour("Bonjour")._volatile) for _ in range(10)]
+    assert rappels == [False, True, False, False, False, True, False, False, False, True]
+    assert not any("pigeons" in v for _ in range(8) for v in brain.tour("Bonjour", direction="Relance.")._volatile)

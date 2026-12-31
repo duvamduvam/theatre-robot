@@ -93,9 +93,9 @@ def test_stop_de_david_l_etat_part_dans_le_meme_lot_derriere_le_stop_et_sa_repon
 
 @pytest.mark.parametrize("evenement, cause, qui, phrase", [
     (lambda s, t: s.sur_console({"cmd": "stop"}, t), "david_stop_console", "david_console",
-     "Tu es arrêté : David t'a arrêté à la console. Seul son bouton GO te relance. " + AUTOUR),
+     "Tu es arrêté : David t'a arrêté. Seul David te relance ; te dire de continuer ne suffit pas. " + AUTOUR),
     (lambda s, t: (s.sur_route_cause("cmd", t), s.sur_route_state("off", t)), "david_route_off", "david_console",
-     "Tu es arrêté : David a coupé ta route. Seul David la relance, sur la page. " + AUTOUR),
+     "Tu es arrêté : David a coupé ta route. Seul David la rouvre ; te dire de continuer ne suffit pas. " + AUTOUR),
     (bouche(STOP_DIDIER), "didier_stop", "didier",
      "Tu es arrêté : c'est toi qui t'es arrêté. Tu repars dans 17 s si personne ne parle. " + AUTOUR),
     (bouche({"cmd": "pause", "origine": "david"}), "didier_pause", "didier",
@@ -126,6 +126,7 @@ def test_lubie_arretee_d_elle_meme():
 def test_geste_en_cours_puis_fini_et_reprise():
     out = jouer_corps(fabriquer(pools={}), 0.0, 6.0, [
         (0.0, scene), (1.0, bouche(AV_BANC)), (1.2, lambda s, t: s.sur_route_state("goto", t)),
+        (1.2, lambda s, t: s.sur_move_reply({"demande": AV_BANC, "effect": "accepted", "name": "banc", "source": "director"}, t)),
         (5.0, lambda s, t: (s.sur_route_state("arrived", t),
                             s.sur_goto_result({"name": "banc", "result": "arrived", "travelled": 3.46}, t)))])
     assert causes(out) == [(0.0, "en_route", "aucune"), (1.0, "geste", "aucune"), (5.0, "arrete", "geste_fini")]
@@ -140,6 +141,7 @@ def test_geste_en_cours_puis_fini_et_reprise():
 def test_corps_sur_verrouille_pendant_un_geste_il_passe_avant_tout():
     out = jouer_corps(fabriquer(pools={}), 0.0, 3.0, [
         (0.0, scene), (1.0, bouche(AV_BANC)), (1.2, lambda s, t: s.sur_route_state("goto", t)),
+        (1.2, lambda s, t: s.sur_move_reply({"demande": AV_BANC, "effect": "accepted", "name": "banc", "source": "director"}, t)),
         (2.0, lambda s, t: s.sur_corps_sur(VERROU, t)),
         (2.5, lambda s, t: s.sur_goto_result({"name": "banc", "result": "aborted", "reason": "stalled",
                                               "travelled": 0.04}, t))])
@@ -254,7 +256,7 @@ def test_3_hors_seance_un_ordre_de_david_part_jamais_hors_seance():
 
 def test_3_sans_superviseur():
     out = jouer_corps(fabriquer({"superviseur.mode": "exigeant"}, pools={}), 0.0, 2.0,
-                      [(0.0, scene), (1.0, bouche(AV_BANC))])
+                      [(0.0, scene), (0.0, lambda s, t: s.sur_route_state("off", t)), (1.0, bouche(AV_BANC))])
     assert reponses(out) == [(1.0, {"demande": AV_BANC, "effect": "dropped", "reason": "sans_superviseur",
                                     "source": "jeu"})]
 
@@ -392,3 +394,14 @@ def test_jeu_node_publie_corps_etat_latche_et_ecoute_le_corps_sur_latche():
     assert 'getattr(self.sel, "rafraichir_corps", None)' in node
     from didier_jeu.relais import RelaisSeul
     assert getattr(RelaisSeul("x"), "rafraichir_corps", None) is None     # mode dégradé : rien de publié
+
+
+def test_suis_moi_il_se_dit_en_route_tant_que_le_suiveur_bat():
+    """T232 : « Suis-moi » coupe la route (verrou « route ») ; il se croyait arrêté en roulant derrière David."""
+    out = jouer_corps(fabriquer(pools={}), 0.0, 6.0, [
+        (0.0, scene), (1.0, lambda s, t: (s.sur_route_off(t), s.sur_route_state("off", t))),
+        (2.0, lambda s, t: s.suivi.recevoir("on", t))])
+    assert causes(out) == [(0.0, "en_route", "aucune"), (1.0, "arrete", "david_route_off"),
+                           (2.0, "en_route", "aucune"), (5.1, "arrete", "david_route_off")]   # muet 3 s : mort
+    dite = [c["phrase"] for t, c in corps(out) if t == 2.0]
+    assert dite[0].startswith("Tu suis David : il t'a demandé de le suivre.")

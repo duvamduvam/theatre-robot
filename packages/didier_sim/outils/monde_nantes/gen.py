@@ -859,6 +859,20 @@ PARTENAIRE = f"""<model name="partenaire"><static>true</static><pose>-3 -3 0.85 
 <visual name="v"><pose>0 0 -.85 0 0 0</pose><geometry><mesh><uri>{URI}/gens/partenaire.glb</uri></mesh></geometry></visual>
 </link></model>"""
 
+DEPARTS = {"nefs": (0, "Entrée des Nefs"), "elephant": (42, "Devant le Grand Éléphant"),
+           "mail": (112, "Début du Mail des Chantiers"), "grue_jaune": (405, "Pied de la grue Titan jaune"),
+           "anneaux": (640, "Quai des Antilles, premiers Anneaux de Buren"), "hangar_bananes": (940, "Hangar à Bananes"),
+           "titan_grise": (1095, "Pointe ouest, face à la grue Titan grise")}
+
+# Vue « Public » de la page (T218) : seule caméra FIXE, sans collision, sur l'axe de Didier à son départ par
+# défaut et tournée vers lui, à hauteur d'yeux. À 5 m, Didier et 2 m autour tiennent dans l'image.
+p, p2 = (np.asarray(trace.interpolate(DEPARTS["anneaux"][0] + e).coords[0]) for e in (0, 2))
+d = (p2 - p) / hypot(*(p2 - p))
+CAMERA_PUBLIC = f"""<model name="camera_public"><static>true</static><pose>{f3(*(p + 5 * d), 1.6)} 0 .15 {atan2(-d[1], -d[0]):.4f}</pose><link name="camera">
+<sensor name="camera_public" type="camera"><camera><horizontal_fov>1.1</horizontal_fov><image><width>640</width><height>480</height><format>R8G8B8</format></image>
+<clip><near>0.1</near><far>1500</far></clip></camera><always_on>1</always_on><update_rate>20</update_rate><topic>camera_public/image_raw</topic></sensor>
+</link></model>"""
+
 corps = "\n".join(visuels)
 cx_ = "\n".join(col(f"c_{i}", q) for i, q in enumerate(collisions))
 sol_ = "\n".join(col(f"sol_{i}", q, FROT) for i, q in enumerate(sol))
@@ -899,15 +913,12 @@ SDF = f"""<?xml version="1.0"?>
 {chr(10).join(objets_xml)}
 {chr(10).join(passants_xml)}
 {PARTENAIRE}
+{CAMERA_PUBLIC}
 </world>
 </sdf>
 """
 (PKG / "worlds/nantes.sdf").write_text(SDF, encoding="utf8")
 # ---- points de départ et itinéraire de la répétition --------------------------------------------
-DEPARTS = {"nefs": (0, "Entrée des Nefs"), "elephant": (42, "Devant le Grand Éléphant"),
-           "mail": (112, "Début du Mail des Chantiers"), "grue_jaune": (405, "Pied de la grue Titan jaune"),
-           "anneaux": (640, "Quai des Antilles, premiers Anneaux de Buren"), "hangar_bananes": (940, "Hangar à Bananes"),
-           "titan_grise": (1095, "Pointe ouest, face à la grue Titan grise")}
 lignes = ["# GÉNÉRÉ par outils/monde_nantes/gen.py. Points de départ du monde `nantes` (argument depart:=).",
           "# x, y (m) et lacet (rad) dans le repère du monde ; s = abscisse sur le parcours."]
 for n, (s, d) in DEPARTS.items():

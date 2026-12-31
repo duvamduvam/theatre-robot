@@ -42,8 +42,9 @@ def test_chaque_variante_embarque_le_contrat_technique(name):
 def test_chaque_variante_embarque_socle_et_personnalite(name):
     prompt = personas.compose_system_prompt(name)
     # Socle : robot assumé + interdiction de sortir du personnage.
-    assert "Tu es un robot et tu l'assumes" in prompt
-    assert "Tu ne quittes JAMAIS ton personnage" in prompt
+    assert personas.PERSONA_SOCLE in prompt
+    assert "Tu es un robot" in personas.PERSONA_SOCLE
+    assert "tu restes Didier : ni une intelligence artificielle, ni un assistant" in personas.PERSONA_SOCLE
     # La personnalité du jour est bien la bonne : le texte INTÉGRAL de la
     # variante figure dans le prompt composé (pas un jeu sur la casse du
     # titre — « naif » vs « NAÏF » a déjà piégé une première version de ce
@@ -54,14 +55,11 @@ def test_chaque_variante_embarque_socle_et_personnalite(name):
 @pytest.mark.parametrize("name", ["bougon", "naif", "vantard", "mauvaisefoi"])
 def test_chaque_variante_embarque_la_consigne_d_oubli(name):
     # T136 (option C) : la bouche ne reçoit que les 12 derniers messages ; sans cette consigne
-    # elle invente un souvenir ancien au lieu d'avouer qu'elle ne sait plus. Texte GRAVÉ.
-    consigne = (
-        "Tu ne te souviens que de ce qui est écrit dans la conversation ci-dessus. Si on te "
-        "demande quelque chose de plus ancien (ce qu'on t'a dit en premier, il y a longtemps), "
-        "dis simplement que tu ne t'en souviens plus ; n'invente jamais un souvenir."
-    )
-    assert consigne in personas.compose_system_prompt(name)
-    assert consigne in personas.compose_system_prompt(name, "David", move=True)
+    # elle invente un souvenir ancien au lieu d'avouer qu'elle ne sait plus.
+    for prompt in (personas.compose_system_prompt(name),
+                   personas.compose_system_prompt(name, "David", move=True)):
+        assert "Ta mémoire, c'est la conversation" in prompt
+        assert "tu l'as oublié, et tu le dis" in prompt
 
 
 def test_les_quatre_variantes_sont_distinctes():
@@ -93,17 +91,17 @@ def test_sans_partenaire_le_prompt_est_inchange():
     # Le Pi ne pose pas CHAT_PARTENAIRE : son prompt doit rester EXACTEMENT
     # celui d'avant (aucun bloc de répétition qui fuirait en rue).
     assert personas.compose_system_prompt("bougon") == personas.compose_system_prompt("bougon", None)
-    assert "Contexte de répétition" not in personas.compose_system_prompt("bougon", "")
+    assert "t'a construit" not in personas.compose_system_prompt("bougon", "")
 
 
 def test_partenaire_connu_ajoute_apres_la_personnalite_avec_son_prenom():
     prompt = personas.compose_system_prompt("mauvaisefoi", "David")
-    assert "C'est David, qui t'a construit" in prompt
-    assert "ne lui demande jamais son nom" in prompt
-    # Après la personnalité : il prime sur « essaie de connaître le nom de ton interlocuteur »
-    # (ai_static) ; seule la consigne des outils vient après (lot S4-a).
-    assert prompt.index("Contexte de répétition") > prompt.index(personas.PERSONAS["mauvaisefoi"])
-    assert prompt.endswith("ta personnalité du jour avec David.\n" + CONSIGNE_PAROLE)
+    bloc = personas.PARTNER_TEMPLATE.format(name="David")
+    assert "David qui t'a construit" in bloc and "son prénom" in bloc and "{name}" not in bloc
+    # Après la personnalité : il prime sur « tu demandes le prénom » (ai_static) ;
+    # seule la consigne des outils vient après (lot S4-a).
+    assert prompt.index(bloc) > prompt.index(personas.PERSONAS["mauvaisefoi"])
+    assert prompt.endswith(bloc + CONSIGNE_PAROLE)
 
 
 # --- Mouvement à la voix (lot I1, 22/10) ----------------------------------------
@@ -118,14 +116,14 @@ def test_sans_mouvement_la_voix_seule():
 
 def test_mouvement_consigne_des_outils_en_dernier_apres_le_partenaire():
     prompt = personas.compose_system_prompt("mauvaisefoi", "David", move=True)
-    assert prompt.endswith(CONSIGNE_OUTILS)
-    assert prompt.index("tu appelles exactement UN outil") > prompt.index("Contexte de répétition")
+    assert prompt.endswith(personas.PARTNER_TEMPLATE.format(name="David") + CONSIGNE_OUTILS)
+    assert "UN SEUL outil" in CONSIGNE_OUTILS
 
 
 def test_mouvement_sans_partenaire_suit_la_personnalite():
     prompt = personas.compose_system_prompt("bougon", move=True)
-    assert "Contexte de répétition" not in prompt
-    assert prompt.endswith(personas.PERSONAS["bougon"] + CONSIGNE_OUTILS)
+    assert "t'a construit" not in prompt
+    assert prompt.endswith(personas.PERSONAS["bougon"] + personas.GRAIN_DE_FOLIE + CONSIGNE_OUTILS)
 
 
 # --- Demande de réflexion (lot P4 du metteur en scène, 23/10) -------------------
@@ -231,6 +229,14 @@ def test_entourage_je_vois_seulement_ce_que_la_camera_a_reconnu():
         "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux")
 
 
+def test_un_passant_est_vu_et_rien_n_est_dit_d_en_faire_le_tour():
+    """T282 : « tu ne peux PAS faire le tour de : passant (eau, mur ou obstacle tout près) » était faux."""
+    quelqu_un = Objet(id="passant/1", nom="passant", desc="quelqu'un que tu vois", sources=("vu",), distance_m=4.2,
+                      azimut_deg=0.0, cote="devant", en_vue=True, vu_il_y_a_s=0.4, atteignable=True)
+    assert personas.entourage_prompt(Tableau((quelqu_un,))) == (
+        "Ce que tu vois de tes yeux en ce moment : passant (quelqu'un que tu vois) à 4 m, droit devant.")
+
+
 def test_entourage_vide_ou_rien_autour():
     assert personas.entourage_prompt(Tableau()) == "" and personas.entourage_prompt(None) == ""
     assert personas.entourage_prompt(Tableau((BANC,))) == (
@@ -245,11 +251,27 @@ def test_entourage_plafonne_sans_couper_un_nom():
     loin = tuple(Objet(id=f"l{i}", nom=f"lointain_{i:02d}", distance_m=30.0 + i, azimut_deg=0.0, cote="devant")
                  for i in range(20))
     texte = personas.entourage_prompt(Tableau(vus + loin))
-    assert len(texte) <= personas.ENTOURAGE_MAX_CHARS == 900
+    assert len(texte) <= personas.ENTOURAGE_MAX_CHARS == 1200
     cites = re.findall(r"objet_au_nom_tres_long_numero_\d*", texte) + re.findall(r"lointain_\d*", texte)
     assert len(cites) >= 4 and all(re.fullmatch(r"\D+_\d\d", c) for c in cites)
     assert texte.endswith(".")
     assert (personas.ENTOURAGE_VUE_MAX, personas.ENTOURAGE_AUTOUR_MAX, personas.ENTOURAGE_LOIN_MAX) == (6, 4, 6)
+
+
+def test_le_banc_lointain_reste_cite_dans_une_scene_chargee():
+    # Scène de la conversation ratée du 28/12 (T214) : « il y a une lettre sur le banc », banc à 17 m.
+    def o(nom, desc, d, a, cote, en_vue=False, tour=False):
+        return Objet(id="carte/" + nom, nom=nom, desc=desc, distance_m=d, azimut_deg=a, cote=cote, en_vue=en_vue,
+                     tour=tour, atteignable=d <= 10.0, par_etapes=d > 10.0)
+    texte = personas.entourage_prompt(Tableau((
+        o("table_basse", "table très basse", 2.0, 90.0, "gauche", tour=True),
+        o("poster_bizarre", "panneau violet et vert", 3.0, -90.0, "droite", tour=True),
+        o("carrousel", "manège rayé au toit pointu", 6.0, 180.0, "derriere"),
+        o("poubelle_tri", "trois bacs jaune, vert, gris", 6.0, 15.0, "devant", en_vue=True, tour=True),
+        o("nefs", "long hangar au toit bleu", 7.0, 90.0, "gauche"),
+        o("pigeon", "petite boule grise sur pied", 12.0, -15.0, "devant", en_vue=True),
+        o("banc", "banc en bois", 17.0, 5.0, "devant"))))
+    assert texte.endswith(" Plus loin, tu ne les vois pas d'ici : banc (à 17 m devant toi).")
 
 
 # --- Gestes chiffrés (lot M2, 31/10, spec-aller-voir.md §7) ---
@@ -260,12 +282,12 @@ def test_entourage_plafonne_sans_couper_un_nom():
 
 def test_aucune_expression_toute_faite():
     # 15/11, David : plus aucune formule fétiche. Les listes de tics sont
-    # retirées de TOUTES les personnalités, et la règle l'interdit.
+    # retirées de TOUTES les personnalités, qui demandent des mots neufs.
     for name in personas.PERSONAS:
         prompt = personas.compose_system_prompt(name)
         assert "fétiche" not in prompt.replace("pas de formule fétiche", "")
         assert "bon sang de boulon" not in prompt
-        assert "Aucune expression toute faite" in prompt
+        assert "des mots trouvés sur l'instant" in prompt
 
 
 def test_colere_rare_et_emotions_positives_en_tete():
@@ -277,7 +299,7 @@ def test_colere_rare_et_emotions_positives_en_tete():
     from didier_vision.ai.outils import EMOTIONS
     from didier_vision.ai.personas import PERSONAS
     assert EMOTIONS == ("happy", "love", "surprise", "neutral", "sad", "disgust", "anger")
-    assert "La colère (\"anger\") est RARE" in AI_PERSONNAGE
+    assert "La colère (\"anger\") est rare" in AI_PERSONNAGE
     assert "jamais une vraie colère" in PERSONAS["bougon"]
 
 
@@ -306,17 +328,14 @@ def _exemples_json(texte):
 
 def test_seance_09_12_didier_n_a_pas_de_carte():
     """Séance du 09/12 : Didier disait « sur ma carte » (repris de « d'après ta carte »). La rue
-    n'aura pas de carte : le mot n'apparaît plus dans ce que lit la bouche, sauf dans la règle qui
-    l'interdit, présente dans toutes les personnalités."""
-    regle = "Tu n'as pas de carte : tu ne parles jamais de carte."
+    n'aura pas de carte : le mot n'apparaît nulle part dans ce que lit la bouche."""
     flaque = Objet(id="carte/flaque", nom="flaque", desc="flaque d'eau au sol", distance_m=9.0, azimut_deg=0.0,
                    cote="devant", en_vue=True, tour=True, atteignable=True)
     for t in (X14, Tableau((flaque,))):
         assert "carte" not in personas.entourage_prompt(t).lower()
     for nom in personas.persona_names():
-        prompt = personas.compose_system_prompt(nom)
-        assert regle in prompt, nom
-        assert "carte" not in prompt.replace(regle, "").lower(), nom
+        for move in (False, True):
+            assert "carte" not in personas.compose_system_prompt(nom, "David", move=move).lower(), nom
 
 
 def test_seance_09_12_ni_roulements_ni_boulons_dans_le_socle_et_le_naif():
@@ -325,7 +344,6 @@ def test_seance_09_12_ni_roulements_ni_boulons_dans_le_socle_et_le_naif():
     boulons) ; aucun filtre de sortie."""
     for texte in (personas.PERSONA_SOCLE, personas.PERSONAS["naif"]):
         assert "roulement" not in texte and "boulon" not in texte and "ta mécanique" not in texte
-    assert "sans en faire ton sujet" in personas.compose_system_prompt("naif")
 
 
 def test_t113_opinions_du_socle_sur_des_sujets_qu_on_ne_voit_pas():

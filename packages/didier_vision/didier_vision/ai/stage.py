@@ -17,7 +17,7 @@ QUOI : StageState porte les trois choses qu'une régie peut imposer à la
        dadou_robot_ros/docs/spec-metteur-en-scene.md) : le TABLEAU DE
        SITUATION (topic chat_situation, relu à chaque tour, périmé en
        SITUATION_TTL_S) et la DIRECTION du tour spontané (topic chat_prompt,
-       un seul emplacement, périmée en PROMPT_TTL_S) — même verrou, mêmes
+       cf. push_prompt, périmée en PROMPT_TTL_S) — même verrou, mêmes
        bornes tenues côté consommateur. Depuis le 2026-10-31 (lot M1 « Aller
        voir ») : le décodeur du vocabulaire d'objets (`rehearsal/objects`),
        sans état ici — la liste formatée vit dans StreamingBrain. Depuis le lot O1
@@ -44,23 +44,28 @@ POURQUOI les bornes sont tenues ICI, côté consommateur, en plus du
 from __future__ import annotations
 
 import json
+import logging
 import random
 import threading
 import time
 from collections import deque
 from typing import Optional, Sequence, Tuple
 
-from theatre_contrats import corps_etat
+from theatre_contrats import corps_etat, impro
 from theatre_contrats.objets import ARTICLES, normaliser_nom
 
+from didier_vision.ai.emergency import is_emergency_stop
 from didier_vision.ai.reflection_contract import SITUATION_TTL_S
+
+logger = logging.getLogger(__name__)
 
 # Péremption de la direction d'un tour SPONTANÉ (s, topic chat_prompt, lot
 # P3 du metteur en scène intérieur) : la direction est servie quand l'écoute
 # a duré au moins 3 s sans parole (SPONTANEOUS_MIN_SILENCE_S, conversation) —
 # au-delà de 8 s d'attente (Didier parlait, quelqu'un parlait, chat OFF), la
 # scène a bougé : une vieille direction ferait relancer Didier à contretemps.
-# Elle se périme, la réflexion en proposera une neuve.
+# Elle se périme, la réflexion en proposera une neuve. La réponse promise, elle, attend la fin de ce qui la
+# retient (pop_prompt).
 PROMPT_TTL_S = 8.0
 
 # Péremption d'un DÉMENTI (s, topic chat_dementi, lot S4-g, spec §3), comptée depuis la FIN de la
@@ -177,11 +182,19 @@ class StageState:
     MONOTONE de l'appelant, time.monotonic() en prod) : aucune lecture
     d'horloge ici, les bornes se testent à la seconde près."""
 
-    def __init__(self, rng: Optional[random.Random] = None):
+    def __init__(self, rng: Optional[random.Random] = None, impro_suivie: bool = False):
+        """`impro_suivie` (chat_node) : STOP IMPRO s'applique, éteinte tant qu'aucun « on » n'est reçu.
+        False : un moteur sans sélecteur (tests, outils), rien n'est retenu."""
         self._lock = threading.Lock()
         # File NON bornée : elle n'est remplie que par un humain au clavier
         # (et par phantom, ponctuel) — un tour la vide d'un texte à la fois.
-        self._texts: deque = deque()
+        self._texts: deque = deque()        # (texte, heure de réception ou None, traité à la réception ?)
+        # Heure de réception du dernier texte rendu par pop_text (None = inconnue, un fantôme) : lue par
+        # le seul thread de conversation, qui dépile (« suis-moi », didier_vision.ai.suivi).
+        self.texte_recu_a: Optional[float] = None
+        # Son arrêt (« stop », « ne me suis plus ») est parti à la réception : ne pas le réémettre (T231).
+        self.texte_traite = False
+        self._arrets = 0        # « stop » tapés, partis, et pas encore servis
         self._instruction: Optional[str] = None
         self._instruction_deadline_s = 0.0
         self._fault_op = "pass"
@@ -196,11 +209,13 @@ class StageState:
         # de réception — périmée, elle n'est pas donnée au LLM (jamais un état figé).
         self._corps_phrase: Optional[str] = None
         self._corps_at_s = 0.0
-        # Tour spontané (topic chat_prompt) : UN seul emplacement, cf. push_prompt.
-        self._prompt: Optional[str] = None
-        self._prompt_at_s = 0.0
-        # Consigne d'un bug joué (même topic, champ `bug`) : son emplacement à elle, (consigne, bug, heure).
-        self._consigne_bug: Optional[Tuple[str, str, float]] = None
+        # Tour spontané (topic chat_prompt), cf. push_prompt : {réponse due ? : (direction, heure)}.
+        self._prompts: dict = {}
+        # STOP IMPRO : heure du dernier « on » du sélecteur (None = éteinte), si on la suit.
+        self._impro_suivie = impro_suivie
+        self._impro_on_s: Optional[float] = None
+        # Consigne d'un bug joué (même topic, champ `bug`) : son emplacement à elle, (consigne, bug, due, heure).
+        self._consigne_bug: Optional[Tuple[str, str, bool, float]] = None
         # Démenti de la dernière réplique (topic chat_dementi, lot S4-g) : UN seul emplacement,
         # (dit, fait, heure de la réplique) ; et l'heure de la dernière parole de David.
         self._dementi: Optional[Tuple[str, str, float]] = None
@@ -214,7 +229,18 @@ class StageState:
 
     # --- Textes tapés (topic chat_text, et phantom) -----------------------
 
-    def push_text(self, text: str) -> None:
+    def arret_recu(self) -> None:
+        """Un « stop » tapé arrive : AVANT de l'émettre, et avant son push_text(traite=True)."""
+        with self._lock:
+            self._arrets += 1
+
+    def arret_en_attente(self) -> bool:
+        """Un « stop » tapé est parti et n'est pas encore servi : ce que le LLM décide répond à un texte
+        d'avant lui, rien ne doit partir."""
+        with self._lock:
+            return self._arrets > 0
+
+    def push_text(self, text: str, recu_a: Optional[float] = None, traite: bool = False) -> None:
         """Enfile un texte « entendu » sans micro. Vide (après strip) =
         ValueError : un Entrée sans texte sur la console ne doit pas coûter un
         appel LLM ni faire répondre Didier au silence."""
@@ -222,12 +248,17 @@ class StageState:
         if not text:
             raise ValueError("texte tapé vide ignoré")
         with self._lock:
-            self._texts.append(text)
+            self._texts.append((text, recu_a, traite))
 
     def pop_text(self) -> Optional[str]:
         """Le plus ancien texte en attente, ou None."""
         with self._lock:
-            return self._texts.popleft() if self._texts else None
+            if not self._texts:
+                return None
+            text, self.texte_recu_a, self.texte_traite = self._texts.popleft()
+            if self.texte_traite and is_emergency_stop(text):
+                self._arrets -= 1
+            return text
 
     def has_text(self) -> bool:
         """Sondage SANS consommer (attente « micro mort » du moteur, cf.
@@ -306,52 +337,91 @@ class StageState:
 
     # --- Tour spontané (topic chat_prompt, metteur en scène) ---------------
 
-    def push_prompt(self, direction: str, now_s: float) -> None:
-        """Pose la direction du prochain tour spontané. UN SEUL emplacement :
-        la plus récente REMPLACE l'ancienne (une vieille direction n'a plus
-        de valeur, et deux tours spontanés d'affilée n'ont pas de sens).
-        Vide = ValueError (même règle que push_text : rien à faire avancer)."""
+    def push_prompt(self, direction: str, now_s: float, due: bool = False) -> bool:
+        """Pose la direction du prochain tour spontané : la plus récente
+        REMPLACE l'ancienne (une vieille direction n'a plus de valeur, et deux
+        tours spontanés d'affilée n'ont pas de sens) — sauf la réponse DUE
+        (promise à quelqu'un), qu'une initiative n'écrase pas. Impro éteinte, une initiative
+        est jetée : False. Vide = ValueError (même règle que push_text)."""
         direction = (direction or "").strip()
         if not direction:
             raise ValueError("direction de tour spontané vide ignorée")
         with self._lock:
-            self._prompt = direction
-            self._prompt_at_s = now_s
+            if not due and self._eteinte(now_s):
+                return False
+            if due:
+                # Une promesse n'en efface pas une autre (T247) : les deux se disent dans le même tour.
+                attendue = self._prompts.get(True)
+                self._prompts.clear()
+                if attendue is not None and attendue[0] != direction:
+                    direction = f"{attendue[0]} {direction}"
+            self._prompts[due] = (direction, now_s)
+            return True
 
-    def pop_prompt(self, now_s: float) -> Optional[str]:
-        """Consomme la direction en attente, ou None (vide, ou plus vieille
-        que PROMPT_TTL_S — auquel cas elle est jetée pour de bon)."""
+    def pop_prompt(self, now_s: float, due: bool = False, libre_depuis_s: float = 0.0) -> Optional[str]:
+        """Consomme l'initiative (ou la réponse `due`) en attente, ou None (vide, plus vieille
+        que PROMPT_TTL_S, ou initiative et impro éteinte — auquel cas elle est jetée pour de bon).
+        La réponse `due` est promise : son âge ne compte que depuis `libre_depuis_s`, quand rien (Didier
+        qui parle, une séquence) ne l'empêchait plus d'être dite."""
         with self._lock:
-            direction, self._prompt = self._prompt, None
-            if direction is None or now_s - self._prompt_at_s > PROMPT_TTL_S:
+            direction, t = self._prompts.pop(due, (None, now_s))
+            if due:
+                t = max(t, libre_depuis_s)
+                if now_s - t > PROMPT_TTL_S:
+                    logger.info("Réponse promise jetée, trop vieille (%.0f s) : %r", now_s - t, direction)
+            if now_s - t > PROMPT_TTL_S or (not due and self._eteinte(now_s)):
                 return None
             return direction
 
-    def clear_prompt(self) -> None:
-        """Vide l'emplacement du tour spontané. Appelé dès qu'un énoncé de
+    # --- STOP IMPRO (topic jeu/impro_state, theatre_contrats.impro) ---------
+
+    def set_impro(self, allumee: bool, now_s: float) -> None:
+        """L'état que le sélecteur vient de dire. Éteinte : l'initiative en attente est jetée ; la réponse due
+        et la consigne d'un bug (elle tombe avec lui ; la sienne, le moteur ne la dit pas) restent."""
+        with self._lock:
+            self._impro_on_s = now_s if allumee else None
+            if not allumee:
+                self._prompts.pop(False, None)
+
+    def impro_eteinte(self, now_s: float) -> bool:
+        with self._lock:
+            return self._eteinte(now_s)
+
+    def _eteinte(self, now_s: float) -> bool:
+        """Verrou pris. Un « on » plus republié (sélecteur mort) vaut éteinte."""
+        return self._impro_suivie and not impro.encore_allumee(self._impro_on_s, now_s)
+
+    def clear_prompt(self) -> Optional[str]:
+        """Vide l'emplacement du tour spontané, et rend la réponse promise qui attendait (T225) : la réplique
+        à David la dira, au lieu qu'elle soit perdue. Appelé dès qu'un énoncé de
         David est servi (ConversationEngine._reply_with_stage). Revue
         adversariale du 23/10 (I7) : une direction calculée AVANT sa
         dernière réplique (« demande-lui son prénom ») était jouée APRÈS,
         à contretemps — David venait justement de le donner. La consigne d'un bug joué tombe de même."""
         with self._lock:
-            self._prompt = self._consigne_bug = None
+            promesse, _t = self._prompts.pop(True, (None, 0.0))
+            self._prompts.clear()
+            self._consigne_bug = None
+            if promesse is not None:
+                logger.info("Réponse promise rendue au tour de David : %r", promesse)
+            return promesse
 
     # --- Consigne d'un bug joué (topic chat_prompt, champ `bug`, lot B5d) ---
 
-    def push_consigne_bug(self, consigne: str, bug: str, now_s: float) -> None:
+    def push_consigne_bug(self, consigne: str, bug: str, now_s: float, due: bool = False) -> None:
         """Range la consigne du bug `bug`, à côté de la direction du metteur en scène : elle passe devant,
-        et aucune direction arrivée entre-temps ne l'écrase."""
+        et aucune direction arrivée entre-temps ne l'écrase. `due` : David l'a lancé, STOP IMPRO ne la coupe pas."""
         with self._lock:
-            self._consigne_bug = (consigne, bug, now_s)
+            self._consigne_bug = (consigne, bug, due, now_s)
 
-    def pop_consigne_bug(self, en_scene: Optional[str], now_s: float) -> Optional[Tuple[str, str]]:
-        """Consomme (consigne, bug) si la séquence `en_scene` est ce bug, sinon None. Un autre état la laisse
+    def pop_consigne_bug(self, en_scene: Optional[str], now_s: float) -> Optional[Tuple[str, str, bool]]:
+        """Consomme (consigne, bug, due) si la séquence `en_scene` est ce bug, sinon None. Un autre état la laisse
         en place : elle a pu croiser animation_state ; périmée comme une direction (PROMPT_TTL_S)."""
         with self._lock:
             if self._consigne_bug is None or self._consigne_bug[1] != en_scene:
                 return None
-            (consigne, bug, t), self._consigne_bug = self._consigne_bug, None
-            return None if now_s - t > PROMPT_TTL_S else (consigne, bug)
+            (consigne, bug, due, t), self._consigne_bug = self._consigne_bug, None
+            return None if now_s - t > PROMPT_TTL_S else (consigne, bug, due)
 
     def sequence_en_scene(self, nom: Optional[str]) -> None:
         """animation_state vient de dire `nom` : la consigne d'un autre bug (coupé, fini) est retirée."""

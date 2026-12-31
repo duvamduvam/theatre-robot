@@ -105,12 +105,12 @@ def emotion(params: Optional[dict]) -> List[RosMessage]:
     - "neutral" : cas spécial, face "stop" (pas d'expression figée, retour à
       l'état neutre du visage — différent de idle() ci-dessous seulement par
       intention documentée, même payload en pratique).
-    - valeur inconnue du mapping : liste vide (on ignore plutôt que planter —
+    - valeur inconnue du mapping, ou pas une chaîne : liste vide (on ignore plutôt que planter —
       même philosophie défensive que le reste de la bouche)."""
     if not params:
         return []
     key = params.get("emotion") if isinstance(params, dict) else None
-    if key not in EMOTION_TO_EXPRESSION:
+    if not isinstance(key, str) or key not in EMOTION_TO_EXPRESSION:    # une liste n'est pas hachable : TypeError
         return []
     expression = EMOTION_TO_EXPRESSION[key]
     if expression is None:  # neutral

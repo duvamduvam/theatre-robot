@@ -173,6 +173,38 @@ distance et la traversée des corps — or ces deux-là servent les **roues**, q
 sont derrière le lidar et le coup-de-poing de toute façon (§5). À rouvrir
 seulement si le suivi roues autonome en rue devient un objectif ferme.
 
+#### 29/12 — rouverte pour le suivi aux roues, et calculée avant tout achat
+
+« Suis-moi » marche en sim parce que la position de David y est connue. Sur le vrai robot il faut une mesure à la place.
+Montage proposé, rien d'acté : balise dans le **dos** de David (il marche devant), base à **deux antennes** sur Didier, donc
+distance ET angle ; croisée avec la caméra et le lidar ; désaccord ou silence = arrêt ; bouton du gant tenu pour autoriser.
+
+- **Piste matérielle** : BU04-Kit (puce DW3000, deux antennes), lu le 29/12 à 26,18 $ chez RobotShop et de 35,19 à 39,59 € sur
+  AliExpress ; il en faut deux. BU01 (DW1000) écartée : une seule antenne, donc pas d'angle. Bluetooth 5.1 : plan B.
+- **Banc** : `machines/sim/banc-balise/banc_balise.py` rejoue le vrai code du suivi dans un monde plat, six passants qui
+  traversent, 200 essais de 60 s par ligne. Les défauts sont des **hypothèses**, pas des mesures de la carte. « Ailleurs » =
+  il suit un passant à plus de 1 m de David ; « tous les défauts » = 10 % de mesures perdues, 5 % aberrantes, 15 cm de bruit,
+  0,2 s de retard, une mesure sur deux perdue quand David lui fait face, avant et arrière confondus.
+
+| Balise | Suit David | Ailleurs | Roulé vers ailleurs, par min | Suivis coupés |
+|---|---|---|---|---|
+| Position exacte (la sim) | 85 % | 4,7 % | 0,50 m | 0/200 |
+| Tous les défauts, angle ± 5° | 77 % | 6,0 % | 0,80 m | 1/200 |
+| Tous les défauts, angle ± 10° | 56 % | 8,9 % | 1,32 m | 0/200 |
+| Tous les défauts, angle ± 20° | 37 % | 15,3 % | 1,36 m | 0/200 |
+
+**Ce que ça dit.**
+
+1. **C'est l'angle qui décide.** À ± 5° (écart-type, erreur qui dure 3 s), presque aussi bien que la position exacte ; à ± 10°,
+   nettement moins bien ; à ± 20°, inutilisable. Pertes, retard et bruit de distance comptent peu.
+2. **Lisser la mesure aggrave** (médiane sur 0,7 s : 37 % au lieu de 56 % à ± 10°) : l'erreur dure, le filtre n'ajoute que du retard.
+3. **Avant et arrière confondus** ne coûte que 5 % de suivis coupés au départ : David doit partir devant Didier.
+4. **Même parfaite, elle ne suffit pas seule** : 5 % du temps il tient quelqu'un d'autre, David étant caché. Le corps sûr et le
+   bouton tenu restent obligatoires.
+
+**À faire si David achète un kit** : poser la base sur Didier immobile, marcher avec la balise à 2, 4 et 6 m, de dos puis de face,
+et mesurer l'erreur d'angle. **Sous 5°, on continue ; au-dessus de 10°, on arrête là.** Aucune roue avant cette mesure.
+
 ### 4.6 ⭐ La DÉSIGNATION plutôt que la reconnaissance — la télécommande
 
 **Question de David, le 14/09 :** *« Il n'y a pas un moyen depuis la
@@ -372,7 +404,7 @@ au-delà de la mesure.
 | **I2** | Câblage dans `person_tracker_node` + `TargetPicker` ; capture sur `designate` ; contrat `/vision/person*` inchangé | I0, I1 |
 | **I3** | Corpus vidéo de rue + mesure du taux de bonne désignation (§7) | I2, une sortie |
 | **I4** | Réglage des seuils sur le corpus, puis essai en rue avec le **gaze seul** | I3, retour du robot |
-| **I5** | *(différé)* Repli UWB — seulement si le suivi roues autonome en rue devient un objectif ferme | arbitrage §4.4 |
+| **I5** | Balise UWB pour le suivi aux roues : calculée le 29/12, exige un angle à ± 5° ; suite = mesurer un kit, robot immobile | §4.4, si David achète |
 
 **I0, I1 et I2 se font entièrement au banc, robot immobilisé.** I0 est de loin
 le plus petit et il a de la valeur seul : même sans signature, un bouton qui

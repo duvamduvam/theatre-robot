@@ -91,6 +91,7 @@ class Attente:
     def __init__(self) -> None:
         self._t: Optional[float] = None
         self._look: Optional[dict] = None
+        self._tenu = float("-inf")          # fin de la tenue du dernier regard parti
 
     def armer(self, now: float) -> None:
         self._t, self._look = now, None
@@ -98,9 +99,14 @@ class Attente:
     def oublier(self) -> None:
         self._t, self._look = None, None
 
-    def retenir(self, look: dict) -> bool:
+    def tient(self, now: float) -> bool:
+        """Un regard demandé tient la tête, ou attend de partir (lot L2b : aucun geste composé dessus)."""
+        return self._look is not None or now < self._tenu
+
+    def retenir(self, look: dict, now: float) -> bool:
         """-> True si `look` est retenu (une attente est armée), False s'il part tout de suite."""
         if self._t is None or self._look is not None:
+            self._tenu = now + look["hold_ms"] / 1000.0
             return False
         self._look = look
         return True
@@ -111,5 +117,6 @@ class Attente:
         if self._look is None or (not fini and now - self._t < delai_s - 1e-6):
             return None
         look = self._look
+        self._tenu = now + look["hold_ms"] / 1000.0
         self.oublier()
         return look

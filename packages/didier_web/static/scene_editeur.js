@@ -20,12 +20,13 @@ const LIBELLE_ROUES = { a_faire: "roues à valider", heritee: "roues héritées"
 const LIBELLE_AVERTISSEMENT = {
   a_rejouer_en_sim: "à rejouer en sim",
   roues_a_valider_en_sim: "roues à valider en sim",
+  recul_jamais_vu: "RECUL JAMAIS VU en sim : le corps sûr l'a retenu (arrière non vu)",
 };
 
 // charge : ce que « Charger » a lu ({kind, name, sha256}) -> Envoyer fait un replace avec
 // ce sha si le nom n'a pas changé, sinon un create. attentes : id -> minuterie des 5 s.
 // enAttenteAck : l'id envoyé que le pont n'a pas encore acquitté (un err lui revient).
-const editeur = { elements: {}, charge: null, attentes: {}, enAttenteAck: null, image: null };
+const editeur = { elements: {}, charge: null, attentes: {}, enAttenteAck: null, direRefus: null, image: null };
 
 function familleEditeur() {
   return $("editeur-famille").value;
@@ -145,6 +146,7 @@ function envoyerEdition(demande, bouton) {
   state.attenteAck.data_edit = bouton;
   state.dernierBouton = bouton;
   editeur.enAttenteAck = demande.id;
+  editeur.direRefus = afficherVerdictEditeur;
   editeur.attentes[demande.id] = setTimeout(() => {
     delete editeur.attentes[demande.id];
     afficherVerdictEditeur(demande.name + " : pas de réponse du robot (" + EDITEUR_ATTENTE_MS / 1000 + " s)", false);
@@ -220,7 +222,7 @@ function surReponseEditeur(msg) {
       clearTimeout(editeur.attentes[id]);
       delete editeur.attentes[id];
     }
-    afficherVerdictEditeur("refusé par le pont : " + msg.reason, false);
+    editeur.direRefus("refusé par le pont : " + msg.reason, false);
   }
 }
 
@@ -257,28 +259,125 @@ function majBoutonValiderRoues() {
 }
 
 function validerRoues() {
-  if (!state.isWriter) {
-    return;
+  if (state.isWriter) {
+    demanderValidation(nomEditeur(), $("editeur-valider-roues"), afficherVerdictEditeur);
   }
+}
+
+// `dire(texte, ok)` : où écrire un silence de la porte sim ou un refus du pont. `empreinte` : la version vue
+// (facultative). Rend l'id de la demande.
+function demanderValidation(name, bouton, dire, empreinte) {
   const id = nouvelIdEdition();
-  const name = nomEditeur();
-  const bouton = $("editeur-valider-roues");
   state.attenteAck.valider_roues = bouton;
   state.dernierBouton = bouton;
   editeur.enAttenteAck = id;
+  editeur.direRefus = dire;
   editeur.attentes[id] = setTimeout(() => {
     delete editeur.attentes[id];
-    afficherVerdictEditeur(name + " : pas de réponse de la porte sim (" + EDITEUR_ATTENTE_MS / 1000 + " s)", false);
+    dire(name + " : pas de réponse de la porte sim (" + EDITEUR_ATTENTE_MS / 1000 + " s)", false);
   }, EDITEUR_ATTENTE_MS);
-  envoyer({ type: "valider_roues", id: id, name: name });
+  envoyer({ type: "valider_roues", id: id, name: name, empreinte: empreinte });   // undefined : champ absent
+  return id;
+}
+
+// T296 : une séquence qui vient d'être jouée jusqu'au bout et dont seules les roues attendent l'œil de David
+// le lui propose ici, sans passer par l'éditeur. Elle PROPOSE : rien ne part sans son clic, et c'est le registre
+// qui juge. Une ligne ne change jamais de séquence et ne disparaît pas : le bouton visé reste le bouton cliqué.
+// La demande porte l'empreinte de la version JOUÉE : si le fichier a changé entre-temps, la porte refuse.
+// Toute écriture dans la liste peut déplacer les boutons (une ligne validée rétrécit) : TOUS restent alors inertes
+// un instant, sinon un double-clic validerait la danse voisine.
+const ROUES_INERTE_MS = 1000;
+let rouesBougeA = 0;         // heure de la dernière écriture dans la liste
+const rouesProposees = {};   // nom -> { bouton, etat, empreinte, demande (id de SA dernière demande) }
+const rouesLectures = {};    // nom -> numéro du dernier verdict : une lecture dépassée ne propose plus rien
+
+function nomCourt(name) {
+  return name.split("/").pop().replaceAll("_", " ");
+}
+
+function ecrireLigneRoues(vue, texte, faite) {
+  vue.etat.textContent = texte + vue.alertes + " ";     // l'alerte reste, refus ou silence compris
+  vue.bouton.hidden = faite;
+  rouesBougeA = Date.now();
+}
+
+function creerLigneRoues(name) {
+  const ligne = document.createElement("p");
+  const vue = { etat: document.createElement("span"), bouton: document.createElement("button"), demande: null, alertes: "" };
+  vue.bouton.type = "button";
+  vue.bouton.className = "roues-valider";
+  vue.bouton.textContent = "Je l'ai vue : valider ses roues pour le robot";
+  vue.bouton.addEventListener("click", () => {
+    if (state.isWriter && Date.now() - rouesBougeA >= ROUES_INERTE_MS) {
+      vue.demande = demanderValidation(name, vue.bouton, (texte) => ecrireLigneRoues(vue, texte, false), vue.empreinte);
+    }
+  });
+  ligne.append(vue.etat, vue.bouton);
+  $("roues-lignes").appendChild(ligne);
+  rouesProposees[name] = vue;
+}
+
+async function proposerRoues(name, empreinte, alertes) {
+  const lecture = rouesLectures[name];
+  let element;
+  try {
+    element = ((await lireApi("sequence")) || []).find((e) => e.name === name);
+  } catch (e) {
+    logErreur("roues à valider : liste illisible (" + e.message + ")");
+    return;
+  }
+  if (lecture !== rouesLectures[name] || !element || element.rejeu !== "a_jour" || element.roues !== "a_faire") {
+    return;
+  }
+  if (!Object.hasOwn(rouesProposees, name)) {
+    creerLigneRoues(name);
+  }
+  const vue = rouesProposees[name];
+  if (vue.empreinte !== undefined && vue.empreinte !== empreinte) {
+    vue.autre = true;   // elle a pu être jouée sans David : dit jusqu'à la validation
+  }
+  vue.empreinte = empreinte;
+  vue.alertes = alertes;
+  ecrireLigneRoues(vue, nomCourt(name) + (vue.autre ? " : NOUVELLE VERSION, jouée" : " : jouée") + " jusqu'au bout à "
+      + new Date(Date.now()).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + ".", false);
+  vue.bouton.disabled = !state.isWriter;
+  $("scene-roues").hidden = false;
+}
+
+// Ce que la sim n'a pas pu montrer (un recul retenu…) : dit AVANT le clic de David, et après.
+function texteAlertes(v) {
+  return Array.isArray(v.avertissements) ? v.avertissements.map((a) => "\n⚠️ " + (LIBELLE_AVERTISSEMENT[a] || a)).join("") : "";
+}
+
+function suivreRoues(v) {
+  if (!state.validationSim || v.kind !== "sequence" || typeof v.name !== "string") {
+    return;
+  }
+  const faite = v.code === "roues_validees" || v.code === "deja_validees";
+  const tampon = v.code === "tamponnee" || v.code === "deja_tamponnee";
+  if (faite || tampon) {
+    rouesLectures[v.name] = (rouesLectures[v.name] || 0) + 1;
+  }
+  if (tampon && typeof v.empreinte === "string") {
+    proposerRoues(v.name, v.empreinte, texteAlertes(v));
+  } else if (Object.hasOwn(rouesProposees, v.name)) {
+    const vue = rouesProposees[v.name];
+    vue.autre = vue.autre && !faite;
+    if (faite || (typeof v.id === "string" && v.id === vue.demande)) {   // validée ailleurs (éditeur) : vrai aussi
+      ecrireLigneRoues(vue, nomCourt(v.name)
+          + (faite ? " : roues validées pour le robot." : " : pas validée (" + v.code + ")."), faite);
+    }
+  }
 }
 
 function surVerdictPorte(v) {
   if (v === null || typeof v !== "object") {
     return;
   }
+  suivreRoues(v);
   const texte = "porte sim : " + v.code + " — " + v.kind + " " + v.name
-      + (Array.isArray(v.detail) && v.detail.length ? "\n" + v.detail.join("\n") : "");
+      + (Array.isArray(v.detail) && v.detail.length ? "\n" + v.detail.join("\n") : "")
+      + texteAlertes(v);
   if (typeof v.id === "string" && Object.hasOwn(editeur.attentes, v.id)) {
     clearTimeout(editeur.attentes[v.id]);
     delete editeur.attentes[v.id];

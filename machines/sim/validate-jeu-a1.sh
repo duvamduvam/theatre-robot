@@ -3,14 +3,18 @@
 # spec-A1-selecteur-de-jeu.md §6), DANS le conteneur sim : monde `chantiers`,
 # chaîne roues + jeu.launch.py route:=chantiers scenario:=jeu-a1
 # (qui lance AUSSI jeu_node) + gaze_follower déjà lancés.
-# Durée ≈ 16 min (15 min de jeu + mise en route).
+# Durée ≈ 17 min (15 min de jeu + mise en route + 1 min impro éteinte).
 #
 # UN SEUL pilote rclpy LONGUE DURÉE fait tout (pas de `ros2 topic pub/echo` :
 # le CLI se fait découvrir en retard sur le PC de dev, operations.md §Séance
 # « Chantiers ») et ÉCOUTE AVANT la mise en route — aucune épreuve n'a de trou
 # de capture (revue A1 du 02/11) :
 #   mise en route : route off (confirmé par route_state LU, sinon échec), restart,
-#     téléportation, vitesse 1, séance START, route on (confirmé, sinon échec) ;
+#     téléportation, vitesse 1, séance START, route on (confirmé, sinon échec), impro
+#     allumée (éteinte au démarrage : ni lubie ni expression sans elle), battement compris ;
+#     les bugs joués, que l'impro allume aussi, sont tenus à l'écart (épreuve BUGS) par un
+#     « ignore » d'un bug toutes les 20 s, JAMAIS pendant un ordre jugé : c'est un ordre de
+#     David comme un autre, il effacerait un ordre suspendu et cacherait un défaut ;
 #   perception SCRIPTÉE : A approche à t=60 s, reste 30 s, s'éloigne ; B passe
 #     vite à t=300 s ; silence ensuite ;
 #   console : ignore A à sa naissance + 1,5 s ; va_la vers A (piste) à 104 s
@@ -18,14 +22,18 @@
 #     150 s puis reviens ; dès 262 s « go » toutes les 5 s tant qu'il est arrêté
 #     puis STOP dès qu'il roule, GO 60 s après ; bouche : stop à 420 s, go à 430 s
 #     (anciennes formes : lues « david ») ; lot S1 (25/11) : « go » d'origine « didier »
-#     20 s après le stop de David, « stop » d'origine « didier » à 450 s.
+#     20 s après le stop de David, « stop » d'origine « didier » à 450 s ;
+#   à la fin du jeu : impro « off », puis 60 s d'écoute.
 #
 # T1 zéro oscillation : deux décisions successives jamais à < 2 s (spontanée ->
 #                      spontanée comprise) ; aucun retour A -> B -> A en < 5 s
 # T2 fréquences      : initiatives spontanées >= 8 s ; tout arrêt de Didier (lubie,
 #                      approche, bouche) >= 120 s ; chaque arrêt-lubie : regard
 #                      (look) ET intention publiés >= 3 s avant son arrêt (depuis S2c,
-#                      le pivot `tourner_vers` d'origine didier, ou un « stop » en repli)
+#                      le pivot `tourner_vers` d'origine didier, ou un « stop » en repli) ;
+#                      impro restée « on » tout le jeu (chaque jeu/impro_state, battement de
+#                      3 s au plus), puis éteinte : plus une décision ni un geste de Didier en
+#                      60 s (l'ennui est plein en 10 s : plusieurs initiatives manqueraient)
 # S2c pivot de lubie : (relecture adverse du 28/11) chaque pivot accepté par le régisseur
 #                      TOURNE (|ω| cmd_vel_follow > 0,05 rad/s — avant, retenu à facteur 0
 #                      sous le « stop » qui le précédait), finit `arrived` en <= 16 s
@@ -115,6 +123,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from theatre_interfaces.msg import StringTime
 
 SORTIE, DUREE, NS = sys.argv[1], float(sys.argv[2]), sys.argv[3]
+ETEINTE_S = 60.0          # écoute impro éteinte, après le jeu
 LATCHE = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 TELEPORT = ["timeout", "10", "gz", "service", "-s", "/world/stage/set_pose", "--reqtype", "gz.msgs.Pose",
             "--reptype", "gz.msgs.Boolean", "--timeout", "3000", "--req",
@@ -131,14 +140,16 @@ class Pilote(Node):
         # racine (/route…) et le pilote parlerait dans le vide (lot L1b).
         super().__init__("validate_jeu_a1", namespace=NS)
         self.cap = {"intention": [], "jeu_chat_move": [], "cmd_vel": [], "goto_result": [], "console": [],
-                    "bouche": [], "evenements": {}, "objets": [], "journal": [], "look": [], "route_state": []}
+                    "bouche": [], "evenements": {}, "objets": [], "journal": [], "look": [], "route_state": [], "impro": []}
         self.pub_box = self.create_publisher(PointStamped, "vision/person_box", 10)
         self.pub_console = self.create_publisher(StringTime, "jeu/console", 10)
+        self.pub_impro = self.create_publisher(StringTime, "jeu/impro", 10)
         self.pub_bouche = self.create_publisher(StringTime, "rehearsal/chat_move", 10)
         self.pub_route = self.create_publisher(StringTime, "route", 10)
         self.pub_speed = self.create_publisher(StringTime, "route_speed", 10)
         self.pub_seance = self.create_publisher(StringTime, "rehearsal/cmd", 10)
         self.create_subscription(StringTime, "jeu/intention", self._intention, LATCHE)
+        self.create_subscription(StringTime, "jeu/impro_state", self._impro, LATCHE)
         self.create_subscription(StringTime, "jeu/chat_move", self._move, 10)
         self.create_subscription(StringTime, "jeu/journal", self._journal, 10)
         self.create_subscription(StringTime, "look", self._look, 10)
@@ -148,7 +159,9 @@ class Pilote(Node):
         self.create_subscription(StringTime, "rehearsal/objects", self._objets, LATCHE)
         self.create_subscription(Odometry, "ground_truth/odom", self._odom, 10)   # relatif (L1b)
         self.pose = None
+        self.impro = None
         self.dernier_go = 0.0
+        self.prochain_sans_bugs = 0.0
         self.pistes = []          # (id, t) des naissances vues sur jeu/journal
         self.t0 = None
         self.faits = set()
@@ -156,6 +169,10 @@ class Pilote(Node):
     # --- captures (horloge MONOTONE : la même que t_mono_ms des journaux) --------
     def _intention(self, m):
         self.cap["intention"].append((time.monotonic(), json.loads(m.msg)))
+
+    def _impro(self, m):
+        self.impro = json.loads(m.msg).get("impro")
+        self.cap["impro"].append((time.monotonic(), self.impro))
 
     def _move(self, m):
         self.cap["jeu_chat_move"].append((time.monotonic(), json.loads(m.msg)))
@@ -224,6 +241,29 @@ class Pilote(Node):
         self.pub_console.publish(StringTime(msg=json.dumps(ordre), time=0, anim=False))
         self.cap["console"].append((time.monotonic(), ordre))
 
+    def allumer_impro(self):
+        """Refusée sans battement récent : la présence part avant chaque « on »."""
+        fin = time.monotonic() + 10.0
+        while self.impro != "on":
+            if time.monotonic() >= fin:
+                raise Echec(f"impro pas allumée après 10 s (jeu/impro_state : {self.impro})")
+            self.publier(self.pub_console, {"presence": True})
+            self.sans_bugs()
+            self.publier(self.pub_impro, "on")
+
+    def sans_bugs(self):
+        """Un bug « ignoré » les fait tous attendre (30 s) : leurs haltes fausseraient T2 et S2c."""
+        self.prochain_sans_bugs = time.monotonic() + 20.0
+        self.pub_console.publish(StringTime(msg=json.dumps({"cmd": "ignore", "cible": "tic", "presence": True}),
+                                            time=0, anim=False))
+
+    def ordre_juge(self):
+        """Un ordre éprouvé est en cours : l'« ignore » des bugs, envoyé juste avant lui, tient 30 s ;
+        au-delà, c'est l'ordre ou le verrou de David qui les interdit."""
+        t = {n: e["t"] for n, e in self.cap["evenements"].items()}
+        return (any(n in t and time.monotonic() < t[n] + 30.0 for n in ("va_la_piste", "stop_bouche", "stop_didier"))
+                or ("va_la" in t and "reviens" not in t) or ("stop_console" in t and "go_console" not in t))
+
     def bouche(self, valeur):
         self.pub_bouche.publish(StringTime(msg=json.dumps(valeur), time=0, anim=False))
         self.cap["bouche"].append((time.monotonic(), valeur))
@@ -259,6 +299,7 @@ class Pilote(Node):
         self.publier(self.pub_speed, 1.0, 3)
         self.publier(self.pub_seance, "start", 3)
         self.route("on")
+        self.allumer_impro()
         self.t0 = time.monotonic()
         self.ev("depart")
 
@@ -289,9 +330,11 @@ class Pilote(Node):
             self.console({"cmd": "ignore", "cible": a[0]}); self.ev("ignore", cible=a[0])
         if a and self._une_fois("va_la_piste", t >= 104.0):
             # A s'éloigne (hauteur ≈ 0,47 < 0,55) : se tourner vers elle puis avancer 1 m.
+            self.sans_bugs()
             self.console({"cmd": "va_la", "cible": a[0]}); self.ev("va_la_piste", cible=a[0])
         if self._une_fois("va_la", t >= 150.0):
             cible = self.objet_devant()
+            self.sans_bugs()
             if cible:
                 self.console({"cmd": "va_la", "cible": cible}); self.ev("va_la", cible=cible)
             else:
@@ -304,6 +347,7 @@ class Pilote(Node):
         if "stop_console" not in self.faits and t >= 262.0:
             if self.roule() and t >= 270.0 or t >= 320.0:
                 self._une_fois("stop_console")
+                self.sans_bugs()
                 self.console({"cmd": "stop"}); self.ev("stop_console", roule=self.roule())
             elif time.monotonic() - self.dernier_go >= 5.0:
                 self.dernier_go = time.monotonic()
@@ -312,6 +356,7 @@ class Pilote(Node):
         if st and self._une_fois("go_console", time.monotonic() >= st["t"] + 60.0):
             self.console({"cmd": "go"}); self.ev("go_console")
         if self._une_fois("stop_bouche", t >= 420.0):
+            self.sans_bugs()
             self.bouche("stop"); self.ev("stop_bouche")
         if self._une_fois("go_bouche", t >= 430.0):
             self.bouche("go"); self.ev("go_bouche")
@@ -320,6 +365,7 @@ class Pilote(Node):
             self.bouche({"cmd": "go", "origine": "didier"}); self.ev("go_didier_sous_verrou")
         # … et ce que Didier arrête, il le relance seul (silence tiré dans [10, 40] s).
         if self._une_fois("stop_didier", t >= 450.0):
+            self.sans_bugs()
             self.bouche({"cmd": "stop", "origine": "didier"}); self.ev("stop_didier")
 
     def objet_devant(self):
@@ -338,7 +384,7 @@ class Pilote(Node):
 
     def jouer(self):
         prochaine_boite = prochaine_presence = time.monotonic()
-        while self.t() < DUREE:
+        while self.t() < DUREE + ETEINTE_S:
             rclpy.spin_once(self, timeout_sec=0.02)
             now = time.monotonic()
             if now >= prochaine_boite:
@@ -347,8 +393,15 @@ class Pilote(Node):
             if now >= prochaine_presence:
                 prochaine_presence = now + 0.5      # battement 2 Hz
                 self.pub_console.publish(StringTime(msg=json.dumps({"presence": True}), time=0, anim=False))
+            if self.t() >= DUREE:
+                if self._une_fois("impro_off"):
+                    self.ev("fin")
+                    self.pub_impro.publish(StringTime(msg=json.dumps("off"), time=0, anim=False))
+                continue
+            if now >= self.prochain_sans_bugs and not self.ordre_juge():
+                self.sans_bugs()
             self.scenario()
-        self.ev("fin")
+        self.ev("fin_eteinte")
 
 
 rclpy.init()
@@ -372,12 +425,14 @@ rc=$?
 echo "=== verdicts (journal du jeu + captures du pilote) $(date +%T) ==="
 python3 - "$JJ" "$RJ" "$CAP/capture.json" > $CAP/verdicts.txt <<'EOF'
 import json, sys
+from theatre_contrats.impro import PEREMPTION_S
 jj, rj, capf = sys.argv[1:]
 cap = json.load(open(capf))
 ev = cap["evenements"]
 t_ecoute, t0, tfin = ev["ecoute"]["t"], ev["depart"]["t"], ev["fin"]["t"]
 # Journal du jeu depuis que le pilote ÉCOUTE (avant la mise en route : aucun trou).
 J = [json.loads(l) for l in open(jj, encoding="utf-8") if l.strip()]
+J_ETEINTE = [e for e in J if tfin * 1000 < e["t_mono_ms"]]
 J = [e for e in J if t_ecoute * 1000 <= e["t_mono_ms"] <= tfin * 1000]
 R = [json.loads(l) for l in open(rj, encoding="utf-8") if l.strip()]
 def ts(e): return e["t_mono_ms"] / 1000.0
@@ -404,7 +459,21 @@ V(len(dec) >= 5 and all(e >= 1.999 for e in ecarts) and not retours,
 sp = [ts(e) for e in dec if e["payload"]["spontanee"]]
 gaps = [round(b - a, 2) for a, b in zip(sp, sp[1:])]
 print(f"#  initiatives spontanées : {len(sp)} ; écart minimal : {min(gaps) if gaps else None} s")
-V(len(sp) >= 2 and all(g >= 7.999 for g in gaps), "T2 initiatives spontanées espacées d'au moins 8 s")
+# STOP IMPRO : allumée du départ à la fin du jeu sans trou de battement, puis éteinte pour de bon.
+im = [(t, e) for t, e in cap["impro"] if t0 <= t <= tfin]
+battements = [t0] + [t for t, _ in im] + [tfin]
+trou_impro = max(b - a for a, b in zip(battements, battements[1:]))
+allumee = all(e == "on" for _, e in im) and trou_impro <= PEREMPTION_S
+t_off = min((t for t, e in cap["impro"] if t > tfin and e == "off"), default=None)
+eteinte = t_off is not None and t_off - tfin < 1.0 and all(e == "off" for t, e in cap["impro"] if t >= t_off)
+prises = [e["payload"]["action"] for e in J_ETEINTE if t_off and ts(e) > t_off and e["type"] == "decision"
+          and e["payload"]["action"] not in ("rien", "regarder")]
+gestes = [m for t, m in cap["jeu_chat_move"] if t_off and t > t_off + 0.5 and origine(m) == "didier"]
+print(f"#  impro pendant le jeu : {sorted({e for _, e in im})}, plus long silence {trou_impro:.2f} s ; "
+      f"éteinte {None if t_off is None else round(t_off - tfin, 2)} s après « off », ensuite : décisions {prises}, gestes {gestes}")
+print(f"#  bugs annoncés (attendu : aucun) : {[i.get('cible') for t, i in cap['intention'] if i.get('action') == 'bug'][:3]}")
+V(len(sp) >= 2 and all(g >= 7.999 for g in gaps) and allumee and eteinte and not prises and not gestes,
+  "T2 initiatives spontanées espacées d'au moins 8 s, impro allumée tout le jeu ; éteinte : plus aucune")
 arrets = typ("arret_didier")
 ta = [ts(e) for e in arrets]
 print("#  arrêts de Didier : " + ", ".join(f"{e['payload'].get('kind')} à {ts(e) - t0:.0f} s" for e in arrets))

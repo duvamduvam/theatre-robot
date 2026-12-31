@@ -344,7 +344,7 @@ def test_la_surcouche_tete_ne_touche_que_la_vision_et_monte_les_deux_secrets_en_
     tete = _compose(TETE)["services"]
     assert sorted(tete) == ["vision"]
     v = tete["vision"]
-    assert _env(v) == {"CHAT": "true", "CHAT_MOUVEMENT": "true", "CHAT_REFLEXION": "false",
+    assert _env(v) == {"CHAT": "true", "CHAT_MOUVEMENT": "true", "CHAT_SUIVI": "true", "CHAT_REFLEXION": "false",
                        "CHAT_LLM_FOURNISSEUR": "${CHAT_LLM_FOURNISSEUR:-auto}"}
     assert v["volumes"] == [
         "${HOME}/.config/didier/vision-conf-secret:/home/ros2_ws/src/vision/conf/secret:ro",
@@ -352,6 +352,17 @@ def test_la_surcouche_tete_ne_touche_que_la_vision_et_monte_les_deux_secrets_en_
         "./tete/arecord:/usr/local/bin/arecord:ro"]
     # Le banc monte la même clé au même endroit.
     assert "${HOME}/.config/didier/secrets.env:/run/secrets/didier.env:ro" in _compose(BANC)["services"]["vision"]["volumes"]
+
+
+def test_suis_moi_a_la_voix_n_est_pose_que_dans_la_sim():
+    """T230 (spec-suiveur-sim.md §3 ter, règle 3) : CHAT_SUIVI met des roues en mouvement. Posé par les
+    deux surcouches qui portent CHAT_MOUVEMENT, nulle part dans la conf d'un appareil ni le déploiement."""
+    assert _env(_compose(BANC)["services"]["vision"])["CHAT_SUIVI"] == "${CHAT_SUIVI:-true}"
+    assert _env(_compose(TETE)["services"]["vision"])["CHAT_SUIVI"] == "true"
+    autres = [d for d in MACHINES.iterdir() if d.is_dir() and d != SIM] + [MONO / "deploy"]
+    assert {"robot", "vision", "deploy"} <= {d.name for d in autres}
+    fichiers = [f for d in autres for f in d.rglob("*") if f.is_file()]
+    assert [str(f) for f in fichiers if b"CHAT_SUIVI" in f.read_bytes()] == []
 
 
 def test_t121_le_micro_muet_de_la_tete_rend_du_silence_au_rythme_reel():

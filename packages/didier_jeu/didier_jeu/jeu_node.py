@@ -10,9 +10,9 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         rehearsal/chat_move (la BOUCHE, lue par l'ORIGINE de chaque demande, lot S1 :
         ordres de David exécutés tout de suite, « stop » toujours relayé),
         jeu/console (page scène), chat_transcript (parole entendue : remet à zéro
-        le silence de la reprise), route (l'ordre de David : « off » coupe un bug même si
-        route_driver est mort, T195), chat_state (latché : pas de bug joué pendant qu'il
-        parle ou réfléchit, lot I1b), route_state et route_state_cause (latchés),
+        le silence de la reprise), route (l'ordre de David : « off » coupe un bug et pose le
+        verrou même si route_driver est mort, T195 et T261 ; « on » le lève si la route roule),
+        chat_state (latché : pas de bug joué pendant qu'il parle ou réfléchit, lot I1b), route_state et route_state_cause (latchés),
         rehearsal/state (latché : la séance du régisseur ; hors séance ou état inconnu,
         aucune initiative de mouvement — règle R2 du lot S1 ; sous un arrêt de David, aucun
         bug joué, T194 et T207),
@@ -24,13 +24,20 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         PÉRIMÉ par le sélecteur après theatre_contrats.objets.PEREMPTION_S sans republication),
         corps_sur/etat (latché, lot S2a : l'état du corps sûr, pour corps/etat et le refus
         « corps_sur » d'un ordre de David),
-        ground_truth/odom (vitesse mesurée, lot B2a : aucun bug joué si Didier bouge ; rien d'autre).
+        ground_truth/odom (vitesse mesurée, lot B2a : aucun bug joué si Didier bouge ; rien d'autre),
+        jeu/impro (volatile : le STOP IMPRO de David, didier_jeu.impro) et e_stop (l'arrêt d'urgence
+        l'éteint sans attendre le corps sûr, qui peut être mort).
 Écrit : jeu/chat_move (-> régisseur, qui y est abonné par défaut depuis L5-3 ; les ordres de David
         y portent l'heure où il les a dits, T207),
         rehearsal/chat_move_reply (-> chat_node : réponse à TOUTE demande de David — go,
         stop, pause, gestes —, lot S2a ; geste non transmis ou resté sans réponse, 15/11),
-        animation (nom de séquence ; false : bug joué coupé), look (« regarder », gaze_follower),
+        animation (nom de séquence ; geste composé, theatre_contrats.geste_libre ; false : bug joué ou geste coupé), audio
+        (« stop » seulement, derrière le « stop » dit par David, T175), look (« regarder », gaze_follower),
         jeu/intention (latché, republié toutes les 0,5 s), jeu/journal (+ JSONL),
+        jeu/impro_state (latché, SEUL écrivain ; dit « off » dès le démarrage, mode dégradé compris ;
+        republié au plus tard toutes les 2 s : muet, ses lecteurs la tiennent pour éteinte),
+        jeu/repertoire (latché, lot L3, SEUL écrivain ; une fois, au démarrage : la palette du scénariste,
+        json/palette-geste.json ; illisible ou mode dégradé : rien, donc aucun geste ne lui est offert),
         corps/etat (latché, lot S2a : l'état du corps, SEUL écrivain ; republié à chaque
         changement et au plus tard toutes les 2 s — Selecteur.rafraichir_corps, appelé avant
         chaque vidage ; rien en mode dégradé : ses lecteurs le tiennent alors pour inconnu).
@@ -62,8 +69,8 @@ from theatre_contrats.chat_move import dates
 
 from didier_jeu.journal import Journal, marquer_sans_pourquoi
 from didier_jeu.reglages import charger_reglages
-from didier_jeu.repertoire import (bugs_a_refaire, bugs_joues, candidates, charger_deplacements, fichiers_bugs,
-                                    par_emploi)
+from didier_jeu.repertoire import (ambigues, bugs_a_refaire, bugs_joues, candidates, charger_deplacements, fichiers_bugs,
+                                    palette, par_emploi, references)
 from didier_jeu.relais import RelaisSeul
 from didier_jeu.selecteur import Selecteur
 
@@ -95,6 +102,7 @@ def main(args=None):
     from geometry_msgs.msg import PointStamped
     from nav_msgs.msg import Odometry
     from rclpy.node import Node
+    from std_msgs.msg import Bool
     from theatre_interfaces.msg import StringTime
     from theatre_contrats import qos
 
@@ -126,12 +134,15 @@ def main(args=None):
                 tick_s = self.reglages.get("tick_s")
                 pools, sans_emploi, doublons = par_emploi(candidates(p("sequences_dir")),
                                                           self.reglages.get("emplois"))
+                homonymes = ambigues(p("sequences_dir"))
+                if homonymes:
+                    self.get_logger().warning(f"séquences refusées, nom porté aussi par une séquence hors du jeu : {homonymes}")
                 self.sel = Selecteur(self.reglages, pools, charger_deplacements(p("deplacements_file")),
                                      graine=graine)
                 demarrage = {"pourquoi": "le sélecteur de jeu démarre (simulation seulement, domaine 43)",
                              "graine": graine,
                              "repertoire": {k: [s.nom for s in v] for k, v in pools.items()},
-                             "sans_emploi": sans_emploi, "doublons_sans_emploi": doublons,
+                             "sans_emploi": sans_emploi, "doublons_sans_emploi": doublons, "homonymes_refuses": homonymes,
                              "superviseur": self.reglages.get("superviseur.mode")}
             except Exception as e:  # noqa: BLE001 — répertoire, réglages, vocabulaire illisibles
                 # MODE DÉGRADÉ (revue A1, bloquant 2) : le régisseur
@@ -144,6 +155,7 @@ def main(args=None):
             self.pub_move = self.create_publisher(StringTime, topics.JEU_CHAT_MOVE, 10)
             self.pub_reply = self.create_publisher(StringTime, topics.REHEARSAL_CHAT_MOVE_REPLY, 10)
             self.pub_anim = self.create_publisher(StringTime, topics.ANIMATION, 10)
+            self.pub_audio = self.create_publisher(StringTime, topics.AUDIO, 10)
             self.pub_look = self.create_publisher(StringTime, LOOK_TOPIC, 10)
             self.pub_intention = self.create_publisher(StringTime, topics.JEU_INTENTION, qos.latched())
             self.pub_journal = self.create_publisher(StringTime, topics.JEU_JOURNAL, 10)
@@ -152,13 +164,16 @@ def main(args=None):
             # État du corps (lot S2a) : LATCHÉ des deux côtés, profondeur 1 (qos.latched()).
             self.pub_corps = self.create_publisher(StringTime, topics.CORPS_ETAT, qos.latched())
 
+            self.pub_impro = self.create_publisher(StringTime, topics.JEU_IMPRO_STATE, qos.latched())
+            self.pub_palette = self.create_publisher(StringTime, topics.JEU_REPERTOIRE, qos.latched())
+
             if demarrage is not None:
                 # Bugs joués (lots I0, I1b) : inventaire journalisé au démarrage, refus compris ;
                 # le sélecteur joue les acceptés (didier_jeu.bug). À part : un défaut ici ne doit
                 # jamais faire tomber le jeu en mode dégradé (il joue alors sans bugs).
                 try:
                     fichiers = fichiers_bugs(p("sequences_dir"))   # avant la lecture
-                    self.sel.bugs.surveilles = frozenset(fichiers)
+                    self.sel.bugs.surveilles |= fichiers.keys()
                     inventaire = bugs_joues(p("sequences_dir"))
                     self.sel.bugs.inventaire = inventaire.acceptes
                     self._fichiers_bugs = fichiers      # en dernier : une lecture ratée sera refaite
@@ -167,24 +182,34 @@ def main(args=None):
                     demarrage["bugs_refuses"] = {chemin: list(erreurs) for chemin, erreurs in inventaire.refuses}
                 except (OSError, ValueError) as e:
                     self.get_logger().error(f"inventaire des bugs joués illisible : {e!r}")
+                self.sel.gestes.references = self._references
+                try:
+                    self.pub_palette.publish(StringTime(msg=palette(p("sequences_dir")), time=0, anim=False))
+                except (OSError, ValueError) as e:
+                    self.get_logger().error(f"palette du geste composé illisible, aucun geste offert : {e!r}")
+                    demarrage["palette_illisible"] = repr(e)
                 self._journaliser("demarrage", demarrage)
 
-            self.create_subscription(PointStamped, topics.VISION_PERSON_BOX, self._on_box, 10)
+            self.create_subscription(PointStamped, topics.VISION_PERSON_BOX, self._on_box, 1)   # T307 : la dernière mesure seule
             self.create_subscription(StringTime, topics.REHEARSAL_POI_EVENT, self._json(self.sel.sur_poi_event), 10)
             self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE,
                                      self._json(self.sel.sur_chat_move_bouche, date=True), 10)
             self.create_subscription(StringTime, topics.JEU_CONSOLE, self._json(self.sel.sur_console, date=True), 10)
+            # STOP IMPRO : payload BRUT, décodé par son contrat ; volatile, un vieux « on » ne rallume rien.
+            self.create_subscription(StringTime, topics.JEU_IMPRO, self._json(self.sel.sur_impro, brut=True), 10)
+            self.create_subscription(Bool, topics.E_STOP, self._on_e_stop, qos.volatile(10))
             # Proposition du régisseur (lot S4-d, T111) : le payload BRUT, décodé par le contrat
-            # (theatre_contrats.impro.decoder_proposition) ; seule « s_arreter » est retenue.
+            # (theatre_contrats.impro.decoder_proposition) ; « s_arreter », et « jouer » un geste composé (L2b).
             self.create_subscription(StringTime, topics.JEU_PROPOSITION,
                                      self._json(self.sel.sur_proposition, brut=True), 10)
             self.create_subscription(StringTime, TRANSCRIPT_TOPIC, self._on_transcript, 10)
             # LATCHÉ des deux côtés (chat_node publie TRANSIENT_LOCAL) : aucun bug joué sur la parole.
             self.create_subscription(StringTime, CHAT_STATE_TOPIC, self._json(self.sel.sur_chat_state), qos.latched())
             self.create_subscription(StringTime, ROUTE_STATE_TOPIC, self._on_route_state, qos.latched())
+            self.create_subscription(StringTime, topics.FOLLOW_STATE, self._on_follow_state, qos.latched())
             self.create_subscription(StringTime, ROUTE_CMD_TOPIC, self._on_route_cmd, 10)
             # Cause latchée de l'état de route : « cmd » = Route OFF par David.
-            self.create_subscription(StringTime, ROUTE_STATE_CAUSE_TOPIC, self._json(self.sel.sur_route_cause),
+            self.create_subscription(StringTime, ROUTE_STATE_CAUSE_TOPIC, self._json(self.sel.sur_route_cause, date=True),
                                      qos.latched())
             self.create_subscription(StringTime, ROUTE_GOTO_RESULT_TOPIC, self._json(self.sel.sur_goto_result), 10)
             # Séance du régisseur (R2) : LATCHÉ des deux côtés (il publie TRANSIENT_LOCAL depth 1).
@@ -196,7 +221,7 @@ def main(args=None):
             # Corps sûr (lot S2a) : LATCHÉ des deux côtés (corps_sur publie TRANSIENT_LOCAL depth 1).
             self.create_subscription(StringTime, topics.CORPS_SUR_ETAT, self._json(self.sel.sur_corps_sur),
                                      qos.latched())
-            self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
+            self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 1)   # T307 : la dernière mesure seule
             self._t_intention = 0.0
             self.create_timer(tick_s, self._tick)
             self._vider()
@@ -239,6 +264,14 @@ def main(args=None):
             self._erreur_avis = erreur
             return ids
 
+        def _references(self):
+            """Références du geste composé (L2b), relues à chaque geste comme le fait animations_node ; None = illisibles."""
+            try:
+                return references(self.get_parameter("sequences_dir").value)
+            except (OSError, ValueError) as e:
+                self.get_logger().error(f"données du robot illisibles, tout geste composé est refusé : {e!r}")
+                return None
+
         # --- entrées ------------------------------------------------------
         def _json(self, handler, brut=False, date=False):
             """Callback StringTime -> handler(valeur JSON ou brute, now) ; `brut` : le texte
@@ -274,10 +307,16 @@ def main(args=None):
             v = stringtime.decode_or_raw(msg.msg.strip())
             self.sel.sur_route_state(v if isinstance(v, str) else msg.msg.strip(), time.monotonic())
 
+        def _on_follow_state(self, msg):
+            suivi = getattr(self.sel, "suivi", None)   # absent en mode dégradé
+            if suivi is not None:
+                suivi.recevoir(msg.msg, time.monotonic())
+
         def _on_route_cmd(self, msg):
-            # Même lecture que route_driver et le régisseur (off, false, 0) ; on et restart : route_state.
-            if route_cmd_kind(msg.msg) == "off":
-                self.sel.sur_route_off(time.monotonic())
+            # Même lecture que route_driver et le régisseur (off, false, 0 ; on, true, 1) ; restart : rien.
+            ordre = route_cmd_kind(msg.msg)
+            if ordre is not None:
+                (self.sel.sur_route_off if ordre == "off" else self.sel.sur_route_on)(time.monotonic())
                 self._vider()
 
         def _on_odom(self, msg):
@@ -285,6 +324,10 @@ def main(args=None):
             if bugs is not None:
                 v = msg.twist.twist
                 bugs.mesurer(math.hypot(v.linear.x, v.linear.y), v.angular.z, time.monotonic(), v.linear.x)
+
+        def _on_e_stop(self, msg):
+            self.sel.sur_e_stop(bool(msg.data), time.monotonic())
+            self._vider()
 
         def _on_scene_objets(self, msg):
             """Tableau des objets : illisible -> warning, le précédent est gardé ; mode
@@ -316,11 +359,13 @@ def main(args=None):
 
         def _vider(self):
             # État du corps (lot S2a) : recalculé avant CHAQUE vidage, pour partir dans le même lot
-            # que ce qui l'a changé (après un stop : derrière lui). Absent en mode dégradé.
+            # que ce qui l'a changé (après un stop : derrière lui). Absent en mode dégradé, comme le
+            # battement de l'impro : ses lecteurs la tiennent alors pour éteinte.
             rafraichir = getattr(self.sel, "rafraichir_corps", None)
             if rafraichir is not None:
                 try:
                     rafraichir(time.monotonic())
+                    self.sel.impro.rafraichir(time.monotonic())
                 except Exception as e:  # noqa: BLE001 — l'état du corps ne fait jamais tomber le relais
                     self.get_logger().error(f"corps/etat : {e!r}")
             for sortie in self.sel.vider_sorties():
@@ -332,9 +377,11 @@ def main(args=None):
                                                       time=0, anim=False))
                 elif kind == "animation":
                     self.pub_anim.publish(StringTime(msg=json.dumps(sortie[1]), time=0, anim=False))
+                elif kind == "audio":
+                    self.pub_audio.publish(StringTime(msg=json.dumps(sortie[1]), time=0, anim=False))
                 elif kind == "consigne_bug":
                     self.pub_prompt.publish(StringTime(msg=tour_spontane.encoder(
-                        sortie[1], raison="bug joué", bug=sortie[2]), time=0, anim=False))
+                        sortie[1], raison="bug joué", bug=sortie[2], due=sortie[3]), time=0, anim=False))
                 elif kind == "look":
                     self.pub_look.publish(StringTime(msg=json.dumps(sortie[1]), time=0, anim=False))
                 elif kind == "intention":
@@ -343,6 +390,8 @@ def main(args=None):
                                                           time=0, anim=False))
                 elif kind == "corps_etat":
                     self.pub_corps.publish(StringTime(msg=sortie[1], time=0, anim=False))
+                elif kind == "impro_state":
+                    self.pub_impro.publish(StringTime(msg=sortie[1], time=0, anim=False))
                 elif kind == "journal":
                     self._journaliser(sortie[1], sortie[2])
 

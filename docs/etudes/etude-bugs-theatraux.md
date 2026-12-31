@@ -158,7 +158,7 @@ mesure se prend sur le corps simulé, pas sur les ordres envoyés :
 | B4 | il ne roule pas | aucune vitesse non nulle envoyée aux roues, position du robot inchangée |
 | B5 | il finit bien | durée tenue à 1 s près, puis cou au centre, bras au repos, visage et rubans à `default` |
 | B6 | il se coupe | « stop » au milieu : tout revient au repos en moins de 1 s |
-| B7 | il part seul | interrupteur « Bugs tout seuls » allumé, Didier arrêté et silencieux : un bug sort sans qu'on le demande, annoncé 2 s avant ; aucun pendant un verrou « stop », aucun interrupteur éteint (son état au démarrage) |
+| B7 | il part seul | impro allumée, Didier arrêté et silencieux : un bug sort sans qu'on le demande, annoncé 2 s avant ; aucun pendant un verrou « stop », aucun impro éteinte (son état au démarrage) |
 
 B1 à B6 se jouent pour chacun des huit bugs, B7 une seule fois. Un bug dont le fichier change
 repasse l'épreuve.
@@ -251,8 +251,8 @@ Un bug doit rester lisible si le corps sûr retient les roues : cou, bras et par
 
 **Halte (tranché le 26/12, après le lot B5b).** Sous un « stop », la route reste allumée à vitesse
 nulle et son pilote envoie un zéro à chaque tick, au-dessus des roues d'une séquence : c'est voulu,
-un arrêt posé ne doit jamais ouvrir les roues à une animation. Un bug lancé après un « stop » joue
-donc sans roues. Trois voies ont été pesées :
+un arrêt posé ne doit jamais ouvrir les roues à une animation. Un bug lancé après un « stop » jouerait
+donc sans roues ; depuis T238 (29/12), il est refusé tant que Didier n'est pas reparti. Trois voies ont été pesées :
 
 | Voie | Avis |
 |---|---|
@@ -291,7 +291,9 @@ n'empêche pas d'en lancer un ensuite : route éteinte, il est au repos.
 **Sélecteur relancé (T194, 26/12).** Tué puis relancé, il oubliait ce STOP et ce curseur : route quittée, un bug
 cliqué ensuite pivotait. L'état latché du régisseur les lui redit : au premier état lu, un arrêt posé vaut un STOP
 de David (l'état ne dit pas qui l'a posé : sens sûr), un curseur à 0 bloque jusqu'à ce qu'il remonte. En mode dégradé
-(relais stop / go seul), les deux mêmes règles coupent un bug vu en scène.
+(relais stop / go seul), les deux mêmes règles coupent un bug vu en scène ; la route qui conduit (`on`, `goto`) aussi
+(T243) : personne n'y demande la halte, il jouerait sans ses roues, en avançant. Route éteinte ou manœuvre
+finie (`arrived`), il joue. Au bout de l'itinéraire la route reste `on` : coupé aussi, dans le doute.
 
 **Route OFF, pilote de route mort (T195, 26/12).** Le sélecteur n'apprenait la Route OFF que par la cause publiée
 par le pilote de route : mort, l'ordre était perdu et le bug pivotait jusqu'à sa fin. Il lit maintenant l'ordre
@@ -401,3 +403,14 @@ la fin de la phrase et y répond en sachant qu'il a été coupé. Un mot seul (�
 Les mots d'arrêt passent d'abord. Un geste pas encore parti de la réplique coupée ne part pas ; une
 route en cours continue. Il faut un vrai casque : avec les haut-parleurs du PC, Didier s'entend (un
 filtre écarte les phrases faites de ses propres mots, sans garantie).
+
+## 12. Qui arrête une séquence (constat du 28/12, T177)
+
+| Source | Chemin jusqu'à la séquence |
+|---|---|
+| `e_stop` (aucun éditeur à ce jour, W1) | avant T177 : roues seules (verrou du mux, corps sûr) ; depuis : `animations_node` et `servo_node` l'écoutent |
+| `corps_sur/etat` verrouillé | roues coupées par le corps sûr ; séquence coupée par le sélecteur seul, et seulement un bug joué ; le sélecteur ne tourne qu'en simulation |
+| STOP de la page, STOP de la télécommande | `animation=false` directement à `animations_node`, sans le sélecteur |
+
+Sous `e_stop`, les servos restent où ils sont, bras compris ; « stop » ne les ramène au repos qu'une fois
+l'arrêt levé. En simulation, la séquence est coupée mais les servos simulés reviennent au repos.

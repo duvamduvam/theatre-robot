@@ -17,6 +17,10 @@ ansible-playbook -i hosts deploy-pios.yml -e target_group=vision   # puis robot
   `.bashrc`), rsync du code, sentinelle de build, secrets depuis `~/.config/didier/` du PC
   (échec clair s'il en manque un), `docker compose up -d --force-recreate`, attente des nœuds
   attendus (`noeuds_attendus` du `machines/<machine>/machine.yml`) puis `running` + `restarts=0` — sinon il échoue.
+- Compilation ratée au démarrage (T306) : le conteneur ne lance RIEN (pas même l'ancien `install/`),
+  garde la sentinelle, sort en erreur après 10 s ; `restart: unless-stopped` le relance, qui
+  recompile. La cause : `sudo docker logs <conteneur>`, ligne « ERREUR : colcon build a échoué ».
+  `~/scripts/compose-up-pi.sh` rend le code d'échec de Docker (service en échec, plus « actif »).
   Durée : ≈ 1 min vision, ≈ 2-3 min robot (build incrémental).
 - IP par défaut dans `hosts` (robot .131, vision .151 ; mDNS cassé côté PC) ; une autre IP :
   `-e ansible_host=192.168.1.x`. Utilisateur `pi` et clé `~/.ssh/keys/didier` : dans `hosts`.
@@ -462,8 +466,17 @@ le robot avant L1d, jamais regardée en sim). **Ne jamais le retoucher à la mai
   `complement_sim.launch.py` seul (conteneur `robot` de la sim, L2b ; refus hors domaine 43). Il regarde ce qui se joue, quel que soit le déclencheur (page,
   régisseur, script, `ros2 topic pub`) : séquence jouée jusqu'au bout (entre 0,95 × `duration` et
   `duration` + 5 s), sans ERROR au journal du robot, nœuds toujours là, et pour une piste roues
-  `cmd_vel` nul 1 s après la fin (chaîne roues lancée) ; expression / lumière tenue
+  chaque consigne demandée (`cmd_vel_anim`) ressortie du corps sûr (`cmd_vel_anim_sur`), comptée par sens de
+  marche (une seule peut manquer par sens, jamais la seule : file de profondeur 1, T307), corps sûr jamais
+  verrouillé, au moins un `cmd_vel` non nul si l'une est sortie (une télécommande de sim armée au centre masque
+  la piste), puis `cmd_vel`
+  nul de 1 à 2,5 s après la fin (chaîne roues lancée) ; expression / lumière tenue
   min(`duration`, 10 s) sans autre commande. Verdict sur `/didier/validation_sim`.
+- **`recul_jamais_vu`** (T305) : le corps sûr ne voit pas derrière et retient les reculs (`bug1`,
+  `moon-walk`). La piste est tamponnée quand même, mais l'avertissement est dit par la page (au rejeu et à
+  la validation des roues), par `rejouer-modifiees.sh`, et gardé à côté du tampon
+  (ajouté au prochain rejeu si la séquence était déjà tamponnée : le registre change alors sans retouche) : **ce recul n'a jamais été
+  vu en sim**. Une avance ou une rotation retenue, elle, refuse le tampon.
 - **Retouche à la main dans git, ou rapatriée du robot** : UNE commande, depuis le PC :
   `machines/sim/rejouer-modifiees.sh`. Elle démarre la sim sans écran si besoin (depuis CET arbre
   — elle refuse une sim lancée d'un autre arbre), lance la chaîne roues si elle manque, rejoue un
@@ -701,6 +714,14 @@ fournisseur de ce qu'Anthropic ne fait pas (STT Voxtral, modèles non Claude). C
   `{"reasoning": {"enabled": false}}` devient `thinking: {"type": "disabled"}` (Haiku 5.5) ou
   `between_tools` (Sonnet 5.5, qui refuse `disabled`) ; `effort` medium de la réflexion →
   `thinking adaptive` + `output_config.effort` medium. Un seul réglage, traduit par fournisseur.
+- **Bouche en Sonnet 5.5 depuis le 30/12** (Haiku : `CHAT_LLM_MODEL=anthropic/claude-haiku-5.5`). Le texte
+  fixe est mis en cache, par OpenRouter aussi : environ 0,005 $ la réplique, contre 0,011 $ sans cache.
+- **La bouche voit** (`chat_use_image`) : la dernière image de `camera/image_raw/compressed`, si elle a moins de
+  3 s, est jointe à chaque réponse et jamais gardée dans l'historique. Sans image, elle parle avec le tableau des
+  objets seul, comme avant.
+- **Lubies du soir** : au démarrage et à chaque changement de personnalité, l'IA en invente dix, trois sont tirées
+  au sort (journal : `lubies du soir`) et rappelées à la bouche une réplique sur quatre. Consigne :
+  `packages/didier_vision/didier_vision/textes/lubies.md`.
 - **Secours** : bascule sur OpenRouter AVANT le premier mot seulement (après, des mots sont déjà
   partis), sur réseau/délai (15 s pour la bouche, 40 s pour la réflexion, 0 nouvelle tentative
   côté Anthropic), 429, 5xx, clé refusée (401/403), compte suspendu ou **crédit épuisé** ; une
@@ -796,7 +817,7 @@ Décision de David du 13/11 : aucun fichier sonore dans ce dépôt public (des c
 - **Où ils sont** : `~/Nextcloud/dev/didier/medias-prives/audios/` (variable
   `DIDIER_MEDIAS_PRIVES` pour une autre racine), hors git, synchronisé par Nextcloud, même
   arborescence que l'ancien `data/medias/audios/` (254 audios au 14/11, 257 au 22/11, **238 au
-  29/11, 265 au 26/12**). Le dépôt n'en garde que le manifeste `data/json/audios-prives.json` (chemin, sha256,
+  29/11, 265 au 26/12, 267 au 27/12**). Le dépôt n'en garde que le manifeste `data/json/audios-prives.json` (chemin, sha256,
   taille, durée des wav) ; `data/medias/audios/` est ignoré par git, sauf son README.
 - **Archives** : un audio retiré est DÉPLACÉ (jamais effacé) sous
   `~/Nextcloud/dev/didier/medias-prives/archives/audios-retires-<date>/`, même arborescence. Le
@@ -825,7 +846,7 @@ Décision de David du 13/11 : aucun fichier sonore dans ce dépôt public (des c
 cp mon-son.mp3 ~/Nextcloud/dev/didier/medias-prives/audios/speak/   # jamais dans le dépôt
 PYTHONPATH=packages/theatre_contrats python3 -m theatre_contrats.donnees manifeste-audios data
 PYTHONPATH=packages/theatre_contrats python3 -m theatre_contrats.donnees verifier-audios data   # 0 faute
-# puis regraver le nombre de test_le_manifeste_porte_les_265_audios (test_audios_prives.py)
+# puis regraver le nombre de test_le_manifeste_porte_les_267_audios (test_audios_prives.py)
 # et celui de test_manifeste_du_depot_lu (sono_core/test/test_reglages.py),
 # citer l'audio (speak/mon-son.mp3) dans la séquence, commiter le manifeste ; déployer le robot.
 ```
@@ -962,14 +983,50 @@ conteneur robot, est le **guide et le lecteur de preuves** : il annonce chaque g
 le script lit `robot.log` (`cmd left …` = PWM posé, `wheels stopped` = coupure) et les topics, et rend
 le verdict. Il garde ce qui n'est pas un mouvement : le verrou `e_stop` (C3 a) et la mort du deadman (C4).
 Précondition (C0) : `roues/battement` vu à 5 Hz (12 battements au moins dans les 3 s qui suivent le
-premier reçu). C3 a ne lève le verrou que s'il a été reçu et que tout est OK jusque-là ; sinon le
+premier reçu). C3 a ne lève le verrou que s'il a été reçu et que tout est OK jusque-là (un NON CONCLU ne
+l'est pas) ; sinon le
 script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour le lever à la main (T20).
+
+**Le lancer le jour même du démarrage du conteneur** : chaque nœud tourne `robot.log` à minuit de son côté, et
+certains peuvent continuer dans l'ancien fichier. Conteneur démarré la veille, ou journal tourné depuis : le
+script refuse de commencer (`sudo systemctl restart robot.service`, puis le relancer). Minuit passé en route :
+NON CONCLU à la fin.
+
+**Roues pas arrêtées** (arrêt jamais vu, reprise, journal illisible) en C3 (b) ou (c) : le script pose `e_stop`,
+affiche « COUPER LA PUISSANCE » et finit là, sans jouer C4. En C4, `e_stop` agit avant le `twist_deadman` tué :
+il n'arrête rien, **couper la puissance** est le seul geste. Garder la main sur la coupure pendant C3 et C4.
+
+**Un délai d'arrêt se compte depuis la coupure de la source, jamais depuis le dernier PWM** (T305, 31/12 :
+des PWM posés encore 4,9 s après la coupure s'affichaient « 100 ms »). C4 coupe lui-même et date son
+signal. En C3 (b) et (c), la coupure se fait sur le Pi de la télécommande, par UNE commande que le script
+affiche avec l'IP du robot, à préparer avant d'armer :
+
+```bash
+sudo ~/ros2_ws/src/telecommande/conf/scripts/couper-liaison.sh reseau  IP_DU_ROBOT   # C3 b
+sudo ~/ros2_ws/src/telecommande/conf/scripts/couper-liaison.sh service IP_DU_ROBOT   # C3 c
+```
+
+Elle attend 5 s (pousser les faders), se connecte au robot (TCP 8799, ouvert pendant l'étape seulement) ; le
+robot note **sa** propre heure puis répond « ok » ; elle ne coupe qu'après ce ok, et rien sans lui. Le robot n'écoute
+que l'adresse de la télécommande, demandée avant C3 b (ou donnée d'avance : `IP_TELECOMMANDE=…`) ; tout
+appelant est affiché. `reseau`
+coupe l'interface qui mène réellement au robot (`ip route get`) et la rétablit après 10 s, même lancée en
+SSH à travers elle ; si une SECONDE interface mène aussi au robot, la liaison tient et C3 b est KO : n'en
+garder qu'une. `service` arrête le conteneur (`docker start dadou-telecommande-container` avant C4).
+
+**Pas mesuré = NON CONCLU**, jamais réussi : sortie en erreur, aucun roulage. C'est le cas sans coupure
+annoncée ; roues déjà à l'arrêt à la coupure ; C3 (b) si l'arrêt vient moins de 390 ms après le dernier PWM
+(un zéro reçu : faders lâchés, pas la liaison perdue) ou si rien n'arrive de la télécommande après le retour ; C2 et C3 (a) sans `cmd_vel_remote` reçu (non nul en C3 a) ou
+sans `wheels_node` vivant ; C3 (c) à 1 s ou plus (l'arrêt du service prend lui-même un temps inconnu) ; C4 si
+l'arrêt vient moins de 390 ms après le dernier PWM ou si `twist_deadman` vit encore (ce n'est pas le garde
+local de 400 ms qu'on a vu). Une reprise, un arrêt jamais vu, un journal illisible, ou tourné à minuit
+pendant une étape, est un KO.
 
 | | Geste de David (roues hors sol, caméra en face) | Attendu |
 |---|---|---|
-| **C1** conduire | armer, pousser les deux faders, les croiser, lâcher ; puis un seul fader poussé, l'autre au centre, et l'inverse (T31) ; refaire à 40 % de vitesse manuelle | sens des roues juste (avant, arrière, gauche, droite) ; la roue dont le fader est au centre ne bouge pas (PWM 0) ; PWM du plafond 0,25 m/s puis réduit ; arrêt au lâcher |
-| **C2** repos des faders (T4) | armer, dix allers et retours au centre sans regarder, puis ne plus toucher | aucune roue ne tourne faders lâchés, dix fois sur dix ; « 10 s au centre » désarme |
-| **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, « manche désarmé : liaison perdue » au bandeau et point rouge en tête d'écran (plus de voile depuis L4d-1c c-2), **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
+| **C1** conduire | armer, pousser les deux faders, les croiser, lâcher ; puis un seul fader poussé, l'autre au centre, et l'inverse (T31) ; les deux à fond, à 40 % de vitesse manuelle | sens des roues juste (avant, arrière, gauche, droite) ; la roue dont le fader est au centre ne bouge pas (PWM 0) ; à 40 %, PWM le plus grand de chaque roue sous le plafond calculé depuis celui à 100 % (5 000 + 40 % de ce qui dépasse 5 000, + 160 d'arrondis : 8 591 pour 13 579) ; arrêt au lâcher |
+| **C2** repos des faders (T4) | armer, dix allers et retours au centre sans regarder, puis ne plus toucher et valider aussitôt | aucune roue ne tourne faders lâchés, dix fois sur dix ; « 10 s au centre » désarme |
+| **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) réseau de la télécommande coupé 10 s, faders tenus jusqu'au retour ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s après la coupure, « manche désarmé : liaison perdue » au bandeau et point rouge en tête d'écran (plus de voile depuis L4d-1c c-2), **pas de reprise au retour** ; (c) arrêt en moins de 1 s après la coupure |
 | **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé (`systemctl restart robot.service`) |
 
 **Repli : la page scène** (corrigé en L4d-1c c-0, 02/12 ; l'ancien paragraphe décrivait une machine qui
@@ -1366,11 +1423,23 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 |---|---|---|
 | Pour qui | David et le public | les tests de fiabilité en sim |
 | Ce qu'on voit | visible, lisible, annoncée 2 s avant, 30 s au plus, Didier sait qu'il la joue (`corps/etat`, champ `jeu`) | parfois rien : réseau, retard, micro sourd, pilote mort |
-| Où | `data/json/sequences/bugs-joues/` (8, mouvement + pivots des roues + son + lumière ; **hors sim, refusés par `animations_node`** tant que leur marque `apres_protocole_camera` est vraie ou que David ne les a pas marqués « garder »), déclenchées par le sélecteur quand Didier s'ennuie, à l'arrêt ou sur sa route (**il s'arrête d'abord**, B5b), si le bouton « Bugs tout seuls » est allumé (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
+| Où | `data/json/sequences/bugs-joues/` (8, mouvement + pivots des roues + son + lumière ; **hors sim, refusés par `animations_node`** tant que leur marque `apres_protocole_camera` est vraie ou que David ne les a pas marqués « garder »), déclenchées par le sélecteur quand Didier s'ennuie, à l'arrêt ou sur sa route (**il s'arrête d'abord**, B5b), si l'impro est allumée (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
 | Quand | en séance avec David | séance synthétique et fumée ; avec David seulement s'il le demande : `--scenario chantiers` |
 
-**« Bugs tout seuls »** : page scène, onglet « Bugs ». **Éteint au démarrage** et après tout arrêt
-d'urgence ou verrou du corps sûr ; à rallumer à la main. Les boutons des bugs marchent dans tous les cas.
+**IMPRO** : page scène, sous STOP / GO. L'unique interrupteur de ce que Didier fait de lui-même (bugs, lubies,
+expressions, prises de parole). **Éteint au démarrage**, après tout arrêt d'urgence ou verrou du corps sûr, et dès que
+plus aucune page visible n'a la main depuis 3 s ; à rallumer à la main. Il n'arrête pas la route : c'est le STOP. Il coupe
+seulement les roues que Didier bouge de lui-même sur place (bug, pivot d'une lubie), jamais un ordre de David. Éteint
+pendant que Didier s'était arrêté de lui-même, il reste arrêté : GO le relance. Les boutons des bugs marchent dans tous les cas.
+Éteindre pendant qu'il s'approche de quelqu'un de lui-même : il finit l'étape en cours (1 m au plus) et s'arrête là ;
+pour l'arrêter net, STOP. Une phrase déjà commencée se termine, aucune autre ne suit, même pendant un bug qu'il a lancé
+seul ; un bug lancé du bouton garde toutes ses phrases. La réponse promise à quelqu'un est dite quand même, après la
+séquence en cours s'il y en a une. Si on parle à Didier avant, il la donne dans sa
+réplique (T225) ; deux réponses promises se disent ensemble (T247). Elle est perdue sur un « stop » ou un « suis-moi »,
+s'il ne peut pas la dire dans les 8 s où l'écoute est libre, ou si le chat est éteint. Cliquer deux fois vite allume puis éteint : au doute, la page éteint.
+**Sur le vrai robot, le sélecteur de jeu (`jeu_node`) ne tourne pas** (il refuse tout domaine autre que 43) : personne n'y
+publie `jeu/impro_state`, donc l'impro y vaut éteinte et **Didier ne prend plus la parole de lui-même**. Il répond toujours
+quand on lui parle. Le sélecteur mort ou figé en sim : même effet en 3 s.
 Lancé pendant qu'il roule, un bug arrête Didier, seul ou par le bouton, puis bouge ses roues ; il repart seul après.
 Bouger le curseur de vitesse pendant un bug le coupe, vers 0 comme ailleurs (un seul cran de 0,05 ne compte pas, sauf
 pour arriver à 0) ; s'il avait quitté sa route et que le curseur n'est pas à 0, elle repart. Curseur à 0 :
@@ -1392,6 +1461,8 @@ Didier ne joue plus de lui-même un bug « à refaire », tout de suite ; son bo
 rejouer le bug en sim (porte sim) et recliquer « Garder » **après** ce changement, puis déployer.
 
 Sans `--scenario`, `seance-chantiers.sh` joue donc `jeu-a1` : aucune panne technique (T163).
+Sans `--monde`, elle ouvre **Nantes**, quai des Antilles (`--depart anneaux`), depuis le 28/12 ; `--monde chantiers`
+rend l'ancien décor, que gardent la fumée et la séance synthétique.
 
 **1. Le corps + la régie** (`machines/sim/`, HEADLESS recommandé ; la chaîne roues tourne dans le
 conteneur `robot`, la répétition se lance dans `monde`, le regard dans `robot`) :
@@ -1410,7 +1481,7 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   `perception_topic`) n'apparaît que si le pont l'annonce ; en sim l'entrée du conteneur
   `robot` (`machines/sim/robot/entree.sh`) le passe d'office.
 - Page scène, quelle vue montre quoi : « Extérieur » = Didier vu par une caméra Gazebo qui
-  tourne avec lui (`/exterior`, SIM-ONLY, lecture seule) pour juger comment il bouge ;
+  tourne avec lui, sauf « Public » (`/exterior`, SIM-ONLY, lecture seule) pour juger comment il bouge ;
   « Caméra de Didier » = ce que voit son buste (`/video`) ; « Ce qu'il voit » = l'image
   analysée par la perception (`/perception`). Les boutons de la tuile « Extérieur » (en grand) choisissent :
   - **Dos** : poursuite, 3 m derrière et 2 m au-dessus (`camera_ext/image_raw`,
@@ -1421,7 +1492,10 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   - **Visage** (gros plan), **Gauche** et **Droite** (profils), **Large** (défaut : trois quarts avant,
     Didier dans son décor),
     **Dessus** (sa trajectoire) : `camera_<vue>/image_raw`, 27/12. Un mur ou un arbre peut passer
-    devant : elles suivent Didier sans contourner le décor.
+    devant : elles suivent Didier sans contourner le décor ;
+  - **Public** (T218) : caméra FIXE du monde `nantes`, à 1,6 m du sol et 5 m devant Didier à son départ
+    `anneaux` (`camera_public/image_raw`). Un demi-tour ou un « dos au public » s'y voit ; elle ne le
+    suit pas s'il s'en va. Dans un autre monde, la page affiche « pas de vue Public dans ce décor ».
 
   Le choix est gardé dans le navigateur. Il vaut pour le pont, donc pour tous les onglets : le
   dernier clic gagne ; l'autre onglet reste sur son image figée (⟳ reprend sa vue). Après un
@@ -1433,8 +1507,9 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   spawné).
 - **Le partenaire (David) aux flèches** (lot T101, 15/12 ; repère et allures, 29/12 ; SIM-ONLY) : le
   cylindre VERT des mondes `chantiers` et `stage`, un vrai bonhomme dans `nantes` (départ derrière
-  Didier, à sa droite), marche tant qu'une flèche du clavier est tenue sur la page scène — haut =
-  devant Didier, gauche = à sa gauche, selon son cap au moment où la direction change ; 0,5 m/s, ou
+  Didier, à sa droite), marche tant qu'une flèche du clavier est tenue sur la page scène — dans
+  l'image affichée : haut = s'éloigne de la caméra, gauche = vers la gauche de l'image (vue choisie, et cap
+  de Didier au moment où la direction change ; image de Didier en grand : haut = devant lui) ; 0,5 m/s, ou
   1,2 m/s avec **Maj** ; il regarde où il marche et s'arrête 0,3 s après la touche relâchée. Il faut la répétition
   (`REHEARSAL=true`) et la main (écriture) ; rien ne part quand le curseur est dans un champ de
   saisie (on y tape du texte). Didier connaît sa position (tableau des objets, nom
@@ -1447,8 +1522,9 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   1. Le personnage peut être n'importe où, derrière Didier compris : Didier connaît sa position, se tourne
      vers lui sur place, puis ne suit que la boîte vue à cet endroit et de la taille qui va avec sa distance.
      Un passant dans le même axe et à peu près à la même distance peut encore être pris pour lui ; le personnage
-     à moins de 3 m, un passant plus près aussi (il s'arrête alors). S'il dit « il ne te voit pas » alors
-     que le personnage est à l'image, un passant est plus centré : se décaler vers le milieu (T241). À `nantes`, le personnage part sur la
+     à moins de 3 m, un passant plus près aussi (il s'arrête alors). Un passant plus centré que le
+     personnage n'est plus choisi à sa place (T241) ; pris un instant à quelques degrés de lui, il est lâché en
+     une seconde environ, dès que la caméra voit de nouveau le personnage. À `nantes`, le personnage part sur la
      route : s'écarter avant un GO.
   2. **« Suis-moi »** (sous l'image, bloc Route) : la route est coupée, puis Didier suit le
      personnage : il s'arrête vers 3 m et roule à 0,5 m/s au plus, l'allure des flèches (avec **Maj**, on le sème). Le bouton est vert quand il suit VRAIMENT
@@ -1461,9 +1537,21 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
      verrouillé, 10 s sans voir le personnage (hors rotation : le compte repart de zéro quand elle finit) et
      30 s sans l'avoir vu une fois, rotation comprise, le coupent aussi : recliquer « Suis-moi ». Choisir
      « Webcam PC » le coupe, et le refuse au départ : Didier ne suit que par sa propre caméra.
+     **Dit ou tapé** (T230). *Partir* : « suis-moi » ou « suivez-moi » font comme le bouton. La phrase ne doit
+     contenir que ça (« Didier », « allez », « s'il te plaît » sont admis) : une question, un mot de plus ou « tu me
+     suis », et c'est une phrase ordinaire. *Arrêter* : « ne me suis plus », « ne me suis pas », « arrête de me
+     suivre », « cesse de nous suivre » coupent le suivi, même au milieu d'une phrase ou en question ; les deux
+     dans la même phrase = arrêt. Dit pendant que Didier parle, « ne me suis plus » coupe le suivi sans le faire
+     taire ; « arrête de me suivre » contient « arrête » : il se tait et s'arrête, comme sur « stop ».
+     « Suis-moi » dit pendant qu'il parle ne part pas : attendre qu'il se taise, ou le taper. Un ordre en attente est
+     oublié (redire « suis-moi ») au bout de 30 s, par tout STOP, **Route ON**, la pause du chat ou le corps sûr
+     pas armé, et si Didier n'a pas fini en 5 s de transcrire ce qu'il a entendu en parlant. Sim seulement
+     (`CHAT_SUIVI`, surcouches banc et tête, avec `CHAT_MOUVEMENT`).
   4. Au clavier : **Entrée** met le curseur dans le champ de texte (« Dire » envoie) ; **Échap** en
      sort, les flèches marchent de nouveau ; **Échap** partout ailleurs = **STOP**. Un « stop » tapé
-     pendant que Didier parle attend la fin de sa réplique : pour arrêter tout de suite, Échap hors du champ.
+     (« Didier, arrête ! » aussi, mais rien d'autre dans la phrase) arrête tout de suite, même pendant que Didier
+     parle ou réfléchit : il se tait, puis répond (T231). Chat OFF aussi ; la réponse attend alors la reprise. « Ne me suis plus » tapé coupe le suivi
+     tout de suite aussi, sans le faire taire. Ce que tu avais tapé AVANT le « stop » ne fait plus rien partir.
   À côté du bouton, un texte (`follow_info`) dit ce qu'il fait, ou pourquoi il s'est arrêté. « refusé : le
   corps sûr n'est pas armé » : « Réarmer ». « la route n'a pas été coupée à temps » : elle conduit encore.
   « la vision n'est pas sur la caméra de Didier (Gazebo) » : bouton « Gazebo » du panneau caméra, puis
@@ -1518,8 +1606,8 @@ La surcouche banc donne au conteneur `robot` le socket PipeWire, `asound-pc.conf
 est suivi au son suivant, sans redémarrer `robot`. Séance muette (`--muet`) : `robot/mpg123-muet`,
 rien ne sort. Sans surcouche banc (fumée) : inchangé, aucun son.
 Limites :
-- le « stop » dit à voix haute ne coupe pas un son qui déborde de sa séquence déjà finie (T175) ;
-  les autres « stop » coupent le son en moins d'une demi-seconde (mesuré en sim le 25/12) ;
+- un « stop », dit ou cliqué, coupe le son en moins d'une demi-seconde (mesuré en sim le 25/12 pour la
+  page) ; dit à voix haute, il coupe aussi la séquence en scène, même lancée depuis la page (T175) ;
 - avec le micro de confiance (défaut du banc, `CHAT_MICRO_CONFIANCE=true`), un son de séquence ne
   ferme PAS le micro : sur haut-parleurs, Didier peut s'entendre ; au casque, sans effet ;
 - ce n'est pas le son du robot réel : le Pi garde `mpg123` et sa carte.
@@ -1594,8 +1682,13 @@ n'affiche **pas** les pannes tirées : David joue sans savoir.
   relance pas non plus (politique du régisseur : jamais contre une route OFF).
   Tué **en plein geste** (ou pendant le pivot d'une lubie), le pilote de route ne dit jamais l'issue : à sa renaissance (cause
   « boot ») le jeu déclare le geste abandonné (« ton corps redémarrait ») et n'arme aucune reprise (T160).
+  Régisseur mort ou figé plus de 1 s : le pilote coupe de lui-même (« régisseur muet » dans son journal, cause
+  « muet »). C'est comme un STOP de David : rien ne repart sans son GO, même au retour du régisseur. Figé, il revient de
+  lui-même ; **mort, il ne renaît pas seul** : relancer la répétition, puis GO (T274).
+  Relancé seul, il reprend du pilote la vitesse que David avait réglée, et son arrêt s'il y en avait un (T280).
+  Si le GO ne suffit pas (STOP en plein trajet, puis régisseur relancé : T281), remettre **Route ON**, puis GO.
   Un arrêt vocal se lève en **bougeant** le fader/slider (une valeur identique ne
-  lève rien), ou par « go ».
+  lève rien : le régisseur remet aussitôt le pilote à 0), ou par « go ».
 
 **Ticket « Noter un problème » (08/11)** : champ du bandeau de la page scène, utilisable sans
 la main. Le pont écrit un JSON dans `log/tickets/` (texte, heure, topics visibles — jamais
@@ -1745,11 +1838,12 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   `test_reglages.py`.
 
 **Vérification rejouable** (dans le conteneur `monde`, les commandes ci-dessus
-lancées ; ≈ 16 min ; le script fait lui-même la mise en route et échoue s'il
+lancées ; ≈ 17 min ; le script fait lui-même la mise en route et échoue s'il
 ne lit pas `route_state`) :
 `docker exec didier-sim-monde bash /home/ros2_ws/validate-jeu-a1.sh`.
 Le script contient sa propre perception scriptée et joue la console et la bouche ;
-il rend T1-T7 (spec §6) et un code de retour. La séance Chantiers est vérifiée par
+il rend T1-T7 (spec §6) et un code de retour. T2 vérifie aussi que l'impro reste
+allumée tout le jeu, puis qu'éteinte à la fin elle ne laisse passer aucune initiative en 60 s. La séance Chantiers est vérifiée par
 `validate-rehearsal-chantiers.sh` (V-R3), elle aussi avec le sélecteur depuis L5-3 ; ses
 verdicts sur les lubies du scénario sont supprimés avec elles (L5-3b, `docs/tickets.md`, T55).
 
@@ -1830,7 +1924,7 @@ du 28/11 au matin jusqu'à F2. Étude : `docs/etudes/etude-fumee.md` §8 bis.
 Un programme (`python3 -m fumee`, `machines/sim/fumee/`, zéro token) rejoue sur `origin/main` toutes
 les épreuves de la sim et compare chaque compteur à une valeur **gravée dans son plan**
 (`machines/sim/fumee/plan.toml`) : namespace 5, catalogue 4, `parle` 3 états, édition 13, machines 6,
-sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, bugs 59, objets 13, conversation 20. Il
+sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, bugs 73, objets 13, conversation 20. Il
 **mesure, il ne juge pas** ; un agent n'intervient que pour lire une page rouge. Pourquoi :
 l'environnement bouge sans commit (paquets Gazebo, Docker, charge du PC — V-R3 est tombé de 21/21 à
 18/21 le 06/11 sans régression du code) et chaque lot payait ≈ 1 h d'épreuves. L'ancien script
@@ -2040,11 +2134,11 @@ contrat de `/api/audio`, page, Tester / Re-détecter devant une FAUSSE veille su
 aucun casque ; une vraie veille qui tourne rend l'épreuve « banc faux ») → **sim relancée sur le monde `stage`,
 `validate-corps-sur.sh` (CS, A0-4, 25 verdicts, rouge BLOQUANT, ≈ 15 min ; section « Corps sûr »)**
 → **sim relancée sur `chantiers`, régisseur de pannes (scénario `demo`) puis `validate-rehearsal-faults.sh`
-(V-R2, au plan depuis F2 le 28/11, 12 verdicts ≈ 3 min : chien de garde, reboot sous un STOP de David
+(V-R2, au plan depuis F2 le 28/11, 13 verdicts ≈ 3 min : régisseur gelé → route coupée jusqu'au GO de David, reboot sous un STOP de David
 — relance retenue, Didier immobile — puis GO, couverture des pannes ; épreuve `pannes`)**
 → sim relancée sur `chantiers`, régisseur (`monde`) + regard (`robot`) puis
 `validate-rehearsal-chantiers.sh` (V-R3) → sim relancée, `validate-jeu-a1.sh` (A1) → sim relancée,
-`validate-bugs.sh` (BUGS, 59 verdicts ≈ 9 min, épreuve `bugs`, ci-dessous) → sim relancée
+`validate-bugs.sh` (BUGS, 73 verdicts ≈ 16 min, épreuve `bugs`, ci-dessous) → sim relancée
 AVEC LA TÊTE, `validate-conversation.sh` (CONV, 16/11, ci-dessous). La chaîne roues n'est plus
 lancée par la fumée : elle fait partie du bringup du robot (corps sûr compris). ≈ 80-85 min.
 
@@ -2056,12 +2150,14 @@ fichiers. Les roues se jugent sur `cmd_vel` (la consigne finale des moteurs) et 
 dérivée des positions de `ground_truth/odom` ; « à zéro » = 0,03 m/s et 0,05 rad/s au plus.
 
 - **B7** d'abord (les bugs joués ensuite compteraient dans sa limite de 3 par quart d'heure), Didier sur sa
-  route : rien ne sort interrupteur éteint puis sous le « stop » de David (20 s chacun) ; après « go » un
-  bug sort seul (200 s au plus), annoncé 2 s avant sa halte.
+  route : impro éteinte, aucune initiative en 60 s (séquence, lubie, approche, bug, geste, parole spontanée ;
+  l'ennui est plein en 10 s, plusieurs manqueraient) ; allumée sous le « stop » de David, aucun bug en 20 s ;
+  après « go » un bug sort seul (200 s au plus), annoncé 2 s avant sa halte. Le bug seul suivant (3 min après) est
+  coupé en plein pivot par « off » : roues à zéro en 0,5 s, puis 60 s sans reprise ni initiative.
 - **B8**, deux fois (le bug parti seul, puis le plus court lancé de la page) : à zéro en moins de 1 s et
   avant le premier pivot, pivote vraiment (≥ 20°), repart seul en 45 s au plus.
 - Route éteinte, chaque fichier de `bugs-joues/` lancé par `animation` : **B1** cou ou bras ≥ 10° ; **B2**
-  chaque son ordonné et lancé sans erreur, 4 s d'affilée au plus ; **B3** visage et rubans hors
+  chaque son ordonné et lancé sans erreur, 4 s d'affilée au plus (43 s pour une danse) ; **B3** visage et rubans hors
   `default` ; **B4** tourne d'au moins 20°, essieu (10 cm devant `base_link`) à 0,15 m au plus, finit à
   20° au plus de son cap (modulo 360° ; 10 % de la rotation nette pour `mise_a_jour`), à l'arrêt ; **B5** durée à 1 s près, puis cou et bras au repos,
   visage et rubans rendus ; **B9** sa consigne sur `chat_prompt`, une fois, à l'heure ± 0,5 s (aucune
@@ -2402,7 +2498,7 @@ ne tourne pas (`chat_enabled` défaut false côté vision).
 
 Panneau Technique → « Personnalité » : trois boutons (Bougon / Naïf /
 Vantard) publient le nom de variante sur le topic `persona`, consommé par
-`chat_node` (Pi vision, cf. `vision/ai/personas.py` — brouillons d'atelier à
+`chat_node` (Pi vision, cf. `packages/didier_vision/didier_vision/textes/personnalites.md` — brouillons d'atelier à
 valider avec David). Chaque changement recompose le system prompt et ouvre
 une **nouvelle session de conversation** (l'historique de l'ancien
 personnage est abandonné — sinon Didier serait schizophrène) ; re-cliquer la

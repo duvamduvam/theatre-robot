@@ -46,6 +46,9 @@ from theatre_contrats import topics
 CMD_VEL_MUX_TOPIC = "cmd_vel_mux"
 CMD_VEL_TOPIC = "cmd_vel"
 TICK_PERIOD_S = 0.05  # 20 Hz
+# T307 (31/12) : UNE consigne en attente, la dernière. Avec dix, un nœud retardé rejouait à la reprise des
+# consignes périmées, chacune réarmant les 400 ms. Reste au plus une ancienne, donc 400 ms de mouvement.
+PROFONDEUR_CONSIGNES = 1
 BATTEMENT_TOPIC = topics.ROUES_BATTEMENT
 BATTEMENT_PERIOD_S = 0.2  # 5 Hz
 
@@ -62,8 +65,9 @@ class TwistDeadmanNode(Node):
         self.horloge = choisir_horloge(self.get_parameter("use_sim_time").value, self.get_clock(),
                                        Clock(clock_type=ClockType.STEADY_TIME))
 
-        self.publisher = self.create_publisher(Twist, CMD_VEL_TOPIC, 10)
-        self.subscription = self.create_subscription(Twist, CMD_VEL_MUX_TOPIC, self.listener_callback, 10)
+        self.publisher = self.create_publisher(Twist, CMD_VEL_TOPIC, PROFONDEUR_CONSIGNES)
+        self.subscription = self.create_subscription(Twist, CMD_VEL_MUX_TOPIC, self.listener_callback,
+                                                     PROFONDEUR_CONSIGNES)
         self.timer = self.create_timer(TICK_PERIOD_S, self.timer_callback, clock=self.horloge)
 
         self.battement_publisher = self.create_publisher(

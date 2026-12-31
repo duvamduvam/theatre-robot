@@ -34,15 +34,15 @@ def fichiers_de_l_arbre_git():
     return sorted({c for c in sortie.decode("utf-8", "surrogateescape").split("\0") if c})
 
 
-def test_le_manifeste_porte_les_265_audios():
+def test_le_manifeste_porte_les_267_audios():
     # Gravé le 14/11 (254 .mp3/.wav sortis du dépôt), puis 22/11 : + 3 sons de synthèse des
     # bugs joués (bugs-joues/*.wav, lot I0) = 257 ; 29/11 (ménage demandé par David) : − 19,
     # tout random/ (10) et song/ (6), la copie didier20/.attachments.372811/, un enregistrement
     # brut d'eternel-short/ et le doublon effects/applause.wav (archivés hors dépôt,
     # medias-prives/archives/audios-retires-2026-11-29/). 25/12 : + 14 sons des huit bugs joués
-    # (lot B2) = 252. 26/12 : + 13 sons des quatre partitions (lot B5c) = 265.
+    # (lot B2) = 252. 26/12 : + 13 sons des quatre partitions (lot B5c) = 265. 27/12 : + 2 extraits des danses = 267.
     # Un audio ajouté : regraver ce nombre.
-    assert len(MANIFESTE) == 265
+    assert len(MANIFESTE) == 267
     assert not any(a.startswith(("random/", "song/")) or "/.attachments" in a for a in MANIFESTE)
     assert sorted(a for a in MANIFESTE if a.startswith("bugs-joues/")) == [
         "bugs-joues/begaiement.wav", "bugs-joues/bips-mise-a-jour.wav", "bugs-joues/bras-clonk.wav",

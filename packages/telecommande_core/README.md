@@ -34,7 +34,7 @@ que l'état et le diagnostic.
 | `telecommande/sim/toucher` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_TOUCHER` — `{"x", "y"}` en pixels. Les trois `sim/*` n'existent qu'avec le pilote `sim` (refusé hors domaine 43) : avec le pilote matériel, aucun abonnement (`abonner_sim`, D42, L5-1b) |
 | `telecommande/sim/manche` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_MANCHE` — la position du manche d'essai en [-1, 1] : `{"x", "y"}` (boîtier) ou `{"gauche", "droite"}` (faders) ; s'en taire = manche muet |
 | `telecommande/sim/figer` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_FIGER` — `{"ms"}` (1 à 5 000) : le prochain rendu bloque, comme un framebuffer figé |
-| `cmd_vel_remote` | `geometry_msgs/Twist` | sortie, 20 Hz armé | `volatile(10)` | `topics.CMD_VEL_REMOTE` — l'entrée `remote` de `twist_mux` (priorité 100, délai 0,5 s, hors corps sûr ; gravé avec `didier_drive/config/twist_mux.yaml`) |
+| `cmd_vel_remote` | `geometry_msgs/Twist` | sortie, 20 Hz armé | `volatile(1)` | `topics.CMD_VEL_REMOTE` — l'entrée `remote` de `twist_mux` (priorité 100, délai 0,5 s, hors corps sûr ; gravé avec `didier_drive/config/twist_mux.yaml`) |
 | `diagnostics` | `DiagnosticArray` | sortie, 1 Hz | fiable, 10 | — statut `telecommande` : ERROR dès qu'une famille n'est pas `ok` (« toucher absent »), par la règle du gabarit |
 | `audio`, `animation` | `StringTime` | sortie | `volatile(10)` | `topics.AUDIO`, `ANIMATION` — « Envoyer » (avec `time` = la durée en ms) et « Coupe » |
 | `designate` | `StringTime` | sortie | `volatile(10)` | `topics.DESIGNATE` — le topic EXISTANT de la vision (`person_tracker_node`) : `"on"` (C'EST MOI) ou `"off"` (REGARD LIBRE), touches du gant |
@@ -140,8 +140,7 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    coupure de moins d'une seconde arrête Didier à 400 ms puis le laisse repartir au retour, manche
    encore en main ; un lien coupé dans un seul sens (la télécommande entend le robot, pas l'inverse)
    arrête Didier par le deadman, mais la télécommande reste armée ; `cmd_vel_remote` est fiable,
-   profondeur 10 : au retour d'un lien, jusqu'à dix Twist en attente partent d'un coup (après un
-   désarmement, les cinq derniers sont les zéros). **Anti-rebond** (relecture adverse de L4b) : pendant 1 s après un
+   profondeur 1 (T307) : au retour d'un lien, seul le dernier Twist part (après un désarmement, un zéro). **Anti-rebond** (relecture adverse de L4b) : pendant 1 s après un
    STOP ou un désarmement, armer et GO sont refusés (« arrêté à l'instant ») — un second contact sur
    Lâcher ou sur le pied STOP ne réarme pas et n'envoie pas GO. Un GO touché à l'écran moins de 1 s après
    l'image où il est apparu (pied passé à GO pour n'importe quelle cause, tuile « lance la séance ») est

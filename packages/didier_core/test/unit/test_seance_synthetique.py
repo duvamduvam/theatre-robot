@@ -325,6 +325,13 @@ def test_seance_avec_david_sans_panne_technique_par_defaut():
     assert ss.scenario_regie({"nom": "n"}) == "chantiers"
 
 
+def test_seance_avec_david_dans_nantes_par_defaut():
+    """David, 28/12 ; la séance synthétique garde le décor des épreuves, et le dit."""
+    sh = (SIM / "seance-chantiers.sh").read_text(encoding="utf-8")
+    assert [li for li in sh.splitlines() if li.startswith("MONDE=")] == ["MONDE=nantes"]
+    assert (SIM / "seance-synthetique.py").read_text(encoding="utf-8").count('"--monde", "chantiers"]') == 1
+
+
 def test_l_outil_est_muet_par_defaut_et_le_dit_en_tete(tmp_path):
     src = (SIM / "seance-synthetique.py").read_text(encoding="utf-8")
     assert all(morceau in src for morceau in ('*(() if a.son else ("--muet",))', "muet=not a.son"))
@@ -502,3 +509,57 @@ def test_entendu_phantom_marque_une_fois_meme_apres_la_fin_ponctuelle():
     assert f.texte(_entendu("Il parle d'Astérix ?", 101.0)) == \
         "ENTENDU (david) : « Il parle d'Astérix ? » (injecté : phantom)"
     assert f.texte(_entendu("Il parle d'Astérix ?", 150.0)) == "ENTENDU (david) : « Il parle d'Astérix ? »"
+
+
+# --- STOP IMPRO (28/12) : éteinte au démarrage, l'outil l'allume comme David --------------------
+
+def _impro(valeur, cause):
+    return ligne("jeu/impro_state", json.dumps({"impro": valeur, "cause": cause, "t_ms": 1}))
+
+
+def _seance_impro(tmp_path, etats):
+    s = ss.Seance({"nom": "t", "monde": "chantiers", "pas": []}, POIS, tmp_path)
+    s.t0, s.emetteur = 100.0, FauxEmetteur({"ok": True, "qui": ["/didier/jeu_node"]})
+    for e in etats:
+        s.noter(e)
+    return s
+
+
+def test_l_impro_est_allumee_par_un_on_confirme(tmp_path):
+    s = _seance_impro(tmp_path, [_impro("on", "cmd")])
+    s.allumer_impro()
+    s.deroule.close()
+    assert s.emetteur.envois == [("jeu/impro", '"on"')]
+    assert "⚠️" not in (tmp_path / "deroule.md").read_text(encoding="utf-8")
+
+
+def test_l_impro_refusee_se_lit_dans_le_deroule(tmp_path, monkeypatch):
+    s = _seance_impro(tmp_path, [_impro("off", "corps_sur")])
+    monkeypatch.setattr(s, "attendre_jusqua", lambda cond, delai: cond())
+    s.allumer_impro()
+    s.deroule.close()
+    assert s.emetteur.envois == [("jeu/impro", '"on"')] * 3
+    assert "⚠️ impro pas allumée après 3 « on »" in (tmp_path / "deroule.md").read_text(encoding="utf-8")
+
+
+def test_le_deroule_dit_l_impro_a_chaque_changement():
+    f = ss.Formateur()
+    assert [f.texte(l) for l in (_impro("off", "demarrage"), _impro("on", "cmd"), _impro("on", "cmd"),
+                                 _impro("off", "sans_superviseur"))] == [
+        "IMPRO : off (demarrage)", "IMPRO : on (cmd)", None, "IMPRO : off (sans_superviseur)"]
+    assert "jeu/impro_state" in ss.JOURNAL and "jeu/impro_state" in ss.LATCHES
+
+
+def test_l_impro_s_allume_avant_le_premier_pas(tmp_path, monkeypatch):
+    fichier = tmp_path / "s.json"
+    fichier.write_text(json.dumps({"nom": "t", "monde": "chantiers", "pas": [{"attendre_s": 0}]}), encoding="utf-8")
+    fait = []
+    for nom in ("prendre_verrou", "rendre_verrou", "sim_deja_la", "attendre_processus", "attendre_tete",
+                "demarrer_enregistreur", "arreter_enregistreur"):
+        monkeypatch.setattr(ss, nom, lambda *a: None)
+    monkeypatch.setattr(ss.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(ss.Seance, "allumer_impro", lambda self: fait.append("impro"))
+    monkeypatch.setattr(ss.Seance, "jouer", lambda self: fait.append("pas"))
+    monkeypatch.setattr(ss.Seance, "dormir", lambda self, s: None)
+    assert ss.main([str(fichier), "--sortie", str(tmp_path / "sortie")]) == 0
+    assert fait == ["impro", "pas"]

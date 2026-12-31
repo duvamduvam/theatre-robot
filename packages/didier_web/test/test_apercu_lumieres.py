@@ -199,11 +199,12 @@ def test_bugs_joues_pour_la_page():
     page = lecture_donnees.bugs_joues(MONO / "data", dossier_audios_prives())
     assert page["refuses"] == []
     assert [b["id"] for b in page["acceptes"]] == ["begaiement", "coupure", "court_circuit",
-                                                    "faux_redemarrage", "mise_a_jour", "tete_figee", "tic"]
+                                                    "danse_reality", "danse_staying_alive", "faux_redemarrage", "mise_a_jour", "tete_figee", "tic"]
+    assert [b["id"] for b in page["acceptes"] if b["danse"]] == ["danse_reality", "danse_staying_alive"]
     # Sans `avis` : il change à chaque séance de David (test_avis_bugs.py).
     assert {cle: v for cle, v in page["acceptes"][1].items() if cle != "avis"} == {
         "id": "coupure", "desc": "noir, bras tombés, tête pendante ; il sursaute et se cherche en tournant",
-        "apres_protocole_camera": True, "duree_s": 16.0, "direction": "Tu as eu un trou noir. Tu ne sais plus où tu es, ni "
+        "danse": False, "apres_protocole_camera": True, "duree_s": 16.0, "direction": "Tu as eu un trou noir. Tu ne sais plus où tu es, ni "
         "depuis quand. Tu soupçonnes quelqu'un du public de t'avoir débranché exprès.",
         "pistes": ["audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights",
                    "wheels"]}
@@ -246,3 +247,14 @@ def test_toutes_les_methodes_du_contrat_se_dessinent():
     for methode, pixels in zip(METHODES_LUMIERE, resultats):
         assert len(pixels) == 160 and all(len(p) == 3 and all(0 <= c <= 255 for c in p) for p in pixels), methode
         assert any(p != [0, 0, 0] for p in pixels), "{} : rien d'allumé à 1234 ms".format(methode)
+
+
+@pytest.mark.parametrize("entree", [["joie"], {"duration": {"ms": 3}}, {"duration": "vite"}, None])
+def test_une_expression_mal_formee_ne_leve_pas(tmp_path, entree):
+    """Revue externe du 31/12 (5.8) : l'exception tuait le fil ROS du pont, la page restant ouverte."""
+    for nom in apercu_lumieres.FICHIERS:
+        shutil.copy(JSON / nom, tmp_path / nom)
+    a = Apercu(tmp_path, 0)
+    (tmp_path / "expressions.json").write_text(json.dumps({"joie": entree}))
+    a.recevoir_visage("joie", 0, 10)
+    a.instant(20)

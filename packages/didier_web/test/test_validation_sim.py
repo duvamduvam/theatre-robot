@@ -5,6 +5,8 @@ roues ; min(duration, 10 s) pour une expression ou une lumière), codes GRAVÉS.
 """
 import json
 import os
+import subprocess
+from types import SimpleNamespace
 
 import pytest
 import rclpy_factice
@@ -13,6 +15,7 @@ from didier_core.robot_config import config
 from didier_core.robot_static import LOGGING_FILE_NAME
 from didier_web import validation_sim
 from didier_web.validation_sim import Journal, Observateur
+from test_accuse_stop import STATIC, node
 from theatre_contrats import donnees
 
 SIM = {"ROS_DOMAIN_ID": "43"}
@@ -25,6 +28,7 @@ EXPRESSIONS = {"joie": {"duration": 2000, "loop": True, "mouths": [], "left_eyes
 LUMIERES = {"calme": {"duration": 1000, "loop": False, "sequences": {"bleu": 1}}}
 LIGNE_INFO = "2026-11-12 20:35:29,559 face_sim_node Face update |100: INFO\x1b[32m ok\x1b[0m\n"
 LIGNE_ERREUR = "2026-11-12 20:35:30,000 animation_node AnimationsNode cb |108: ERROR\x1b[31m boum\x1b[0m\n"
+NON_LU = "journal absent au départ, tourné ou raccourci pendant le jeu : erreurs non lues"
 LIGNE_ERREUR_VISAGE = "2026-11-12 20:35:30,000 face_sim_node Face update |99: ERROR\x1b[31m boum\x1b[0m\n"
 
 
@@ -60,6 +64,13 @@ def jouer(obs, nom, debut, fin):
     return obs.etat_animation(fin, "")
 
 
+def avancer(obs, t):
+    """La piste de `roule` jouée par toute la chaîne : demandée, passée par le corps sûr, reçue aux roues."""
+    obs.roues_anim("demande", 0.2, 0.0)
+    obs.roues_anim("sortie", 0.2, 0.0)
+    obs.cmd_vel(t, False)
+
+
 def codes(verdicts):
     return [(v["kind"], v["name"], v["code"], v["ok"]) for v in verdicts]
 
@@ -87,7 +98,7 @@ def test_codes_graves():
         "tamponnee", "deja_tamponnee", "interrompue", "trop_longue", "erreur_journal", "noeud_absent",
         "roues_sans_cmd_vel", "roues_non_arretees", "absente", "homonyme", "erreur_ecriture")
     assert validation_sim.CODES_ROUES == (
-        "roues_validees", "deja_validees", "non_rejouee", "sans_roues", "absente", "nom_invalide",
+        "roues_validees", "deja_validees", "non_rejouee", "version_changee", "sans_roues", "absente", "nom_invalide",
         "payload_invalide", "erreur_ecriture")
     assert validation_sim.CODES_AVIS == (
         "avis_note", "avis_invalide", "pas_un_bug", "absente", "nom_invalide", "payload_invalide", "erreur_ecriture")
@@ -152,6 +163,14 @@ def test_ecriture_retire_les_orphelines(banc):
         "rejeu": donnees.empreinte_contenu("sequence", "essai/calme", racine)}}, "expression": {}, "lumiere": {}}
 
 
+def test_geste_compose_ni_tampon_ni_plainte_mais_il_coupe_le_jeu_en_cours(banc):
+    """T251 : « absente » à chaque geste inventé, du bruit sur la page."""
+    obs, _, _, _ = banc
+    assert obs.etat_animation(0, "geste-libre") == obs.etat_animation(3000, "") == []
+    obs.etat_animation(4000, "calme")
+    assert codes(obs.etat_animation(5000, "geste-libre")) == [("sequence", "essai/calme", "interrompue", False)]
+
+
 def test_sequence_absente_ou_homonyme_jamais_tamponnee(banc):
     obs, racine, _, _ = banc
     assert codes(obs.etat_animation(0, "inconnue")) == [("sequence", "inconnue", "absente", False)]
@@ -181,13 +200,30 @@ def test_erreur_anterieure_au_depart_ignoree(banc):
     assert codes(jouer(obs, "calme", 0, 4000)) == [("sequence", "essai/calme", "tamponnee", True)]
 
 
-def test_journal_tourne_pendant_le_jeu_relu_depuis_le_debut(banc):
+def test_journal_raccourci_pendant_le_jeu_refuse(banc):
     obs, _, journal, _ = banc
     with open(journal, "a", encoding="utf-8") as f:
         f.write(LIGNE_INFO * 10)
     assert obs.etat_animation(0, "calme") == []
-    journal.write_text(LIGNE_ERREUR, encoding="utf-8")  # rotation : fichier neuf, plus court
-    assert codes(obs.etat_animation(4000, "")) == [("sequence", "essai/calme", "erreur_journal", False)]
+    journal.write_text(LIGNE_ERREUR, encoding="utf-8")  # même fichier, vidé puis réécrit
+    v, = obs.etat_animation(4000, "")
+    assert (v["code"], v["detail"]) == ("erreur_journal", [NON_LU])
+
+
+def test_journal_remplace_par_un_plus_long_ou_absent_au_depart(banc):
+    """Même chemin, autre fichier : la taille seule ne le dit pas, et les erreurs de l'ancien sont perdues."""
+    obs, racine, journal, _ = banc
+    assert obs.etat_animation(0, "calme") == []
+    journal.rename(racine / "robot.log.2026-12-30")
+    journal.write_text(LIGNE_INFO * 20, encoding="utf-8")
+    v, = obs.etat_animation(4000, "")
+    assert (v["code"], v["detail"]) == ("erreur_journal", [NON_LU])
+    journal.unlink()
+    assert obs.etat_animation(5000, "calme") == []
+    journal.write_text(LIGNE_INFO, encoding="utf-8")
+    v, = obs.etat_animation(9000, "")
+    assert (v["code"], v["detail"]) == ("erreur_journal", [NON_LU])
+    assert not (racine / "json/validations-sim.json").exists()
 
 
 def test_les_noeuds_surveilles_sont_ceux_du_vrai_bringup():
@@ -218,7 +254,7 @@ def test_noeud_disparu_pendant_le_jeu(banc):
 def test_roues_arretees_une_seconde_apres_la_fin(banc):
     obs, racine, _, _ = banc
     assert obs.etat_animation(0, "roule") == []
-    obs.cmd_vel(500, False)
+    avancer(obs, 500)
     assert obs.etat_animation(4000, "") == []      # en attente du cmd_vel nul
     obs.cmd_vel(4400, True)
     assert obs.tic(4999) == []
@@ -233,7 +269,19 @@ def test_roues_encore_en_mouvement(banc):
     obs.cmd_vel(500, True)
     obs.etat_animation(4000, "")
     obs.cmd_vel(4900, False)
-    assert codes(obs.tic(5000)) == [("sequence", "essai/roule", "roues_non_arretees", False)]
+    assert obs.tic(6499) == []
+    assert codes(obs.tic(6500)) == [("sequence", "essai/roule", "roues_non_arretees", False)]
+
+
+def test_l_arret_est_attendu_plus_longtemps_dans_une_sim_lente(banc):
+    """À 0,45 du temps réel, le zéro du deadman (0,4 s de sim) et ses retards passent 1 s d'ici."""
+    obs, _, _, _ = banc
+    obs.etat_animation(0, "roule")
+    avancer(obs, 500)
+    obs.etat_animation(4000, "")
+    assert obs.tic(5000) == []
+    obs.cmd_vel(6200, True)
+    assert codes(obs.tic(6300)) == [("sequence", "essai/roule", "tamponnee", True)]
 
 
 def test_roues_sans_cmd_vel_pendant_le_jeu(banc):
@@ -241,7 +289,200 @@ def test_roues_sans_cmd_vel_pendant_le_jeu(banc):
     obs.cmd_vel(-100, True)   # reçu AVANT le départ : ne prouve pas que la chaîne tourne
     obs.etat_animation(0, "roule")
     obs.etat_animation(4000, "")
-    assert codes(obs.tic(5000)) == [("sequence", "essai/roule", "roues_sans_cmd_vel", False)]
+    assert codes(obs.tic(6500)) == [("sequence", "essai/roule", "roues_sans_cmd_vel", False)]
+
+
+@pytest.mark.parametrize("pendant, apres, code", [
+    ([(10, True)], [], "roues_sans_cmd_vel"),                             # 5.9 : un seul zéro, à 10 ms
+    ([], [(4500, True)], "roues_sans_cmd_vel"),                           # 5.9 : premier zéro après le jeu
+    ([(500, True), (2000, True)], [(4500, True)], "roues_sans_cmd_vel"),  # T302 : resté nul, piste non nulle
+    ([(500, False), (2000, True)], [], "roues_non_arretees"),             # zéro d'avant la fin : arrêt non observé
+    ([(500, False), (3999, True)], [], "roues_non_arretees"),
+    ([(500, False), (600, None)], [(4500, True)], "roues_sans_cmd_vel"),  # NaN pendant le jeu
+    ([(500, False)], [(4500, True), (4600, None)], "roues_non_arretees"),  # NaN à la fin
+    ([(500, False)], [(4000, True)], "tamponnee"),                        # zéro à l'instant de la fin
+])
+def test_roues_mouvement_vu_puis_arret_vu(banc, pendant, apres, code):
+    obs, racine, _, _ = banc
+    obs.cmd_vel(-50, False)                                               # d'avant le départ : ne compte pas
+    obs.etat_animation(0, "roule")
+    for t, nul in pendant:
+        if nul is False:
+            avancer(obs, t)
+        obs.cmd_vel(t, nul)
+    obs.etat_animation(4000, "")
+    for t, nul in apres:
+        obs.cmd_vel(t, nul)
+    v = obs.tic(5000) or obs.tic(6500)
+    assert codes(v) == [("sequence", "essai/roule", code, code == "tamponnee")]
+    assert (racine / "json/validations-sim.json").exists() is (code == "tamponnee")
+
+
+def test_piste_roues_nulle_n_exige_pas_de_mouvement(banc):
+    obs, racine, _, _ = banc
+    ecrire(racine, "json/sequences/essai/arret.json", {"keys": "A1", "duration": 4000, "wheels": [[0.5, [0, 0]]]})
+    obs.etat_animation(0, "arret")
+    obs.cmd_vel(500, True)
+    obs.etat_animation(4000, "")
+    obs.cmd_vel(4050, True)
+    assert codes(obs.tic(5000)) == [("sequence", "essai/arret", "tamponnee", True)]
+    # Chaîne muette pendant le jeu, un zéro ensuite : rien n'a été observé, même sans mouvement écrit.
+    ecrire(racine, "json/sequences/essai/arret.json", {"keys": "A1", "duration": 4100, "wheels": [[0.5, [0, 0]]]})
+    obs.etat_animation(10000, "arret")
+    obs.etat_animation(14100, "")
+    obs.cmd_vel(14200, True)
+    assert codes(obs.tic(15100)) == [("sequence", "essai/arret", "roues_sans_cmd_vel", False)]
+
+
+# --- le mouvement se juge à la sortie du corps sûr (T302, T305) ; les vraies pistes de bug1 et moon-walk
+ARME_AVEUGLE = {"etat": "ARME", "vue": {"avant": True, "arriere": False}}
+ARME_VOYANT = {"etat": "ARME", "vue": {"avant": True, "arriere": True}}
+VERROU = {"etat": "VERROU", "vue": {"avant": True, "arriere": False}}
+BUG1 = {"duration": 4000, "wheels": [[0, [-0.6, -0.6]], [0.5, [0, 0]]]}
+MOON_WALK = {"duration": 4000, "wheels": [[0.2, [0, 0]], [0.6, [-0.4, -0.4]], [1, [0.4, 0.4]], [1, [0, 0]]]}
+MIXTE = {"duration": 4000, "wheels": [[0.1, [0.4, 0.4]], [0.3, [-0.4, -0.4]], [0.5, [-0.3, 0.3]], [0.7, [0, 0]]]}
+AVANCE, RECUL, GAUCHE, ARC_RECUL, NUL = (0.4, 0.0), (-0.4, 0.0), (0.0, 1.0), (-0.3, -1.0), (0.0, 0.0)
+MIXTES = [AVANCE, RECUL, GAUCHE, NUL]
+AVANCES = {"duration": 4000, "wheels": [[0.1, [0.4, 0.4]], [0.2, [0.4, 0.4]], [0.3, [0.4, 0.4]], [0.4, [0.4, 0.4]], [0.5, [0, 0]]]}
+
+
+@pytest.mark.parametrize("sequence, demandes, sorties, etats, code, averti", [
+    (BUG1, [RECUL, NUL], [NUL, NUL], [ARME_AVEUGLE], "tamponnee", True),
+    (MOON_WALK, [NUL, RECUL, NUL], [NUL], [ARME_AVEUGLE], "tamponnee", True),
+    (MIXTE, MIXTES, [AVANCE, NUL, GAUCHE, NUL], [ARME_AVEUGLE, ARME_AVEUGLE], "tamponnee", True),
+    (MIXTE, MIXTES, MIXTES, [ARME_VOYANT], "tamponnee", False),                       # tout vu : rien à dire
+    (MIXTE, MIXTES, MIXTES, [VERROU], "roues_sans_cmd_vel", False),
+    (MIXTE, MIXTES, MIXTES, [ARME_VOYANT, VERROU, ARME_VOYANT], "roues_sans_cmd_vel", False),
+    # Comptées par sens : quatre avances demandées, une sortie. Une seule manquante : file de profondeur 1 (T307).
+    (AVANCES, [AVANCE] * 4, [AVANCE] + [NUL] * 3, [ARME_AVEUGLE], "roues_sans_cmd_vel", False),
+    (AVANCES, [AVANCE] * 4, [AVANCE] * 2, [ARME_AVEUGLE], "roues_sans_cmd_vel", False),
+    (AVANCES, [AVANCE] * 4, [AVANCE] * 3, [ARME_AVEUGLE], "tamponnee", False),
+    (AVANCES, [AVANCE] * 2, [AVANCE], [ARME_AVEUGLE], "tamponnee", False),
+    (AVANCES, [AVANCE], [NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),
+    (MIXTE, MIXTES + [GAUCHE] * 2, [AVANCE, NUL, GAUCHE, NUL, NUL, NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),
+    (MIXTE, MIXTES + [RECUL] * 3, [AVANCE, NUL, GAUCHE] + [NUL] * 4, [ARME_AVEUGLE], "tamponnee", True),
+    (MIXTE, MIXTES, [NUL, NUL, GAUCHE, NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),    # avance jamais vue
+    (MIXTE, MIXTES, [AVANCE, NUL, NUL, NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),    # rotation jamais vue
+    (MIXTE, [AVANCE, RECUL, NUL], [AVANCE, NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),  # jamais demandée
+    (BUG1, [NUL], [NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),                        # recul jamais demandé
+    (BUG1, [RECUL, NUL], [], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),                    # corps sûr muet
+    (BUG1, [RECUL, NUL], [NUL], [], "roues_sans_cmd_vel", False),                             # état jamais reçu
+    (BUG1, [RECUL, NUL], [NUL], [ARME_VOYANT], "roues_sans_cmd_vel", False),                  # retenu pour autre chose
+    (BUG1, [RECUL, NUL], [NUL], [ARME_AVEUGLE, VERROU, ARME_AVEUGLE], "roues_sans_cmd_vel", False),
+    (BUG1, [RECUL, NUL], [NUL], [VERROU, ARME_AVEUGLE], "roues_sans_cmd_vel", False),         # verrouillé au départ
+    (BUG1, [RECUL, NUL], [NUL], [None], "roues_sans_cmd_vel", False),
+    (BUG1, [RECUL, (float("nan"), 0.0)], [NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),
+    ({"duration": 4000, "wheels": [[0.1, [0, -0.6]], [0.5, [0, 0]]]}, [ARC_RECUL, NUL], [NUL], [ARME_AVEUGLE],
+     "tamponnee", True),
+])
+def test_mouvement_juge_a_la_sortie_du_corps_sur(banc, sequence, demandes, sorties, etats, code, averti):
+    obs, racine, _, _ = banc
+    ecrire(racine, "json/sequences/essai/piste.json", sequence)
+    if etats:
+        obs.corps_sur(etats[0])                    # latché : reçu avant le jeu
+    obs.etat_animation(0, "piste")
+    for cote, consignes in (("demande", demandes), ("sortie", sorties)):
+        for v, w in consignes:
+            obs.roues_anim(cote, v, w)
+    for etat in etats[1:]:
+        obs.corps_sur(etat)
+    obs.cmd_vel(500, False)                        # une autre source fait rouler : ne prouve rien pour la piste
+    obs.etat_animation(4000, "")
+    obs.cmd_vel(4100, True)
+    v, = obs.tic(5000)
+    assert (v["code"], v.get("avertissements")) == (code, ["recul_jamais_vu"] if averti else None), v
+    entree = registre(racine)["sequence"].get("essai/piste")
+    if code == "tamponnee":
+        attendue = {"rejeu": donnees.empreinte_contenu("sequence", "essai/piste", racine)}
+        assert entree == dict(attendue, avertissements=["recul_jamais_vu"]) if averti else entree == attendue
+    else:
+        assert entree is None
+
+
+@pytest.mark.parametrize("sorties, aux_roues, code", [
+    ([AVANCE, NUL], [True, True], "roues_sans_cmd_vel"),          # masquée après le corps sûr : cmd_vel resté nul
+    ([AVANCE, NUL], [True, False], "tamponnee"),
+])
+def test_une_consigne_sortie_du_corps_sur_doit_arriver_aux_roues(banc, sorties, aux_roues, code):
+    obs, _, _, _ = banc
+    obs.etat_animation(0, "roule")
+    for cote in ("demande", "sortie"):
+        for consigne in sorties:
+            obs.roues_anim(cote, *consigne)
+    for nul in aux_roues:
+        obs.cmd_vel(500, nul)
+    obs.etat_animation(4000, "")
+    obs.cmd_vel(4100, True)
+    assert codes(obs.tic(5000)) == [("sequence", "essai/roule", code, code == "tamponnee")]
+
+
+def test_l_avertissement_est_ecrit_sur_un_tampon_deja_a_jour(banc):
+    """Tamponnée avant T305, sans avertissement : le rejeu l'ajoute, garde le reste, puis n'écrit plus."""
+    obs, racine, _, _ = banc
+    ecrire(racine, "json/sequences/essai/recule.json", BUG1)
+    chemin = racine / "json/validations-sim.json"
+    rejeu = donnees.empreinte_contenu("sequence", "essai/recule", racine)
+    ecrire(racine, "json/validations-sim.json", {"version": 1, "sequence": {
+        "essai/recule": {"rejeu": rejeu, "roues": "R", "origine_roues": "heritee"}}})
+    obs.corps_sur(ARME_AVEUGLE)
+    for t, code in ((0, "tamponnee"), (10000, "deja_tamponnee")):
+        obs.etat_animation(t, "recule")
+        obs.roues_anim("demande", *RECUL)
+        obs.roues_anim("sortie", *NUL)
+        obs.cmd_vel(t + 500, True)
+        obs.etat_animation(t + 4000, "")
+        obs.cmd_vel(t + 4100, True)
+        v, = obs.tic(t + 5000)
+        assert (v["code"], v["avertissements"]) == (code, ["recul_jamais_vu"])
+        assert registre(racine)["sequence"]["essai/recule"] == {
+            "rejeu": rejeu, "roues": "R", "origine_roues": "heritee", "avertissements": ["recul_jamais_vu"]}
+        if t:
+            assert os.stat(chemin).st_mtime == 1
+        os.utime(chemin, (1, 1))
+
+
+def test_l_avertissement_suit_la_validation_des_roues_et_tombe_au_tampon_suivant(banc):
+    obs, racine, _, _ = banc
+    obs.corps_sur(ARME_AVEUGLE)
+
+    def rejouer(t, sorti):
+        obs.etat_animation(t, "recule")
+        obs.roues_anim("demande", *RECUL)
+        obs.roues_anim("sortie", *sorti)
+        obs.cmd_vel(t + 500, sorti == NUL)
+        obs.etat_animation(t + 4000, "")
+        obs.cmd_vel(t + 4100, True)
+        return obs.tic(t + 5000)[0]
+
+    ecrire(racine, "json/sequences/essai/recule.json", BUG1)
+    assert rejouer(0, NUL)["avertissements"] == ["recul_jamais_vu"]
+    for code in ("roues_validees", "deja_validees"):
+        v = valider(obs, "essai/recule")
+        assert (v["code"], v["avertissements"]) == (code, ["recul_jamais_vu"])
+    ecrire(racine, "json/sequences/essai/recule.json", dict(BUG1, duration=4001))
+    assert rejouer(10000, RECUL)["code"] == "tamponnee"
+    assert set(registre(racine)["sequence"]["essai/recule"]) == {"rejeu", "roues", "origine_roues"}
+    assert "avertissements" not in valider(obs, "essai/recule")
+
+
+@pytest.mark.parametrize("piste, attendu", [
+    ([[0, [0, 0]], [0.5, [0.0, 0.0]]], False), ([[0, "stop"]], False), ([], False), (None, False),
+    ([[0, [0, 0]], [0.5, [0, -0.1]]], True),
+])
+def test_demande_mouvement(piste, attendu):
+    assert validation_sim.demande_mouvement(piste) is attendu
+
+
+def test_journal_inaccessible_refuse_le_tampon(banc):
+    """5.10 : un journal illisible valait « aucune erreur »."""
+    obs, racine, journal, _ = banc
+    journal.unlink()
+    v, = jouer(obs, "calme", 0, 4000)
+    assert (v["code"], v["ok"]) == ("erreur_journal", False)
+    assert v["detail"][0].startswith("journal illisible : FileNotFoundError")
+    obs.commande(5000, "face", "joie")
+    assert codes(obs.tic(7000)) == [("expression", "joie", "erreur_journal", False)]
+    assert not (racine / "json/validations-sim.json").exists()
 
 
 # ================================================================ expressions et lumières
@@ -313,10 +554,11 @@ def test_roues_refusees_sans_rejeu_puis_validees(banc):
     v = valider(obs, "essai/roule")
     assert (v["id"], v["code"], v["ok"]) == ("v1", "non_rejouee", False)
     obs.etat_animation(0, "roule")
-    obs.cmd_vel(500, False)
+    avancer(obs, 500)
     obs.etat_animation(2000, "")          # interrompue : toujours pas rejouée
     assert valider(obs, "essai/roule")["code"] == "non_rejouee"
     obs.etat_animation(10000, "roule")
+    avancer(obs, 10500)
     obs.etat_animation(14000, "")
     obs.cmd_vel(14100, True)
     obs.tic(15000)
@@ -328,6 +570,32 @@ def test_roues_refusees_sans_rejeu_puis_validees(banc):
     # Retouche après validation : la version actuelle n'a pas été rejouée.
     ecrire(racine, "json/sequences/essai/roule.json", {**AVEC_ROUES, "duration": 3000})
     assert valider(obs, "essai/roule")["code"] == "non_rejouee"
+
+
+def test_la_version_vue_n_est_pas_celle_du_disque_refusee_meme_rejouee(banc):
+    """T296 : David a vu A ; B l'a remplacée ET a été jouée sans lui. Son clic vaut pour A seulement."""
+    obs, racine, _, _ = banc
+
+    def vue(debut):
+        obs.etat_animation(debut, "roule")
+        avancer(obs, debut + 500)
+        obs.etat_animation(debut + 4000, "")
+        obs.cmd_vel(debut + 4100, True)
+        return obs.tic(debut + 5000)[0]
+
+    def clic(empreinte):
+        return obs.valider_roues(json.dumps({"id": "v1", "name": "essai/roule", "empreinte": empreinte}))["code"]
+
+    a = vue(0)
+    assert a["code"] == "tamponnee" and a["empreinte"] == donnees.empreinte_contenu("sequence", "essai/roule", racine)
+    assert vue(10000) == {**a, "code": "deja_tamponnee"}
+    ecrire(racine, "json/sequences/essai/roule.json", {**AVEC_ROUES, "duration": 4001})
+    assert clic(a["empreinte"]) == "version_changee"
+    b = vue(20000)
+    assert b["code"] == "tamponnee" and b["empreinte"] != a["empreinte"]
+    assert [clic(a["empreinte"]), clic(None), clic("")] == ["version_changee"] * 3
+    assert "roues" not in registre(racine)["sequence"]["essai/roule"]
+    assert clic(b["empreinte"]) == "roues_validees"
 
 
 @pytest.mark.parametrize("brut, code", [
@@ -422,3 +690,71 @@ def test_le_noeud_enregistre_un_avis_et_publie_son_verdict(banc, monkeypatch):
         msg='{"id": "a1", "name": "bugs-joues/tic", "avis": "garder", "note": ""}'))
     assert [json.loads(m.msg)["code"] for m in noeud.publishers["validation_sim"].messages] == ["avis_note"]
     assert registre(racine)["sequence"]["bugs-joues/tic"]["avis"]["valeur"] == "garder"
+
+
+@pytest.mark.parametrize("v, w, nul", [(0.0, 0.0, True), (0.2, 0.0, False), (0.0, -0.3, False),
+                                       (float("nan"), 0.0, None), (0.0, float("nan"), None), (float("inf"), 0.0, None)])
+def test_le_noeud_ne_prend_pas_un_nan_pour_un_mouvement(banc, monkeypatch, v, w, nul):
+    _, racine, _, _ = banc
+    ros = rclpy_factice.installer(monkeypatch)
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    ros.parametres["data_dir"] = str(racine)
+    noeud = ros.importer("didier_web.validation_sim_node").ValidationSimNode()
+    noeud.abonnements["cmd_vel"].rappel(SimpleNamespace(linear=SimpleNamespace(x=v), angular=SimpleNamespace(z=w)))
+    assert noeud.observateur.dernier_cmd_vel[1] is nul
+
+
+def test_le_noeud_branche_les_deux_cotes_du_corps_sur(banc, monkeypatch):
+    """Vrai nœud : bug1 joué par les topics, recul retenu ; le verdict PUBLIÉ porte l'avertissement."""
+    _, racine, journal, noeuds = banc
+    ecrire(racine, "json/sequences/essai/recule.json", BUG1)
+    ros = rclpy_factice.installer(monkeypatch)
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    ros.parametres.update(data_dir=str(racine), journal=str(journal))
+    module = ros.importer("didier_web.validation_sim_node")
+    noeud = module.ValidationSimNode()
+    noeud.observateur.noeuds = lambda: noeuds
+    instant = [0]
+    monkeypatch.setattr(module, "_maintenant_ms", lambda: instant[0])
+
+    def recevoir(topic, valeur, t):
+        instant[0] = t
+        if isinstance(valeur, tuple):
+            m = SimpleNamespace(linear=SimpleNamespace(x=valeur[0]), angular=SimpleNamespace(z=valeur[1]))
+        else:
+            m = rclpy_factice.StringTime(msg=json.dumps(valeur))
+        noeud.abonnements[topic].rappel(m)
+
+    recevoir("corps_sur/etat", ARME_AVEUGLE, 0)
+    recevoir("animation_state", "recule", 0)
+    recevoir("cmd_vel_anim", RECUL, 10)
+    recevoir("cmd_vel_anim_sur", NUL, 11)
+    recevoir("cmd_vel", NUL, 12)
+    recevoir("animation_state", "", 4000)
+    recevoir("cmd_vel", NUL, 4050)
+    noeud._sur(noeud.observateur.tic, 5000)
+    v, = [json.loads(m.msg) for m in noeud.publishers["validation_sim"].messages]
+    assert (v["code"], v["avertissements"]) == ("tamponnee", ["recul_jamais_vu"])
+    assert noeud.abonnements["corps_sur/etat"].qos.durability == noeud.abonnements["animation_state"].qos.durability
+
+
+@node
+def test_la_page_dit_le_recul_jamais_vu():
+    """Le vrai surVerdictPorte de scene_editeur.js, joué par node."""
+    js = (STATIC / "scene_editeur.js").read_text(encoding="utf-8")
+    fonctions = [js[js.index(debut):].split("\n" + fin, 1)[0] + "\n" + fin
+                 for debut, fin in (("const LIBELLE_AVERTISSEMENT", "};"), ("function texteAlertes", "}"), ("function surVerdictPorte", "}"))]
+    script = """
+const dits = [], editeur = { attentes: {} }, familleEditeur = () => "sequence", nomEditeur = () => "bugs/bug1";
+const suivreRoues = () => {};
+const $ = () => ({ hidden: true }), afficherVerdictEditeur = (texte, ok) => dits.push([texte, ok]);
+""" + "\n".join(fonctions) + """
+const v = { kind: "sequence", name: "bugs/bug1", ok: true, code: "tamponnee", detail: [] };
+surVerdictPorte(v); surVerdictPorte({ ...v, avertissements: ["recul_jamais_vu"] });
+console.log(JSON.stringify(dits));"""
+    sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=False)
+    assert sortie.returncode == 0, sortie.stderr
+    assert json.loads(sortie.stdout) == [
+        ["porte sim : tamponnee — sequence bugs/bug1", True],
+        ["porte sim : tamponnee — sequence bugs/bug1\n⚠️ RECUL JAMAIS VU en sim : le corps sûr l'a retenu "
+         "(arrière non vu)", True]]

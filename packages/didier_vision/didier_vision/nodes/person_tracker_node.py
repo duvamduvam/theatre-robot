@@ -32,7 +32,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from theatre_interfaces.msg import StringTime
 from sensor_msgs.msg import CompressedImage, Image
-from theatre_contrats import qos, topics
+from theatre_contrats import designation, personnes, qos, topics
 
 from didier_vision.tracking.detector import MediaPipeDetector, open_camera
 from didier_vision.tracking.camera_source import (
@@ -41,7 +41,7 @@ from didier_vision.tracking.camera_source import (
     initial_source,
     image_to_bgr, resolve_source)
 from didier_vision.tracking.camera_switch import CAMERA_OFF, CAMERA_ON, decode_camera_enable
-from didier_vision.tracking.target_picker import TargetPicker
+from didier_vision.tracking.target_picker import TargetPicker, boites
 
 # Modèle téléchargé DANS L'IMAGE Docker (machines/vision/docker/Dockerfile, curl au build) : pas
 # de dépendance réseau au démarrage du node. Chemin par défaut du paramètre
@@ -218,6 +218,7 @@ class PersonTrackerNode(Node):
         # cf. target_picker), z=confiance. Consommé par person_follower
         # (dadou_robot_ros). Mêmes règles : silence = personne perdue.
         self._box_publisher = self.create_publisher(PointStamped, topics.VISION_PERSON_BOX, 10)
+        self._personnes_pub = self.create_publisher(StringTime, topics.VISION_PERSONNES, 1)
 
         # Désignation par bouton (cf. constante DESIGNATE_TOPIC) : bascule le
         # TargetPicker entre régime historique et cible verrouillée. QoS par
@@ -267,7 +268,8 @@ class PersonTrackerNode(Node):
     def _on_designate(self, ros_msg) -> None:
         """Active/désactive la désignation par bouton — même contrat que
         chat_node._on_chat_cmd (packages/didier_vision/didier_vision/nodes/chat_node.py) :
-        "on"/"off", JSON ou brut. PIÈGE ÉVITÉ : le décodage StringTime commun
+        "on"/"off", JSON ou brut, plus {"azimut": x} du suiveur (T241, lu par
+        theatre_contrats.designation). PIÈGE ÉVITÉ : le décodage StringTime commun
         du dépôt frère (dadou_robot_ros/robot/nodes/payload.py::decode) n'est
         PAS réutilisable ici — il importe didier_core.robot_static, un paquet ROS
         que vision n'a et ne doit PAS dépendre (dépôts frères indépendants).
@@ -286,7 +288,13 @@ class PersonTrackerNode(Node):
             self._picker.release()
             self.get_logger().info("désignation OFF : retour au choix historique (score * aire)")
         else:
-            self.get_logger().warning(f"commande designate inconnue : {raw!r}")
+            try:
+                azimut = designation.lire_azimut(raw)
+            except ValueError:
+                self.get_logger().warning(f"commande designate inconnue : {raw!r}")
+                return
+            self._picker.designate(azimut)
+            self.get_logger().info(f"désignation ON : verrouillage sur la personne à l'azimut {azimut:+.2f}")
 
     def _on_camera_enable(self, ros_msg) -> None:
         """Pose la CONSIGNE caméra ; l'ouverture/fermeture réelle se fait dans
@@ -443,6 +451,9 @@ class PersonTrackerNode(Node):
     def _on_timer(self) -> None:
         if not self._sync_camera():
             return  # coupée (ou en cours de réouverture) : AUCUNE publication
+        # T307 : la date de l'IMAGE, prise avant la lecture ; l'inférence peut durer, elle ne rajeunit pas la personne.
+        stamp = self.get_clock().now().to_msg()
+        debut = time.monotonic()
         frame = self._read_frame()
         if frame is None:
             return
@@ -455,12 +466,13 @@ class PersonTrackerNode(Node):
         height, width = frame.shape[:2]
         detections = self._detector.detect(frame)
         result = self._picker.update(detections, width, height)
+        if detections:
+            self._personnes_pub.publish(StringTime(msg=personnes.encoder(
+                boites(detections, width, height), (time.monotonic() - debut) * 1000, self._source_active), time=0, anim=False))
 
         if result is None:
             # Silence = personne perdue (contrat ARCHITECTURE.md) : ne rien publier.
             return
-
-        stamp = self.get_clock().now().to_msg()
 
         msg = PointStamped()
         msg.header.stamp = stamp

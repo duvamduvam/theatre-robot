@@ -3,8 +3,8 @@
  * Onglets du panneau de droite (27/12) : un seul sujet à la fois à côté de la scène. Un bloc
  * porte data-onglet (un ou plusieurs noms) et ne paraît que dans ces onglets ; `hidden` garde la
  * priorité (sim seulement, flux absents). Le choix est mémorisé.
- * ⚙ (28/12, demande de David) : fermé, il ne reste que Jouer et Bugs, et sous Bugs que les gros
- * boutons ; ouvert, tout ce qui porte data-config paraît (réglages, coulisses, technique, avis).
+ * ⚙ (28/12, demande de David) : fermé, il ne reste que Jouer, Bugs et Chorégraphies, et sous
+ * ces deux-là que les gros boutons ; ouvert, tout ce qui porte data-config paraît (réglages, coulisses, technique, avis).
  * Ce qui bouge dans un onglet fermé se voit quand même : pastille « non lu » sur Jouer, et corps
  * sûr en alerte dit sous l'image. AFFICHAGE SEUL : rien ici n'envoie de commande.
  */
