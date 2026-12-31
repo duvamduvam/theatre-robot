@@ -86,7 +86,7 @@ def joue(cas: dict, passe: int, avec: bool, situation_rue: str, dossier: str) ->
                 geste = ev.nom
         if tour.s_est_tu:
             ligne["a_qui"] = "silence confirmé"
-        ligne["ravise"] = tour._ravise
+        ligne["ravise"] = tour._doit_repondre
         ligne.update(tu=tour.s_est_tu, dit=dit, geste=geste, t_premier=t_premier)
     except llm_stream.EmptyReplyError as exc:
         ligne["erreur"] = f"EmptyReplyError {exc}"

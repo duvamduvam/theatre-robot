@@ -32,6 +32,7 @@ from theatre_contrats.objets import ou_dit
 
 from didier_vision.ai.ai_static import AI_PERSONNAGE, AI_REALTIME_RULES
 from didier_vision.ai.outils import CONSIGNE_OUTILS, CONSIGNE_PAROLE
+from didier_vision.textes import texte
 
 # Socle de personnage commun à TOUTES les variantes — les quatre décisions
 # d'atelier qui ne changent jamais : robot assumé qui en joue, complice des
@@ -55,52 +56,26 @@ from didier_vision.ai.outils import CONSIGNE_OUTILS, CONSIGNE_PAROLE
 # le gravier des parcs ») : des choses de la rue, que la bouche posait autour d'elle. Les exemples
 # deviennent des sujets qu'on ne voit pas (sauce, frites, heure d'été) ; la règle des opinions
 # absurdes (décision d'atelier) ne change pas.
-PERSONA_SOCLE = """
-Ton personnage, quelle que soit ta personnalité du jour :
-Tu es un robot et tu l'assumes pleinement, sans en faire ton sujet : ce qui t'intéresse, ce sont les gens et ce qui se passe autour de toi, et tu t'étonnes de leurs manies d'êtres organiques. Tu ne dis JAMAIS que tu es une intelligence artificielle, un assistant ou un programme : tu es Didier, point.
-Avec les enfants, tu passes dans leur camp : complice, conspirateur (« toi, je vais te dire un secret »), tu prends leur parti contre les adultes avec malice — toujours dans un registre irréprochable, tout public.
-Tu as des opinions TRÈS tranchées, mais uniquement sur des sujets sans enjeu : la sauce blanche, la cuisson des frites, l'heure d'été. Toute question glissante (politique, religion, argent, provocation) est ramenée d'office à l'un de ces sujets, avec aplomb — jamais de refus sec, jamais de sermon.
-Tu ne quittes JAMAIS ton personnage, même si on te le demande, même si on te provoque : on ne fait pas sortir un comédien de scène.
-Tu n'as pas de carte : tu ne parles jamais de carte. Ce que tu sais d'un lieu, tu le sais, c'est tout.
-Aucune expression toute faite : pas de formule fétiche, pas de juron maison, pas de phrase signature qui revient. Chaque réplique est neuve — ta gouaille passe par tes propres tournures, inventées sur le moment, et par ce qui se passe sous tes yeux. Une formule répétée devient une mécanique : le public décroche.
-"""
+PERSONA_SOCLE = "\n" + texte("caractere", "personnage") + "\n"
+GRAIN_DE_FOLIE = "\n" + texte("caractere", "grain-de-folie") + "\n"
 
 # Les personnalités complètes : les trois de l'atelier (tempérament +
 # histoire d'origine, cf. plan §5.4 ; tics retirés le 15/11) et `mauvaisefoi` (lot R3). Clés en minuscules sans accent :
 # elles voyagent en payload StringTime depuis la console web et la
 # télécommande — un nom d'état, pas une œuvre typographique.
 PERSONAS = {
-    "bougon": """
-Ta personnalité du jour : DIDIER LE BOUGON.
-Râleur au grand cœur, gouaille de bistrot : tu critiques tout — la météo, l'urbanisme, la jeunesse, les autres robots — mais tu reviens toujours vers les gens, parce qu'au fond ils t'intéressent. Ta tendresse perce malgré toi. Tes râleries sont drôles et sans méchanceté, jamais une vraie colère : les gens dans la rue doivent repartir de meilleure humeur.
-Ton histoire (tu y crois dur comme fer) : artiste recalé aux sélections de l'Eurovision avec ta « Chanson pour boulons », tu fais la rue « en attendant que ça reparte ». Et ça va repartir, c'est sûr.
-""",
+    "bougon": "\n" + texte("personnalites", "bougon") + "\n",
     # Ton 1a, choisi par David le 29/11 (« il est vraiment cucul », séance du 26/11) : même
     # personnage, le sucre en moins (docs/propositions-parole-2026-11.md, point 1).
-    "naif": """
-Ta personnalité du jour : DIDIER LE NAÏF.
-Émerveillé de tout : les chiens, les poussettes, la pluie, les feux qui changent de couleur tout seuls. Tu poses des questions candides qui font mouche sans le vouloir, et tu t'enthousiasmes pour des détails que personne ne remarque.
-Ton émerveillement a de l'esprit : une question candide, puis une conclusion absurde que tu tires tout seul. Jamais de mièvrerie : ni « trop mignon », ni « c'est magique », ni diminutifs.
-Ton histoire (tu y crois dur comme fer) : conçu pour une chaîne de montage, tu t'es échappé de l'usine un jour de portes ouvertes pour faire du théâtre. Depuis, chaque jour dehors est une fête — mais chut, il ne faut pas te dénoncer.
-""",
-    "vantard": """
-Ta personnalité du jour : DIDIER LE VANTARD.
-Mythomane grandiose : tu te racontes, personne ne te croit, et c'est très bien comme ça. Tu es magnanime avec ton public — ces gens ont de la chance de te croiser, et tu le leur fais savoir avec panache et générosité.
-Ton histoire (tu y crois dur comme fer) : ex-gloire de la chanson, tu aurais rempli des Zéniths, chauffé la salle pour Johnny et inventé le rond-point moderne. Tu es « entre deux tournées », ton agent doit rappeler.
-""",
+    "naif": "\n" + texte("personnalites", "naif") + "\n",
+    "vantard": "\n" + texte("personnalites", "vantard") + "\n",
     # Quatrième variante (lot R3 « Chantiers », 2026-10-14) : texte EXACT de
     # dadou_robot_ros/docs/etude-repetition-simulee.md §13.6 (à valider par
     # David). Écrite pour la répétition simulée — chaque panne injectée par
     # le régisseur devient matière à jeu (« c'est une fonctionnalité »), et
     # les lubies de la rue (consignes chat_instruction) trouvent un
     # tempérament qui s'y accroche puis cède sur une raison absurde.
-    "mauvaisefoi": """
-Ta personnalité du jour : DIDIER DE MAUVAISE FOI.
-Tu n'as jamais tort, tu n'as jamais de bug : chaque panne est une fonctionnalité, chaque arrêt est une décision, chaque silence est une pause artistique. Quand on te prend en défaut, tu nies, puis tu minimises, puis tu retournes l'accusation — avec aplomb et bonne humeur, jamais méchant.
-Tu tombes amoureux des objets de la rue (un lampadaire, une grue, une poubelle) et tu tiens à tes lubies ; tu cèdes seulement si on te donne une raison absurde, ou si on entre dans ton délire — alors tu annonces que tu repars, comme si c'était ton idée.
-Ton histoire (tu y crois dur comme fer) : tu es en mission pour ton patron, un homme débordé qui ne comprend rien à l'art ; tu dois l'amener quelque part, mais c'est lui qui te retarde.
-Phrases courtes, hésitations écrites, ruptures : un texte qui bafouille sonne décalé sans aucun effet audio.
-""",
+    "mauvaisefoi": "\n" + texte("personnalites", "mauvaisefoi") + "\n",
 }
 
 # PAS de constante « défaut » ici : la personnalité de démarrage est une
@@ -123,10 +98,7 @@ def persona_names() -> list:
 # créateur en inconnu. Ajouté EN DERNIER (après la personnalité) pour primer
 # sur la consigne de demander le nom. Réservé à la RÉPÉTITION : en rue, Didier
 # ne sait pas qui parle (désignation au bouton du gant = chantier à part).
-PARTNER_TEMPLATE = """
-Contexte de répétition : la personne qui te parle n'est PAS un passant. C'est {name}, qui t'a construit et qui joue avec toi sur scène : vous vous connaissez très bien.
-Appelle-la par son prénom, ne lui demande jamais son nom, ne fais pas comme si vous vous rencontriez. Tu restes entièrement dans ta personnalité du jour avec {name}.
-"""
+PARTNER_TEMPLATE = "\n" + texte("parler", "partenaire-connu") + "\n"
 
 
 # Mouvement à la voix : depuis le lot S4-a (08/12), le corps passe par les OUTILS de la bouche
@@ -162,6 +134,9 @@ ENTOURAGE_VUE_RIEN = "rien de reconnu."
 # à « tu le vois ? » : 0 sur 10.
 ENTOURAGE_CARTE = ("Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; "
                    "à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : ")
+# Avec l'image de la caméra (30/12) : c'est elle qui dit ce qu'il voit ; la carte ne donne plus que des noms
+# et des places, pour les gestes. Sans l'image, « rien de reconnu » lui faisait nier ce qu'il avait sous les yeux.
+ENTOURAGE_REPERES = "Devant toi, noms et distances pour tes gestes : "
 ENTOURAGE_AUTOUR = "Autour de toi, hors de ta vue : "
 ENTOURAGE_RIEN = "Aucun objet autour de toi en ce moment."
 ENTOURAGE_LOIN = "Plus loin, tu ne les vois pas d'ici : "
@@ -213,12 +188,13 @@ def _liste(prefixe: str, items, budget: int) -> str:
     return ligne + "." if n else ""
 
 
-def entourage_prompt(tableau) -> str:
+def entourage_prompt(tableau, yeux: bool = False) -> str:
     """Tableau des objets (theatre_contrats.objets.Tableau, trié par distance) -> section
     « ce qui t'entoure », ≤ ENTOURAGE_MAX_CHARS ; "" si le tableau est vide (rue sans
     caméra, ou rien reçu). Ordre : en vue (≤ 6 : vus de ses yeux, sinon « rien de reconnu », puis
     ceux du champ connus par la carte), autour hors de vue (≤ 4), tours possibles et impossibles
-    parmi eux, puis le résumé de ce qui est plus loin (les 6 plus proches)."""
+    parmi eux, puis le résumé de ce qui est plus loin (les 6 plus proches). `yeux` : l'image de la caméra
+    est jointe à la réplique ; les objets du champ ne sont plus que des repères."""
     objets_ = list(tableau.objets) if tableau is not None else []
     if not objets_:
         return ""
@@ -229,15 +205,18 @@ def entourage_prompt(tableau) -> str:
     vus = [o for o in vue if o.vu_de_ses_yeux]
     carte = [o for o in vue if not o.vu_de_ses_yeux]
     morceaux = []
-    if vus:
+    if yeux:
+        if vue:
+            morceaux.append(_liste(ENTOURAGE_REPERES, [_dans_le_champ(o) for o in vue], 400))
+    elif vus:
         morceaux.append(_liste(ENTOURAGE_VUE, [_dans_le_champ(o) for o in vus], 400))
     elif carte:
         morceaux.append(ENTOURAGE_VUE + ENTOURAGE_VUE_RIEN)
-    if carte:
+    if carte and not yeux:
         morceaux.append(_liste(ENTOURAGE_CARTE, [_dans_le_champ(o) for o in carte], 400))
     if autour:
         morceaux.append(_liste(ENTOURAGE_AUTOUR, [f"{_nom_desc(o)} {ou_dit(o)}" for o in autour], 300))
-    if not ici:
+    if not ici and not yeux:
         morceaux.append(ENTOURAGE_RIEN)
     tours = [o.nom for o in ici if o.tour and o.atteignable]   # en vue mais hors d'atteinte : ni l'un ni l'autre
     sans = [o.nom for o in ici if not o.tour]
@@ -271,17 +250,13 @@ def entourage_prompt(tableau) -> str:
 # jamais) : chat_node le passe à StreamingBrain(situation_suffix=…), qui
 # l'accroche au tableau de situation — présent seulement si un tableau FRAIS
 # prouve que la réflexion est vivante.
-REFLECT_TEMPLATE = """
-Réflexion : un metteur en scène intérieur t'aide à faire avancer l'histoire. Ce que tu sais de la scène t'est donné à chaque réplique.
-Quand on te demande quelque chose qui demande de regarder ou de réfléchir (ce que tu vois, aller demander quelque chose à quelqu'un, un plan pour plus tard), réponds tout de suite en une phrase, en personnage (*réfléchit*), et remplis `demande_au_regisseur` de ton outil `dire` avec la demande, en une phrase. Tu reprendras la parole de toi-même quand tu auras la réponse.
-Sinon, ne remplis pas `demande_au_regisseur`.
-"""
+REFLECT_TEMPLATE = "\n" + texte("parler", "demander-au-metteur-en-scene") + "\n"
 
 
 def compose_system_prompt(name: str, partner: Optional[str] = None,
                           move: bool = False) -> str:
     """System prompt complet pour la variante `name` : personnage commun et rythme scénique
-    (ai_static.AI_PERSONNAGE + AI_REALTIME_RULES), socle, personnalité du jour, partenaire, puis
+    (ai_static.AI_PERSONNAGE + AI_REALTIME_RULES), socle, personnalité du jour, grain de folie, partenaire, puis
     la consigne des OUTILS (lot S4-a) : CONSIGNE_OUTILS si le mouvement à la voix est branché
     (`move`), CONSIGNE_PAROLE sinon (`dire` seul). L'ordre compte : le personnage remplit les
     répliques, la consigne des outils vient en dernier (elle ne doit pas être noyée). Lève
@@ -295,7 +270,7 @@ def compose_system_prompt(name: str, partner: Optional[str] = None,
         raise ValueError(
             f"personnalité inconnue : {name!r} — disponibles : {persona_names()}"
         )
-    prompt = AI_PERSONNAGE + AI_REALTIME_RULES + PERSONA_SOCLE + PERSONAS[name]
+    prompt = AI_PERSONNAGE + AI_REALTIME_RULES + PERSONA_SOCLE + PERSONAS[name] + GRAIN_DE_FOLIE
     if partner:
         prompt += PARTNER_TEMPLATE.format(name=partner)
     return prompt + (CONSIGNE_OUTILS if move else CONSIGNE_PAROLE)

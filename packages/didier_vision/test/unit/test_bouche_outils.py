@@ -141,7 +141,7 @@ def test_le_geste_part_avant_toute_parole_et_le_corps_repond_au_llm():
     ({"effect": "dropped", "reason": "corps_sur_zone", "source": "jeu"},
      "Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."),
     ({"effect": "dropped", "reason": "arrete", "verrou": "console", "source": "jeu"},
-     "Refusé : tu es arrêté par David, et seul son GO à la console te relance."),
+     "Refusé : tu es arrêté par David, et lui seul te relance."),
     ({"effect": "corps_indisponible", "reason": None, "source": "director"},
      "Refusé : ton corps redémarre : il ne peut pas bouger pour l'instant."),
 ])

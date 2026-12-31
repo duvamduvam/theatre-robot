@@ -128,7 +128,9 @@ def test_topics_lecture_jamais_publiables():
                               # sono/etat (28/11, lot L3a) : état d'appareil du registre, LATCHÉ.
                               "sono/etat",
                               # telecommande/etat (29/11, lot L4a) : idem, sans aucun ordre au registre.
-                              "telecommande/etat"}
+                              "telecommande/etat",
+                              # follow_state, follow_info (29/12) : le suivi aux roues, LATCHÉS par person_follower.
+                              "follow_state", "follow_info"}
     # Les topics VOLATILS du panneau « Coulisses » n'y sont PAS : un abonnement
     # TRANSIENT_LOCAL est incompatible avec un publieur volatile (ils sont en flux).
     assert TOPICS_LECTURE.isdisjoint({"chat_situation", "chat_prompt", "rehearsal/journal"})
@@ -272,15 +274,16 @@ def test_stop_all_commands_repetition_route_console_seance_avant_animation():
     (l'abort vide la file de la panne `retard`) AVANT `animation=false` : tout ce qui empêche
     les roues de repartir passe avant le reste."""
     assert stop_all_commands(True) == (
-        [("route", "off"), ("jeu/console", {"cmd": "stop"}), ("rehearsal/cmd", "stop")]
+        [("route", "off"), ("follow", "off"), ("jeu/console", {"cmd": "stop"}), ("rehearsal/cmd", "stop")]
         + ORGANES_AVANT_L3A
         + [("jeu/impro", "off"), ("sono/audio", "stop"), ("sono/relais", "stop")])
-    assert {"jeu/console", "route", "rehearsal/cmd"} <= WHITELIST_REPETITION
+    assert {"jeu/console", "route", "follow", "rehearsal/cmd"} <= WHITELIST_REPETITION
 
 
 def test_scene_stop_commands_animation_console_puis_son_rien_d_autre():
     # Gros STOP du panneau « Jeu » : ni route ni séance (un GO console relance, règle S1).
-    assert scene_stop_commands(True) == [("animation", False), ("jeu/console", {"cmd": "stop"}), ("audio", "stop")]
+    assert scene_stop_commands(True) == [("follow", "off"), ("animation", False), ("jeu/console", {"cmd": "stop"}),
+                                         ("audio", "stop")]
     assert scene_stop_commands(False) == [("animation", False), ("audio", "stop")]
     assert scene_stop_commands() == scene_stop_commands(False)
 
@@ -638,6 +641,7 @@ WHITELIST_BASE_GRAVEE = {
 }
 TOPICS_REPETITION_GRAVES = {"route", "route_speed", "rehearsal/cmd", "camera_enable",
                             "camera_source", "jeu/console",
+                            "follow",   # 29/12 : « Suis-moi », le suivi aux roues, sim seulement
                             "sim/partenaire_cmd"}   # lot T101 : les flèches de la page scène
 
 
@@ -712,7 +716,7 @@ def test_whitelist_effective_immuable():
 
 @pytest.mark.parametrize("rehearsal", [False, True])
 @pytest.mark.parametrize("topic", TOPICS_INTERDITS + ["chat_state", "persona_state",
-                                                       "route_state", "chat_transcript",
+                                                       "route_state", "follow_state", "chat_transcript",
                                                        "rehearsal/state", "camera_state",
                                                        "camera_source_state", "camera_sources"])
 def test_topics_interdits_et_en_lecture_seule_jamais_publiables(topic, rehearsal):
@@ -727,6 +731,7 @@ def test_topics_interdits_et_en_lecture_seule_jamais_publiables(topic, rehearsal
 @pytest.mark.parametrize("topic,valeur", [
     ("route", '"on"'), ("route", '"restart"'), ("route_speed", "0.5"),
     ("rehearsal/cmd", '"start"'), ("sim/partenaire_cmd", '{"dx": 1, "dy": 0}'),
+    ("follow", '"on"'), ("follow", '"off"'),
 ])
 def test_cmd_repetition_refusee_par_defaut_et_quand_desactivee(topic, valeur):
     raw = '{{"type":"cmd","topic":"{}","value":{}}}'.format(topic, valeur)
@@ -749,6 +754,7 @@ def test_cmd_repetition_refusee_par_defaut_et_quand_desactivee(topic, valeur):
     ("route_speed", "0", 0),
     ("rehearsal/cmd", '"start"', "start"),
     ("rehearsal/cmd", '"stop"', "stop"),
+    ("follow", '"on"', "on"), ("follow", '"off"', "off"),
     ("sim/partenaire_cmd", '{"dx": -1, "dy": 1}', {"dx": -1, "dy": 1}),
 ])
 def test_cmd_repetition_acceptee_quand_activee(topic, valeur, attendu):
@@ -988,11 +994,14 @@ def test_scene_ne_lit_que_les_topics_d_etat_publics():
     corps/etat (27/11, lot S2a) : l'état du corps écrit par le SÉLECTEUR (verrou de David,
     reprise de Didier, corps sûr, séance) — de même nature que jeu/intention, déjà public ; le
     jeu tourne sans lubie du scénario (spec-S1 §3 : fault_skip), aucun tirage n'y passe.
-    jeu/impro_state (28/12, lot L1) : l'interrupteur de David et la cause d'une extinction."""
+    jeu/impro_state (28/12, lot L1) : l'interrupteur de David et la cause d'une extinction.
+    follow_state (29/12) : le suivi aux roues, « on » ou « off », pour le bouton « Suis-moi » ;
+    follow_info : ce qu'il fait ou pourquoi il s'est arrêté, aucun tirage n'y passe."""
     lus = re.findall(r'valeurTopic\(msg\.topics, "([^"]+)"\)', _lire_scene())
     assert sorted(lus) == ["camera_source_state", "camera_sources", "camera_state",
-                           "chat_audio_chain", "chat_state", "corps/etat", "corps_sur/etat",
-                           "jeu/impro_state", "jeu/intention", "mission_state",
+                           "chat_audio_chain", "chat_state", "corps/etat", "corps_sur/etat", "follow_info", "follow_state",
+                           "jeu/impro_state", "jeu/intention",
+                           "mission_state",
                            "persona_state", "rehearsal/objects", "rehearsal/state", "route_state"]
     # Et aucun autre accès direct aux topics du message state.
     assert len(re.findall(r"msg\.topics", _lire_scene())) == len(lus)
@@ -1011,7 +1020,7 @@ def test_scene_publie_seulement_des_topics_de_la_whitelist_effective():
     # animation, face, robot_lights (L1d-3) : bouton « Rejouer » de l'éditeur.
     assert topics == {"chat", "persona", "chat_text", "chat_instruction",
                       "route", "route_speed", "rehearsal/cmd", "camera_enable", "camera_source",
-                      "jeu/console", "jeu/impro", "animation", "face", "robot_lights"}
+                      "jeu/console", "jeu/impro", "animation", "face", "robot_lights", "follow"}
     assert topics <= effective_whitelist(True)
 
 
@@ -1580,6 +1589,48 @@ def test_pont_de_bout_en_bout_scene_cmd_et_flux(pont, monkeypatch):
 
 
 @pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+@pytest.mark.parametrize("repetition, suivi", [(True, ['"off"']), (False, None)])
+@pytest.mark.parametrize("perte", ["onglet_ferme", "battement_muet", "main_prise"])
+def test_pilote_perdu_coupe_roues_web_et_suivi(pont, monkeypatch, perte, repetition, suivi):
+    """spec-suiveur-sim.md §3 : sans personne à la page, Didier ne suit plus. Un seul zéro et un seul
+    `follow off`, au même moment ; hors répétition, `follow` n'existe pas et le zéro part quand même."""
+    from aiohttp.test_utils import TestClient, TestServer
+
+    noeud = _creer_noeud(pont, monkeypatch, rehearsal_enabled=repetition, drive_enabled=True)
+    monkeypatch.setattr(pont, "STATE_PERIOD_S", 0.02)
+
+    def ordres():
+        roues = [(m.linear.x, m.angular.z) for m in noeud.publishers["cmd_vel_web"].messages]
+        return roues, [m.msg for m in noeud.publishers["follow"].messages] if repetition else None
+
+    async def scenario():
+        async with TestServer(pont.build_app(noeud)) as serveur, TestClient(serveur) as client:
+            async def auth():
+                ws = await client.ws_connect("/ws")
+                await ws.send_json({"type": "auth", "token": None})
+                while noeud.sessions.client_count() < len(serveur.app["clients"]):
+                    await asyncio.sleep(0.01)
+                return ws
+            pilote, autre = await auth(), await auth()
+            assert ordres() == ([], [] if repetition else None)
+            await autre.close()                              # un spectateur qui part ne coupe rien
+            await asyncio.sleep(0.1)
+            assert ordres() == ([], [] if repetition else None)
+            if perte == "onglet_ferme":
+                await pilote.close()
+            elif perte == "battement_muet":
+                noeud.sessions._sessions[noeud.sessions.writer_id].last_hb_s -= 3.1
+            else:
+                autre = await auth()
+                await autre.send_json({"type": "take_control"})
+            await asyncio.sleep(0.2)
+            assert ordres() == ([(0.0, 0.0)], suivi)
+
+    asyncio.run(scenario())
+    assert ("follow" in noeud.publishers) is repetition
+
+
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
 def test_pont_de_bout_en_bout_repetition_desactivee_refuse_route(pont, monkeypatch):
     from aiohttp.test_utils import TestClient, TestServer
 
@@ -1810,8 +1861,11 @@ def test_parse_data_edit_refuse_une_enveloppe_fausse(brut):
 def test_parse_valider_roues():
     assert parse_client_message('{"type":"valider_roues","id":"v1","name":"bugs/x","autre":1}') == {
         "type": "valider_roues", "brut": '{"id":"v1","name":"bugs/x"}', "id": "v1", "name": "bugs/x"}
+    assert parse_client_message('{"type":"valider_roues","id":"v1","name":"bugs/x","empreinte":"e1"}')["brut"] == \
+        '{"id":"v1","name":"bugs/x","empreinte":"e1"}'
     for brut in ('{"type":"valider_roues","name":"bugs/x"}', '{"type":"valider_roues","id":"v1"}',
-                 '{"type":"valider_roues","id":"","name":"x"}', '{"type":"valider_roues","id":"v","name":2}'):
+                 '{"type":"valider_roues","id":"","name":"x"}', '{"type":"valider_roues","id":"v","name":"x","empreinte":""}',
+                 '{"type":"valider_roues","id":"v","name":"x","empreinte":null}', '{"type":"valider_roues","id":"v","name":2}'):
         with pytest.raises(ProtocolError):
             parse_client_message(brut)
 
@@ -2105,7 +2159,7 @@ def test_scene_editeur_suit_le_hello_et_l_ecriture():
 def test_scene_editeur_n_ecrit_que_par_data_edit_et_valider_roues():
     js = _lire_scene()
     assert 'envoyer({ type: "data_edit", demande: demande });' in js
-    assert 'envoyer({ type: "valider_roues", id: id, name: name });' in js
+    assert 'envoyer({ type: "valider_roues", id: id, name: name, empreinte: empreinte });' in js
     assert not re.search(r'envoyer(Cmd|Saisie)\("(data_edit|validation_sim_demande)"', js)
     assert "const EDITEUR_ATTENTE_MS = 5000;" in js
     # JSON illisible : erreur locale, AUCUN envoi (le return précède la construction).
@@ -2397,15 +2451,15 @@ def _stop(pont, monkeypatch, **params):
 # décision de David du 28/11, « on stop tout mais on commence bien par les roues ».
 STOP_REPETITION = [
     ("cmd_vel_web", (0.0, 0.0)),
-    ("route", '"off"'), ("jeu/console", '{"cmd": "stop"}'), ("rehearsal/cmd", '"stop"'),
+    ("route", '"off"'), ("follow", '"off"'), ("jeu/console", '{"cmd": "stop"}'), ("rehearsal/cmd", '"stop"'),
     ("animation", "false"), ("audio", '"stop"'), ("face", '"stop"'), ("neck", '"stop"'),
     ("left_eye", '"stop"'), ("right_eye", '"stop"'), ("left_arm", '"stop"'), ("right_arm", '"stop"'),
     ("jeu/impro", '"off"'), ("sono/audio", '"stop"'), ("sono/relais", '"stop"'),
 ]
-STOP_SANS_REPETITION = [e for e in STOP_REPETITION if e[0] not in ("route", "jeu/console", "rehearsal/cmd")]
-SCENE_STOP_REPETITION = [("cmd_vel_web", (0.0, 0.0)), ("animation", "false"),
+STOP_SANS_REPETITION = [e for e in STOP_REPETITION if e[0] not in ("route", "follow", "jeu/console", "rehearsal/cmd")]
+SCENE_STOP_REPETITION = [("cmd_vel_web", (0.0, 0.0)), ("follow", '"off"'), ("animation", "false"),
                          ("jeu/console", '{"cmd": "stop"}'), ("audio", '"stop"')]
-SCENE_STOP_SANS_REPETITION = [e for e in SCENE_STOP_REPETITION if e[0] != "jeu/console"]
+SCENE_STOP_SANS_REPETITION = [e for e in SCENE_STOP_REPETITION if e[0] not in ("follow", "jeu/console")]
 BOUTONS_STOP = [("stop_all", STOP_REPETITION), ("scene_stop", SCENE_STOP_REPETITION)]
 
 

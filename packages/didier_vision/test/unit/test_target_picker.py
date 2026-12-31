@@ -287,3 +287,61 @@ def test_sans_designation_comportement_identique_a_avant():
     petite_centree = _det(45, 45, 55, 55, score=0.3)    # centre x=50 -> azimut 0.0, petite
     azimuth, _, _, _ = picker.update([grosse_decentree, petite_centree], IMG_W, IMG_H)
     assert azimuth == pytest.approx(0.55)
+
+
+# --------------------------------------------------------------------------
+# Désignation à un azimut (T241 : le suiveur dit où est David).
+# --------------------------------------------------------------------------
+
+PASSANT = _det(45, 10, 55, 90)       # azimut 0, le plus centré
+DAVID = _det(57.5, 30, 67.5, 70)     # azimut +0,25
+
+
+def test_designe_a_l_azimut_de_david_pas_le_passant_plus_centre():
+    picker = TargetPicker(ema_alpha=1.0)
+    picker.designate(0.25)
+    assert picker.update([PASSANT, DAVID], IMG_W, IMG_H).azimuth == pytest.approx(0.25)
+    # Verrouillé sur lui : il s'éloigne jusqu'à +0,65, hors du rayon de l'azimut demandé.
+    assert picker.update([PASSANT, _det(67.5, 30, 77.5, 70)], IMG_W, IMG_H).azimuth == pytest.approx(0.45)
+    assert picker.update([PASSANT, _det(77.5, 30, 87.5, 70)], IMG_W, IMG_H).azimuth == pytest.approx(0.65)
+
+
+def test_l_ordre_des_detections_ne_change_pas_le_choix():
+    picker = TargetPicker()
+    picker.designate(0.25)      # le passant, à 0,25 de là, est lui aussi dans le rayon
+    assert picker.update([DAVID, PASSANT], IMG_W, IMG_H).azimuth == pytest.approx(0.25)
+
+
+def test_david_absent_personne_n_est_choisi_puis_il_revient():
+    picker = TargetPicker()
+    picker.designate(0.5)
+    assert picker.update([PASSANT], IMG_W, IMG_H) is None       # à 0,5 de là : hors du rayon (0,3)
+    assert picker.update([], IMG_W, IMG_H) is None
+    assert picker.update([PASSANT], IMG_W, IMG_H) is None       # l'attente survit à une frame vide
+    assert picker.update([PASSANT, _det(70, 30, 80, 70)], IMG_W, IMG_H).azimuth == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("x, choisi", [(64.5, True), (65.5, False)])
+def test_rayon_de_la_designation_a_un_azimut(x, choisi):
+    """Boîte à +0,29 puis +0,31 de l'azimut demandé (0) : admise jusqu'à 0,3."""
+    picker = TargetPicker()
+    picker.designate(0.0)
+    assert (picker.update([_det(x - 5, 30, x + 5, 70)], IMG_W, IMG_H) is not None) is choisi
+
+
+@pytest.mark.parametrize("ordre, azimut", [("designate", 0.0), ("release", 0.55)])
+def test_gant_ou_relache_effacent_l_azimut_demande(ordre, azimut):
+    picker = TargetPicker()
+    picker.designate(-0.9)
+    getattr(picker, ordre)()
+    # Rien à -0,9 : le gant prend la plus centrée, le choix libre la plus grosse.
+    grosse, petite = _det(60, 10, 95, 90), _det(45, 45, 55, 55)
+    assert picker.update([grosse, petite], IMG_W, IMG_H).azimuth == pytest.approx(azimut)
+
+
+def test_redesigner_a_un_azimut_oublie_la_personne_tenue():
+    picker = TargetPicker()
+    picker.designate()
+    assert picker.update([PASSANT, DAVID], IMG_W, IMG_H).azimuth == pytest.approx(0.0)
+    picker.designate(0.25)
+    assert picker.update([PASSANT, DAVID], IMG_W, IMG_H).azimuth == pytest.approx(0.25)

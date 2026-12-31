@@ -41,6 +41,15 @@ standard ne le fait déjà (essai borné, verdict écrit).
 **Impro dégelée par David le 28/12 : liberté d'action, Didier COMPOSE ses gestes, en marche aussi** ([révision de la spec](spec-I3-scenariste.md), lots L1 à L6 ; L1 STOP IMPRO fait le 28/12 en tests purs, essai en sim à faire : éteint au démarrage, un seul interrupteur sur la page scène, il ne touche pas aux roues ; reste : T174 ; L2a geste composé fait le 29/12 en tests purs : contrat `theatre_contrats.geste_libre` et lecture par `animations_node`, simulation seulement ; un client web peut en envoyer un par la commande `animation` ; relecture adverse passée et corrigée le 29/12 ; **L2b fait le 30/12 en tests purs** : le sélecteur accepte ou refuse (« jouer » de `jeu/proposition`), joue, coupe et répond par `corps/etat.jeu`, règles dans `didier_jeu/geste.py` ; restent T251 et T252 ; **L3 fait le 30/12 en tests purs** : le scénariste compose son geste à l'arrêt (palette `jeu/repertoire`, `AttenteJeu`), le corps joue d'abord et la bouche ne parle qu'une fois le geste fini ; reste le banc `tools/banc_i3.py` à rejouer avec le vrai LLM, puis l'essai en sim ; **L4a fait le 30/12 en tests purs** : le geste sans pivot se joue en roulant, ou sous un arrêt que Didier s'est donné (spec R3 ter) ; banc et essai en sim faits le 30/12, verts ; **L4b codé le 30/12 en tests purs** : il s'arrête pour pivoter, puis reprend sa route (spec R3 quater) ; relecture adverse du 30/12, lot B corrigé en tests purs (verrou de la Route OFF T261, reprise après une Route ON en retard T262) ; restent la relecture adverse (celle de L4a comprise si elle n’est pas close), le banc en marche rejoué et l'essai en sim ; **L4c codé le 30/12 en tests purs** : le scénariste peut proposer d'aller voir un objet ou quelqu'un (spec R3 quinquies, règles dans `didier_jeu/trajet.py`) ; restent la relecture adverse, le banc rejoué avec le vrai LLM et l'essai en sim). Restent gelés jusqu'à deux séances sim propres : bugs joués v2, visage temps 2, L2c. Impro réorientée le 08/12 : le scénariste invente sur l'instant (I3 au cœur, I1-I2 réduits au cadre, plus de lubies écrites) — encadré en tête de [`etudes/etude-improvisation.md`](etudes/etude-improvisation.md). **Forme d'I3 conçue le 17/12, à valider par David** : [`spec-I3-scenariste.md`](spec-I3-scenariste.md) — le scénariste propose un geste du corps (`jouer`) dans l'appel de réflexion existant, le sélecteur joue ou refuse tout de suite, `corps/etat` le dit, la parole vient après ; lots I3-0 (banc, **fait le 17/12**, T141-T144 réglés en L3) → I1a → I1b → I2 → I3a → I3b → I3c → I3d (retrait des lubies), prêts pour le dégel.
 **25/12, I1b réduit** (demande de David, sorti du gel) : Didier joue seul ses 6 bugs théâtraux, à l'arrêt, annoncés 2 s et coupés par tout stop, ordre ou parole, si l'impro est allumée (bouton IMPRO de la page, éteint au démarrage) ; il le sait (`corps/etat`, `jeu`). Tests purs seulement, essai en sim à faire ; reste d'I1b : T174.
 
+**État au 31/12, 1 h 30.** Textes de l'IA sortis du code et raccourcis ; Didier parle de ce que sa caméra voit, avec des
+lubies inventées à chaque démarrage. La séance de 0 h 35 a jugé que la folie ne s'entendait pas ; depuis, il dit ses
+idées en roulant (T297, vu en sim muette) et la recette du contrôleur et du ticket est cassée (T298). Suite :
+
+1. Nouvelle séance avec David : le ton, et le « stop » dit à la voix (T300).
+2. T295 : une seule version partout, fusionner la pile et déployer. Pi vision à jour ; le Pi robot attend la validation
+   des roues de deux danses (T296), le Pi télécommande attend d'être rallumé.
+3. Avant de rouler pour de vrai : T301.
+
 **Tester au fur et à mesure (David, 26/11).** Chaque lot se termine par un essai que David peut
 faire en dix minutes (séance sim courte, une consigne écrite). Ses retours sont notés et rangés
 dans un lot ; l'ordre ci-dessus peut être revu **après le ménage (L5)**, sur la base de ces essais.
@@ -785,7 +794,8 @@ stop du sélecteur et fin de séance (répétition), `animation=false`, les autr
 appareils ; le gros STOP du panneau « Jeu » (`scene_stop`) : Twist nul, `animation=false`, stop du
 sélecteur, GO relance ; chaque envoi isolé, l'ack dit les ratés (détail : `docs/interfaces.md`). **Deux trous connus, pas corrigés** :
 sur le vrai robot le Twist web est inerte (`drive_enabled` faux), le STOP de la page n'y arrête donc
-pas les roues ; le suivi de personne (`cmd_vel_follow`) n'est arrêté par aucun STOP de la page.
+pas les roues ; le suivi de personne (`cmd_vel_follow`) n'est arrêté par aucun STOP de la page
+(**corrigé en sim le 29/12** : `follow off` est dans les deux STOP ; sur le vrai robot il n'est pas lancé).
 
 FAIT : **W0** vérifiée en sim le 11/07 (package `didier_web` autonome — node
 rclpy+aiohttp, whitelist sans roues/e_stop, session exclusive + heartbeat, UI
@@ -1153,6 +1163,10 @@ David le 06/11**).
 
 ## Suivi de personne aux roues
 
+**29/12, branche `robot-suiveur` ([`spec-suiveur-sim.md`](spec-suiveur-sim.md), sim seulement)** : « Suis-moi » sur la page scène, personnage au clavier vu de Didier, jamais suivi et route ensemble, tout STOP coupe ; il se tourne vers David et ne suit que lui (§3 bis, par sa position, connue en sim seulement). Essais en sim réussis et première séance avec David le 29/12 (T242 corrigé ; T241 codé, à voir en sim). Vrai robot : relecture adverse et protocole caméra d'abord.
+Le soir, branche `suis-moi-voix` (T230) : « suis-moi » et « ne me suis plus » dits ou tapés font comme le bouton ; deux
+relectures adverses, vu en sim au clavier, reste à le dire au micro.
+
 CODE COMPLET, VALIDÉ EN SIM 5/5 (11/07 soir) : chaîne `/vision/person_box`
 (Pi vision : azimut + HAUTEUR de silhouette = proxy de distance monoculaire,
 cf. dadou_vision_ros) → `person_follower` (logique pure
@@ -1161,7 +1175,7 @@ bornant même les paramètres, slew, zéro franc sur perte de cible < 600 ms et
 sur OFF, marche arrière interdite par défaut) → `cmd_vel_follow` → twist_mux
 **prio 20** (remote 100 > web 50 > follow 20 > anim 10, contrat gelé
 re-testé). Toggle topic `follow` "on"/"off", **OFF par défaut**, lancé À LA
-MAIN, PAS dans le bringup. Validé sim : T1 désactivé=zéro mouvement,
+MAIN (par `complement_sim.launch.py` en sim depuis le 29/12), PAS dans le bringup. Validé sim : T1 désactivé=zéro mouvement,
 T2 avance+rotation vers la personne (odom confirme le déplacement gz), T3 la
 télécommande écrase et le suivi reprend, T4 perte=zéro franc puis silence,
 T5 OFF=zéro unique. Code DÉPLOYÉ sur les Pi au déploiement complet du 12/07

@@ -44,6 +44,23 @@ tombe-t-il au sol ? — `docs/etudes/etude-objets-vus-et-carte.md` §4 et §14) 
 il lit les fichiers de `didier_rehearsal` et `didier_sim`, c'est donc un outil d'assemblage,
 `atelier/outils/banc_pointage.py` ; son test reste ici.
 
+## Les textes donnés à l'IA (30/12)
+
+Ils sont en français dans `didier_vision/textes/`, plus dans le code :
+
+| Fichier | Ce qu'il dit |
+|---|---|
+| `caractere.md` | qui est Didier |
+| `personnalites.md` | les personnalités au choix (naïf, bougon, vantard, mauvaise foi) |
+| `parler.md` | comment il parle, et quoi faire dans un silence, un bug joué, un refus |
+| `gestes.md` | ce que son corps sait faire, et quand |
+| `mise-en-scene.md` | le metteur en scène intérieur, l'invention des gestes |
+| `verificateur.md` | le contrôle d'une réplique contre ce que le corps a fait |
+
+Une section = `## nom` puis le texte ; le haut du fichier est pour nous, jamais envoyé. Modifier un texte = relancer la
+vision (sur le Pi : redéployer). Restent dans le code les bouts de phrase assemblés avec des mesures (« ce qui t'entoure »)
+et les raisons de refus du corps (`ai/move_task.py`).
+
 ## La bouche aux outils (lot S4-a, 08/12)
 
 La bouche (`ai/conversation.py`, `ai/llm_stream.py`) ne rend plus de texte libre : à chaque réponse,
@@ -79,7 +96,7 @@ bouche) : `llm_stream.Tour.resultat(phrase)` pour un geste du tour, et le tour d
 |---|---|---|
 | `DIDIER_VISION_DATA_DIR` | `/home/ros2_ws/src/vision/` (barre finale ajoutée si absente ; vide = défaut) | les compose ARM/x86 (valeur = le défaut) ; `test/conftest.py` → `legacy/dadou_vision_ros/` |
 | `ROBOT_NAME` | `didier` | les compose (namespace des nœuds, lot L1b) |
-| `CHAT_*` (`CHAT_VAD_FACTOR`, `CHAT_WHISPER_MODEL`, `CHAT_PARTENAIRE`, `CHAT_MOUVEMENT`, `CHAT_REFLEXION`, `CHAT_LLM_MODEL`) | absentes = réglages du robot | le compose x86 (banc PC) seulement ; lues au démarrage de `chat`, détail dans `vision_config.py` |
+| `CHAT_*` (`CHAT_VAD_FACTOR`, `CHAT_WHISPER_MODEL`, `CHAT_PARTENAIRE`, `CHAT_MOUVEMENT`, `CHAT_SUIVI`, `CHAT_REFLEXION`, `CHAT_LLM_MODEL`) | absentes = réglages du robot | le compose x86 (banc PC) seulement ; lues au démarrage de `chat`, détail dans `vision_config.py` |
 
 La racine remplace l'ancien calcul « parent du dossier du package » (qui cassait en install-space :
 symlinks provisoires `install/vision/.../conf` et `medias`, devenus inutiles). **La voix** :

@@ -11,6 +11,7 @@ bouche, 600 tokens. Mutations jouées le 16/12, chacune a fait rougir les tests 
 """
 import json
 import sys
+import time
 import types
 
 import pytest
@@ -231,7 +232,7 @@ def reflection_node(monkeypatch):
     sys.modules.pop("didier_vision.nodes.reflection_node", None)
 
 
-def _noeud(rn, tableau, age_s=0.0):
+def _noeud(rn, tableau, age_s=0.0, image=None):
     """Un ReflectionNode sans __init__ (aucun ROS), avec ce que `_on_transcript` lit ; le
     vérificateur est un faux exécuteur qui note les appels."""
     import collections
@@ -255,6 +256,7 @@ def _noeud(rn, tableau, age_s=0.0):
     n._lock = threading.Lock()
     n._transcript = collections.deque(maxlen=50)
     n._corps = (ARRETE_SANS_GESTE, time.monotonic())
+    n._image = image
     n._tableau = None if tableau is None else (tableau, time.monotonic() - age_s)
     n._last_transcript_s = None
     n._scheduler = ReflectionScheduler()
@@ -286,14 +288,28 @@ def test_noeud_passe_l_entourage_au_verificateur(reflection_node):
     n._on_transcript(_msg("Je vois des pigeons"))
     (f, args), = n._executor_verificateur.appels
     assert f == n._verifier
-    assert args == (1234, "Je vois des pigeons", ARRETE_SANS_GESTE, ENTOURAGE_BANC)
+    assert args == (1234, "Je vois des pigeons", ARRETE_SANS_GESTE, ENTOURAGE_BANC, False)
+
+
+@pytest.mark.parametrize("age_s, yeux", [(0.5, True), (60.0, False)])
+def test_noeud_dit_au_verificateur_que_la_bouche_voyait(reflection_node, age_s, yeux):
+    """Avec l'image, Didier parle de choses hors du tableau : ce n'est pas une erreur à rattraper."""
+    n = _noeud(reflection_node, _tableau_banc(), image=(b"jpeg", time.monotonic() - age_s))
+    n._on_transcript(_msg("Je vois une casquette jaune"))
+    (_, args), = n._executor_verificateur.appels
+    assert args[-1] is yeux
+
+
+def test_message_avec_yeux_ajoute_la_ligne_et_seulement_alors():
+    sans, avec = (v.message("R", "C", "banc", yeux=y) for y in (False, True))
+    assert avec == sans + "\n" + v.IL_VOIT
 
 
 def test_noeud_sans_tableau_passe_none(reflection_node):
     n = _noeud(reflection_node, None)
     n._on_transcript(_msg("Je vois des pigeons"))
     (f, args), = n._executor_verificateur.appels
-    assert args == (1234, "Je vois des pigeons", ARRETE_SANS_GESTE, None)
+    assert args == (1234, "Je vois des pigeons", ARRETE_SANS_GESTE, None, False)
 
 
 def test_noeud_tableau_perime_passe_none(reflection_node):

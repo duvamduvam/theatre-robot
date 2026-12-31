@@ -59,6 +59,10 @@ de la phrase (`EcouteGarde.finir_phrase`), que run_once sert comme tour suivant
 (_serve_parole). Une phrase commencée sur les derniers mots de Didier est gardée aussi. Les
 mots d'arrêt passent toujours d'abord, et le geste d'une réplique coupée ne part pas. Sans
 `coupe_parole` (robot), rien ne change.
+
+NE ME SUIS PLUS (T230, sim seulement) : `arret_suivi`, avec ou sans casque, coupe le suivi sans couper la
+réplique, écho compris (couper à tort ne coûte rien). « Arrête de me suivre » porte aussi un mot
+d'arrêt : il garde en plus tout l'effet d'un « Stop ! ».
 """
 from __future__ import annotations
 
@@ -69,6 +73,7 @@ import time
 from typing import Callable, Optional
 
 from didier_vision.ai.emergency import alphabet_latin, normalized_words, stop_words_in
+from didier_vision.textes import texte
 
 logger = logging.getLogger(__name__)
 
@@ -95,8 +100,7 @@ COUPE_ATTENTE_BRUIT_S = 5.0
 # Part des mots entendus que Didier vient de dire à partir de laquelle c'est son écho (sortie sur
 # les haut-parleurs du PC par erreur) : sans ce filtre, il se couperait et se répondrait sans fin.
 COUPE_PART_ECHO = 0.75
-COUPE_DIRECTION = ("David vient de te couper la parole : ta réplique précédente n'a pas été "
-                   "entendue en entier. Ne la reprends pas. S'il te parle, réponds à ce qu'il dit maintenant.")
+COUPE_DIRECTION = texte("parler", "parole-coupee")
 
 # Attente maximale (s) de la fin du thread lecteur de l'écoute garde, à la
 # fermeture : mic.stop() le débloque (EOF d'arecord) en une trame (~30 ms) ;
@@ -176,13 +180,15 @@ class EcouteGarde:
 
     def __init__(self, *, mic, vad, stt, stt_lock: threading.Lock,
                  emit_stop: Callable[[], None], interrupt_audio: Callable[[], None],
-                 should_listen: Callable[[], bool], coupe_parole: bool = False):
+                 should_listen: Callable[[], bool], coupe_parole: bool = False,
+                 arret_suivi: Optional[Callable[[Optional[str], float], bool]] = None):
         self._mic = mic
         self._vad = vad
         self._stt = stt
         self._stt_lock = stt_lock
         self._emit_stop = emit_stop
         self._interrupt_audio = interrupt_audio
+        self._arret_suivi = arret_suivi     # Suivi.arreter, None sans « suis-moi »
         # Chat ON ? (revue du 31/10, I4) : relu à CHAQUE trame — un OFF en
         # pleine réplique ferme l'écoute et recoupe le micro.
         self._should_listen = should_listen
@@ -427,8 +433,12 @@ class EcouteGarde:
         où Didier a lui-même dit « stop » n'est PAS entendu par la garde (le
         deadman et la télécommande restent les arrêts effectifs) — mais
         « Arrêtez ! » l'est (autre forme)."""
+        suivi_coupe = self._arret_suivi is not None and self._arret_suivi(text, time.monotonic())
         heard_stops = stop_words_in(text)
         if not heard_stops:
+            if suivi_coupe and not self.coupee:     # déjà coupé, sa phrase se garde comme une autre
+                logger.info("Écoute garde : suivi coupé, la réplique continue : %r", text)
+                return False
             if has_usable_text(text) and not self._couper(text, entiere):
                 logger.info("Écoute garde : %r ignoré (pas un mot d'arrêt).", text)
             return False
@@ -439,17 +449,26 @@ class EcouteGarde:
             logger.info("Écoute garde : %r ignoré — %s déjà dit par Didier dans cette "
                         "réplique (écho probable).", text, sorted(heard_stops))
             return False
+        self.arreter(text)
+        return True
+
+    def arreter(self, text: str, tape: bool = False) -> None:
+        """Le mot d'arrêt est reconnu : stop émis PUIS réplique interrompue. `tape` (T231) : appelé depuis
+        le thread rclpy, donc jamais sous `stt_lock` ; `heard` reste vide, le texte est servi au tour
+        suivant, qui écrit sa ligne."""
+        origine = "tapé" if tape else "vocal"
         with self.lock:
             # L'ORDRE D'ABORD, avant toute autre chose (log, coupure du son) :
             # c'est lui qui arrête la route — y compris après la fin de la
             # réplique (B1 : idempotent, sens sûr).
             self._emit_stop()
             if self.closed:
-                logger.warning("ARRÊT D'URGENCE vocal en fin de réplique (transcrit après "
-                               "sa fin) : %r", text)
-                return True
-            logger.warning("ARRÊT D'URGENCE vocal pendant la réplique : %r", text)
-            self.heard = text
+                logger.warning("ARRÊT D'URGENCE %s en fin de réplique (jugé après "
+                               "sa fin) : %r", origine, text)
+                return
+            logger.warning("ARRÊT D'URGENCE %s pendant la réplique : %r", origine, text)
+            if not tape:
+                self.heard = text
             self.interrupted.set()
         self._stop_reading.set()
         try:
@@ -457,8 +476,6 @@ class EcouteGarde:
         except Exception:
             logger.exception("Écoute garde : coupure du son en échec (la réplique sera "
                              "quand même abandonnée).")
-        return True
-
 
     def _couper(self, text: str, entiere: bool) -> bool:
         """Couper la parole (T188) : Didier se tait et `text` s'ajoute à la parole de David. La

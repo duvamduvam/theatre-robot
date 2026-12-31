@@ -34,6 +34,8 @@ services:
       - CHAT_WHISPER_MODEL=${CHAT_WHISPER_MODEL:-small}
       # Mouvement à la voix (lot I1) : « go »/« stop » au régisseur de la répétition. BANC SEULEMENT.
       - CHAT_MOUVEMENT=${CHAT_MOUVEMENT:-true}
+      # « Suis-moi » dit ou tapé (spec-suiveur-sim.md §3 ter). SIM SEULEMENT, jamais dans la conf d'un Pi.
+      - CHAT_SUIVI=${CHAT_SUIVI:-true}
       # Metteur en scène intérieur (reflection_node + chat_node branché dessus). Coût LLM en plus.
       - CHAT_REFLEXION=${CHAT_REFLEXION:-true}
       # Modèle LLM de la bouche : vide = défaut de config (liste fermée, vision_config.llm_model_from_env).

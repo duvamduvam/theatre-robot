@@ -459,8 +459,8 @@ class Telecommande:
         return self._accepter()
 
     def _a_stop(self, origine, arg, t_ms):
-        """Le désarmement du manche EN PREMIER (décision 12), puis le STOP de la page scène, à
-        l'identique (`scene_stop_commands`) : son `jeu/console` stop vaut celui du désarmement. T56 :
+        """Le désarmement du manche EN PREMIER (décision 12), puis le STOP de la page scène
+        (`scene_stop_commands`, sans son `follow off` : `jeu/console` stop coupe déjà le suivi) : son `jeu/console` stop vaut celui du désarmement. T56 :
         l'accusé n'est suivi qu'APRÈS les envois (`_suivre_accuse`)."""
         if self._arme:
             self._zeros()

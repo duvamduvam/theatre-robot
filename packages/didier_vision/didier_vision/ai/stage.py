@@ -53,6 +53,7 @@ from typing import Optional, Sequence, Tuple
 from theatre_contrats import corps_etat, impro
 from theatre_contrats.objets import ARTICLES, normaliser_nom
 
+from didier_vision.ai.emergency import is_emergency_stop
 from didier_vision.ai.reflection_contract import SITUATION_TTL_S
 
 # Péremption de la direction d'un tour SPONTANÉ (s, topic chat_prompt, lot
@@ -184,7 +185,13 @@ class StageState:
         self._lock = threading.Lock()
         # File NON bornée : elle n'est remplie que par un humain au clavier
         # (et par phantom, ponctuel) — un tour la vide d'un texte à la fois.
-        self._texts: deque = deque()
+        self._texts: deque = deque()        # (texte, heure de réception ou None, traité à la réception ?)
+        # Heure de réception du dernier texte rendu par pop_text (None = inconnue, un fantôme) : lue par
+        # le seul thread de conversation, qui dépile (« suis-moi », didier_vision.ai.suivi).
+        self.texte_recu_a: Optional[float] = None
+        # Son arrêt (« stop », « ne me suis plus ») est parti à la réception : ne pas le réémettre (T231).
+        self.texte_traite = False
+        self._arrets = 0        # « stop » tapés, partis, et pas encore servis
         self._instruction: Optional[str] = None
         self._instruction_deadline_s = 0.0
         self._fault_op = "pass"
@@ -219,7 +226,18 @@ class StageState:
 
     # --- Textes tapés (topic chat_text, et phantom) -----------------------
 
-    def push_text(self, text: str) -> None:
+    def arret_recu(self) -> None:
+        """Un « stop » tapé arrive : AVANT de l'émettre, et avant son push_text(traite=True)."""
+        with self._lock:
+            self._arrets += 1
+
+    def arret_en_attente(self) -> bool:
+        """Un « stop » tapé est parti et n'est pas encore servi : ce que le LLM décide répond à un texte
+        d'avant lui, rien ne doit partir."""
+        with self._lock:
+            return self._arrets > 0
+
+    def push_text(self, text: str, recu_a: Optional[float] = None, traite: bool = False) -> None:
         """Enfile un texte « entendu » sans micro. Vide (après strip) =
         ValueError : un Entrée sans texte sur la console ne doit pas coûter un
         appel LLM ni faire répondre Didier au silence."""
@@ -227,12 +245,17 @@ class StageState:
         if not text:
             raise ValueError("texte tapé vide ignoré")
         with self._lock:
-            self._texts.append(text)
+            self._texts.append((text, recu_a, traite))
 
     def pop_text(self) -> Optional[str]:
         """Le plus ancien texte en attente, ou None."""
         with self._lock:
-            return self._texts.popleft() if self._texts else None
+            if not self._texts:
+                return None
+            text, self.texte_recu_a, self.texte_traite = self._texts.popleft()
+            if self.texte_traite and is_emergency_stop(text):
+                self._arrets -= 1
+            return text
 
     def has_text(self) -> bool:
         """Sondage SANS consommer (attente « micro mort » du moteur, cf.

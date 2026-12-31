@@ -21,6 +21,7 @@ from didier_vision.ai.stage import decode_fault_command, decode_text_payload
 from didier_vision.nodes._chat_wiring import (decode_persona_command, default_chat_parameters,
                                         ros_message_to_string_time_kwargs)
 from didier_vision.vision_config import config
+from theatre_contrats import topics as contrat_topics
 
 
 # ---------------------------------------------------------------------------
@@ -273,6 +274,8 @@ def _publisher_topics(tree, constants):
                 topics.append(topic.value)
             elif isinstance(topic, ast.Name):
                 topics.append(constants.get(topic.id, f"<{topic.id}>"))
+            elif isinstance(topic, ast.Attribute) and ast.unparse(topic.value) == "topics":
+                topics.append(getattr(contrat_topics, topic.attr))
             else:
                 topics.append(ast.unparse(topic))
     return topics
@@ -416,7 +419,7 @@ def test_on_chat_fault_passe_le_until_ms_decode_a_set_fault():
 # etude-repetition-simulee.md §13.11). CONTRAT PARTAGÉ : "rehearsal/chat_move"
 # est aussi gravé côté robot (theatre_contrats.topics.REHEARSAL_CHAT_MOVE,
 # test_rehearsal_contract.py). Et la vision ne commande JAMAIS le mouvement
-# directement : aucun publisher route / route_speed / cmd_vel dans ce node.
+# directement : aucun publisher route_speed / cmd_vel dans ce node, et `route` pour la couper seulement.
 # ---------------------------------------------------------------------------
 
 def test_topic_de_marche_a_la_valeur_du_contrat():
@@ -428,7 +431,9 @@ def test_chat_node_ne_publie_jamais_sur_un_topic_de_mouvement():
     publies = _publisher_topics(tree, _module_string_constants(tree))
 
     assert "rehearsal/chat_move" in publies  # ancre : le publisher de marche est bien vu
-    assert not {"route", "route_speed", "cmd_vel", "/cmd_vel", "cmd_vel_follow",
+    # `route` : pour « suis-moi », en sim, « off » seulement et par Suivi seulement (gravé par test_suivi.py).
+    assert publies.count("route") == publies.count("follow") == 1
+    assert not {"route_speed", "cmd_vel", "/cmd_vel", "cmd_vel_follow",
                 "cmd_vel_remote", "wheels"} & set(publies)
 
 
@@ -540,7 +545,7 @@ def test_regard_publie_mais_toujours_aucun_topic_de_roues():
     tree = _chat_node_tree()
     publies = _publisher_topics(tree, _module_string_constants(tree))
     assert "look" in publies
-    assert not {"route", "route_speed", "cmd_vel", "/cmd_vel", "cmd_vel_follow",
+    assert not {"route_speed", "cmd_vel", "/cmd_vel", "cmd_vel_follow",
                 "cmd_vel_remote", "wheels", "route_goto"} & set(publies)
 
 
@@ -607,7 +612,8 @@ def test_abonnements_reflexion_conditionnes_et_bien_branches():
     assert _subscriptions(_if_reflexion(init)) == attendus
     # …et nulle part ailleurs (pas de copie inconditionnelle).
     tous = _subscriptions(init)
-    assert [a for a in tous if a[1].startswith("reflection_contract.")] == attendus
+    # L'image de la caméra (30/12) a son propre réglage : la bouche voit même sans metteur en scène.
+    assert [a for a in tous if a[1].startswith("reflection_contract.") and a[2] != "self._on_image"] == attendus
 
 
 def test_abonnement_au_dementi_et_rangement_dans_la_regie():

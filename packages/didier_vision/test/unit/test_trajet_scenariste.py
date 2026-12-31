@@ -42,12 +42,6 @@ def test_aucun_objet_ou_aller_rien_d_offert_meme_avec_quelqu_un(tableau):
 
 
 # ---------------------------------------------------------------- le prompt
-BLOC_ATTENDU = """\
-Ton corps sait aussi ALLER VOIR de près : "action": "aller_voir" avec "cible", un nom exact pris dans « Où il peut aller ». Même exception que "jouer", et elle ne vaut que pour "cible".
-- C'est RARE, et cela coûte : il quitte sa route, il avance lentement, et il ne dit rien de lui-même avant d'être arrivé. Seulement quand quelque chose l'attire là-bas pour de bon : on l'y appelle, on vient de lui en parler. Sinon "jouer", "parler" ou "rien".
-- "direction" est ce qu'il dira une fois ARRIVÉ devant, jamais qu'il y va. "direction": null = il y va sans rien dire."""
-
-
 def messages(**k):
     return build_messages([], "x", "y", None, None, None, partner="David", destination="le paradis",
                           palette={"visage": {"joie": "il rit"}}, **k)
@@ -55,7 +49,10 @@ def messages(**k):
 
 def test_le_prompt_offert():
     sans, avec = messages(), messages(cibles=("banc", "personne"))
-    assert avec[0]["content"].endswith("\n\n" + BLOC_ATTENDU)
+    assert avec[0]["content"].endswith("\n\n" + reflection.BLOC_ALLER)
+    for mot in ('"action": "aller_voir"', '"cible"', "« Où il peut aller »", "C'est rare"):
+        assert mot in reflection.BLOC_ALLER, mot
+    assert reflection.BLOC_ALLER not in sans[0]["content"]
     assert avec[0]["content"].count(
         '"action": "parler" ou "s_arreter" ou "jouer" ou "aller_voir" ou "rien", "cible": "<un nom exact de « Où il peut '
         'aller »>" ou null, "geste": {"desc": ') == 1

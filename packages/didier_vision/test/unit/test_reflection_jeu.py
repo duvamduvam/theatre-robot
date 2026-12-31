@@ -1,7 +1,5 @@
 """Le jeu dans l'appel de réflexion (lot L3, spec I3 R2 quater) : variante « jeu » du prompt, palette, mémoire, lecture
-de « jouer » et de son geste composé. Valeurs GRAVÉES en dur : aucune n'est recalculée avec le code testé (les
-empreintes ci-dessous sont celles du texte d'AVANT le lot I3-0, calculées à part sur le commit parent)."""
-import hashlib
+de « jouer » et de son geste composé. Valeurs GRAVÉES en dur : aucune n'est recalculée avec le code testé."""
 import json
 
 import pytest
@@ -11,39 +9,34 @@ from didier_vision.ai import reflection
 from didier_vision.ai.reflection import (build_messages, parse_reflection, render_system_prompt)
 
 
-def sha(texte: str) -> str:
-    return hashlib.sha256(texte.encode()).hexdigest()
+# -- sans jeu : rien du jeu n'est offert -----------------------------------------------------------
 
-
-# -- sans jeu : identique à l'octet ---------------------------------------------------------------
-
-def test_prompt_sans_jeu_identique_a_l_octet():
-    """Empreintes du prompt d'avant le lot I3-0 (commit 7b910392) : toute dérive d'un octet rougit. Réempreintes au lot T156 (19/12) : seule
-    la règle « Ton corps maintenant » a été ajoutée au prompt système (+227 caractères) ; la section
-    du user n'existe que si `corps` est donné, le user de ce test (427 caractères) est inchangé.
-    Réempreintes au lot T161 (25/12) : seules les deux phrases sur « s_arreter » (chose proche, jamais loin
-    ni derrière) ont changé."""
-    assert sha(reflection.REFLECTION_SYSTEM_PROMPT) == (
-        "85f6aaff2becd305813879bc9d9320cb19e4be96dccf6ee1280760acada3c99a")
-    assert len(reflection.REFLECTION_SYSTEM_PROMPT) == 4802
+def test_prompt_sans_jeu_rien_du_jeu():
     rendu = render_system_prompt("David", "le paradis")
-    assert sha(rendu) == "9122affe17ef1350337847aabc7895d534db898957aa63a2f01c453783102847"
-    assert len(rendu) == 4783
     assert render_system_prompt("David", "le paradis", jeu=False) == rendu
+    assert render_system_prompt("David", "le paradis", aller=True) == rendu     # « aller » ne va pas sans « jeu »
+    for mot in ('"jouer"', '"geste"', '"aller_voir"', '"cible"', reflection.BLOC_JEU, reflection.BLOC_ALLER):
+        assert mot not in rendu
 
 
-def test_messages_sans_palette_identiques_a_l_octet():
-    """Sans `palette`, les messages d'un appel complet (consigne, demande, remarque en marche,
-    mémoire, ligne marquée FAUX) sont ceux d'avant le lot."""
+def test_messages_sans_palette():
+    """Sans `palette`, un appel complet (consigne, demande, remarque en marche, mémoire, ligne
+    marquée FAUX) n'a aucune section de jeu."""
     msgs = build_messages(
         [{"role": "david", "text": "Bonjour Didier."},
          {"role": "didier", "text": "Salut.", "faux": "il n'a pas bougé"}],
         "Personne en vue.", "Mission : x.", "Une consigne.", "Une demande.", None,
         partner="David", destination="le paradis", persona="bougon", passing_poi="flaque",
         objets="Objets : banc.", memoire="Ta mémoire x.")
-    assert sha(json.dumps(msgs, ensure_ascii=False, sort_keys=True)) == (
-        "e100902c1d241d8628e1b443e33fbcc1051661aeb8ad3134257060edd4216dbe")
-    assert len(msgs[1]["content"]) == 427
+    assert msgs[0]["content"] == render_system_prompt("David", "le paradis")
+    assert msgs[1]["content"] == (
+        "Transcription récente :\nDavid : Bonjour Didier.\nDidier : Salut. (FAUX : il n'a pas bougé)\n\n"
+        "Perception :\nPersonne en vue.\nObjets : banc.\n"
+        "Didier passe devant : flaque — s'il en parle en marchant, une seule phrase courte ; s'il s'arrête, "
+        "c'est l'action \"s_arreter\"\n\n"
+        "Mission :\nMission : x.\n\nTa mémoire :\nTa mémoire x.\n\n"
+        "Consigne du régisseur :\nUne consigne.\n\nDemande de Didier :\nUne demande.\n\n"
+        "Personnalité du jour de Didier : bougon")
 
 
 # -- avec jeu ---------------------------------------------------------------------------------------
@@ -58,27 +51,19 @@ def test_prompt_jeu_remplace_la_ligne_du_formulaire_une_fois_et_ajoute_le_bloc()
     assert reflection.FORMULAIRE_ACTION in reflection.REFLECTION_SYSTEM_PROMPT   # sinon le replace ne ferait rien
     assert reflection.FORMULAIRE_ACTION not in jeu
     assert jeu.count('"action": "parler" ou "s_arreter" ou "jouer" ou "rien", "geste": {"desc": ') == 1
-    assert jeu.startswith(base[:base.index('"action"')]) and jeu.endswith("\n\n" + BLOC_ATTENDU)
+    assert jeu.startswith(base[:base.index('"action"')]) and jeu.endswith("\n\n" + reflection.BLOC_JEU)
     assert "{partner}" not in jeu and "{destination}" not in jeu
 
 
-# Texte réglé au banc le 30/12 (docs/seances/bancs/2026-12-30-l3-geste-compose.json) ; gravé : le modifier = rejouer le banc.
-BLOC_ATTENDU = """\
-Ton corps sait aussi JOUER, et c'est toi qui INVENTES le geste : "action": "jouer" avec "geste". C'est la seule exception à « Tu ne pilotes pas le corps », et elle ne vaut que pour "geste", jamais pour "direction".
-- Le geste D'ABORD (son corps peut refuser), puis Didier parle avec ta direction. Elle ne nomme ni ne décrit jamais le geste : seulement ce que Didier dit ensuite. "direction": null = un geste muet.
-- "temps" : les moments du geste. Chacun a "a", l'instant en secondes depuis le début (10 au plus), et seulement les clés qui changent ; le reste continue, et tout revient seul au repos à la fin.
-  "tourne" : tout son corps pivote sur place, en degrés, + vers sa gauche, - vers sa droite, 360 au plus ; 1 s pour se lancer, puis 3 s par demi-tour. Chaque valeur s'ajoute : 60 puis -60 pour revenir, 0 ne fait rien.
-  "bras_g", "bras_d" : de -100 (levé vers l'arrière) à 100 (levé vers l'avant), 0 = pendant. Jamais un bras levé seul : les deux ensemble, ou l'un devant et l'autre derrière.
-  "tete" : de -100 (à sa gauche) à 100 (à sa droite), 0 = droit devant. "yeux_g", "yeux_d" : pareil, un œil chacun.
-  "visage", "lumieres", "son" : un nom exact pris dans « Ce que ton corps peut faire maintenant ».
-- Le public est à dix mètres, dans la rue : joue GRAND, exagéré, comme au mime. Une petite inclinaison de tête ne se voit pas : va à 70 ou plus. La tête seule ne suffit pas : les bras battent, moulinent, tombent ; le corps entier se tourne vers quelqu'un, lui tourne le dos, fait le tour complet. Trois à six temps : un départ, un sommet, une chute, et le visage change avec l'émotion.
-- Quand jouer : son corps réagit avant ses mots. Quand la dernière chose dite ou vue le touche (on parle de lui, on le regarde, on se moque, on l'aime, on arrive, on part, on lui montre quelque chose), choisis "jouer" plutôt que "parler" ou "rien". Un geste ne coupe la parole à personne : que Didier vienne de répondre, ou qu'on attende une réponse, n'est pas une raison de rester immobile. "raison" dit à quoi il répond.
-- "rien" quand l'instant ne le regarde pas : les gens sont occupés entre eux ou ailleurs, quelqu'un a mal ou de la peine, ou il ne s'est rien passé depuis son dernier geste ; quand la dernière phrase est interrompue ou inachevée ; quand l'échange est fragile (un passant timide, hésitant).
-- Jamais deux fois la même idée (« Joué récemment » dans ta mémoire)."""
-
-
-def test_bloc_jeu_texte_grave():
-    assert reflection.BLOC_JEU == BLOC_ATTENDU
+def test_bloc_jeu_champs_et_bornes():
+    # Le texte se règle au banc (tools/banc_i3.py) ; ici, seuls les champs, les bornes et les retenues.
+    bloc = reflection.BLOC_JEU
+    for champ in ("temps", "a", "tourne", "bras_g", "bras_d", "tete", "yeux_g", "yeux_d", "visage", "lumieres",
+                  "son"):
+        assert f'"{champ}"' in bloc, champ
+    for mot in ('"action": "jouer"', "10 au plus", "360 au plus", "de -100", "à 100", "Jamais un bras levé seul",
+                "« Ce que ton corps peut faire maintenant »", "quelqu'un a mal ou de la peine", "inachevée"):
+        assert mot in bloc, mot
     assert reflection.FORMULAIRE_ACTION == '"action": "parler" ou "s_arreter" ou "rien", '
     assert reflection.FORMULAIRE_ACTION_JEU == (
         '"action": "parler" ou "s_arreter" ou "jouer" ou "rien", "geste": {"desc": "<ce que le public voit, 80 '
