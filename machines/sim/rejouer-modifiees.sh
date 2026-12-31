@@ -168,7 +168,7 @@ for i, (kind, name) in enumerate(a_rejouer, 1):
         print("  [{}/{}] KO {} {} : pas de verdict de l'observateur en {:.0f} s".format(i, len(a_rejouer), kind, name, attente), flush=True)
     elif v["ok"]:
         ok += 1
-        print("  [{}/{}] OK {} {} ({})".format(i, len(a_rejouer), kind, name, v["code"]), flush=True)
+        print("  [{}/{}] OK {} {} ({})".format(i, len(a_rejouer), kind, name, ", ".join([v["code"], *v.get("avertissements", ())])), flush=True)
     else:
         ko += 1
         print("  [{}/{}] KO {} {} : {} {}".format(i, len(a_rejouer), kind, name, v["code"], v["detail"][:3]), flush=True)
