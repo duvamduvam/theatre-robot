@@ -282,14 +282,22 @@ function demanderValidation(name, bouton, dire, empreinte) {
 // T296 : une séquence qui vient d'être jouée jusqu'au bout et dont seules les roues attendent l'œil de David
 // le lui propose ici, sans passer par l'éditeur. Elle PROPOSE : rien ne part sans son clic, et c'est le registre
 // qui juge. Une ligne ne change jamais de séquence et ne disparaît pas : le bouton visé reste le bouton cliqué.
-// Le bouton reste inerte un instant après chaque proposition, et la demande porte l'empreinte de la version JOUÉE :
-// si le fichier a changé entre-temps, la porte refuse.
+// La demande porte l'empreinte de la version JOUÉE : si le fichier a changé entre-temps, la porte refuse.
+// Toute écriture dans la liste peut déplacer les boutons (une ligne validée rétrécit) : TOUS restent alors inertes
+// un instant, sinon un double-clic validerait la danse voisine.
 const ROUES_INERTE_MS = 1000;
-const rouesProposees = {};   // nom -> { bouton, etat, empreinte, demande (id de SA dernière demande), depuis }
+let rouesBougeA = 0;         // heure de la dernière écriture dans la liste
+const rouesProposees = {};   // nom -> { bouton, etat, empreinte, demande (id de SA dernière demande) }
 const rouesLectures = {};    // nom -> numéro du dernier verdict : une lecture dépassée ne propose plus rien
 
 function nomCourt(name) {
   return name.split("/").pop().replaceAll("_", " ");
+}
+
+function ecrireLigneRoues(vue, texte, faite) {
+  vue.etat.textContent = texte + " ";
+  vue.bouton.hidden = faite;
+  rouesBougeA = Date.now();
 }
 
 function creerLigneRoues(name) {
@@ -299,9 +307,8 @@ function creerLigneRoues(name) {
   vue.bouton.className = "roues-valider";
   vue.bouton.textContent = "Je l'ai vue : valider ses roues pour le robot";
   vue.bouton.addEventListener("click", () => {
-    if (state.isWriter && Date.now() - vue.depuis >= ROUES_INERTE_MS) {
-      vue.demande = demanderValidation(name, vue.bouton, (texte) => { vue.etat.textContent = texte + " "; },
-                                       vue.empreinte);
+    if (state.isWriter && Date.now() - rouesBougeA >= ROUES_INERTE_MS) {
+      vue.demande = demanderValidation(name, vue.bouton, (texte) => ecrireLigneRoues(vue, texte, false), vue.empreinte);
     }
   });
   ligne.append(vue.etat, vue.bouton);
@@ -325,10 +332,10 @@ async function proposerRoues(name, empreinte) {
     creerLigneRoues(name);
   }
   const vue = rouesProposees[name];
+  const autre = vue.empreinte !== undefined && vue.empreinte !== empreinte;   // elle a pu être jouée sans David
   vue.empreinte = empreinte;
-  vue.depuis = Date.now();
-  vue.etat.textContent = nomCourt(name) + " : jouée jusqu'au bout. ";
-  vue.bouton.hidden = false;
+  ecrireLigneRoues(vue, nomCourt(name) + (autre ? " : NOUVELLE VERSION, jouée" : " : jouée") + " jusqu'au bout à "
+      + new Date(Date.now()).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + ".", false);
   vue.bouton.disabled = !state.isWriter;
   $("scene-roues").hidden = false;
 }
@@ -347,9 +354,8 @@ function suivreRoues(v) {
   } else if (Object.hasOwn(rouesProposees, v.name)) {
     const vue = rouesProposees[v.name];
     if (faite || (typeof v.id === "string" && v.id === vue.demande)) {   // validée ailleurs (éditeur) : vrai aussi
-      vue.etat.textContent = nomCourt(v.name)
-          + (faite ? " : roues validées pour le robot." : " : pas validée (" + v.code + "). ");
-      vue.bouton.hidden = faite;
+      ecrireLigneRoues(vue, nomCourt(v.name)
+          + (faite ? " : roues validées pour le robot." : " : pas validée (" + v.code + ")."), faite);
     }
   }
 }

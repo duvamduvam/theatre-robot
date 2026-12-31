@@ -1,6 +1,7 @@
 """T296 : une séquence jouée jusqu'au bout propose elle-même la validation de ses roues ; rien ne part sans le clic
 de David. Le vrai scene_editeur.js joué par node, avec le harnais de test_accuse_stop. Valeurs GRAVÉES."""
 import json
+import os
 import re
 import subprocess
 
@@ -41,7 +42,8 @@ def jouer(etapes):
     script = HARNAIS + PAGE + (STATIC / "scene_editeur.js").read_text(encoding="utf-8") + \
         "\n(async () => {\nconst vus = [];\n" + etapes + \
         "\nconsole.log(JSON.stringify({ vus, envois: envois.map((e) => [e.type, e.name, e.empreinte]) }));\n})();"
-    sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=False)
+    sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=False,
+                            env={**os.environ, "TZ": "UTC"})
     assert sortie.returncode == 0, sortie.stderr
     return json.loads(sortie.stdout)
 
@@ -56,9 +58,9 @@ def test_proposee_a_la_fin_rien_ne_part_sans_le_clic_puis_validee():
       await verdict("bugs-joues/danse_x", "roues_validees", id); vus.push(voir());
     """)
     assert r["vus"] == [
-        [False, [["danse x : jouée jusqu'au bout. ", False, False], ["tic : jouée jusqu'au bout. ", False, False]]], 0,
-        [False, [["danse x : roues validées pour le robot.", True, False],
-                 ["tic : jouée jusqu'au bout. ", False, False]]]]
+        [False, [["danse x : jouée jusqu'au bout à 00:00. ", False, False], ["tic : jouée jusqu'au bout à 00:00. ", False, False]]], 0,
+        [False, [["danse x : roues validées pour le robot. ", True, False],
+                 ["tic : jouée jusqu'au bout à 00:00. ", False, False]]]]
     assert r["envois"] == [["valider_roues", "bugs-joues/danse_x", "v1"]]
 
 
@@ -73,7 +75,7 @@ def test_jamais_proposee_si_coupee_deja_validee_ou_hors_sim_ni_cliquable_en_lect
       state.validationSim = true; state.isWriter = false; await verdict("a/vue", "tamponnee");
       cliquer(0); vus.push(voir());
     """)
-    assert r["vus"] == [[True, []], [False, [["vue : jouée jusqu'au bout. ", False, True]]]]
+    assert r["vus"] == [[True, []], [False, [["vue : jouée jusqu'au bout à 00:00. ", False, True]]]]
     assert r["envois"] == []
 
 
@@ -106,6 +108,30 @@ def test_le_bouton_qui_vient_d_apparaitre_ne_prend_pas_un_clic_et_la_version_par
 
 
 @node
+def test_un_double_clic_ne_valide_pas_la_voisine_quand_les_lignes_bougent():
+    r = jouer("""
+      servi = [element("a/une", "a_jour", "a_faire"), element("a/deux", "a_jour", "a_faire")];
+      await verdict("a/une", "tamponnee"); await verdict("a/deux", "tamponnee"); cliquer(0); attendre(5000);
+      await verdict("a/une", "roues_validees", envois[0].id);
+      attendre(999); ligne(1)[1].cliquer(); vus.push(envois.length);
+      attendre(1); ligne(1)[1].cliquer(); vus.push(envois.length);
+    """)
+    assert r["vus"] == [1, 2]
+    assert r["envois"] == [["valider_roues", "a/une", "v1"], ["valider_roues", "a/deux", "v1"]]
+
+
+@node
+def test_une_autre_version_jouee_se_dit():
+    r = jouer("""
+      servi = [element("a/vue", "a_jour", "a_faire")];
+      await verdict("a/vue", "tamponnee"); attendre(120000);
+      await verdict("a/vue", "tamponnee", undefined, "v2"); vus.push(ligne(0)[0].textContent);
+      await verdict("a/vue", "deja_tamponnee", undefined, "v2"); vus.push(ligne(0)[0].textContent);
+    """)
+    assert r["vus"] == ["vue : NOUVELLE VERSION, jouée jusqu'au bout à 00:02. ", "vue : jouée jusqu'au bout à 00:02. "]
+
+
+@node
 def test_seul_le_verdict_de_sa_demande_compte_et_une_lecture_en_retard_ne_repropose_rien():
     r = jouer("""
       servi = [element("a/vue", "a_jour", "a_faire")];
@@ -116,8 +142,8 @@ def test_seul_le_verdict_de_sa_demande_compte_et_une_lecture_en_retard_ne_reprop
       await verdict("a/vue", "roues_validees", envois[0].id);
       rendre(); await new Promise((f) => setImmediate(f)); vus.push(voir()[1]);
     """)
-    assert r["vus"] == [[["vue : jouée jusqu'au bout. ", False, False]],
-                        [["vue : roues validées pour le robot.", True, False]]]
+    assert r["vus"] == [[["vue : jouée jusqu'au bout à 00:00. ", False, False]],
+                        [["vue : roues validées pour le robot. ", True, False]]]
 
 
 def test_le_groupe_est_le_dernier_de_la_colonne_rien_ne_bouge_a_son_apparition():
