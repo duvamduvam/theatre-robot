@@ -8,6 +8,7 @@ seulement l'I/O : abonnement amont, publication aval, traduction du sentinel
 ZERO en message nul du bon type. Paramètre `relay` = clé de contracts.RELAYS.
 """
 import logging
+import math
 import os
 import time
 
@@ -76,9 +77,13 @@ class FaultRelayNode(Node):
         if not isinstance(cmd, dict) or cmd.get("relay") != self.relay.name:
             return   # pas pour moi
         now = _now_ms()
-        until = cmd.get("until_ms")
+        until, params = cmd.get("until_ms"), cmd.get("params") or {}
         try:
-            self.relay.set_op(str(cmd.get("op")), cmd.get("params") or {}, now,
+            # Mal typé : refusé ici ; une autre exception tuerait le relais.
+            if not isinstance(params, dict) or not (
+                    until is None or type(until) in (int, float) and abs(until) < math.inf):
+                raise ValueError(f"relais {self.relay.name} : commande mal typée {msg.msg!r}")
+            self.relay.set_op(str(cmd.get("op")), params, now,
                               None if until is None else now + int(until))
         except ValueError as e:
             self.get_logger().warning(str(e))

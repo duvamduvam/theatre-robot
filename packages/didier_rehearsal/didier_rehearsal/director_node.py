@@ -152,7 +152,7 @@ from theatre_contrats.journal import JournalWriter, make_event
 from didier_corps_sur.reglages import ReglagesError, charger_reglages
 from didier_rehearsal.contracts import (CAUSE_MUET, CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
                                        OBJECTS_TOPIC, ODOM_TOPIC,
-                                       RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL, ROUTE_GOTO_HALTE,
+                                       RELAY_CMD_TOPIC, ROUTE_ARRET_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL, ROUTE_GOTO_HALTE,
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_SPEED_STATE_TOPIC, ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
 from didier_rehearsal.decisions_gestes import (DERNIERE, ETAPE, GotoDecision, cap_odometrie, decide_forward, decide_goto,
@@ -259,7 +259,7 @@ class DirectorNode(Node):
         #    tant qu'aucune n'a été vue.
         self._initial_speed = speed_factor(self.get_parameter("speed").value)
         self._own_speed = deque(maxlen=16)
-        self._pilote_a_zero = False     # route_speed_state : la vitesse que le pilote applique vraiment
+        self._pilote_a_zero = self._pilote_lu = False   # route_speed_state : la vitesse que le pilote applique, et si nous l'avons lue
         self._external_speed = None
         self._curseur = self._initial_speed   # position du curseur au dernier geste de David (curseur_bouge)
         self._t_on = None   # instant de notre dernier « route on », None = aucun, ou déjà suivi d'un off redit
@@ -302,6 +302,9 @@ class DirectorNode(Node):
         self.pub_instruction = self.create_publisher(StringTime, INSTRUCTION_TOPIC, 10)
         self.pub_route = self.create_publisher(StringTime, ROUTE_CMD_TOPIC, 10)
         self.pub_speed = self.create_publisher(StringTime, ROUTE_SPEED_TOPIC, 10)
+        # Arrêt vocal tenu, verrou chez le pilote ; rien à la naissance (contracts.ROUTE_ARRET_TOPIC).
+        self.pub_arret = self.create_publisher(StringTime, ROUTE_ARRET_TOPIC, qos.latched())
+        self._arret_dit = False
         self.pub_chat_fault = self.create_publisher(StringTime, CHAT_FAULT_TOPIC, 10)
         # Ordres de manœuvre à route_driver. VOLATILE (un vieil ordre ne doit
         # pas rejouer) ; jamais de Twist ici.
@@ -468,10 +471,15 @@ class DirectorNode(Node):
         """Instant (monotone) où un message est ARRIVÉ : occupé, le régisseur le lit parfois bien après (T191). Sans date : à l'instant."""
         return time.monotonic() - (max(0.0, time.time() - recu / 1e9) if (recu := info.get("received_timestamp")) else 0.0)
 
-    def _envoyer_on(self) -> None:
-        """Seul endroit d'où le régisseur rallume la route (salve vocale, relance après kill)."""
+    def _envoyer_on(self, qui: str) -> None:
+        """Seul endroit d'où le régisseur rallume la route (salve vocale, relance après kill) : jamais contre
+        un `off` de David, relu ici. T123 : vitesse tenue d'abord (route_speed peut-être pas apparié)."""
+        if self.reenable.off_by_cmd:
+            return
+        self._retablir_vitesse("avant_on")
         self._t_on = time.monotonic()
         self.pub_route.publish(StringTime(msg="on", time=0, anim=False))
+        self.get_logger().info(f"{qui} : « on » envoyé")
 
     def _redire_off(self) -> None:
         """Route OFF de David croisée avec notre « on » : route_driver a pu les recevoir dans l'ordre inverse,
@@ -492,6 +500,8 @@ class DirectorNode(Node):
             cause = msg.msg.strip()
         naissance = self.reenable.cause is None
         self.reenable.note_cause(cause)
+        if cause == "cmd" and self.voice.note_route_cmd("off"):
+            self.log("voice_relaunch_cancelled", {"by": "route_off"})
         # Boot ou `off` par commande : la manœuvre n'est plus la nôtre (GotoPolicy).
         self.goto_policy.note_cause(cause)
         if cause == CAUSE_MUET:
@@ -598,7 +608,8 @@ class DirectorNode(Node):
             # vocal est levé SANS rien publier (seuil EXTERNAL_SPEED_DELTA).
             self.log("voice_hold_released", {"by": "fader", "value": value})
         elif value and self.voice.hold_before is not None:
-            # La même position redite (gigue du boîtier) n'est pas un geste : le pilote l'a prise, l'arrêt tient.
+            # La même position redite (gigue du boîtier) n'est pas un geste : l'arrêt tient (route_arret), le pilote
+            # oublie cette valeur.
             self._publish(ROUTE_SPEED_TOPIC, json.dumps(0))
         self._publish_state()   # arrêt levé, ou curseur mis à 0 ou relevé
         if self.goto_policy.fader_rejoins(value, self.reenable.latched_state, self.reenable.off_by_cmd):
@@ -617,9 +628,12 @@ class DirectorNode(Node):
             self.get_logger().warning(f"{ROUTE_SPEED_STATE_TOPIC} illisible : {msg.msg!r} ({e!r})")
             return
         self._pilote_a_zero = vitesse == 0
-        if derniere is None or self._external_speed is not None:
-            return      # déjà lue, ou David vient de redire sa vitesse
-        self._external_speed = self._curseur = derniere
+        naissance, self._pilote_lu = not self._pilote_lu, True
+        if derniere is None or (self._external_speed is not None and not (
+                naissance and self.voice.hold_before is None)):
+            return      # déjà lue
+        if self._external_speed is None:        # sinon : David vient de redire sa vitesse, elle prime
+            self._external_speed = self._curseur = derniere
         if vitesse == 0 != derniere:
             self._on_stop_direct(StringTime(msg=STOP_DE_DAVID, time=0, anim=False), {})
 
@@ -742,8 +756,9 @@ class DirectorNode(Node):
         if fault is not None:
             # Panne `speed` (batterie) active : SA valeur est la vitesse en
             # vigueur — retenue au « stop », plafond au « go » (revue I1 :
-            # sinon « go » rendait le fader, au-dessus de la batterie).
-            return fault.params["value"]
+            # sinon « go » rendait le fader, au-dessus de la batterie) —,
+            # sans jamais dépasser le fader, que David a pu baisser depuis.
+            return min(fault.params["value"], self._speed_in_effect(0.0))
         # Vitesse inconnue (aucune consigne, paramètre `speed` illisible) :
         # 0 — jamais de vitesse inventée.
         return self._speed_in_effect(0.0)
@@ -979,8 +994,12 @@ class DirectorNode(Node):
     def _accept_maneuver(self, name: str, order: str, by: str, now: float, pivot_lubie: bool = False):
         """Manœuvre ACCEPTÉE (aller voir, tourner, avancer, tour, se tourner vers) : comme un
         « go » pour ce qui retient Didier, puis l'ordre part sur route_goto.
-        `pivot_lubie` : cf. GotoPolicy.accept."""
-        relaunching = self.voice.relaunching
+        `pivot_lubie` : cf. GotoPolicy.accept.
+        L'ordre part D'ABORD : il suspend la route, et l'arrêt n'est levé qu'ensuite (route_arret en dernier,
+        _publish_state). Ordre ou vitesse impossible à publier : l'arrêt reste posé."""
+        self.pub_goto.publish(StringTime(msg=order, time=0, anim=False))
+        self.goto_policy.accept(name, pivot_lubie=pivot_lubie)
+        arret, relaunching = (self.voice.hold_before, self.voice.hold_origine), self.voice.relaunching
         voice = self.voice.accept_goto(speed_in_effect=self._voice_context())
         if relaunching:
             self.log("voice_relaunch_cancelled", {"by": by})
@@ -992,10 +1011,12 @@ class DirectorNode(Node):
         if dropped:
             self.log("route_reenable_cancelled", {"after_kill": dropped, "by": by})
         if voice.speed is not None:
+            try:
+                self._publish(ROUTE_SPEED_TOPIC, json.dumps(voice.speed))
+            except Exception:
+                self.voice.annuler_levee(*arret, salve_avant=True)
+                raise
             self.log("voice_hold_released", {"by": by, "speed": voice.speed})
-            self._publish(ROUTE_SPEED_TOPIC, json.dumps(voice.speed))
-        self.goto_policy.accept(name, pivot_lubie=pivot_lubie)
-        self.pub_goto.publish(StringTime(msg=order, time=0, anim=False))
 
     def _voice_relaunch_step(self, now: float):
         """Salve de relance vocale : envoie « on » quand c'est dû, journalise l'expiration."""
@@ -1010,9 +1031,7 @@ class DirectorNode(Node):
         if not self.voice.relaunching:
             self._salve_attente_dite = False
         if send:
-            self._retablir_vitesse("avant_on")   # T123 : vitesse tenue d'abord, comme la relance après kill
-            self._envoyer_on()
-            self.get_logger().info("relance vocale : « on » envoyé")
+            self._envoyer_on("relance vocale")
         if expired:
             self.log("voice_relaunch_expired", {})
 
@@ -1066,9 +1085,7 @@ class DirectorNode(Node):
         else:
             send, expired = self.reenable.due(now, ready)
         if send:
-            self._retablir_vitesse("avant_on")   # T123 : vitesse tenue d'abord (route_speed peut-être pas apparié)
-            self._envoyer_on()   # chaque retry_s jusqu'à confirmation
-            self.get_logger().info(f"relance route : « on » envoyé {self.reenable.pending()}")
+            self._envoyer_on(f"relance route {self.reenable.pending()}")   # chaque retry_s jusqu'à confirmation
         if expired:
             self.log("route_reenable_expired", {"after_kill": expired})
         try:
@@ -1147,7 +1164,9 @@ class DirectorNode(Node):
                     self.log("route_reenable_skipped", {"after_kill": f.id, "reason": "route était OFF"})
         elif f.type == "speed":
             # Fin : la vitesse EN VIGUEUR (le fader de David), pas le restore figé.
-            value = p["value"] if kind == "start" else self._speed_in_effect(p["restore"])
+            # Début : sa valeur, jamais plus que ce fader.
+            value = (self._speed_in_effect(p["restore"]) if kind != "start" else
+                     p["value"] if self._external_speed is None else min(p["value"], self._external_speed))
             # RÈGLE GÉNÉRALE (défaut vécu en sim le 22/10) : pendant un arrêt
             # vocal, AUCUNE vitesse non nulle du scénario — Didier reste
             # arrêté. La panne reste active logiquement : sa `value` compte
@@ -1161,12 +1180,16 @@ class DirectorNode(Node):
                 self._publish(topic, payload)
 
     def _publish_state(self) -> None:
-        """Publie rehearsal/state SEULEMENT s'il a changé (pas de timer : appelé
+        """Publie rehearsal/state (et route_arret, le verrou du pilote) SEULEMENT s'il a changé (pas de timer : appelé
         aux points où séance, arrêt vocal et curseur bougent -- start, fin, abort, voix,
         fader). Ne doit jamais faire échouer l'appelant (révocation, voix)."""
         try:
+            arret = self.voice.hold_before is not None
+            if arret != self._arret_dit:
+                self.pub_arret.publish(StringTime(msg=json.dumps(arret), time=0, anim=False))
+                self._arret_dit = arret
             payload = rehearsal_state(self.director.started, self.director.ended,
-                                      self.voice.hold_before is not None, self._curseur == 0,
+                                      arret, self._curseur == 0,
                                       self.voice.hold_origine not in (None, CHAT_MOVE_ORIGINE_DIDIER))
             if payload == self._last_state:
                 return
