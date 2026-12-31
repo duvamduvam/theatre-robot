@@ -271,7 +271,8 @@ l'engagement en cours, ou reste sans réponse : un stop `didier`, puis sa repris
    (R4). Un `go` d'origine `didier` est ignoré et journalisé. Il n'y a jamais de
    `go` automatique après un stop de David.
 2. **Superviseur absent** (mode `exigeant` seulement ; le défaut en A1 est `suppose`) :
-   aucun déplacement.
+   aucun déplacement. Disparu **pendant** un déplacement, quelle qu'en soit l'origine (pivot de lubie compris) :
+   un seul « stop » de David. Son retour ne relance rien, seul le go de David.
 3. **Ordres de la console** (hors de l'arbre depuis R6, 26/11 : ils partent au
    prochain tick, avant toute initiative, sans score ni écart de 2 s ; plus de
    branche `ordre_macro` ni d'expiration « pas faisable en 10 s ») :
@@ -283,7 +284,8 @@ l'engagement en cours, ou reste sans réponse : un stop `didier`, puis sa repris
    02/11) : toutes les périodes réfractaires sont multipliées par 2 pendant 60 s.
    Ce n'est pas une vitesse de roues : le sélecteur n'en a aucune.
    **Garde de distance** de toute approche : jamais si la hauteur de boîte de
-   la piste atteint `approche.hauteur_max` (0,55, soit environ 2,7 m).
+   la piste atteint `approche.hauteur_max` (0,55, soit environ 2,7 m). Tourné vers elle, il
+   revérifie avant d'avancer : même piste, encore vue, assez loin, ni verrou ni superviseur perdu.
 4. **Action engagée** : elle se finit. Seule une offre de valeur ≥ 0,9 peut
    l'interrompre — il n'y en a plus depuis le lot S1 — et **jamais** un ordre
    de David engagé.
@@ -410,7 +412,8 @@ move` donnent une expression spontanée (servie par l'ennui). Depuis le 29/11 (a
 restent). Les déplacements sont dans `config/deplacements.yaml` ; `reculer` en est
 absent, car le régisseur refuse tout `avancer` négatif. Deux séquences du même nom dont
 l'une est jouable sont refusées au chargement ; des homonymes sans emploi sont seulement
-listés.
+listés. Une séquence jouable qui porte le nom d'une séquence écartée (`bugs/`, roues, sans `types`)
+est refusée, avec un avertissement : `animations_node` pourrait jouer l'autre.
 
 **Journal** : les phrases sont écrites pour David (`phrases.py`), par exemple
 « il s'ennuie (0,40) → une expression spontanée « little-neck » ». Pulsions et offres

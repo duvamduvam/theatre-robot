@@ -385,6 +385,8 @@ def test_stop_de_david_rien_ne_repart_sans_son_go(stop, moment, arrive):
     sel = parti(moment, arrete() if arrive else None)
     STOPS[stop](sel, 200.5)
     assert ordres(sel.vider_sorties()) == ([] if stop == "route_off" else [{"cmd": "stop", "origine": "david"}])
+    if moment == "demandee":
+        repondre(sel, 200.55)       # lu avant l'arrêt : l'issue porte le nom de son accord
     finir(sel, 200.6, "aborted", "cancelled", route="off")      # stop et Route OFF annulent la manœuvre au régisseur
     assert sel.reprise is None and ticks(sel, 200.7, 260.0) == []
     tableau(sel, 260.0)

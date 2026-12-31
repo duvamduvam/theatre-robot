@@ -69,7 +69,7 @@ from theatre_contrats.chat_move import dates
 
 from didier_jeu.journal import Journal, marquer_sans_pourquoi
 from didier_jeu.reglages import charger_reglages
-from didier_jeu.repertoire import (bugs_a_refaire, bugs_joues, candidates, charger_deplacements, fichiers_bugs,
+from didier_jeu.repertoire import (ambigues, bugs_a_refaire, bugs_joues, candidates, charger_deplacements, fichiers_bugs,
                                     palette, par_emploi, references)
 from didier_jeu.relais import RelaisSeul
 from didier_jeu.selecteur import Selecteur
@@ -134,12 +134,15 @@ def main(args=None):
                 tick_s = self.reglages.get("tick_s")
                 pools, sans_emploi, doublons = par_emploi(candidates(p("sequences_dir")),
                                                           self.reglages.get("emplois"))
+                homonymes = ambigues(p("sequences_dir"))
+                if homonymes:
+                    self.get_logger().warning(f"séquences refusées, nom porté aussi par une séquence hors du jeu : {homonymes}")
                 self.sel = Selecteur(self.reglages, pools, charger_deplacements(p("deplacements_file")),
                                      graine=graine)
                 demarrage = {"pourquoi": "le sélecteur de jeu démarre (simulation seulement, domaine 43)",
                              "graine": graine,
                              "repertoire": {k: [s.nom for s in v] for k, v in pools.items()},
-                             "sans_emploi": sans_emploi, "doublons_sans_emploi": doublons,
+                             "sans_emploi": sans_emploi, "doublons_sans_emploi": doublons, "homonymes_refuses": homonymes,
                              "superviseur": self.reglages.get("superviseur.mode")}
             except Exception as e:  # noqa: BLE001 — répertoire, réglages, vocabulaire illisibles
                 # MODE DÉGRADÉ (revue A1, bloquant 2) : le régisseur

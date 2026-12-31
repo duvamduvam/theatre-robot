@@ -202,7 +202,7 @@ def test_superviseur_parti_entre_deux_etapes():
     battements = [(k / 2, present) for k in range(0, 30)]                  # jusqu'à 14,5 s, puis plus rien
     s, out = _abandon_apres_etape_1(battements + [(20.0, tableau(banc(12.3))), (20.0, arrive(10.0))],
                                     surcharges={"superviseur.mode": "exigeant"})
-    assert moves(out) == [(1.0, etape(1))]
+    assert moves(out) == [(1.0, etape(1)), (15.6, STOP_DAVID)]      # dernier battement à 14,5 s
     assert geste(s)["raison"] == "sans_superviseur"
 
 
