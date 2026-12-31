@@ -63,7 +63,7 @@ def test_abonnement_relatif_cmd_vel_et_apply_twist_dans_l_ordre(module):
     noeud = module.WheelsCmdVelNode()
     assert set(noeud.abonnements) == {"cmd_vel"} and noeud.publishers == {}
     abo = noeud.abonnements["cmd_vel"]
-    assert abo.type is rclpy_factice.Twist and abo.qos == 10
+    assert abo.type is rclpy_factice.Twist and abo.qos == 1   # T307 : la dernière consigne seule
     appels = []
     noeud.wheels.apply_twist = lambda lin, ang: appels.append((lin, ang))
     twist = rclpy_factice.Twist()

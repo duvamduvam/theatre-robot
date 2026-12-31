@@ -44,7 +44,7 @@ class WheelsCmdVelNode(Node):
             Twist,
             CMD_VEL_TOPIC,
             self.cmd_vel_callback,
-            10)
+            1)   # T307 : la dernière consigne seule ; une file en retard réarmerait le deadman local
 
         self.timer = self.create_timer(0.1, self.timer_callback, clock=Clock(clock_type=ClockType.STEADY_TIME))
 

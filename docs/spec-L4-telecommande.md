@@ -499,7 +499,7 @@ Les décisions continuent la numérotation du §2. Trois d'entre elles attendaie
     - jamais nourri : un Twist nul à chaque tic ;
     - nourri à t = 1 000 ms : rien au tic de 1 400, un nul à 1 401 puis à **chaque** tic suivant ;
     - l'horloge est celle du nœud (`get_clock`), pas l'heure du système ;
-    - noms relatifs `cmd_vel_mux` et `cmd_vel`, type Twist, profondeur 10, tic de 50 ms,
+    - noms relatifs `cmd_vel_mux` et `cmd_vel`, type Twist, profondeur 1 (T307, 31/12 ; 10 avant), tic de 50 ms,
       `timeout_ms` 400 par défaut ;
     - `roues/battement` : un `Empty` par appel du second minuteur (200 ms, horloge monotone),
       nourri ou non, expiré ou non ; QoS best effort, profondeur 1 ; nom égal au contrat.

@@ -171,7 +171,7 @@ cmd_vel_remote (telecommande_core ONLY, NOT filtered) ────────�
 |---|---|---|---|---|
 | `scan` | `sensor_msgs/LaserScan` | in | best effort, 1 | lidar (sim: `pont_lidar`; robot: `sllidar_ros2`, A0-6) |
 | `cmd_vel_anim`, `cmd_vel_follow`, `cmd_vel_web` | `geometry_msgs/Twist` | in | reliable, 1 | requests; publishers unchanged |
-| `cmd_vel_anim_sur`, `cmd_vel_follow_sur`, `cmd_vel_web_sur` | `geometry_msgs/Twist` | out | reliable, 10 | one output per input, plus the anticipated ZERO (always null) when the body becomes blocked |
+| `cmd_vel_anim_sur`, `cmd_vel_follow_sur`, `cmd_vel_web_sur` | `geometry_msgs/Twist` | out | reliable, 1 | one output per input, plus the anticipated ZERO (always null) when the body becomes blocked |
 | `e_stop` | `std_msgs/Bool` | in | reliable, 10 | same topic as the mux lock |
 | `superviseur/battement` | `std_msgs/Empty` | in | best effort, 1 | contract for A-préalables: ≥ 5 Hz, any message = present. **Nobody publishes it** since L4c (David's decision of 30/11, D23); `exige: false` everywhere |
 | `corps_sur/rearmer` | `std_msgs/Empty` | in | reliable, 10 | lifts a lock once its cause is gone; published by the stage page « Réarmer » button (`web_bridge_node`, WS type `corps_sur_rearmer`, writer only, A0-5) |
