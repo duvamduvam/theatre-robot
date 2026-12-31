@@ -82,6 +82,8 @@ class Wheels:
         self.right_pwm = pca9685.channels[self.config[WHEEL_RIGHT_PWM]]
         self.dir_left = pca9685.channels[self.config[WHEEL_LEFT_DIR]]
         self.dir_right = pca9685.channels[self.config[WHEEL_RIGHT_DIR]]
+        # Le PCA9685 garde sa dernière consigne quand un processus meurt : `move_time` vaut 0, donc le
+        # premier check_stop (100 ms) coupe ce qu'un prédécesseur a laissé tourner (T303).
 
     def duty(self, pct, max_pwm):
         """Pourcent de consigne -> rapport cyclique. Une roue commandée à 0 reçoit 0, pas MIN_PWM
@@ -136,7 +138,7 @@ class Wheels:
         # zéros à 20 Hz — marteler stop() noierait robot.log (constaté au protocole
         # caméra du 2026-07-04 : une ligne "wheels stopped" toutes les 50 ms).
         if left_pct == 0 and right_pct == 0:
-            if self.left_pwm.duty_cycle != 0 or self.right_pwm.duty_cycle != 0:
+            if self.a_couper():
                 self.stop()
             return
 
@@ -154,9 +156,24 @@ class Wheels:
         else:
             pwm_dir.duty_cycle = self.MAX_DIR
 
+    def a_couper(self):
+        """Vrai si une roue a du PWM, ou si l'I²C ne permet pas de le savoir (T303)."""
+        try:
+            return self.left_pwm.duty_cycle != 0 or self.right_pwm.duty_cycle != 0
+        except OSError:
+            return True
+
     def stop(self):
-        self.left_pwm.duty_cycle = 0
-        self.right_pwm.duty_cycle = 0
+        """PWM à 0 sur les DEUX roues : l'échec I²C de l'une n'empêche pas de couper l'autre (T303).
+        L'erreur remonte après les deux essais ; check_stop retente tous les 100 ms."""
+        erreur = None
+        for pwm in (self.left_pwm, self.right_pwm):
+            try:
+                pwm.duty_cycle = 0
+            except OSError as e:
+                erreur = e
+        if erreur is not None:
+            raise erreur
         logging.info("wheels stopped")
 
     def check_stop(self):
@@ -164,7 +181,7 @@ class Wheels:
         if not self.enabled:
             return
 
-        if self.left_pwm.duty_cycle == 0 and self.right_pwm.duty_cycle == 0:
+        if not self.a_couper():
             return
 
         # Strictement plus de 400 ms depuis la dernière consigne posée (comme TimeUtils.is_time).

@@ -210,3 +210,13 @@ def test_ema_amortit_le_bruit():
     # Saut brusque à 1.0 : EMA = 0.5*1 + 0.5*0 = 0.5 -> consigne 60, pas 70.
     gc.update(azimuth=1.0, elevation=0.0, confidence=1.0, now_ms=0)
     assert gc.tick(now_ms=0) == 60
+
+
+@pytest.mark.parametrize("azimut, confiance", [(math.nan, 0.9), (math.inf, 0.9), (0.5, math.nan)])
+def test_un_azimut_non_fini_est_ignore(azimut, confiance):
+    """T304 : un seul NaN restait dans le lissage, le cou partait en butée et n'en revenait plus."""
+    gc = _gc()
+    gc.update(azimut, 0.0, confiance, 0)
+    assert (gc.state, gc.ema) == (IDLE, None)
+    gc.update(0.5, 0.0, 0.9, 10)
+    assert gc.tick(20) == 60

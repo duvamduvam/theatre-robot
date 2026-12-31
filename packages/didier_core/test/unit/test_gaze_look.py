@@ -102,7 +102,7 @@ def test_consignes_gravees_cou_et_yeux():
         cou = _cou()
         cou.look(_ordre(angle), 1000, 0)
         assert cou.tick(0) == attendu
-    for angle, attendu in ((20, 77), (-20, 23), (90, 99), (-90, 1)):
+    for angle, attendu in ((20, 77), (-20, 23), (90, 99), (-90, 2)):   # 2 et non 1 : le servo lit 1 comme 100 % (T304)
         yeux = _cou(gain=49, direction_sign=-1)
         yeux.look(_ordre(angle), 1000, 0)
         assert yeux.tick(0) == attendu

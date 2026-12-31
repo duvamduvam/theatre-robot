@@ -53,7 +53,8 @@ class TwistDeadman:
         self.last_feed_ms = now_ms
 
     def is_expired(self, now_ms) -> bool:
-        """Vrai si aucune commande depuis plus de timeout_ms (ou jamais nourri)."""
+        """Vrai si aucune commande depuis plus de timeout_ms, si jamais nourri, ou si l'horloge a reculé
+        (sim relancée, T310) : l'âge de la dernière commande est alors inconnu, on coupe."""
         if self.last_feed_ms is None:
             return True
-        return (now_ms - self.last_feed_ms) > self.timeout_ms
+        return not 0 <= now_ms - self.last_feed_ms <= self.timeout_ms

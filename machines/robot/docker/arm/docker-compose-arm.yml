@@ -47,6 +47,9 @@ services:
     # stop robot). robot.service n'est plus qu'un interrupteur up -d / stop —
     # plus de client compose attaché qui devient orphelin au premier recreate.
     restart: unless-stopped
+    # Comme la sono (mesuré le 28/11) : `ros2 launch` en PID 1 ignore SIGTERM, docker stop finissait en
+    # SIGKILL. SIGINT est relayé aux nœuds : wheels_node coupe les roues avant de sortir (T303).
+    stop_signal: SIGINT
     environment:
       #- DISPLAY=${DISPLAY}
       - ALSA_CARD=0

@@ -24,7 +24,7 @@ def params(masques=(), temoin=SANS_TEMOIN):
 
 def lire(distances, p=None, stamp=10.0, precedent=9.9, maintenant=10.05):
     return lire_balayage(p or params(), CAISSE, POSE, stamp, precedent, maintenant,
-                         0.0, INC, distances)
+                         0.0, 2 * math.pi / max(1, len(distances)), distances)
 
 
 def vide():
@@ -54,8 +54,40 @@ def test_le_meme_dans_un_masque_est_ignore():
     assert lecture.d_min_m == math.inf
 
 
-@pytest.mark.parametrize("r", [0.04, math.nan, 0.0, 12.5, -0.3])
-def test_points_hors_portee_ou_non_finis_ignores(r):
+@pytest.mark.parametrize("r", [0.049, 0.0, -0.3, -math.inf])
+def test_plus_pres_que_la_portee_minimale_est_un_obstacle_au_contact(r):
+    """T309 : collé au lidar (ou `-inf`), l'obstacle était jugé « libre »."""
+    d = vide()
+    d[0] = r
+    lecture = lire(d)
+    assert (lecture.valide, lecture.points_valides) == (True, 1)
+    assert lecture.d_min_m == pytest.approx(0.08, abs=1e-9)     # 0,33 + 0,05 − 0,30
+    assert zone_de(lecture) == ARRET
+    assert lire(d, params(masques=[(-5.0, 5.0)])).points_valides == 0      # le corps, masqué, reste ignoré
+
+
+def test_des_nan_ne_disent_jamais_libre():
+    """T304 : un balayage tout NaN était valide et vide, donc « voie libre »."""
+    assert lire([math.nan] * N).motifs == ("rayons_insuffisants", "rayons_illisibles")
+    assert lire([math.nan] * 10 + [math.inf] * 490).valide                              # 2 % : admis
+    assert lire([math.nan] * 11 + [math.inf] * 489).motifs == ("rayons_illisibles",)
+    derriere = [math.inf] * 150 + [math.nan] * 200 + [math.inf] * 150
+    assert lire(derriere, params(masques=[(90.0, 270.0)])).valide                       # sous le masque
+    assert lire([math.nan] * 201 + [math.inf] * 299, params(masques=[(-180.0, 180.0)])).motifs == (
+        "rayons_insuffisants",)
+
+
+@pytest.mark.parametrize("increment, valide", [
+    (0.0, False), (INC * 0.94, False), (INC * 0.96, True), (INC * 1.04, True), (INC * 1.06, False), (-INC, True)])
+def test_seul_un_tour_complet_est_cru(increment, valide):
+    """T304 : un incrément nul plaçait tous les rayons au même angle, le reste du tour passait pour vu."""
+    d = vide()
+    lecture = lire_balayage(params(), CAISSE, POSE, 10.0, 9.9, 10.05, 0.0, increment, d)
+    assert lecture.motifs == (() if valide else ("geometrie_invalide",))
+
+
+@pytest.mark.parametrize("r", [math.nan, 12.5, math.inf])
+def test_points_trop_loin_ou_un_nan_isole_ne_font_pas_d_obstacle(r):
     d = vide()
     d[0] = r
     lecture = lire(d)
@@ -201,7 +233,7 @@ def test_les_angles_des_rayons_croissent_avec_l_indice(angle_min, gauche, droite
 
 def test_un_point_hors_portee_n_arrete_pas_la_lecture_des_suivants():
     d = vide()
-    d[0] = 0.04                  # trop près : sauté
+    d[0] = math.nan              # illisible : sauté
     d[1] = 12.5                  # trop loin : sauté
     d[N // 2] = 2.0              # derrière, (−1,67 ; 0) : 1,10 de l'arrière
     d[N - 1] = 0.56              # dernier rayon, −0,72° : (0,889956 ; −0,00704) → 0,589956
@@ -304,8 +336,9 @@ def test_temoin_plus_proche_que_la_portee_minimale_compte():
     d = vide()
     for i in range(248, 253):
         d[i] = 0.03
-    lecture = lire(d, params(temoin=temoin))
+    lecture = lire(d, params(masques=[(170.0, 190.0)], temoin=temoin))      # le témoin est sous un masque
     assert (lecture.temoin_points, lecture.points_valides, lecture.motifs) == (5, 0, ())
+    assert lire(d, params(temoin=temoin)).points_valides == 5               # sans masque : obstacle (T309)
 
 
 # T86 (décidé le 06/12) : un stamp en avance sur l'horloge du nœud est accepté jusqu'à 0,2 s
