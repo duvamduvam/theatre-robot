@@ -188,8 +188,9 @@ def test_traitements_d_echec_gardes():
         # L5-3b : le `except Exception` gardait Director.trigger, supprimé avec les déclencheurs POI.
         ("director_node.py", "_on_poi_event"): ["(ValueError, TypeError, KeyError)"],
         ("fault_relay_node.py", "_on_cmd"): ["ValueError", "ValueError"],
-        ("web_bridge_node.py", "_on_message"): ["(TypeError, json.JSONDecodeError)"],
-        ("web_bridge_node.py", "_on_feed"): ["(TypeError, json.JSONDecodeError)"],
+        # 31/12 : ValueError (entier JSON trop long) et repli d'un aperçu raté : la page ne perd plus le reste.
+        ("web_bridge_node.py", "_on_message"): ["(TypeError, ValueError)", "Exception"],
+        ("web_bridge_node.py", "_on_feed"): ["(TypeError, ValueError)"],
     }
     for chemin, nom, _ in SITES:
         cle = (os.path.basename(chemin), nom)
