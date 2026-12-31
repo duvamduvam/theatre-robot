@@ -137,18 +137,6 @@ class Scene(Boucle):
     def impro(self, voulu):
         self.david("jeu/impro", voulu)
 
-    def relancer_le_selecteur(self, impro=False):
-        """Un neuf, qui relit les topics latchés ; l'impro est éteinte au démarrage."""
-        self._nouveau_selecteur(impro)
-        vars(self).pop("_au_selecteur", None)   # tuer_le_selecteur
-        self.sel.bugs.etat_vu = False           # `repos` lui a dit une séance : le premier état est celui du régisseur (T194)
-        self.sel.route_state = None             # … et un état de la route
-        for auteur, topic in (("regisseur", "rehearsal/state"), ("pilote", "route_state_cause"), ("pilote", "route_state")):
-            t, texte = self.de(auteur, topic)[-1]
-            message = Texte(texte)
-            message.emis, message.arrive = t, self.t
-            self._au_selecteur(topic, message)
-
     def geler_le_selecteur(self, fin):
         """Rien n'est lu avant `fin` ; il relit ensuite comme rclpy, un message par topic et par tour (LUS_PAR_TOUR)."""
         file, tick = [], self.sel.tick

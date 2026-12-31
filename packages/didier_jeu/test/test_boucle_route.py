@@ -80,6 +80,18 @@ class Boucle:
         self.sel.gestes.references = lambda: repertoire.references(SEQUENCES)
         self.sel.bugs.inventaire, self.sel.pools = (), {}       # rien de lui-même : seul le geste proposé l'arrête
 
+    def relancer_le_selecteur(self, impro=False, latches=("rehearsal/state", "route_state_cause", "route_state")):
+        """Un neuf, qui relit les topics latchés ; l'impro est éteinte au démarrage."""
+        self._nouveau_selecteur(impro)
+        vars(self).pop("_au_selecteur", None)   # tuer_le_selecteur
+        self.sel.bugs.etat_vu = False           # `repos` lui a dit une séance : le premier état est celui du régisseur (T194)
+        self.sel.route_state = None             # … et un état de la route
+        for topic in latches:
+            t, texte = self.de("regisseur" if topic == "rehearsal/state" else "pilote", topic)[-1]
+            message = Texte(texte)
+            message.emis, message.arrive = t, self.t
+            self._au_selecteur(topic, message)
+
     # ------------------------------------------------------------ le bus
     def publier(self, auteur, topic, texte):
         self.partis.append((round(self.t, 3), auteur, topic, texte))
@@ -374,6 +386,62 @@ def test_stop_dit_route_off_puis_go_dit_refuse_et_rien_ne_pivote(monkeypatch, tm
     dire(b, "go")
     b.jusqu_a(60.0)
     assert b.sel.verrou is None and b.pilote._state() == "on" and b.roule(59.0)
+
+
+@pytest.mark.parametrize("relance", [None, ("rehearsal/state", "route_state_cause", "route_state"),
+                                     ("route_state_cause", "route_state", "rehearsal/state")])
+def test_stop_dit_sous_une_route_off_survit_a_la_route_on(monkeypatch, tmp_path, relance):
+    """T276 : même résultat que « stop » puis Route OFF. Route remise, il reste arrêté et refuse un déplacement ;
+    un sélecteur relancé avant la Route ON retrouve le « stop » chez le régisseur."""
+    b = Boucle(monkeypatch, tmp_path)
+    for t, geste, *args in [(5.0, b.david, "route", "off"), (10.0, dire, b, "stop"), (15.0, dire, b, "go")]:
+        b.a(t, geste, *args)
+    if relance:
+        b.a(12.0, b.relancer_le_selecteur, True, relance)      # le « go » dit après reste refusé : la route est coupée
+    b.a(20.0, b.david, "route", "on")
+    b.jusqu_a(30.0)
+    assert [(r["reason"], r.get("verrou")) for _, r in b.de("selecteur", "reponse")] == [(None, None), ("arrete", "route")]
+    assert b.sel.verrou == "voix" and b.pilote._state() == "on" and b.roule(6.0) == [] and not pivote(b)
+    dire(b, "go")
+    b.jusqu_a(40.0)
+    assert b.sel.verrou is None and b.roule(39.0)
+
+
+def test_stop_puis_relance_une_vieille_route_off_ne_bloque_pas_le_go_dit(monkeypatch, tmp_path):
+    """La cause « cmd » est retenue pour toujours : route remise depuis, elle ne refuse plus rien."""
+    b = Boucle(monkeypatch, tmp_path)
+    for t, geste, *args in [(5.0, b.david, "route", "off"), (8.0, b.david, "route", "on"), (12.0, dire, b, "stop"),
+                            (15.0, b.relancer_le_selecteur, True), (20.0, dire, b, "go")]:
+        b.a(t, geste, *args)
+    b.jusqu_a(30.0)
+    assert b.sel.verrou is None and b.roule(29.0)
+
+
+def test_route_remise_un_pilote_relance_ensuite_ne_refuse_pas_le_go_dit(monkeypatch, tmp_path):
+    """La Route OFF de David est finie dès sa Route ON : la route perdue plus tard n'est pas la sienne."""
+    b = Boucle(monkeypatch, tmp_path)
+    b.a(5.0, b.david, "route", "off")
+    b.a(8.0, b.david, "route", "on")
+    b.jusqu_a(10.0)
+    b.sel._ordre_route = None
+    b.sel.sur_route_state("off", 10.1)
+    assert b.sel.relayer_go("david", "bouche", 10.2) is None
+
+
+def test_stop_dit_sous_une_route_off_connue_par_sa_cause_seule(monkeypatch, tmp_path):
+    """L'ordre `route` perdu : la cause suffit à refuser un « go » dit tant que la route est coupée."""
+    b = Boucle(monkeypatch, tmp_path)
+    lire = b._au_selecteur
+    b._au_selecteur = lambda topic, texte: None if topic == "route" else lire(topic, texte)
+    for t, geste, *args in [(5.0, b.david, "route", "off"), (10.0, dire, b, "stop"), (15.0, dire, b, "go")]:
+        b.a(t, geste, *args)
+    b.jusqu_a(18.0)
+    assert b.sel.verrou == "voix" and not pivote(b)
+    b.david("route", "on")
+    b.jusqu_a(25.0)
+    dire(b, "go")
+    b.jusqu_a(35.0)
+    assert b.sel.verrou is None and b.roule(34.0)
 
 
 def test_le_go_de_la_console_garde_son_effet_sous_une_route_off(monkeypatch, tmp_path):

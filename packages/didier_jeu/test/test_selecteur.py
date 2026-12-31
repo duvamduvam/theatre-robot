@@ -337,6 +337,26 @@ def test_lubie_arretee_par_un_stop_garde_sa_reprise_quand_la_route_revient():
     assert [m for _, m in moves(out)] == [PIVOT_LUBIE("anneaux"), STOP_DIDIER, GO_DIDIER]
 
 
+@pytest.mark.parametrize("accuse", [reponse_pivot("anneaux"), lambda s, t: s.sur_route_state("goto", t)])
+def test_lubie_arretee_par_son_pivot_sa_reprise_tombe_quand_david_remet_la_route(accuse):
+    """T263 : le pivot ne tient pas la vitesse, il roule dès la Route ON. Plus rien n'est à reprendre."""
+    sel = fabriquer(pools={})
+    out = jouer(sel, 0.0, 40.0, [(0.0, marche), (1.0, _poi("anneaux")), (4.4, accuse),
+                                 (5.0, lambda s, t: s.sur_route_state("goto", t)), (7.0, lambda s, t: s.sur_route_state("arrived", t)),
+                                 (9.0, lambda s, t: s.sur_route_state("on", t))])
+    assert moves(out) == [(4.3, PIVOT_LUBIE("anneaux"))]
+    assert sel.reprise is None
+
+
+def test_un_stop_de_didier_apres_le_pivot_garde_la_reprise_quand_la_route_revient():
+    """Ce « stop »-là tient la vitesse à 0 : sans son « go », il resterait planté sur une route allumée."""
+    sel = fabriquer(pools={})
+    out = jouer(sel, 0.0, 40.0, [(0.0, marche), (1.0, _poi("anneaux")), (4.4, reponse_pivot("anneaux")),
+                                 (5.0, lambda s, t: s.sur_route_state("goto", t)), (7.0, lambda s, t: s.sur_route_state("arrived", t)),
+                                 (8.0, lambda s, t: s.envoyer_stop("didier", t)), (9.0, lambda s, t: s.sur_route_state("on", t))])
+    assert [m for _, m in moves(out)] == [PIVOT_LUBIE("anneaux"), STOP_DIDIER, GO_DIDIER]
+
+
 def test_s2c_regie_muette_repli_sur_stop_apres_3_s():
     """Ni réponse ni « goto » en durees_s.deplacement_accuse (3 s) : « stop ». La lubie ne finit pas
     avant (sa fin prévue, 6 s après son début, tombait AVANT le repli)."""

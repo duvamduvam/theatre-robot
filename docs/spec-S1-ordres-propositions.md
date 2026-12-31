@@ -207,6 +207,8 @@ rapprochés laissaient Didier sans verrou, et un geste pivotait sous la Route OF
 - **Un « go » DIT ne lève jamais une Route OFF** (R3, relecture du 30/12), même quand le verrou posé est celui d'un « stop »
   dit avant elle : refusé, `arrete` / verrou `route`, tant que le dernier ordre lu est « off ». Le verrou `voix` reste. Route
   remise, c'est lui qui tient encore Didier (route « on », vitesse à 0) : un « go » dit, ou le GO console, le lève.
+  **Même chose si le « stop » est dit sous la Route OFF** (T276, 31/12) : son verrou `voix` remplace celui de la route, que la
+  Route ON aurait levé alors que le régisseur tient encore l'arrêt.
 - **Qui publie « off »** : David (page scène, STOP de la régie), et le régisseur qui redit le sien (`_redire_off`). Personne
   d'autre : `test_un_off_sur_route_ne_vient_jamais_de_didier`.
 - **Limite, sens sûr** : une cause lue après le « on » qui la suit et son état repose un verrou, Didier roule en refusant
