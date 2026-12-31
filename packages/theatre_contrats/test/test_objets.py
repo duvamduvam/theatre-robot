@@ -180,6 +180,15 @@ def test_decoder_emprise():
         assert decoder(json.dumps({"v": 1, "objets": [d]})).objets[0].emprise_m == attendu
 
 
+def test_les_gens_que_rien_ne_situe_ont_leur_refus():
+    """Essai du 31/12 : « mon corps ne connaît pas le mot passant », devant trois personnes."""
+    g = objets.garde_geste
+    for mot in ("les gens", "Passant 2", "quelqu'un d'autre", "la dame en orange"):
+        assert g(Tableau(()), {"cmd": "aller_voir", "objet": mot}) == objets.Garde("dropped", "gens_pas_situes", None), mot
+    for mot in ("tabouret", "", None, "personnage"):
+        assert g(Tableau(()), {"cmd": "aller_voir", "objet": mot}) == objets.Garde("unknown", None, None), mot
+
+
 def test_garde_geste():
     """LA garde de la bouche (chat_node et l'épreuve sim validate-objets.sh) — séance du 15/11."""
     t = Tableau((TABLE, BANC, MANEGE))

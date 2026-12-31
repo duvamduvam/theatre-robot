@@ -61,7 +61,7 @@ def test_jambes_cachees_il_serait_cru_trop_loin_donc_refuse(devant, cache):
 
 
 @pytest.mark.parametrize("b", [
-    boite(5.0, confiance=0.49), Boite(0.0, 0.7, 0.0, 0.9),
+    boite(5.0, confiance=0.39), Boite(0.0, 0.7, 0.0, 0.9),
     Boite(0.0, 0.45, 0.2, 0.9),                             # pieds au-dessus de l'horizon
     Boite(0.0, 0.60, 0.75, 0.9),                            # grand et loin à la fois
     Boite(0.0, 0.90, 0.20, 0.9)])                           # tout près et minuscule
@@ -87,9 +87,9 @@ def test_va_voir_les_gens_a_une_cible():
     assert sorted(o.nom for o in recu.objets) == ["passant", "passant 2"]
 
 
-def test_personne_de_vu_c_est_un_nom_inconnu():
+def test_personne_de_vu_c_est_un_refus_qui_le_dit():
     recu = objets.decoder(objets.encoder(_tableau().instantane(0.0), FACE, 0))
-    assert objets.garde_geste(recu, {"cmd": "aller_voir", "objet": "les gens"}).effect == "unknown"
+    assert objets.garde_geste(recu, {"cmd": "aller_voir", "objet": "les gens"}).reason == "gens_pas_situes"
 
 
 def test_revu_c_est_le_meme_parti_il_disparait_en_4_s():
@@ -134,6 +134,12 @@ def test_deux_personnes_proches_restent_deux_et_la_plus_proche_reste_en_place():
     for quand in (0.0, 1.0):
         t.voir_passants([boite(7.6, 0.3), boite(9.3, -0.3)], quand)
         assert _noms_places(t, quand) == {"passant": (7.6, 0.3), "passant 2": (9.3, -0.3)}
+
+
+@pytest.mark.parametrize("confiance, vue", [(0.41, True), (0.39, False)])
+def test_les_gens_de_loin_sont_vus_a_la_confiance_du_detecteur(confiance, vue):
+    """À 8 m, le détecteur les note de 0,41 à 0,52 : à 0,5 ils disparaissaient de la liste avant l'ordre."""
+    assert (passants.placer(boite(8.0, confiance=confiance), FACE) is not None) is vue
 
 
 def test_deux_boites_sur_la_meme_personne_n_en_font_qu_une_la_plus_proche():

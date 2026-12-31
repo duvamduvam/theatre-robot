@@ -76,6 +76,7 @@ REFUS_PHRASES = {
     "pas_ici": "cet objet n'est pas ici",
     "hors_atteinte": "cet objet est trop loin pour un seul geste",
     "unknown": "tu ne connais pas d'objet de ce nom ici",
+    "gens_pas_situes": "tu ne sais pas où sont ces gens au juste : trop loin, cachés, ou hors de ta vue. Il faut t'approcher ou te tourner vers eux d'abord",
     "no_position": "tu ne sais pas où il est",
     "no_tour": "il n'y a pas la place d'en faire le tour",
     "no_pose": "tu ne sais pas où tu es",

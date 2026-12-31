@@ -10,12 +10,11 @@ la boîte finit trop haut, les deux distances s'allongent ensemble. Un adulte ca
 import math
 from typing import Optional, Tuple
 
-from theatre_contrats.objets import PORTEE_M, Pose
+from theatre_contrats.objets import GENS as ALIAS, PORTEE_M, Pose
 from theatre_contrats.personnes import Boite
 
 NOM = "passant"
 DESC = "quelqu'un que tu vois"
-ALIAS = ("passant", "gens", "personne", "personnes", "quelqu'un", "passants", "passante", "public", "monsieur", "dame")
 EMPRISE_M = 0.3
 # Ils marchent : plus vus depuis ce délai, ils ne sont plus où ils étaient.
 VIE_S = 4.0
@@ -31,7 +30,9 @@ DEMI_LARGEUR = math.tan(1.047 / 2)         # à 1 m
 DEMI_HAUTEUR = DEMI_LARGEUR * 480 / 640
 CAMERA_HAUTEUR_M = 0.895
 TAILLE_M = 1.70
-CONFIANCE_MIN = 0.5
+# Celle du détecteur (person_tracker_node, score_threshold) : à 8 m il note les gens de 0,41 à 0,52, plus haut ils
+# clignotaient dans la liste (essai du 31/12). Le vrai tri, c'est l'accord entre les pieds et la taille, plus bas.
+CONFIANCE_MIN = 0.4
 # Pieds coupés par le bas de l'image : il est plus près que le premier point du sol que la caméra voit.
 BAS_COUPE = 0.98
 PIEDS_VUS_M = CAMERA_HAUTEUR_M / DEMI_HAUTEUR

@@ -151,6 +151,8 @@ def cote(azimut_deg: float) -> str:
     return "derriere"
 
 
+# Les mots pour les gens : alias des passants, et refus qui le dit quand aucun n'est situé.
+GENS = ("passant", "gens", "personne", "personnes", "quelqu'un", "passants", "passante", "public", "monsieur", "dame")
 PASSANT = "passant/"      # début d'`id` d'une personne vue par la caméra (didier_perception.tableau)
 
 
@@ -332,6 +334,9 @@ def garde_geste(tableau: Tableau, intent) -> Garde:
     r = resoudre(tableau, intent.get("objet"))
     o = r.objet
     if r.statut == INCONNU or o is None:
+        dit = normaliser_nom(intent.get("objet")) + " "
+        if any(dit.startswith(normaliser_nom(mot) + " ") for mot in GENS):       # « passant 2 » disparu, ou « les gens » que rien ne situe
+            return Garde("dropped", "gens_pas_situes", o)
         return Garde("unknown", None, o)
     if cmd == "aller_voir" and o.par_etapes:
         return Garde(None, None, o)
