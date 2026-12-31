@@ -133,11 +133,11 @@ DÉCISION (le déroulé du proto laissait un choix implicite à trancher) :
          SILENCIEUSE d'au moins SPONTANEOUS_MIN_SILENCE_S — jamais pendant
          que quelqu'un parle (in_speech), jamais pendant que Didier parle ni
          chat OFF (le micro est coupé : aucune trame, aucun sondage), jamais
-         moins de SPONTANEOUS_MIN_GAP_S après le précédent. Il n'émet
+         moins de SPONTANEOUS_MIN_GAP_S après le précédent (sauf la réponse promise). Il n'émet
          AUCUN mouvement (lot S1 ; S4-a : `dire` est le seul outil offert) ; tout énoncé de
          David vide l'emplacement (direction devenue caduque). STOP IMPRO
-         pendant une initiative : plus aucune phrase ne commence, celle qui
-         joue finit ; une réponse promise (`due`) se dit quand même. (La
+         pendant une initiative : plus aucune phrase ne commence, même déjà en
+         file (_veiller_stop_impro), celle qui joue finit ; une réponse promise (`due`) se dit quand même. (La
          continuation d'une tâche du lot M4 n'est PAS un tour spontané : elle
          prolonge une demande humaine, cf. MOUVEMENT.)
        - CONSIGNE D'UN BUG JOUÉ (lot B5d, StageState.pop_consigne_bug) : un tour spontané demandé par le
@@ -250,6 +250,8 @@ ORIGINE_DIDIER = outils.ORIGINE_DIDIER
 # sachant qu'elle n'a pas de réponse — JAMAIS en prétendant que le geste est parti. Le sélecteur
 # répond en ~20 ms.
 ATTENTE_CORPS_S = 0.5
+# Période de relecture de STOP IMPRO pendant une initiative (s).
+VEILLE_IMPRO_S = 0.05
 
 @dataclass(frozen=True)
 class SpontaneousPrompt:
@@ -370,6 +372,10 @@ class ConversationEngine:
         self._sequence_en_scene = sequence_en_scene
         self._turn_bug: Optional[str] = None
         self._turn_initiative = False           # ce tour est de sa seule initiative : STOP IMPRO le coupe
+        # Coupée pour de bon (rallumer n'y change rien), les phrases données au lecteur moins celles qu'il n'a
+        # pas jouées, le tour à ranger une fois la voix finie. Verrou : la veille lit et vide d'un autre thread.
+        self._coupure = threading.RLock()
+        self._turn_coupee, self._turn_dits, self._turn_tour = False, [], None
         self._effet_voix = None                 # celui de ce bug, le tour entier (T200)
         # Vumètre web (2026-09-13, cf. docstring de module OBSERVABILITÉ) :
         # None = comportement HISTORIQUE inchangé (aucun coût -- cf.
@@ -413,7 +419,7 @@ class ConversationEngine:
         self._numero = int(time.time() * 1000) if numero_depart is None else int(numero_depart)
         self._turn_request: Optional[str] = None
         self._turn_continuation = False
-        self._turn_spontane = False
+        self._turn_spontane = self._derniere_initiative = False     # la dernière réplique : une initiative ?
         self._turn_gesture = False
         self._turn_arret = False        # dernier tour de David = un mot d'arrêt seul : rien ne repart (T207)
         self._turn_arret_traite = False     # … tapé, et déjà parti à sa réception : ce tour n'en réémet aucun (T231)
@@ -910,22 +916,25 @@ class ConversationEngine:
             pcm, sample_rate = self._tts.synthesize(event.text)
             if self._effet_voix is not None:
                 pcm = self._effet_voix(pcm, sample_rate)
-            if self._reply_interrupted():
-                # Urgence tombée PENDANT la synthèse (bloquante) : cette phrase
-                # ne doit pas partir au haut-parleur.
-                return
-            if ligne_apres:
-                self._notify_transcript(ROLE_DIDIER, event.text)
-            self._turn_bug = None       # la voix part : elle finira, même si le bug est coupé
-            guard = self._guard
-            if guard is not None:
-                # Mots de cette phrase notés AVANT play() : son écho dans le
-                # micro ne doit pas passer pour un ordre (cf. EcouteGarde).
-                guard.note_spoken(event.text)
-            # play() enfile : la synthèse de la Sentence SUIVANTE peut se
-            # faire pendant que celle-ci joue encore (pipeline N/N+1 porté
-            # par AudioPlayer, cf. didier_vision.audio.playback).
-            self._player.play(pcm, sample_rate)
+            with self._coupure:         # STOP IMPRO tombe avant cette phrase, ou la trouve en file
+                if self._reply_interrupted():
+                    # Urgence tombée PENDANT la synthèse (bloquante) : cette phrase
+                    # ne doit pas partir au haut-parleur.
+                    return
+                if ligne_apres:
+                    self._notify_transcript(ROLE_DIDIER, event.text)
+                self._turn_bug = None       # la voix part : elle finira, même si le bug est coupé
+                guard = self._guard
+                if guard is not None:
+                    # Mots de cette phrase notés AVANT play() : son écho dans le
+                    # micro ne doit pas passer pour un ordre (cf. EcouteGarde).
+                    guard.note_spoken(event.text)
+                # play() enfile : la synthèse de la Sentence SUIVANTE peut se
+                # faire pendant que celle-ci joue encore (pipeline N/N+1 porté
+                # par AudioPlayer, cf. didier_vision.audio.playback).
+                self._player.play(pcm, sample_rate)
+                if self._turn_initiative:
+                    self._turn_dits.append(event.text)
             if timing_marks["first_play_at"] is None:
                 # Premier son ENFILÉ, pas encore joué : assez pour la latence perçue (on_timing).
                 timing_marks["first_play_at"] = time.monotonic()
@@ -1132,19 +1141,36 @@ class ConversationEngine:
         logger.info("Tour spontané%s, direction : %r", f" (bug joué {bug})" if bug else "", direction)
         self._turn_bug, self._turn_rattrapage = bug, bug is not None     # un bug est joué : rien à démentir
         self._effet_voix = VOIX_DE_BUG.get(bug)
-        self._turn_initiative = not due         # un bug lancé de lui-même aussi : `_turn_bug` tombe à la 1re phrase
-        try:
-            return self._speak_reply(BUG_USER_TEXT if bug else SPONTANEOUS_USER_TEXT, direction=direction,
-                                     mute=(op == "mute"), spontaneous=True)
+        try:                                    # un bug lancé de lui-même aussi est une initiative
+            return self._parler_seul(BUG_USER_TEXT if bug else SPONTANEOUS_USER_TEXT, not due,
+                                     direction=direction, mute=(op == "mute"))
         finally:
             self._turn_bug, self._turn_rattrapage, self._effet_voix = None, False, None
-            self._turn_initiative = False
+
+    def _parler_seul(self, texte: str, initiative: bool, **options) -> bool:
+        """Un tour sans demande de personne. `initiative` : STOP IMPRO le coupe, veillé jusqu'à sa fin."""
+        self._turn_initiative = initiative      # `_turn_bug` tombe à la 1re phrase, pas elle
+        self._turn_coupee, self._turn_dits, self._turn_tour = False, [], None
+        fini = threading.Event()
+        veille = threading.Thread(target=self._veiller_stop_impro, args=(fini,), daemon=True)
+        if initiative:
+            veille.start()
+        try:
+            return self._speak_reply(texte, spontaneous=True, **options)
+        finally:
+            fini.set()
+            if initiative:
+                veille.join()
+                # Bug parti, ou coupée avant son premier son : rien à retenir, sinon il le jouerait plus tard.
+                if not self._bug_parti() and (self._turn_dits or not self._turn_coupee):
+                    self._clore_tour(self._turn_tour)
+            self._turn_initiative = self._turn_coupee = False
 
     def _serve_rattrapage(self, dit: str, fait: str) -> bool:
         """Tour de RATTRAPAGE (lot S4-g, spec §2 point 3) : comme un tour spontané (`dire` seul, AUCUN
         geste offert, ceinture `_turn_spontane`, pas de bips ni de ligne "david", panne mute seule)
         mais servi par le modèle d'après-corps, sur le texte gravé. Ses lignes de transcript portent
-        « rattrapage » : jamais vérifiées, donc jamais de boucle."""
+        « rattrapage » : jamais vérifiées, donc jamais de boucle. D'une initiative, il en est une (T246)."""
         self._turn_request, self._turn_continuation, self._turn_gesture = None, False, False
         self._last_rattrapage_at = time.monotonic()
         self._mic.stop()
@@ -1155,8 +1181,8 @@ class ConversationEngine:
         logger.info("Rattrapage, dit : %r, fait : %r", dit, fait)
         self._turn_rattrapage = True
         try:
-            return self._speak_reply(RATTRAPAGE_USER_TEXT.format(dit=dit, fait=fait),
-                                     mute=(op == "mute"), spontaneous=True, apres_corps=True)
+            return self._parler_seul(RATTRAPAGE_USER_TEXT.format(dit=dit, fait=fait), self._derniere_initiative,
+                                     mute=(op == "mute"), apres_corps=True)
         finally:
             self._turn_rattrapage = False
 
@@ -1367,7 +1393,8 @@ class ConversationEngine:
             # le signal même qu'utilise le gate) : Didier parlerait par-dessus
             # sa propre séquence (décision du 23/10, revue du lot P).
             # Ni moins de SPONTANEOUS_MIN_GAP_S après le précédent (M5) : la
-            # direction n'est pas consommée, elle attend ou se périme.
+            # direction n'est pas consommée, elle attend ou se périme. La réponse
+            # promise, elle, n'est pas retenue par cet écart.
             show_audio_now = (self._show_audio_active() if self._show_audio_active
                               is not None else False)
             now = time.monotonic()
@@ -1392,16 +1419,16 @@ class ConversationEngine:
                     and (self._last_rattrapage_at is None
                          or now - self._last_rattrapage_at >= RATTRAPAGE_MIN_GAP_S)):
                 dementi = self._stage.pop_dementi(now, listen_started_at)
-                if dementi is not None:
+                if dementi is not None and not (self._derniere_initiative and self._stage.impro_eteinte(now)):
                     self._mic.stop()
                     self._vad.reset()
                     return Rattrapage(*dementi)
             gap_ok = (self._last_spontaneous_at is None
                       or now - self._last_spontaneous_at >= SPONTANEOUS_MIN_GAP_S)
-            if (self._stage is not None and not in_speech and not show_audio_now and gap_ok
+            if (self._stage is not None and not in_speech and not show_audio_now
                     and now - listen_started_at >= APRES_BRUIT_S
                     and now - self._calme_depuis >= SPONTANEOUS_MIN_SILENCE_S):
-                for due in (True, False):       # la réponse promise d'abord
+                for due in (True, False) if gap_ok else (True,):    # la réponse promise d'abord
                     direction = self._stage.pop_prompt(time.monotonic(), due, libre_depuis)
                     if direction is not None:
                         self._mic.stop()
@@ -1575,7 +1602,7 @@ class ConversationEngine:
 
         mode = (outils.SPONTANE if spontaneous
                 else outils.SUITE if self._turn_continuation else outils.HUMAIN)
-        self._turn_spontane = spontaneous
+        self._turn_spontane, self._derniere_initiative = spontaneous, self._turn_initiative
         tour = None
         try:
             tour = self._ouvrir_tour(text, direction, mode, apres_corps)
@@ -1594,6 +1621,9 @@ class ConversationEngine:
                 # partir pendant la course), garde fermée, micro rendu.
                 return self._finish_interrupted_reply(
                     guard, stt_ms, stt_text, timing_marks, reply_started_at, speech_end_at)
+            # Ce qui est en file se dit sous la garde de CE tour (T246, relecture) : laissé au suivant,
+            # STOP IMPRO le prendrait pour une phrase d'initiative.
+            self._player.drain()
             self._publish_all(self._perf.speaking_stop())
             # Rattrapage visage (2026-09-13, "la bouche n'est pas raccord avec
             # la parole" -- David ; cf. DÉCISION/CORRECTIF en tête de module) :
@@ -1607,18 +1637,17 @@ class ConversationEngine:
             # INCONDITIONNEL ici, contrairement au chemin nominal ci-dessous
             # qui peut se permettre de retenir une émotion réellement conclue.
             self._publish_all(self._perf.idle())
+            if guard is not None and self._coupe_parole:
+                guard.finir_phrase()        # comme au chemin nominal : sa phrase commencée est gardée
             # Garde fermée AVANT de rendre le micro à l'écoute normale (jeton
             # périmé + lecteur arrêté : un seul lecteur du micro à la fois).
             self._stop_reply_guard(guard)
+            if guard is not None and guard.interrupted.is_set():
+                # David a parlé PENDANT le drain : sa parole n'est pas perdue avec la panne.
+                return self._finish_interrupted_reply(
+                    guard, stt_ms, stt_text, timing_marks, reply_started_at, speech_end_at)
             if self._gate is not None:
-                # Queue acoustique (C2) même sur ABANDON : le player peut
-                # encore être en train de jouer ce qui était déjà enfilé
-                # (aucun drain() sur ce chemin, cf. commentaire du test
-                # test_erreur_llm_publie_quand_meme_speaking_stop) — la
-                # réverbération/le tampon ALSA de CE résidu ne doit pas être
-                # réécoutée dès la reprise du micro (§10.5, arm_tail avant
-                # _mic.start() dans les DEUX sorties de _speak_reply).
-                self._gate.arm_tail()
+                self._gate.arm_tail()       # queue acoustique (C2, §10.5), avant de rendre le micro
             self._mic.start()
             self._set_state("listening")
             # abandoned=True comme le cas STT inexploitable de run_once (même
@@ -1633,8 +1662,9 @@ class ConversationEngine:
                 stt_ms, stt_text, timing_marks, reply_started_at, speech_end_at, abandoned=True))
             return False
         finally:
-            # Bug parti, ou initiative coupée avant son premier son : rien à retenir, sinon il le jouerait plus tard.
-            if not self._bug_parti() and not (self._initiative_coupee() and timing_marks["first_play_at"] is None):
+            if self._turn_initiative:
+                self._turn_tour = tour      # _serve_prompt le range : on ne sait qu'à la fin ce qui a été joué
+            elif not self._bug_parti():     # parti : rien à retenir, sinon il le jouerait plus tard
                 self._clore_tour(tour)
 
         if guard is not None and guard.interrupted.is_set():
@@ -1677,7 +1707,8 @@ class ConversationEngine:
         # réplique -- l'émotion si le LLM en a conclu une exploitable, idle()
         # sinon (jamais les deux : une émotion fraîchement choisie ne doit pas
         # être écrasée par un neutre superflu).
-        emotion_messages = self._perf.emotion(emotion_params)
+        # Coupé (STOP IMPRO, bug parti) : l'émotion est celle de phrases jamais dites, visage au neutre.
+        emotion_messages = self._perf.emotion(None if self._reply_interrupted() else emotion_params)
         self._publish_all(emotion_messages if emotion_messages else self._perf.idle())
         if self._gate is not None:
             # Queue acoustique (C2) après un drain() réussi : cf. commentaire
@@ -1695,7 +1726,10 @@ class ConversationEngine:
         if tour is None:
             return
         try:
-            tour.clore()
+            if self._turn_coupee:
+                tour.clore(" ".join(self._turn_dits))
+            else:
+                tour.clore()
         except Exception:
             logger.exception("Tour : historique non mis à jour.")
 
@@ -1712,8 +1746,20 @@ class ConversationEngine:
         return self._turn_bug is not None and self._sequence_en_scene() != self._turn_bug
 
     def _initiative_coupee(self) -> bool:
-        """STOP IMPRO pendant un tour d'initiative. Rien ne coupe le son : la phrase commencée finit."""
-        return self._turn_initiative and self._stage.impro_eteinte(time.monotonic())
+        """STOP IMPRO pendant un tour d'initiative : les phrases en file sont retirées. Rien ne coupe le
+        son : la phrase commencée finit."""
+        with self._coupure:
+            if (self._turn_initiative and not self._turn_coupee
+                    and self._stage.impro_eteinte(time.monotonic())):
+                self._turn_coupee = True
+                del self._turn_dits[len(self._turn_dits) - self._player.vider_file():]
+            return self._turn_coupee
+
+    def _veiller_stop_impro(self, fini: threading.Event) -> None:
+        """Thread d'un tour d'initiative : celui de la conversation est pris par le modèle, la synthèse
+        ou drain()."""
+        while not fini.wait(VEILLE_IMPRO_S) and not self._initiative_coupee():
+            pass
 
     def _start_reply_guard(self) -> Optional[EcouteGarde]:
         """Démarre l'écoute garde de CETTE réplique, ou None si elle est

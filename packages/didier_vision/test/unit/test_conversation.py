@@ -35,6 +35,7 @@ from theatre_contrats.corps_etat import Geste
 from theatre_contrats.objets import Objet, Tableau
 from didier_vision.ai.performance import RosMessage
 from didier_vision.ai.stage import StageState
+from didier_vision.audio.playback import AudioPlayer
 from didier_vision.audio.vad import VadEvent
 
 REFRESH_MS = 15000
@@ -228,8 +229,9 @@ class FakeTour:
         self._attend_resultat = False
         self._brain.resultats.append(phrase)
 
-    def clore(self):
+    def clore(self, dit=None):
         self._brain.tours_clos += 1
+        self._brain.dit = dit
 
 
 class FakeBrain:
@@ -280,6 +282,9 @@ class FakePlayer:
 
     def drain(self):
         self._timeline.append(("player_drain",))
+
+    def vider_file(self):
+        return 0                # ici, tout ce qui est donné est déjà joué
 
 
 def _make_publish(timeline):
@@ -541,9 +546,8 @@ def test_erreur_llm_publie_quand_meme_speaking_stop(timeline):
     publishes = [event[1] for event in timeline if event[0] == "publish"]
     assert publishes[-2] == RosMessage(ANIMATION, json.dumps(False))
     assert publishes[-1] == RosMessage(FACE, json.dumps("stop"))
-    # drain() n'est PAS appelé : on abandonne immédiatement sur erreur, sans
-    # attendre la fin de la lecture de ce qui est déjà en file.
-    assert "player_drain" not in tags
+    # Ce qui est déjà en file finit AVANT que la bouche s'arrête et que le tour rende la main (T246).
+    assert timeline.index(("player_drain",)) < timeline.index(("publish", SPEAKING_STOP))
     assert tags[-1] == "mic_start"
     # Le tour est rangé dans l'historique quoi qu'il arrive (la demande de David y reste).
     assert engine._brain.tours_clos == 1
@@ -987,9 +991,7 @@ def test_apres_drain_le_micro_redemarre_avec_le_gate_amorce(timeline):
 
 def test_apres_une_erreur_llm_le_micro_redemarre_aussi_avec_le_gate_amorce(timeline):
     # Même exigence que ci-dessus, sur l'AUTRE sortie de _speak_reply (celle
-    # de l'exception) : le player peut encore jouer un reliquat déjà enfilé
-    # (pas de drain() sur ce chemin) -- la queue acoustique doit quand même
-    # être armée avant de réécouter.
+    # de l'exception) : la queue acoustique doit être armée avant de réécouter.
     frames, events = _speech_frames_and_events()
     gate = FakeGate(timeline, blocked_sequence=[False, False, False])
 
@@ -3119,6 +3121,22 @@ def test_garde_panne_llm_apres_urgence_rejoue_interrupt(timeline):
     assert states[-1] == "listening" and timeline[-1] == ("mic_start",)
 
 
+def test_garde_stop_pendant_le_drain_d_une_reponse_en_panne(timeline):
+    ordres, on_move = _ordres_thread_safe()
+    mic, tenu = GuardMic(timeline, GUARD_FRAMES), {}
+
+    def pendant_le_drain():
+        mic.release.set()
+        tenu["player"].interrupted.wait(timeout=WAIT_S)
+
+    player = tenu["player"] = InterruptiblePlayer(timeline, mic, release_on_play=False, on_drain=pendant_le_drain)
+    engine, _mic, _vad, _player, lines, _states = _guard_engine(
+        timeline, stt=GuardStt("Stop !"), on_move=on_move, mic=mic, player=player, raise_after_pause=True)
+    assert engine.run_once() is False
+    assert lines[-1] == ("david", "Stop !") and ordres == [STOP_DAVID]
+    assert timeline[-1] == ("mic_start",)
+
+
 # --- m1 : la garde n'écrase pas la source STT du tour -----------------------
 
 def test_garde_n_ecrase_pas_la_source_stt(timeline):
@@ -4206,15 +4224,15 @@ def test_impro_eteinte_pendant_la_synthese_la_phrase_commencee_finit(timeline, c
 @pytest.mark.parametrize("due, attente, dits", [
     (True, 0.0, [b"PCM:Alors, on y va ?"]),     # 20 s de séquence : elle attend, puis se dit
     (False, 0.0, []),                           # une initiative se périme pendant ce temps
-    (True, 9.0, []),                            # l'écoute libre depuis plus de 8 s : trop tard
-], ids=["promise", "initiative", "promise_trop_tard"])
+    (True, 9.0, [b"PCM:Alors, on y va ?"]),     # l'écart entre tours spontanés ne la retient pas
+], ids=["promise", "initiative", "promise_malgre_l_ecart"])
 def test_la_reponse_promise_attend_la_fin_d_une_sequence(timeline, clock, due, attente, dits):
     stage = StageState()
     stage.push_prompt("Il s'appelle Titan.", clock.t, due)
     engine, _brain = _spontane_engine(timeline, stage, clock, frames=[b"f"] * 40)
     fin = clock.t + 20.0
     engine._show_audio_active = lambda: clock.t < fin
-    engine._last_spontaneous_at = fin + attente - 10.0          # l'écart de 10 s la retient encore `attente` s
+    engine._last_spontaneous_at = fin + attente - 10.0          # l'écart de 10 s court encore `attente` s
     try:
         engine.run_once()
     finally:
@@ -4294,6 +4312,208 @@ def test_impro_eteinte_pendant_la_deuxieme_phrase_d_un_bug(timeline, clock, due,
         _cleanup_beeps(engine)
     assert _dits(timeline) == dits and "player_interrupt" not in [e[0] for e in timeline]
     assert lignes == [d.decode()[4:] for d in dits]
+
+
+class _VraiSon:
+    """Le vrai AudioPlayer ; seul `aplay` est faux. La première phrase dure jusqu'à ce que `attendre` soit
+    levé, plus une demi-seconde (dix lectures de l'interrupteur)."""
+
+    def __init__(self, timeline, attendre, au_premier=lambda: None, duree=0.5):
+        self.sortis, self.premier_fini = [], threading.Event()
+        self._timeline, self._attendre, self._au_premier, self._duree = timeline, attendre, au_premier, duree
+        self.player = AudioPlayer("mixette", run_cmd=self._lancer)
+
+    def _lancer(self, cmd):
+        with open(cmd[-1], "rb") as f:
+            self.sortis.append(f.read().split(b"PCM:")[1].decode())
+        return types.SimpleNamespace(wait=self._jouer, terminate=lambda: self._timeline.append(("son_coupe",)))
+
+    def _jouer(self):
+        if len(self.sortis) == 1:
+            assert self._attendre.wait(10)
+            self._au_premier()
+            time.sleep(self._duree)
+            self._timeline.append(("fin_du_son",))
+            self.premier_fini.set()
+
+
+TROIS = ["Un. ", "Deux. ", 'Trois. {"emotion": "happy"}']
+
+
+def _moteur_vrai_son(timeline, deltas=TROIS):
+    """Impro allumée, éteinte pendant la première phrase, une fois les trois données au lecteur."""
+    stage, donnees = StageState(impro_suivie=True), threading.Event()
+    stage.set_impro(True, time.monotonic() + 60.0)          # rien ne périme, même sur une machine lente
+    engine, brain = _make_stage_engine(timeline, stage, brain_deltas=list(deltas))
+    engine._sequence_en_scene = lambda: "tic"
+    son = _VraiSon(timeline, donnees, lambda: stage.set_impro(False, time.monotonic()))
+    engine._player, jouer, compte = son.player, son.player.play, []
+
+    def play(pcm, taux):
+        jouer(pcm, taux)
+        compte.append(pcm)
+        if len(compte) == 3:
+            donnees.set()
+
+    son.player.play = play
+    return engine, brain, stage, son, donnees
+
+
+HAPPY = RosMessage(FACE, json.dumps("joie"))
+
+
+@pytest.mark.parametrize("bug, due, sortis, dit, visage", [
+    (None, False, ["Un."], "Un.", IDLE), ("tic", False, ["Un."], "Un.", IDLE),
+    (None, True, ["Un.", "Deux.", "Trois."], None, HAPPY), ("tic", True, ["Un.", "Deux.", "Trois."], None, HAPPY),
+], ids=["initiative", "bug_de_didier", "reponse_promise", "bug_de_david"])
+def test_impro_eteinte_les_phrases_deja_en_file(timeline, bug, due, sortis, dit, visage):
+    engine, brain, _stage, son, _donnees = _moteur_vrai_son(timeline)
+    try:
+        assert engine._serve_prompt("Relance.", bug, due) is True
+    finally:
+        _cleanup_beeps(engine)
+        son.player.stop()
+    assert son.sortis == sortis and ("son_coupe",) not in timeline
+    assert (brain.tours_clos, brain.dit) == (1, dit)        # l'historique garde ce qui a été joué
+    # La bouche s'arrête après la phrase en cours, puis le visage.
+    assert timeline[timeline.index(("fin_du_son",)):] == [
+        ("fin_du_son",), ("publish", SPEAKING_STOP), ("publish", visage), ("mic_start",)]
+
+
+@pytest.mark.parametrize("tour, allumee, servi", [
+    ("initiative", False, 0), ("initiative", True, 1), ("promise", False, 1), ("david", False, 1)])
+def test_impro_eteinte_seule_une_initiative_ne_se_rattrape_pas(timeline, clock, tour, allumee, servi):
+    """Essai en sim du 29/12 : « Bon, d'accord, j'ai brodé », deux secondes après STOP IMPRO."""
+    stage = StageState(impro_suivie=True)
+    stage.set_impro(True, clock.t)
+    engine, brain = _rattrapage_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2", b"f3"])
+    try:
+        engine._serve_prompt("Relance.")                    # seule la DERNIÈRE réplique compte
+        if tour == "david":
+            engine._speak_reply("Ça va ?")
+        elif tour == "promise":
+            engine._serve_prompt("Relance.", None, True)
+        avant = len(brain.calls)
+        stage.set_impro(allumee, clock.t)
+        stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t)
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    assert [c["user_text"] for c in brain.calls[avant:]] == [TEXTE_RATTRAPAGE] * servi
+    assert stage.pop_dementi(clock.t) is None               # jeté pour de bon : rallumer ne le ressort pas
+
+
+@pytest.mark.parametrize("initiative, sortis", [(True, ["Un."]), (False, ["Un.", "Deux.", "Trois."])])
+def test_impro_eteinte_pendant_un_rattrapage(timeline, initiative, sortis):
+    engine, brain, _stage, son, _donnees = _moteur_vrai_son(timeline)
+    engine._derniere_initiative = initiative
+    try:
+        assert engine._serve_rattrapage(DIT_FAUX, FAIT_VRAI) is True
+    finally:
+        _cleanup_beeps(engine)
+        son.player.stop()
+    assert son.sortis == sortis and brain.tours_clos == 1
+
+
+def test_impro_eteinte_les_phrases_en_file_d_une_reponse_a_david(timeline):
+    engine, brain, stage, son, _donnees = _moteur_vrai_son(timeline)
+    stage.push_text("Ça va ?")
+    engine._biper = lambda: None
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+        son.player.stop()
+    assert son.sortis == ["Un.", "Deux.", "Trois."] and (brain.tours_clos, brain.dit) == (1, None)
+
+
+def test_une_reponse_a_david_en_panne_dit_sa_file_avant_de_rendre_la_main(timeline):
+    """Sinon STOP IMPRO, au tour d'initiative suivant, retirerait la fin de la réponse à David."""
+    engine, _brain, stage, son, donnees = _moteur_vrai_son(timeline)
+    synthese = engine._tts.synthesize
+
+    def synthesize(texte):
+        if texte == "Trois.":
+            donnees.set()
+            raise RuntimeError("panne de voix simulée (test)")
+        return synthese(texte)
+
+    engine._tts.synthesize = synthesize
+    stage.push_text("Ça va ?")
+    engine._biper = lambda: None
+    try:
+        assert engine.run_once() is False
+        assert son.sortis == ["Un.", "Deux."] and son.player.vider_file() == 0
+    finally:
+        _cleanup_beeps(engine)
+        son.player.stop()
+
+
+@pytest.mark.parametrize("panne", [False, True], ids=["synthese_lente", "synthese_en_panne"])
+def test_impro_eteinte_pendant_que_la_suite_se_prepare(timeline, panne):
+    """La deuxième phrase est en file, la troisième bloque la synthèse, ou la casse : la deuxième ne sort pas."""
+    engine, brain, _stage, son, donnees = _moteur_vrai_son(timeline)
+    synthese = engine._tts.synthesize
+
+    def synthesize(texte):
+        if texte == "Trois.":
+            donnees.set()
+            if panne:
+                raise RuntimeError("panne de voix simulée (test)")
+            assert son.premier_fini.wait(10)
+            time.sleep(0.2)                     # le lecteur aurait le temps de passer à la suivante
+        return synthese(texte)
+
+    engine._tts.synthesize = synthesize
+    try:
+        assert engine._serve_prompt("Relance.") is not panne
+        son.player.drain()
+    finally:
+        _cleanup_beeps(engine)
+        son.player.stop()
+    assert son.sortis == ["Un."] and brain.dit == "Un."
+    assert timeline[-2:] == [("publish", IDLE), ("mic_start",)]
+
+
+def test_rallumer_pendant_la_phrase_ne_ramene_pas_la_suite(timeline):
+    engine, _brain, stage, son, donnees = _moteur_vrai_son(timeline)
+    synthese = engine._tts.synthesize
+
+    def synthesize(texte):
+        if texte == "Trois.":
+            donnees.set()
+            assert son.premier_fini.wait(10)
+            stage.set_impro(True, time.monotonic() + 60.0)
+        return synthese(texte)
+
+    engine._tts.synthesize = synthesize
+    try:
+        engine._serve_prompt("Relance.")
+    finally:
+        _cleanup_beeps(engine)
+        son.player.stop()
+    assert son.sortis == ["Un."]
+
+
+def test_impro_eteinte_pendant_la_synthese_de_la_derniere_phrase_visage_neutre(timeline):
+    """Son émotion est celle d'une phrase jamais dite."""
+    stage = StageState(impro_suivie=True)
+    stage.set_impro(True, time.monotonic() + 60.0)
+    engine, brain = _make_stage_engine(timeline, stage, brain_deltas=["Un. ", 'Deux {"emotion": "happy"}'])
+    synthese = engine._tts.synthesize
+
+    def synthesize(texte):
+        if texte == "Deux":             # sans point : elle sort à la fin du flux, l'émotion est déjà lue
+            stage.set_impro(False, time.monotonic())
+        return synthese(texte)
+
+    engine._tts.synthesize = synthesize
+    try:
+        engine._serve_prompt("Relance.")
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == [b"PCM:Un."] and brain.dit == "Un."
+    assert timeline[-3:] == [("publish", SPEAKING_STOP), ("publish", IDLE), ("mic_start",)]
 
 
 def test_impro_eteinte_david_a_toujours_sa_reponse(timeline):
@@ -4557,6 +4777,18 @@ def test_coupe_parole_phrase_a_cheval_sur_la_fin_de_didier(timeline):
     player._on_drain = lambda: threading.Timer(0.2, fini.set).start()
     assert engine.run_once() is False
     assert _dites(timeline) == ["Première phrase.", "Deuxième phrase."]
+    assert engine._parole == "Et le chien alors"
+
+
+def test_coupe_parole_pendant_la_fin_d_une_reponse_en_panne(timeline):
+    # Le modèle casse ; David parle pendant que Didier finit ce qu'il avait en file : gardé pour le tour suivant.
+    fini = threading.Event()
+    mic = GuardMic(timeline, GUARD_FRAMES, gates={2: fini})
+    engine, mic, player, _lines, _ordres = _coupeur(
+        timeline, GuardStt("Et le chien alors"), mic=mic, raise_after_pause=True,
+        pause=lambda: _wait_until(lambda: mic.reads == 2))
+    player._on_drain = lambda: threading.Timer(0.2, fini.set).start()
+    assert engine.run_once() is False
     assert engine._parole == "Et le chien alors"
 
 

@@ -204,6 +204,26 @@ def test_dire_du_tour_precedent_recoit_son_resultat_au_tour_suivant(brain):
                                      {"type": "text", "text": "Ça va ?"}]}]
 
 
+@pytest.mark.parametrize("morceaux", [1, None], ids=["flux_coupe", "replique_entiere"])
+def test_une_initiative_coupee_ne_range_que_ce_qui_a_ete_joue(brain, morceaux):
+    brain.bouche._reponses = [_dire("Un. Deux. Trois."), _dire("Bien.")]
+    tour = brain.tour("(relance)", mode="spontane")
+    flux = tour.reponse()
+    if morceaux:
+        next(flux)
+        flux.close()
+    else:
+        list(flux)
+    tour.clore("Un.")
+    _joue(brain.tour("Ça va ?"))
+    relance, dit, suite = brain.bouche.requetes[1]["tours"]
+    ident = dit["content"][0].pop("id")
+    assert relance == {"role": "user", "content": [{"type": "text", "text": "(relance)"}]}
+    assert dit == {"role": "assistant", "content": [
+        {"type": "tool_use", "name": "dire", "input": {"texte": "Un."}}]}
+    assert suite["content"][0] == {"type": "tool_result", "tool_use_id": ident, "content": "Dit."}
+
+
 def test_outil_non_offert_ignore_et_reponse_vide(brain):
     """Un tour spontané n'offre que `dire` : un geste rendu quand même n'existe pas."""
     brain.bouche._reponses = [_geste("avancer", '{"metres": 3}')]

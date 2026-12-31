@@ -178,7 +178,7 @@ def test_la_bouche_garde_la_direction_impro_allumee():
     assert _bouche(ALLUMEE).pop_prompt(time.monotonic()) == "Raconte ta journée"
 
 
-def test_la_bouche_garde_la_consigne_du_bug_de_david():
+def test_eteinte_la_consigne_d_un_bug_de_didier_reste_en_place():
     assert _bouche(ETEINTE).pop_consigne_bug("bug_begaie", time.monotonic()) == ("Bégaie", "bug_begaie", False)
 
 
@@ -250,6 +250,17 @@ def test_l_emplacement_distingue_la_reponse_promise():
     assert regie.pop_prompt(4.0) is None
     regie.clear_prompt()                                # David a parlé : tout tombe
     assert regie.pop_prompt(4.0, due=True) is None
+
+
+def test_une_promesse_perimee_laisse_une_ligne_au_journal(caplog):
+    regie = StageState()
+    regie.push_prompt("Il s'appelle Titan.", 0.0, due=True)
+    regie.push_prompt("Relance.", 0.0)
+    with caplog.at_level("INFO"):
+        assert regie.pop_prompt(9.0, due=True) is None and regie.pop_prompt(9.0) is None
+        assert regie.pop_prompt(30.0, due=True, libre_depuis_s=1.0) is None      # plus rien à jeter
+    assert [r.getMessage() for r in caplog.records] == [
+        "Réponse promise jetée, trop vieille (9 s) : \"Il s'appelle Titan.\""]
 
 
 def test_la_bouche_perime_l_etat():

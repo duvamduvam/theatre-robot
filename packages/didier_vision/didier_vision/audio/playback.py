@@ -215,6 +215,26 @@ class AudioPlayer:
             if self._current is proc:       # sinon il est mort à temps
                 proc.kill()
 
+    def vider_file(self) -> int:
+        """Retire les sons encore en file SANS couper celui qui joue (STOP IMPRO : la phrase commencée
+        finit, aucune autre ne suit). -> combien ont été retirés. Appelable depuis n'importe quel thread."""
+        retires = 0
+        while True:
+            try:
+                item = self._queue.get_nowait()
+            except queue.Empty:
+                return retires
+            if item is None:            # la sentinelle de stop() reste au lecteur
+                self._queue.put(None)
+                self._queue.task_done()
+                return retires
+            try:
+                os.remove(item[0])
+            except OSError:
+                pass
+            self._queue.task_done()
+            retires += 1
+
     def stop(self) -> None:
         """Coupe le son et termine le thread lecteur, en un temps borné. La sentinelle AVANT la
         coupure : tout ce qui la précède dans la file est alors sauté."""

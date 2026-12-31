@@ -443,3 +443,58 @@ def test_voix_coupee_expres_n_est_pas_une_panne(caplog):
     assert _wait_until(lambda: player._queue.unfinished_tasks == 0)
     player.stop()
     assert not caplog.records
+
+
+# --------------------------------------------------------------------------
+# vider_file() : STOP IMPRO, le son en cours finit, la suite ne sort pas.
+# --------------------------------------------------------------------------
+
+def test_vider_file_garde_le_son_en_cours_et_retire_les_suivants():
+    chemins, durees, lance, finir = [], [], threading.Event(), threading.Event()
+
+    coupes = []
+
+    class Long(FakeProcess):
+        def wait(self):
+            finir.wait(10)
+
+        def terminate(self):
+            coupes.append(self.cmd)
+
+    def run_cmd(cmd):
+        chemins.append(cmd[-1])
+        lance.set()
+        return Long(cmd)
+
+    player = AudioPlayer("mixette", run_cmd=run_cmd, on_voix=durees.append)
+    player.play(b"\0\0" * 16000, 16000)
+    assert lance.wait(10)
+    player.play(b"\0\0" * 16000, 16000)
+    player.play(b"\0\0" * 16000, 16000)
+    en_file = [item[0] for item in player._queue.queue]
+    assert player.vider_file() == 2 and player.vider_file() == 0
+    assert [os.path.exists(c) for c in en_file] == [False, False]
+    finir.set()
+    player.drain()
+    player.play(b"\0\0" * 16000, 16000)         # le lecteur vit toujours
+    player.drain()
+    player.stop()
+    assert len(chemins) == 2 and durees == [2000, 0, 2000, 0] and coupes == []
+
+
+def test_vider_file_laisse_stop_terminer_le_lecteur():
+    finir, lance = threading.Event(), threading.Event()
+
+    class Long(FakeProcess):
+        def wait(self):
+            lance.set()
+            finir.wait(10)
+
+    player = AudioPlayer("mixette", run_cmd=Long)
+    player.play(b"\0\0", 16000)
+    assert lance.wait(10)
+    player._queue.put(None)                     # stop() attend son tour
+    assert player.vider_file() == 0
+    finir.set()
+    player._thread.join(10)
+    assert not player._thread.is_alive()
