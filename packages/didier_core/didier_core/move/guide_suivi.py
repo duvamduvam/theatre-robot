@@ -44,6 +44,7 @@ TOURNE, FACE, INCONNU = "tourne", "face", "inconnu"
 INFO_TOURNE = "il se tourne vers toi"
 INFO_SUIT = "il te suit"
 INFO_VOIT_PAS = "il ne te voit pas"
+INFO_POSITION = "il attend : ta position ou la sienne manque"
 INFO_PRES = "il est assez près"
 
 
@@ -72,7 +73,9 @@ def texte_info(phase, hauteur, config):
     """Ce que dit la page pendant le suivi. `hauteur` : silhouette lissée, None si aucune boîte retenue."""
     if phase == TOURNE:
         return INFO_TOURNE
-    if phase == INCONNU or hauteur is None:
+    if phase == INCONNU:
+        return INFO_POSITION
+    if hauteur is None:
         return INFO_VOIT_PAS
     # Même zone morte que l'avance de follow_control : « assez près » = il n'avance plus.
     return INFO_PRES if config.target_height - hauteur <= config.height_deadzone else INFO_SUIT

@@ -620,6 +620,15 @@ def test_en_route_ce_qui_interdit_de_choisir_un_bug(pose):
     assert animations(out) == [] and HALTE not in [m for _, m in moves(out)]
 
 
+def test_aucun_bug_pendant_qu_il_suit_david():
+    """Relecture du 31/12 : « Suis-moi » coupe la route, le GO de la console levait le verrou, et il se croyait arrêté."""
+    sel = repos()
+    out = jouer(sel, 60, [(t, lambda s, t: s.suivi.recevoir("on", t)) for t in range(0, 60)])
+    assert animations(out) == []
+    assert sel._faits_bug().a_l_arret is False
+    assert animations(jouer(sel, 120, t0=60)) != []         # le suiveur s'est tu : arrêté, il peut
+
+
 def test_superviseur_exige_et_absent_aucun_bug():
     assert animations(jouer(repos({"superviseur.mode": "exigeant"}), 30.0)) == []
 

@@ -1676,8 +1676,9 @@ class Selecteur:
         e = self.en_cours
         return bug.Faits(
             seance=self.en_seance, verrou=self.verrou_david,
-            # Un arrêt posé laisse route_state à « on » : c'est arret_vocal (régisseur) qui le dit.
-            a_l_arret=self.route_state not in (None, "goto") and (self.route_state != "on" or self.arret_vocal),
+            # Un arrêt posé laisse route_state à « on » : c'est arret_vocal (régisseur) qui le dit. « Suis-moi » roule route coupée.
+            a_l_arret=self.route_state not in (None, "goto") and (self.route_state != "on" or self.arret_vocal) and (
+                not self.suivi.suit(self._now)),
             en_route=(self.route_state == "on" and not self.arret_vocal) or (
                 self.route_state == "goto" and self.bugs.en_halte),
             retenu=self.route_state == "on" and self.arret_vocal,

@@ -48,6 +48,7 @@ const corps = { brut: null, vuA: 0 };
 // person_follower qui attend la route coupée (`attente`) : la page ne retient aucune demande, un STOP
 // d'où qu'il vienne n'a donc rien à annuler ici. `suivi` : le dernier follow_state lu.
 let suivi = null;
+let suiveurMuet = false;
 // Un `state` parti juste AVANT l'effet du clic dit encore `off` : pendant ce délai (un state toutes les 2 s),
 // il ne compte pas, et recliquer arrête Didier au lieu de redemander un suivi déjà en route.
 const DEMANDE_FRAICHE_MS = 3000;
@@ -88,7 +89,7 @@ function afficherJeu(msg) {
   suivreStopJeu(brutIntention);
   // Republié chaque seconde : trop vieux, le suiveur est mort, son dernier « on » ne vaut plus rien (T236).
   const suiveur = msg.topics.follow_state;
-  const suiveurMuet = Boolean(suiveur) && suiveur.age_s > SUIVEUR_MUET_S;
+  suiveurMuet = Boolean(suiveur) && suiveur.age_s > SUIVEUR_MUET_S;
   suivreSuivi(suiveurMuet ? null : valeurTopic(msg.topics, "follow_state"));
   // Le texte de person_follower, tel quel.
   $("suivi-info").textContent = suiveurMuet ? "le suiveur ne répond plus" : valeurTopic(msg.topics, "follow_info") || "";
@@ -117,7 +118,8 @@ function basculerSuivi() {
   if (!state.isWriter) {
     return;
   }
-  if (suivi === "on" || suivi === "attente") {
+  // Muet, il roule peut-être encore : un clic ne peut que l'arrêter, jamais laisser un départ dans sa file.
+  if (suiveurMuet || suivi === "on" || suivi === "attente") {
     suiviDemandeA = -Infinity;
     envoyerSaisie("follow", "off", $("suis-moi"));
     return;

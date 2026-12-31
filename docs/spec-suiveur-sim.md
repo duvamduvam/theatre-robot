@@ -56,8 +56,8 @@ vers 4 m. Suiveur lancé à la main : il a roulé 6,9 m derrière le personnage,
 8. **Pilote perdu** (onglet fermé, réseau, main prise par une autre page) : le pont web publie
    `follow off` avec le zéro de `cmd_vel_web`, en répétition seulement.
 9. La logique de conduite (`follow_control.py`), ses plafonds et le corps sûr ne changent pas.
-10. **La personne suivie est verrouillée**, sauf si « regard libre », « c'est moi » ou un changement de caméra
-   la libère en route (T237) : au départ du suivi, le nœud publie `designate` à l'azimut de David (§3 bis,
+10. **La personne suivie est verrouillée** ; « regard libre », « c'est moi » ou un changement de caméra coupent le suivi
+   (T237, §3 quater) : au départ du suivi, le nœud publie `designate` à l'azimut de David (§3 bis,
    règle 2), et « off » à la coupure. Mesuré le 29/12 avec le personnage de 1,88 m :
    vu de 1,5 à 8 m, mais à 4 m, de face et de dos, la vision prenait un passant ; verrouillé, il est tenu
    jusqu'à 11,5 m, et Didier l'a suivi sur 7 m, virage compris (0,25 m/s au plus, arrêt à 4,6 m).
@@ -90,7 +90,7 @@ Le nœud s'en sert pour savoir QUI suivre ; la caméra reste seule à commander 
    code et les plafonds absolus ne bougent pas. Avec Maj (1,2 m/s), David sème Didier : voulu.
 7. **Le bouton dit ce qui se passe.** `follow_state` garde ses trois valeurs ; la page affiche à côté un texte
    lu sur un nouveau topic latché `follow_info` : « il se tourne vers toi », « il te suit », « il ne te voit pas »,
-   « il est assez près », ou la cause de la dernière coupure ou du dernier refus.
+   « il attend : ta position ou la sienne manque », « il est assez près », ou la cause de la dernière coupure ou du dernier refus.
 
 8. **Précisions du 29/12, après le codage.** (a) À chaque départ et avant CHAQUE désignation, Didier tourne
    jusque sous 10°, même parti d'un écart de 10 à 20° (posé contre un passant plus centré, avant T241 ; gardé). Le
@@ -154,15 +154,18 @@ un suivi lancé à la voix sans page ouverte ; il se coupe toujours après 10 s 
 
 1. **David reprend la conduite** (T240) : tout ordre de `cmd_vel_remote`, ou un ordre non nul de `cmd_vel_web`, coupe le suivi ;
    « Suis-moi » est refusé tant qu'il conduit (0,5 s). Le mux masquait le suivi, qui repartait seul au relâchement.
-2. **Page perdue** (T235) : le battement de la page (`jeu/console`, 2 Hz) absent 3 s coupe le suivi. Sans aucun battement au départ
+2. **Page perdue** (T235) : le battement de la page (`jeu/console`, 2 Hz) absent 3 s coupe le suivi, ou la demande qui attend. La page
+   ne bat que visible : **onglet caché ou fenêtre réduite, le suivi se coupe en 3 s**. Sans battement à la réception de la demande
    (suivi lancé à la voix, page fermée), il est accepté : sim seulement, à reprendre avant le vrai robot.
-3. **Suiveur figé plus de 2 s** (T236) : il se coupe au dégel. **Suiveur mort** : `follow_state` est republié chaque seconde ; vieux de
+3. **Suiveur figé plus de 2 s** (T236) : il se coupe au dégel, demande en attente comprise, et refuse un `follow on` resté plus de 2 s
+   dans sa file (le STOP qui le suivait a pu en être évincé). Muet, un clic sur « Suis-moi » n'envoie que `off`. **Suiveur mort** : `follow_state` est republié chaque seconde ; vieux de
    3 s, la page dit « le suiveur ne répond plus » et `corps/etat` ne dit plus qu'il suit.
-4. **Personne libérée par un autre** (T237) : un `designate` qui n'est pas le sien coupe le suivi. « Suis-moi » après « c'est moi »
+4. **Personne libérée par un autre** (T237) : un `designate` qui n'est pas le sien coupe le suivi, sans « off » : le choix de l'autre reste. « Suis-moi » après « c'est moi »
    désigne de nouveau David, d'après sa position : voulu.
 5. **Rotation à l'aveugle** (T240) : cap de Didier plus vieux que 0,5 s, il ne tourne plus (2 s avant).
-6. **Il sait qu'il suit** (T232) : `corps/etat` dit `en_route`, « Tu suis David », et aucun geste n'est proposé.
-7. **Panne « retard »** (T233) : route coupée, les ordres retardés sont jetés et remplacés par un zéro.
+6. **Il sait qu'il suit** (T232) : `corps/etat` dit `en_route`, « Tu suis David », avec `suit: true` ; aucun geste ni bug joué, le
+   tableau dit « Tu marches. », et le pied de la télécommande comme la paire de la page disent « en route » même hors séance (STOP offert).
+7. **Panne « retard »** (T233) : route coupée, les ordres retardés sont jetés et remplacés par un zéro. Panne « gel » : c'est ce zéro qu'elle répète.
 
 ## 4. Tout au clavier
 

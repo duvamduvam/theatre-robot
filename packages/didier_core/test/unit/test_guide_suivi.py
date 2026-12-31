@@ -301,14 +301,14 @@ def test_position_ou_cap_absents_ou_vieux_de_plus_de_2_s_inconnu():
 @pytest.mark.parametrize("pose", [(math.nan, 0.0, 0.0), (0.0, math.inf, 0.0), (0.0, 0.0, math.nan)])
 def test_une_pose_illisible_ne_remplace_pas_la_derniere_et_ne_la_rajeunit_pas(pose):
     guide = _guide(90.0)
-    guide.pose_didier(*pose, 1500)
-    guide.position_david(0.0, 10.0, 1500)
-    assert guide.avancer(2000)[0] == "tourne"
-    assert guide.avancer(2001)[0] == "inconnu"
+    guide.pose_didier(*pose, 400)
+    guide.position_david(0.0, 10.0, 400)
+    assert guide.avancer(500)[0] == "tourne"                # celle de 0 ms : une rotation veut un cap de 0,5 s au plus
+    assert guide.avancer(501)[0] == "inconnu"
 
 
 @pytest.mark.parametrize("phase, hauteur, texte", [
-    ("tourne", 0.5, "il se tourne vers toi"), ("inconnu", None, "il ne te voit pas"), ("face", None, "il ne te voit pas"),
+    ("tourne", 0.5, "il se tourne vers toi"), ("inconnu", None, "il attend : ta position ou la sienne manque"), ("face", None, "il ne te voit pas"),
     ("face", 0.66, "il te suit"), ("face", 0.68, "il est assez près"), ("face", 0.95, "il est assez près")])
 def test_texte_de_la_page(phase, hauteur, texte):
     assert g.texte_info(phase, hauteur, FollowConfig(target_height=0.75)) == texte

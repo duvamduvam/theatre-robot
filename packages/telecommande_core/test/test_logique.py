@@ -860,6 +860,14 @@ def test_d45_go_reapparu_quand_l_ecran_revient():
     assert _consoles(sorties) == ["go"]
 
 
+@pytest.mark.parametrize("seance", ["attente", "terminee", None, "en_cours"])
+def test_il_suit_david_hors_seance_le_pied_offre_stop(seance):
+    """Relecture du 31/12 : le pied offrait GO pendant que ses roues tournent."""
+    tc, _, _ = faire(corps_cause=None, seance=seance)
+    tc.corps(json.dumps({**json.loads(corps()), "suit": True}), 1000)
+    assert tc.vue(1500)["pied"] == {"classe": "go", "etat": "Go", "texte": "en route", "bouton": "stop"}
+
+
 # ---------------------------------------------------------------- D37 : le pied juge comme la page scène (décision 65)
 def _paire(corps_age_s, seance_val, cause, marche="en_route"):
     from didier_web import paire_jeu

@@ -74,9 +74,10 @@ class FaultRelay:
         self._queue.clear()
 
     def purger(self) -> List[Any]:
-        """Le conducteur se retire (route coupée) : ses ordres retardés ne se mêlent pas à ceux du
-        suivant (T233). Un zéro prend leur place."""
-        if not self._queue:
+        """Le conducteur se retire (route coupée) : ses ordres retardés, ou celui que le gel répète, ne se
+        mêlent pas à ceux du suivant (T233). Un zéro prend leur place, et c'est lui qu'un gel répète ensuite."""
+        self._last_msg = ZERO
+        if not self._queue and self._op != "freeze":
             return []
         self._queue.clear()
         return [ZERO]
