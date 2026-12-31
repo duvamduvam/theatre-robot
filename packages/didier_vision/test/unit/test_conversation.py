@@ -2306,12 +2306,12 @@ def test_un_bruit_ne_rompt_pas_le_silence_avant_un_tour_spontane(timeline, clock
     # T297 : le 31/12, un bruit toutes les 2 s remettait les 3 s à zéro et la direction se périmait.
     stage = StageState()
     engine, brain = _spontane_engine(
-        timeline, stage, clock, frames=[b"f0", b"f1", b"f2", b"f3"], stt_text="",
+        timeline, stage, clock, frames=[b"f0", b"f1", b"f2", b"f3", b"f4"], stt_text="",
         vad_events=[VadEvent(kind="speech_start", preroll_frames=1), VadEvent(kind="speech_end", reason="silence")])
     try:
         assert engine.run_once() is False       # le bruit, 2 s
         stage.push_prompt("Relance.", clock.t)
-        assert engine.run_once() is True        # 1 s d'écoute suffit : 3 s sans parole en tout
+        assert engine.run_once() is True        # 2 s d'écoute (1,5 s au moins) : plus de 3 s sans parole en tout
     finally:
         _cleanup_beeps(engine)
     assert brain.calls[0]["direction"] == "Relance."

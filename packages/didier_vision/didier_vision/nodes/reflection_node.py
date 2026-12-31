@@ -618,7 +618,7 @@ class ReflectionNode(Node):
                 self._board.set_reflection(result.situation, direction, now)
             changes = self._mission.apply(result.mission_update)
             # La direction encore à jouer vaut mieux que la situation : l'IA vient de dire qu'elle tient toujours.
-            en_attente = self._directions.a_dire() if meme_persona and not (gele or joue) else None
+            en_attente = self._directions.a_dire() if meme_persona and not (gele or joue or job.deep) else None
             text = direction or (en_attente[1] if en_attente else result.situation)
             personne = self._board.personne_en_vue(now)
             parler = result.parler or (result.action == reflection.ACTION_RIEN and en_attente is not None
@@ -633,8 +633,8 @@ class ReflectionNode(Node):
                 moving=self._board.moving(), passing_poi=inputs["passing_poi"], personne=personne)
             if speak:
                 self._last_spontaneous_s = now
-                if en_attente is not None:
-                    self._directions.servie(en_attente[0])
+                if numero is not None or en_attente is not None:
+                    self._directions.servie(numero if numero is not None else en_attente[0])
             # moving=False : la règle du 31/10 (en roulant, seulement l'objet croisé) borne la PAROLE, jamais le corps
             # (28/12). Elle s'applique quand la direction est servie, comme l'écart de parole ; le geste a le sien.
             ecart_depuis = max((t for t in (self._last_spontaneous_s, self._attente.dernier_depart) if t is not None),

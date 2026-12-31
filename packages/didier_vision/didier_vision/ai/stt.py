@@ -19,15 +19,19 @@ from __future__ import annotations
 import io
 import logging
 import os
+import re
 import tempfile
 import time
 import wave
 from typing import Callable, Optional, Protocol
 
-from didier_vision.ai.emergency import alphabet_latin
+from didier_vision.ai.emergency import alphabet_latin, stop_words_in
 from didier_vision.vision_config import get_secret
 
 logger = logging.getLogger(__name__)
+
+_STOP_RUSSE = re.compile(r"стоп\w*", re.IGNORECASE)
+ORDRE_COURT_S = 2.0     # avec le silence gardé autour (preroll et fin de phrase, 1 s)
 
 
 class SttEngine(Protocol):
@@ -190,9 +194,15 @@ class FallbackStt:
             logger.info("STT distant rétabli.")
         self._failures = 0
         self._cooldown_until = None
-        if not alphabet_latin(text):
-            # Le distant ignore language="fr" sur un mot court : « Stop ! » revenait « Стоп. » (31/12), jeté comme
-            # du bruit (T167) : l'arrêt était perdu. Le local, lui, écrit en français.
+        # Le distant ignore language="fr" sur un mot court : « Stop ! » revenait « Стоп. » (31/12), jeté comme
+        # du bruit (T167), et l'arrêt était perdu. Reconnu, il part sans attendre personne ; sinon le local, qui
+        # écrit en français, relit l'énoncé, seulement s'il est court comme un ordre (Didier est sourd pendant ce temps).
+        arret = _STOP_RUSSE.sub("stop", text)
+        if any("\u0400" <= ch <= "\u04ff" for ch in text) and stop_words_in(arret):
+            logger.info("Arrêt entendu dans une autre écriture : %r", text)
+            self.last_source = "distant"
+            return "Stop !"
+        if not alphabet_latin(text) and len(pcm) <= 2 * sample_rate * ORDRE_COURT_S:
             logger.info("STT distant dans une autre écriture (%r) : retranscrit en local.", text)
             self.last_source = "repli"
             return self._fallback.transcribe(pcm, sample_rate)

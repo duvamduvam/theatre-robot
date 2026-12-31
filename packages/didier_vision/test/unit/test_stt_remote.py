@@ -122,8 +122,8 @@ class _Fixe:
 
 
 def test_un_stop_rendu_en_russe_est_retranscrit_en_local():
-    # Vu le 31/12 : « Stop ! » seul revenait « Стоп. », jeté comme du bruit ; l'arrêt était perdu.
-    distant, local = _Fixe("Стоп."), _Fixe("Stop.")
+    # Vu le 31/12 : « Stop ! » seul revenait « Стату. », jeté comme du bruit ; l'arrêt était perdu.
+    distant, local = _Fixe("Стату."), _Fixe("Stop.")
     stt = FallbackStt(distant, local, failures_before_cooldown=1)
     assert stt.transcribe(b"", 16000) == "Stop."
     assert stt.transcribe(b"", 16000) == "Stop."
@@ -136,3 +136,18 @@ def test_un_texte_latin_ou_vide_reste_celui_du_distant():
         local = _Fixe("local")
         assert FallbackStt(_Fixe(texte), local).transcribe(b"", 16000) == texte
         assert local.appels == 0
+
+
+def test_un_arret_ecrit_en_russe_part_sans_attendre_le_local():
+    # Relecture du 31/12 : mélangés, ces textes échappaient au filtre, ou se perdaient quand le local rendait "".
+    for texte in ("Стоп.", "Didier, стоп!", "Дидьи, стоп!", "Стоп. Stop!", "Stop! Остановись!"):
+        local = _Fixe("")
+        assert FallbackStt(_Fixe(texte), local).transcribe(b"", 16000) == "Stop !"
+        assert local.appels == 0
+
+
+def test_un_long_texte_etranger_ne_paie_pas_le_local():
+    for secondes, appels in ((2, 1), (2.1, 0)):
+        local = _Fixe("")
+        FallbackStt(_Fixe("Что?"), local).transcribe(bytes(int(32000 * secondes)), 16000)
+        assert local.appels == appels

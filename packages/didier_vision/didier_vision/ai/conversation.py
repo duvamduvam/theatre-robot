@@ -203,6 +203,7 @@ STAGE_POLL_S = 0.05
 # Didier enchaînerait sa relance juste après sa propre réplique, sans laisser
 # à David le temps de répondre — c'est une relance, pas une interruption.
 SPONTANEOUS_MIN_SILENCE_S = 3.0
+APRES_BRUIT_S = 1.5         # après un son sans parole : si c'était David mal compris, il a le temps de répéter
 
 # Écart minimal (s) entre deux tours spontanés SERVIS, mesuré côté PAROLE.
 # Revue adversariale du 23/10 (M5) : le seul garde-fou de fréquence vivait
@@ -1381,7 +1382,7 @@ class ConversationEngine:
             gap_ok = (self._last_spontaneous_at is None
                       or now - self._last_spontaneous_at >= SPONTANEOUS_MIN_GAP_S)
             if (self._stage is not None and not in_speech and not show_audio_now and gap_ok
-                    and now - listen_started_at >= TASK_MIN_SILENCE_S
+                    and now - listen_started_at >= APRES_BRUIT_S
                     and now - self._calme_depuis >= SPONTANEOUS_MIN_SILENCE_S):
                 for due in (True, False):       # la réponse promise d'abord
                     direction = self._stage.pop_prompt(time.monotonic(), due, libre_depuis)
@@ -1536,6 +1537,7 @@ class ConversationEngine:
 
         `apres_corps` : tour de rattrapage (lot S4-g, cf. _serve_rattrapage) — servi par le modèle
         d'après-corps."""
+        self._apres_bruit = False
         emotion_params = None
         # Horodatage de départ pour llm_first_ms/audio_first_ms (relatifs au
         # début de CETTE méthode, cf. docstring de module OBSERVABILITÉ) ;
