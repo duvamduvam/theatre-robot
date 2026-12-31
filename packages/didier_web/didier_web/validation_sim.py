@@ -54,8 +54,8 @@ NOEUD_LUMIERES = "leds_sim_node"
 CODES_REJEU = ("tamponnee", "deja_tamponnee", "interrompue", "trop_longue", "erreur_journal",
                "noeud_absent", "roues_sans_cmd_vel", "roues_non_arretees", "absente", "homonyme",
                "erreur_ecriture")
-CODES_ROUES = ("roues_validees", "deja_validees", "non_rejouee", "sans_roues", "absente",
-               "nom_invalide", "payload_invalide", "erreur_ecriture")
+CODES_ROUES = ("roues_validees", "deja_validees", "non_rejouee", "version_changee", "sans_roues",
+               "absente", "nom_invalide", "payload_invalide", "erreur_ecriture")
 CODES_AVIS = ("avis_note", "avis_invalide", "pas_un_bug", "absente", "nom_invalide", "payload_invalide",
               "erreur_ecriture")
 CODES_OK = ("tamponnee", "deja_tamponnee", "roues_validees", "deja_validees", "avis_note")
@@ -76,12 +76,15 @@ def domaine_autorise(environ):
     return est_sim(environ.get("ROS_DOMAIN_ID"))
 
 
-def verdict(kind, name, code, detail=(), id_demande=None):
-    """Message publié sur `validation_sim` : {kind, name, ok, code, detail} (+ id d'une demande)."""
+def verdict(kind, name, code, detail=(), id_demande=None, empreinte=None):
+    """Message publié sur `validation_sim` : {kind, name, ok, code, detail} (+ id d'une demande,
+    + empreinte de la version jouée pour un tampon : la page la rend avec sa validation, T296)."""
     v = {"kind": kind, "name": name, "ok": code in CODES_OK, "code": code,
          "detail": [str(d)[:DETAIL_LONGUEUR_MAX] for d in list(detail)[:DETAILS_MAX]]}
     if id_demande is not None:
         v["id"] = id_demande
+    if empreinte is not None:
+        v["empreinte"] = empreinte
     return v
 
 
@@ -364,7 +367,8 @@ class Observateur:
     # ------------------------------------------------------------ validation à l'œil des roues
     def valider_roues(self, brut):
         """Demande `{id, name}` reçue sur `validation_sim_demande` (bouton « Valider les roues
-        pour le robot ») ; rend le verdict, avec l'id recopié."""
+        pour le robot ») ; rend le verdict, avec l'id recopié. `empreinte` (facultative) = la version
+        que David a vue : si le fichier a changé depuis, refus, même si la nouvelle a été jouée."""
         try:
             demande = json.loads(brut)
         except (TypeError, ValueError):
@@ -384,7 +388,11 @@ class Observateur:
             return verdict("sequence", nom, "sans_roues", ["piste wheels vide ou absente"], id_demande)
         registre = donnees.lire_registre(self.data_dir)
         entree = registre["sequence"].get(nom, {})
-        if entree.get("rejeu") != donnees.empreinte_contenu("sequence", nom, self.data_dir):
+        actuelle = donnees.empreinte_contenu("sequence", nom, self.data_dir)
+        if "empreinte" in demande and demande["empreinte"] != actuelle:
+            return verdict("sequence", nom, "version_changee",
+                           ["le fichier a changé depuis que tu l'as vue : rejoue-la"], id_demande)
+        if entree.get("rejeu") != actuelle:
             return verdict("sequence", nom, "non_rejouee",
                            ["la version actuelle n'a pas été jouée jusqu'au bout en sim"], id_demande)
         if entree.get("roues") == roues and entree.get("origine_roues") == "sim":
@@ -410,10 +418,10 @@ class Observateur:
         d'une écriture faite entre-temps)."""
         registre = donnees.lire_registre(self.data_dir)
         if registre[jeu["kind"]].get(jeu["name"], {}).get("rejeu") == jeu["empreinte"]:
-            return verdict(jeu["kind"], jeu["name"], "deja_tamponnee")
+            return verdict(jeu["kind"], jeu["name"], "deja_tamponnee", empreinte=jeu["empreinte"])
         try:
             ecrire_registre(self.data_dir, sans_orphelines(
                 poser_rejeu(registre, jeu["kind"], jeu["name"], jeu["empreinte"]), self.data_dir))
         except OSError as e:
             return self._refus(jeu, "erreur_ecriture", "{} : {}".format(type(e).__name__, e))
-        return verdict(jeu["kind"], jeu["name"], "tamponnee")
+        return verdict(jeu["kind"], jeu["name"], "tamponnee", empreinte=jeu["empreinte"])

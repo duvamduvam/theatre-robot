@@ -87,7 +87,7 @@ def test_codes_graves():
         "tamponnee", "deja_tamponnee", "interrompue", "trop_longue", "erreur_journal", "noeud_absent",
         "roues_sans_cmd_vel", "roues_non_arretees", "absente", "homonyme", "erreur_ecriture")
     assert validation_sim.CODES_ROUES == (
-        "roues_validees", "deja_validees", "non_rejouee", "sans_roues", "absente", "nom_invalide",
+        "roues_validees", "deja_validees", "non_rejouee", "version_changee", "sans_roues", "absente", "nom_invalide",
         "payload_invalide", "erreur_ecriture")
     assert validation_sim.CODES_AVIS == (
         "avis_note", "avis_invalide", "pas_un_bug", "absente", "nom_invalide", "payload_invalide", "erreur_ecriture")
@@ -328,6 +328,31 @@ def test_roues_refusees_sans_rejeu_puis_validees(banc):
     # Retouche après validation : la version actuelle n'a pas été rejouée.
     ecrire(racine, "json/sequences/essai/roule.json", {**AVEC_ROUES, "duration": 3000})
     assert valider(obs, "essai/roule")["code"] == "non_rejouee"
+
+
+def test_la_version_vue_n_est_pas_celle_du_disque_refusee_meme_rejouee(banc):
+    """T296 : David a vu A ; B l'a remplacée ET a été jouée sans lui. Son clic vaut pour A seulement."""
+    obs, racine, _, _ = banc
+
+    def vue(debut):
+        obs.etat_animation(debut, "roule")
+        obs.etat_animation(debut + 4000, "")
+        obs.cmd_vel(debut + 4100, True)
+        return obs.tic(debut + 5000)[0]
+
+    def clic(empreinte):
+        return obs.valider_roues(json.dumps({"id": "v1", "name": "essai/roule", "empreinte": empreinte}))["code"]
+
+    a = vue(0)
+    assert a["code"] == "tamponnee" and a["empreinte"] == donnees.empreinte_contenu("sequence", "essai/roule", racine)
+    assert vue(10000) == {**a, "code": "deja_tamponnee"}
+    ecrire(racine, "json/sequences/essai/roule.json", {**AVEC_ROUES, "duration": 4001})
+    assert clic(a["empreinte"]) == "version_changee"
+    b = vue(20000)
+    assert b["code"] == "tamponnee" and b["empreinte"] != a["empreinte"]
+    assert [clic(a["empreinte"]), clic(None), clic("")] == ["version_changee"] * 3
+    assert "roues" not in registre(racine)["sequence"]["essai/roule"]
+    assert clic(b["empreinte"]) == "roues_validees"
 
 
 @pytest.mark.parametrize("brut, code", [

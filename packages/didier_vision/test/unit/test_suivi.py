@@ -66,7 +66,7 @@ def test_ordre_d_arreter(texte):
     None, "", "Didier", "s'il te plaît",
     "T'as qu'à me suivre ?", "T'as pas qu'à me suivre", "Il a qu'à me suivre", "T'as qu'à me suivre des yeux",
     "T'as qu'à suivre", "T'as plus qu'à me suivre", "Si t'as qu'à me suivre c'est facile",     # T292
-    "Tu me suis ?", "Suis-moi ?", "Est-ce que tu me suis",      # questions
+    "Tu me suis ?", "Suis-moi ?", "Suis-moi？", "Suis-moi؟", "Est-ce que tu me suis",      # questions
     "Tu me suis.", "Tu me suis", "Bon, Didier, maintenant tu me suis",     # à l'oral, la même que la question
     "Je suis moi-même", "Je suis moi", "Moi, je suis", "Suis-moi du regard", "Suis-moi des yeux",
     "Suis-moi pas", "Non, suis-moi", "Attends, suis-moi", "Suis-le", "Suis la dame", "Tu suis", "Suis",

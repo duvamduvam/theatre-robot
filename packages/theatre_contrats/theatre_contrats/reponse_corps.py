@@ -63,8 +63,8 @@ REFUS_INCONNU = "ton corps a refusé, pour une raison que tu ne connais pas"
 # Une phrase par raison de refus (codes de chat_move : réponse du jeu, du régisseur, ou de la garde
 # de la bouche). Données AU LLM, pas dites telles quelles : il les rejoue en personnage.
 REFUS_PHRASES = {
-    "arrete": "tu es arrêté par David, et seul un geste de lui te relance, un mot ne suffit pas",
-    "arret_de_david": "tu es arrêté par David, et seul un geste de lui te relance, un mot ne suffit pas",
+    "arrete": "tu es arrêté par David, et lui seul te relance",
+    "arret_de_david": "tu es arrêté par David, et lui seul te relance",
     "corps_sur": "ta sécurité te retient : tu ne peux pas avancer là",
     # T90-a (06/12) : refus d'emblée en zone ARRET, textes de l'étude T90 §7.
     "corps_sur_zone": "quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner",

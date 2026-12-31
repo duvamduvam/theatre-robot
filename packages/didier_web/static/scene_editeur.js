@@ -25,7 +25,7 @@ const LIBELLE_AVERTISSEMENT = {
 // charge : ce que « Charger » a lu ({kind, name, sha256}) -> Envoyer fait un replace avec
 // ce sha si le nom n'a pas changé, sinon un create. attentes : id -> minuterie des 5 s.
 // enAttenteAck : l'id envoyé que le pont n'a pas encore acquitté (un err lui revient).
-const editeur = { elements: {}, charge: null, attentes: {}, enAttenteAck: null, image: null };
+const editeur = { elements: {}, charge: null, attentes: {}, enAttenteAck: null, direRefus: null, image: null };
 
 function familleEditeur() {
   return $("editeur-famille").value;
@@ -145,6 +145,7 @@ function envoyerEdition(demande, bouton) {
   state.attenteAck.data_edit = bouton;
   state.dernierBouton = bouton;
   editeur.enAttenteAck = demande.id;
+  editeur.direRefus = afficherVerdictEditeur;
   editeur.attentes[demande.id] = setTimeout(() => {
     delete editeur.attentes[demande.id];
     afficherVerdictEditeur(demande.name + " : pas de réponse du robot (" + EDITEUR_ATTENTE_MS / 1000 + " s)", false);
@@ -220,7 +221,7 @@ function surReponseEditeur(msg) {
       clearTimeout(editeur.attentes[id]);
       delete editeur.attentes[id];
     }
-    afficherVerdictEditeur("refusé par le pont : " + msg.reason, false);
+    editeur.direRefus("refusé par le pont : " + msg.reason, false);
   }
 }
 
@@ -262,26 +263,54 @@ function validerRoues() {
   }
 }
 
-// `dire(texte, ok)` : où écrire si la porte sim ne répond pas. Rend l'id de la demande.
-function demanderValidation(name, bouton, dire) {
+// `dire(texte, ok)` : où écrire un silence de la porte sim ou un refus du pont. `empreinte` : la version vue
+// (facultative). Rend l'id de la demande.
+function demanderValidation(name, bouton, dire, empreinte) {
   const id = nouvelIdEdition();
   state.attenteAck.valider_roues = bouton;
   state.dernierBouton = bouton;
   editeur.enAttenteAck = id;
+  editeur.direRefus = dire;
   editeur.attentes[id] = setTimeout(() => {
     delete editeur.attentes[id];
     dire(name + " : pas de réponse de la porte sim (" + EDITEUR_ATTENTE_MS / 1000 + " s)", false);
   }, EDITEUR_ATTENTE_MS);
-  envoyer({ type: "valider_roues", id: id, name: name });
+  envoyer({ type: "valider_roues", id: id, name: name, empreinte: empreinte });   // undefined : champ absent
   return id;
 }
 
 // T296 : une séquence qui vient d'être jouée jusqu'au bout et dont seules les roues attendent l'œil de David
 // le lui propose ici, sans passer par l'éditeur. Elle PROPOSE : rien ne part sans son clic, et c'est le registre
 // qui juge. Une ligne ne change jamais de séquence et ne disparaît pas : le bouton visé reste le bouton cliqué.
-const rouesProposees = {};   // nom -> { bouton, etat }
+// Le bouton reste inerte un instant après chaque proposition, et la demande porte l'empreinte de la version JOUÉE :
+// si le fichier a changé entre-temps, la porte refuse.
+const ROUES_INERTE_MS = 1000;
+const rouesProposees = {};   // nom -> { bouton, etat, empreinte, demande (id de SA dernière demande), depuis }
+const rouesLectures = {};    // nom -> numéro du dernier verdict : une lecture dépassée ne propose plus rien
 
-async function proposerRoues(name) {
+function nomCourt(name) {
+  return name.split("/").pop().replaceAll("_", " ");
+}
+
+function creerLigneRoues(name) {
+  const ligne = document.createElement("p");
+  const vue = { etat: document.createElement("span"), bouton: document.createElement("button"), demande: null };
+  vue.bouton.type = "button";
+  vue.bouton.className = "roues-valider";
+  vue.bouton.textContent = "Je l'ai vue : valider ses roues pour le robot";
+  vue.bouton.addEventListener("click", () => {
+    if (state.isWriter && Date.now() - vue.depuis >= ROUES_INERTE_MS) {
+      vue.demande = demanderValidation(name, vue.bouton, (texte) => { vue.etat.textContent = texte + " "; },
+                                       vue.empreinte);
+    }
+  });
+  ligne.append(vue.etat, vue.bouton);
+  $("roues-lignes").appendChild(ligne);
+  rouesProposees[name] = vue;
+}
+
+async function proposerRoues(name, empreinte) {
+  const lecture = rouesLectures[name];
   let element;
   try {
     element = ((await lireApi("sequence")) || []).find((e) => e.name === name);
@@ -289,45 +318,39 @@ async function proposerRoues(name) {
     logErreur("roues à valider : liste illisible (" + e.message + ")");
     return;
   }
-  const aValider = Boolean(element) && element.rejeu === "a_jour" && element.roues === "a_faire";
-  if (!aValider) {
+  if (lecture !== rouesLectures[name] || !element || element.rejeu !== "a_jour" || element.roues !== "a_faire") {
     return;
   }
   if (!Object.hasOwn(rouesProposees, name)) {
-    const ligne = document.createElement("p");
-    const etat = document.createElement("span");
-    const bouton = document.createElement("button");
-    bouton.type = "button";
-    bouton.className = "roues-valider";
-    bouton.textContent = "Je l'ai vue : valider ses roues pour le robot";
-    bouton.addEventListener("click", () => {
-      if (state.isWriter) {
-        demanderValidation(name, bouton, (texte) => { etat.textContent = texte; });
-      }
-    });
-    ligne.append(etat, bouton);
-    $("roues-lignes").appendChild(ligne);
-    rouesProposees[name] = { bouton: bouton, etat: etat };
+    creerLigneRoues(name);
   }
   const vue = rouesProposees[name];
-  vue.etat.textContent = name.split("/").pop().replaceAll("_", " ") + " : jouée jusqu'au bout. ";
+  vue.empreinte = empreinte;
+  vue.depuis = Date.now();
+  vue.etat.textContent = nomCourt(name) + " : jouée jusqu'au bout. ";
   vue.bouton.hidden = false;
   vue.bouton.disabled = !state.isWriter;
   $("scene-roues").hidden = false;
 }
 
 function suivreRoues(v) {
-  if (!state.validationSim || v.kind !== "sequence") {
+  if (!state.validationSim || v.kind !== "sequence" || typeof v.name !== "string") {
     return;
   }
-  if (v.code === "tamponnee" || v.code === "deja_tamponnee") {
-    proposerRoues(v.name);
-  } else if (Object.hasOwn(rouesProposees, v.name) && typeof v.id === "string") {
-    const faite = v.code === "roues_validees" || v.code === "deja_validees";
+  const faite = v.code === "roues_validees" || v.code === "deja_validees";
+  const tampon = v.code === "tamponnee" || v.code === "deja_tamponnee";
+  if (faite || tampon) {
+    rouesLectures[v.name] = (rouesLectures[v.name] || 0) + 1;
+  }
+  if (tampon && typeof v.empreinte === "string") {
+    proposerRoues(v.name, v.empreinte);
+  } else if (Object.hasOwn(rouesProposees, v.name)) {
     const vue = rouesProposees[v.name];
-    vue.etat.textContent = v.name.split("/").pop().replaceAll("_", " ")
-        + (faite ? " : roues validées pour le robot." : " : pas validée (" + v.code + "). ");
-    vue.bouton.hidden = faite;
+    if (faite || (typeof v.id === "string" && v.id === vue.demande)) {   // validée ailleurs (éditeur) : vrai aussi
+      vue.etat.textContent = nomCourt(v.name)
+          + (faite ? " : roues validées pour le robot." : " : pas validée (" + v.code + "). ");
+      vue.bouton.hidden = faite;
+    }
   }
 }
 

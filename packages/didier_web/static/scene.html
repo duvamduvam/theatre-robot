@@ -130,13 +130,6 @@
       <!-- Un <details> n'applique pas display:flex à son contenu : d'où ce corps. -->
       <div class="scene-rail-corps">
 
-      <!-- T296 (31/12) : une danse ou un bug à roues joué jusqu'au bout propose ici la validation de ses
-           roues, sans ouvrir l'éditeur. Même demande (valider_roues), même registre ; sim seulement. -->
-      <div id="scene-roues" class="scene-groupe" data-onglet="bugs danses" hidden>
-        <div class="scene-groupe-tete"><h2>Roues à valider</h2></div>
-        <div id="roues-lignes" aria-live="polite"></div>
-      </div>
-
       <div class="scene-groupe" data-onglet="reglages">
         <div class="scene-groupe-tete"><h2>Personnalité</h2></div>
         <!-- Boutons générés par scene.js depuis une liste GRAVÉE (le catalogue du
@@ -220,6 +213,14 @@
         </div>
         <p id="danses-main" class="scene-note scene-raison" hidden>Clique sur « Prendre la main », en haut, pour lancer une danse.</p>
         <span id="groupe-danses" class="scene-boutons scene-grille2"></span>
+      </div>
+
+      <!-- T296 (31/12) : une danse ou un bug à roues joué jusqu'au bout propose ici la validation de ses
+           roues, sans ouvrir l'éditeur. Même demande (valider_roues), même registre ; sim seulement.
+           EN DERNIER dans la colonne : son apparition ne déplace aucun bouton. -->
+      <div id="scene-roues" class="scene-groupe" data-onglet="bugs danses" hidden>
+        <div class="scene-groupe-tete"><h2>Roues à valider</h2></div>
+        <div id="roues-lignes" aria-live="polite"></div>
       </div>
 
       </div>

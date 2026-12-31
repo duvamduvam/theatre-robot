@@ -374,14 +374,19 @@ def _parse_data_edit(msg: dict) -> dict:
 
 
 def _parse_valider_roues(msg: dict) -> dict:
-    """{type: "valider_roues", id, name} -> la demande {id, name} publiée sur
-    validation_sim_demande. Forme seulement : l'observateur juge le nom et l'état."""
+    """{type: "valider_roues", id, name[, empreinte]} -> la demande {id, name[, empreinte]} publiée
+    sur validation_sim_demande (empreinte = la version vue, T296). Forme seulement : l'observateur juge le nom et l'état."""
     id_demande, name = msg.get("id"), msg.get("name")
     if not isinstance(id_demande, str) or not id_demande:
         raise ProtocolError("valider_roues.id doit être un texte non vide")
     if not isinstance(name, str) or not name:
         raise ProtocolError("valider_roues.name doit être un texte non vide")
-    return {"type": "valider_roues", "brut": serialiser_demande({"id": id_demande, "name": name}),
+    demande = {"id": id_demande, "name": name}
+    if "empreinte" in msg:
+        if not isinstance(msg["empreinte"], str) or not msg["empreinte"]:
+            raise ProtocolError("valider_roues.empreinte doit être un texte non vide")
+        demande["empreinte"] = msg["empreinte"]
+    return {"type": "valider_roues", "brut": serialiser_demande(demande),
             "id": id_demande, "name": _texte_court(name)}
 
 

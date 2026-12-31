@@ -81,7 +81,7 @@ def ordre_de_suivi(texte: Optional[str]) -> Optional[str]:
     mots = "".join(mot + " " for mot in _words(texte))
     if _RE_ARRETE.search(mots):
         return OFF
-    return ON if "?" not in texte and _RE_PARS.fullmatch(mots) else None
+    return ON if not any(q in texte for q in "?？؟") and _RE_PARS.fullmatch(mots) else None
 
 
 def heure_d_arrivee(info) -> Optional[float]:

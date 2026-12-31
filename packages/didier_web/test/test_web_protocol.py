@@ -1861,8 +1861,11 @@ def test_parse_data_edit_refuse_une_enveloppe_fausse(brut):
 def test_parse_valider_roues():
     assert parse_client_message('{"type":"valider_roues","id":"v1","name":"bugs/x","autre":1}') == {
         "type": "valider_roues", "brut": '{"id":"v1","name":"bugs/x"}', "id": "v1", "name": "bugs/x"}
+    assert parse_client_message('{"type":"valider_roues","id":"v1","name":"bugs/x","empreinte":"e1"}')["brut"] == \
+        '{"id":"v1","name":"bugs/x","empreinte":"e1"}'
     for brut in ('{"type":"valider_roues","name":"bugs/x"}', '{"type":"valider_roues","id":"v1"}',
-                 '{"type":"valider_roues","id":"","name":"x"}', '{"type":"valider_roues","id":"v","name":2}'):
+                 '{"type":"valider_roues","id":"","name":"x"}', '{"type":"valider_roues","id":"v","name":"x","empreinte":""}',
+                 '{"type":"valider_roues","id":"v","name":"x","empreinte":null}', '{"type":"valider_roues","id":"v","name":2}'):
         with pytest.raises(ProtocolError):
             parse_client_message(brut)
 
@@ -2156,7 +2159,7 @@ def test_scene_editeur_suit_le_hello_et_l_ecriture():
 def test_scene_editeur_n_ecrit_que_par_data_edit_et_valider_roues():
     js = _lire_scene()
     assert 'envoyer({ type: "data_edit", demande: demande });' in js
-    assert 'envoyer({ type: "valider_roues", id: id, name: name });' in js
+    assert 'envoyer({ type: "valider_roues", id: id, name: name, empreinte: empreinte });' in js
     assert not re.search(r'envoyer(Cmd|Saisie)\("(data_edit|validation_sim_demande)"', js)
     assert "const EDITEUR_ATTENTE_MS = 5000;" in js
     # JSON illisible : erreur locale, AUCUN envoi (le return précède la construction).

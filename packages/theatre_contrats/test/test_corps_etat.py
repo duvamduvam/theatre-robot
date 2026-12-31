@@ -34,9 +34,9 @@ AV_BANC = {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": 
     (faits(verrou="voix"), "arrete", "david_stop_voix", "david",
      "Tu es arrêté : David t'a dit stop. Seul un go de David te relance."),
     (faits(verrou="console"), "arrete", "david_stop_console", "david_console",
-     "Tu es arrêté : David t'a arrêté. Seul un geste de David te relance, un mot ne suffit pas."),
+     "Tu es arrêté : David t'a arrêté. Seul David te relance ; te dire de continuer ne suffit pas."),
     (faits(verrou="route", route_state="off"), "arrete", "david_route_off", "david_console",
-     "Tu es arrêté : David a coupé ta route. Seul un geste de David la rouvre, un mot ne suffit pas."),
+     "Tu es arrêté : David a coupé ta route. Seul David la rouvre ; te dire de continuer ne suffit pas."),
     (faits(reprise="didier_lubie", reprise_cible="banc", repart_dans_s=12.0, arret_vocal=True), "arrete",
      "didier_lubie", "didier",
      "Tu es arrêté, attiré par « banc » : c'est toi qui t'es arrêté. Tu repars dans 12 s si personne ne parle."),
@@ -92,7 +92,7 @@ def test_1_exemples_de_la_spec_aux_guillemets_pres():
         "par sécurité.")
     refus = ce.Geste(AV_BANC, "refuse", "arrete", 0.0)
     assert ce.etablir(faits(verrou="console", geste=refus)).phrase == (
-        "Tu es arrêté : David t'a arrêté. Seul un geste de David te relance, un mot ne suffit pas. Ton dernier geste (aller "
+        "Tu es arrêté : David t'a arrêté. Seul David te relance ; te dire de continuer ne suffit pas. Ton dernier geste (aller "
         "voir « banc ») a été refusé, tu n'as pas bougé : tu étais arrêté par David.")
 
 
@@ -182,7 +182,7 @@ def test_1_plafond_de_300_caracteres_par_phrases_entieres():
     ici = ce.Ici(long_, (ce.Proche(long_, "devant", 4.0), ce.Proche(long_ + "y", "gauche", 5.0)))
     geste = ce.Geste({"cmd": "tour_de", "objet": long_ * 20}, "abandonne", "max_travel", 12.25)
     e = ce.etablir(faits(verrou="console", geste=geste, ici=ici))
-    assert e.phrase == ("Tu es arrêté : David t'a arrêté. Seul un geste de David te relance, un mot ne suffit pas. Ton dernier "
+    assert e.phrase == ("Tu es arrêté : David t'a arrêté. Seul David te relance ; te dire de continuer ne suffit pas. Ton dernier "
                         f"geste (faire le tour de « {long_} ») a été abandonné après 12,2 m : tu as fait trop de "
                         "chemin sans arriver.")
     assert len(e.phrase) <= 300
