@@ -119,8 +119,11 @@ Fingerprints : `theatre_contrats.donnees.empreinte_contenu` / `empreinte_roues`.
 
 - **Stamp `rejeu`** (observer, whatever triggered the play) : sequence — `animation_state` goes to
   the name then back to `""` between 0.95 × `duration` and `duration` + 5 s, no new ERROR/CRITICAL
-  line in the robot log, nodes present at start still there, and for a wheel track a `cmd_vel`
-  received during the play and the last one null 1 s after the end ; expression / light — name
+  line in the robot log (unreadable log → `erreur_journal`, never a stamp), nodes present at start
+  still there, and for a wheel track a `cmd_vel` received during the play — NON null at least once if
+  the track asks for a movement, else `roues_sans_cmd_vel` — and, 1 s after the end, a last `cmd_vel`
+  null AND received after the end (the deadman sends zeros at 20 Hz at rest), else `roues_non_arretees` ;
+  a NaN is neither a movement nor a stop (T302, T305) ; expression / light — name
   received on `face` / `robot_lights`, `face_sim_node` / `leds_sim_node` alive and error-free for
   min(`duration`, 10 s) without another command. Same fingerprint already stamped → no write.
 - **Codes** (engraved, `didier_web.validation_sim`) : played — `tamponnee`, `deja_tamponnee` (ok),

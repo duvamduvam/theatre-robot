@@ -9,6 +9,7 @@ robot_lights, cmd_vel et validation_sim_demande (bouton « Valider les roues pou
 validation_sim (StringTime, qos.volatile(10)). Journal ROS : INFO si ok, WARNING sinon.
 """
 import json
+import math
 import os
 import time
 
@@ -68,7 +69,8 @@ class ValidationSimNode(Node):
         self._sur(self.observateur.commande, _maintenant_ms(), topic, valeur)
 
     def _on_cmd_vel(self, msg):
-        nul = abs(msg.linear.x) < 1e-6 and abs(msg.angular.z) < 1e-6
+        v, w = msg.linear.x, msg.angular.z
+        nul = abs(v) < 1e-6 and abs(w) < 1e-6 if math.isfinite(v) and math.isfinite(w) else None
         self.observateur.cmd_vel(_maintenant_ms(), nul)
 
     def _on_demande(self, msg):

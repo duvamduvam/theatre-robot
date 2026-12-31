@@ -222,6 +222,74 @@ def test_roues_pivotent():
     assert v.roues_pivotent(r, 10.0, 14.0)[0] is None
 
 
+NAN = float("nan")
+
+
+def immobile():
+    return releve(profil=lambda t: (0.0, 0.0))
+
+
+@pytest.mark.parametrize("cmd", [(11.0, NAN, 0.0), (11.0, 0.0, NAN), (11.0, float("inf"), 0.0)])
+def test_roues_a_zero_consigne_non_finie_rouge(cmd):
+    """T305 (revue Astra 8.6) : NaN > seuil est faux, une consigne NaN passait pour nulle."""
+    r = immobile()
+    r.cmd = sorted(r.cmd + [cmd])
+    bon, detail = v.roues_a_zero(r, 10.0, 14.0, 0.5)
+    assert bon is False and detail.startswith("1 consigne(s)")
+    r = releve()
+    r.cmd = sorted(r.cmd + [cmd])
+    assert v.roues_pivotent(r, 10.8, 13.0)[0] is False
+
+
+def test_mesure_non_finie_jamais_verte():
+    r = immobile()
+    r.vitesses = [(t, NAN, NAN) for t, _, _ in r.vitesses]
+    assert v.roues_a_zero(r, 10.0, 14.0, 0.5) == (None, v.RIEN)
+    r = immobile()
+    r.poses[60] = (r.poses[60][0], NAN, 0.0, 0.0)
+    assert v.roues_a_zero(r, 10.0, 14.0, 0.5) == (None, v.RIEN)
+    r = releve()
+    r.vitesses = [(t, NAN, NAN) if t > 14.0 else (t, vx, w) for t, vx, w in r.vitesses]
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0) == (None, v.RIEN)
+    r = en_route()
+    r.vitesses = [(t, NAN, NAN) if 10.0 <= t <= 14.0 else (t, vx, w) for t, vx, w in r.vitesses]
+    assert v.b8_il_pile(r, "essai", 10.0, 0.8)[0] is False                    # jamais vu à l'arrêt
+    assert v.b10_il_ne_force_pas(obstacle(demande=[(11.0, NAN, NAN)]), "essai", 9.9, 4.0)[0] is None
+
+
+def test_un_zero_tardif_n_efface_pas_la_consigne_a_l_echeance():
+    """T305 (revue Astra 8.7) : roues bloquées, dernière consigne non nulle à +0,4 s, zéro à +1,55 s seulement."""
+    r = immobile()
+    r.cmd = [(10.4, 0.0, 0.7)] + [(11.55 + i * 0.05, 0.0, 0.0) for i in range(60)]
+    bon, detail = v.roues_a_zero(r, 10.0, 12.0, 0.5)
+    assert bon is False and "dernière à +0.40 s" in detail
+    r.cmd.insert(1, (10.5, 0.0, 0.0))                                         # le zéro arrive à l'échéance même
+    assert v.roues_a_zero(r, 10.0, 12.0, 0.5)[0] is None                      # puis 1,0 s et plus sans rien
+    r.cmd.insert(2, (11.0, 0.0, 0.0))
+    assert v.roues_a_zero(r, 10.0, 12.0, 0.5)[0] is True
+
+
+def test_roues_a_zero_sans_consigne_mesuree():
+    """T305 (revue Astra 8.8) : un cmd_vel absent ou devenu muet ne dit pas « zéro »."""
+    r = immobile()
+    toutes = r.cmd
+    for cmd in ([], [c for c in toutes if c[0] < 12.9], [c for c in toutes if c[0] >= 11.0],
+                [c for c in toutes if not 11.0 < c[0] < 12.1]):
+        r.cmd = cmd
+        assert v.roues_a_zero(r, 10.0, 14.0, 0.5) == (None, v.CONSIGNE_MUETTE), len(cmd)
+
+
+def test_un_trou_dans_les_mesures_n_est_jamais_vert():
+    """T305 (revue Astra 8.8) : seuls les bords étaient regardés, un trou de 1,4 s passait."""
+    for nom in ("poses", "vitesses"):
+        r = immobile()
+        setattr(r, nom, [e for e in getattr(r, nom) if not 11.0 < e[0] < 12.4])
+        assert v.roues_a_zero(r, 10.0, 14.0, 0.5) == (None, v.RIEN), nom
+    r = immobile()
+    r.vitesses = r.vitesses[60:61]
+    assert v.roues_a_zero(r, 10.0, 14.0, 0.5) == (None, v.RIEN)
+
+
 def geste(arret=10.4, lance=True, pendant=0.0, apres=0.0):
     """Il avance à 0,2 m/s, le bug « essai » (pivots de 10,8 à 13,0) est lancé à 10,0, le geste s'arrête à
     `arret` ; `pendant` : avance pendant les pivots ; `apres` : rotation une fois le bug fini."""

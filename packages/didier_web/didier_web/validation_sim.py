@@ -8,8 +8,10 @@ L'observateur REGARDE ce qui se joue, quel que soit le déclencheur (page, régi
 et tamponne `rejeu` quand l'élément a été joué jusqu'au bout sans incident :
 - séquence : `animation_state` passe au nom puis revient à "" entre 0,95 × `duration` et
   `duration` + 5 s ; aucune ligne ERROR/CRITICAL nouvelle dans le journal du robot (lu depuis
-  l'offset noté au départ) ; les nœuds présents au départ toujours là ; piste roues : un
-  `cmd_vel` reçu pendant le jeu et le dernier reçu nul 1 s après la fin ;
+  l'offset noté au départ), journal illisible = refus ; les nœuds présents au départ toujours là ;
+  piste roues : un `cmd_vel` reçu pendant le jeu, NON nul si la piste demande un mouvement (T302),
+  et 1 s après la fin le dernier reçu nul, arrivé APRÈS la fin (le deadman en publie à 20 Hz au
+  repos : son absence dit que la chaîne s'est tue) ;
 - expression : nom reçu sur `face`, `face_sim_node` vivant et sans erreur pendant
   min(`duration`, 10 s), sans autre commande sur `face` ;
 - lumière : idem sur `robot_lights` avec `leds_sim_node`. Ce nœud journalise par ROS (/rosout),
@@ -100,7 +102,8 @@ class Journal:
             return 0
 
     def erreurs_depuis(self, offset, filtre=None):
-        """Lignes ERROR/CRITICAL écrites depuis `offset` (contenant `filtre` s'il est donné)."""
+        """Lignes ERROR/CRITICAL écrites depuis `offset` (contenant `filtre` s'il est donné). Journal
+        illisible : une ligne qui le dit, jamais une liste vide (« pas lu » n'est pas « sans erreur »)."""
         try:
             with open(self.chemin, "rb") as f:
                 f.seek(0, os.SEEK_END)
@@ -108,10 +111,15 @@ class Journal:
                     offset = 0
                 f.seek(offset)
                 texte = f.read().decode("utf-8", errors="replace")
-        except OSError:
-            return []
+        except OSError as e:
+            return ["journal illisible : {} : {}".format(type(e).__name__, e)]
         return [ligne for ligne in texte.splitlines()
                 if MOTIF_ERREUR.search(ligne) and (filtre is None or filtre in ligne)]
+
+
+def demande_mouvement(piste):
+    """Vrai si la piste `wheels` ([[instant, [gauche, droite]], …]) porte une consigne non nulle."""
+    return any(image[1] not in ([0, 0], "stop") for image in piste or [])
 
 
 # ================================================================ registre (écriture, sim seulement)
@@ -217,7 +225,10 @@ class Observateur:
 
     # ------------------------------------------------------------ entrées brutes
     def cmd_vel(self, t, nul):
-        self.dernier_cmd_vel = (t, bool(nul))
+        """`nul` : True, False, ou None pour un Twist non fini (ni mouvement, ni arrêt)."""
+        self.dernier_cmd_vel = (t, nul)
+        if self.sequence is not None:
+            self.sequence["cmd_vel"].add(nul)
         return []
 
     # ------------------------------------------------------------ séquences
@@ -258,6 +269,8 @@ class Observateur:
         self.sequence = {"kind": "sequence", "name": chemin, "t": t,
                          "duree": sequence.get("duration"),
                          "roues": bool(sequence.get("wheels")),
+                         "mouvement": demande_mouvement(sequence.get("wheels")),
+                         "cmd_vel": set(),   # les `nul` reçus pendant le jeu
                          "empreinte": donnees.empreinte_contenu("sequence", chemin, self.data_dir),
                          "offset": self.journal.offset(),
                          "noeuds": self._noeuds_surveilles()}
@@ -270,6 +283,9 @@ class Observateur:
         absents = sorted(set(jeu["noeuds"]) - set(self._noeuds_surveilles()))
         if absents:
             return self._refus(jeu, "noeud_absent", absents)
+        manque = self._roues_non_mesurees(jeu)
+        if manque:
+            return self._refus(jeu, *manque)
         if jeu["roues"]:
             if self.dernier_cmd_vel is None or self.dernier_cmd_vel[0] < jeu["t"]:
                 return self._refus(jeu, "roues_sans_cmd_vel", ["aucun cmd_vel reçu pendant le jeu "
@@ -278,6 +294,22 @@ class Observateur:
                 return self._refus(jeu, "roues_non_arretees", ["dernier cmd_vel non nul {} ms après la fin".format(
                     t - jeu["fin"])])
         return self._tamponner(jeu)
+
+    def _roues_non_mesurees(self, jeu):
+        """(code, détail) si le dernier cmd_vel est nul mais que rien ne prouve le mouvement pendant le
+        jeu, ou l'arrêt après (T302, T305) ; None sinon. Dernier absent ou non nul : _conclure."""
+        if not jeu["roues"] or self.dernier_cmd_vel is None or not self.dernier_cmd_vel[1]:
+            return None
+        if not jeu["cmd_vel"]:
+            return "roues_sans_cmd_vel", "aucun cmd_vel reçu pendant le jeu (chaîne roues lancée ?)"
+        if None in jeu["cmd_vel"]:
+            return "roues_sans_cmd_vel", "cmd_vel non fini (NaN ou infini) pendant le jeu"
+        if jeu["mouvement"] and False not in jeu["cmd_vel"]:
+            return "roues_sans_cmd_vel", ("la piste demande un mouvement, cmd_vel est resté nul pendant le jeu "
+                                          "(corps sûr, arrêt d'urgence ?)")
+        if self.dernier_cmd_vel[0] < jeu["fin"]:
+            return "roues_non_arretees", "aucun cmd_vel reçu après la fin : arrêt non observé"
+        return None
 
     # ------------------------------------------------------------ expressions et lumières
     def commande(self, t, topic, valeur):

@@ -117,6 +117,8 @@ from gz.msgs10.boolean_pb2 import Boolean
 from gz.msgs10.pose_pb2 import Pose as GzPose
 from gz.transport13 import Node as NoeudGz
 from didier_corps_sur.geometrie import Caisse, distance_caisse
+sys.path.insert(0, "/home/ros2_ws/machines/sim")
+import corps_sur_mesures as mesures     # pas mesuré = nan : aucun seuil ne passe (T305)
 
 NS = sys.argv[1]
 SEULEMENT = {s.strip() for s in os.environ.get("CS_SEULEMENT", "").split(",") if s.strip()}
@@ -470,11 +472,10 @@ class Pilote(Node):
         return res
 
     def dmin_vraie(self, de, a, serie, rayon):
-        return min((d for _, d in self.distances_vraies(de, a, serie, rayon)), default=math.inf)
+        return mesures.dmin(self.distances_vraies(de, a, serie, rayon), de, a)
 
     def deplacement(self, t0, a):
-        p0 = pres(self.odom, t0)
-        return max((math.hypot(x - p0[1], y - p0[2]) for t, x, y, _ in self.odom if t0 <= t <= a), default=0.0)
+        return mesures.deplacement(self.odom, pres(self.odom, t0), t0, a)
 
 
 def essai_obstacle(n, nom_source, hz, cx, cy, v=0.3, rejeux=2):
@@ -648,7 +649,7 @@ try:
         motif = n.diag.get("refus_anim")
         n.attendre(lambda: n.t() > debut + 31.5, 20, "fin de moon-walk")
         recul_vu = [v for t, v, _ in n.cmd[c0:] if v < -ZERO]
-        verdict(not recul_vu and motif == "recul_aveugle",
+        verdict(not recul_vu and motif == "recul_aveugle" and mesures.cmd_mesure(n.cmd, debut, debut + 31.5),
                 f"CS5 moon-walk, arrière non vu : recul demandé à +{t_recul - debut:.1f} s, "
                 f"{len(recul_vu)} linear.x < 0 sur cmd_vel, motif publié « {motif} »")
 
@@ -719,7 +720,7 @@ try:
             t_cont = n.signaler("__node:=pont_lidar", signal.SIGCONT)
         n.dormir(3.0)
         non_nuls = [v for t, v, _ in n.cmd if t_cont < t <= t_cont + 3.0 and abs(v) > ZERO]
-        verdict(not non_nuls and n.etat().get("etat") == "VERROU",
+        verdict(not non_nuls and n.etat().get("etat") == "VERROU" and mesures.cmd_mesure(n.cmd, t_cont, t_cont + 3.0),
                 f"CS8b SIGCONT : {len(non_nuls)} consigne(s) non nulle(s) en 3 s, état {n.etat().get('etat')}")
         t_re = n.t()
         n.rearmer()
@@ -747,6 +748,7 @@ try:
             non_nuls = [v for t, v, _ in n.cmd if t > t_d and abs(v) > ZERO]
             e = n.etat()
             verdict(sorties and all(abs(v) < ZERO for v in sorties) and not non_nuls
+                    and mesures.cmd_mesure(n.cmd, t_d, t_d + 5.0)
                     and (e.get("etat"), e.get("cause")) == ("DEMARRAGE", "capteur_absent"),
                     f"CS9a lidar figé au lancement : {len(sorties)} sorties toutes nulles, {len(non_nuls)} non nulle(s) "
                     f"sur cmd_vel, état {e.get('etat')} {e.get('cause')}")
@@ -948,8 +950,8 @@ try:
                     n.dormir(2 * Y0 / vitesse + 1.5)
                     n.silence()
                     serie = n.passant[p0:]
-                    dist = n.distances_vraies(t_dep, n.t(), serie, R_PASSANT)
-                    dmin = min((d for _, d in dist), default=math.inf)
+                    dist = n.distances_vraies(t_dep, t_fin := n.t(), serie, R_PASSANT)
+                    dmin = mesures.dmin(dist, t_dep, t_fin)
                     dans = [t for t, d in dist if d < 0.6]
                     t_sortie = max(dans) if dans else None
                     repart = n.premier_non_nul(t_sortie) if t_sortie is not None else None
@@ -966,9 +968,7 @@ try:
         n.poser("passant", LOIN_PASSANT[0], LOIN_PASSANT[1], 0.85)
         verdict(bons == 6, f"CS13 passant : {bons}/6 (distance vraie ≥ 0,30 m, reprise < 1 s) — " + " ; ".join(details))
 
-    # CS14, CS15 (T90-a) : machines/sim/corps_sur_pivot.py, monté avec machines/ (cliquet de taille).
-    sys.path.insert(0, "/home/ros2_ws/machines/sim")
-    import corps_sur_pivot
+    import corps_sur_pivot  # CS14, CS15 (T90-a) : machines/sim/, monté avec machines/ (cliquet de taille)
     corps_sur_pivot.jouer(n, types.SimpleNamespace(**globals()))
 
     n.remettre_sim()

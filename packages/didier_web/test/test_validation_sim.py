@@ -5,6 +5,7 @@ roues ; min(duration, 10 s) pour une expression ou une lumière), codes GRAVÉS.
 """
 import json
 import os
+from types import SimpleNamespace
 
 import pytest
 import rclpy_factice
@@ -244,6 +245,59 @@ def test_roues_sans_cmd_vel_pendant_le_jeu(banc):
     assert codes(obs.tic(5000)) == [("sequence", "essai/roule", "roues_sans_cmd_vel", False)]
 
 
+@pytest.mark.parametrize("pendant, apres, code", [
+    ([(10, True)], [], "roues_sans_cmd_vel"),                             # 5.9 : un seul zéro, à 10 ms
+    ([], [(4500, True)], "roues_sans_cmd_vel"),                           # 5.9 : premier zéro après le jeu
+    ([(500, True), (2000, True)], [(4500, True)], "roues_sans_cmd_vel"),  # T302 : resté nul, piste non nulle
+    ([(500, False), (2000, True)], [], "roues_non_arretees"),             # zéro d'avant la fin : arrêt non observé
+    ([(500, False), (3999, True)], [], "roues_non_arretees"),
+    ([(500, False), (600, None)], [(4500, True)], "roues_sans_cmd_vel"),  # NaN pendant le jeu
+    ([(500, False)], [(4500, True), (4600, None)], "roues_non_arretees"),  # NaN à la fin
+    ([(500, False)], [(4000, True)], "tamponnee"),                        # zéro à l'instant de la fin
+])
+def test_roues_mouvement_vu_puis_arret_vu(banc, pendant, apres, code):
+    obs, racine, _, _ = banc
+    obs.cmd_vel(-50, False)                                               # d'avant le départ : ne compte pas
+    obs.etat_animation(0, "roule")
+    for t, nul in pendant:
+        obs.cmd_vel(t, nul)
+    obs.etat_animation(4000, "")
+    for t, nul in apres:
+        obs.cmd_vel(t, nul)
+    assert codes(obs.tic(5000)) == [("sequence", "essai/roule", code, code == "tamponnee")]
+    assert (racine / "json/validations-sim.json").exists() is (code == "tamponnee")
+
+
+def test_piste_roues_nulle_n_exige_pas_de_mouvement(banc):
+    obs, racine, _, _ = banc
+    ecrire(racine, "json/sequences/essai/arret.json", {"keys": "A1", "duration": 4000, "wheels": [[0.5, [0, 0]]]})
+    obs.etat_animation(0, "arret")
+    obs.cmd_vel(500, True)
+    obs.etat_animation(4000, "")
+    obs.cmd_vel(4050, True)
+    assert codes(obs.tic(5000)) == [("sequence", "essai/arret", "tamponnee", True)]
+
+
+@pytest.mark.parametrize("piste, attendu", [
+    ([[0, [0, 0]], [0.5, [0.0, 0.0]]], False), ([[0, "stop"]], False), ([], False), (None, False),
+    ([[0, [0, 0]], [0.5, [0, -0.1]]], True),
+])
+def test_demande_mouvement(piste, attendu):
+    assert validation_sim.demande_mouvement(piste) is attendu
+
+
+def test_journal_inaccessible_refuse_le_tampon(banc):
+    """5.10 : un journal illisible valait « aucune erreur »."""
+    obs, racine, journal, _ = banc
+    journal.unlink()
+    v, = jouer(obs, "calme", 0, 4000)
+    assert (v["code"], v["ok"]) == ("erreur_journal", False)
+    assert v["detail"][0].startswith("journal illisible : FileNotFoundError")
+    obs.commande(5000, "face", "joie")
+    assert codes(obs.tic(7000)) == [("expression", "joie", "erreur_journal", False)]
+    assert not (racine / "json/validations-sim.json").exists()
+
+
 # ================================================================ expressions et lumières
 def test_expression_tenue_jusqu_au_bout(banc):
     obs, racine, _, _ = banc
@@ -317,6 +371,7 @@ def test_roues_refusees_sans_rejeu_puis_validees(banc):
     obs.etat_animation(2000, "")          # interrompue : toujours pas rejouée
     assert valider(obs, "essai/roule")["code"] == "non_rejouee"
     obs.etat_animation(10000, "roule")
+    obs.cmd_vel(10500, False)
     obs.etat_animation(14000, "")
     obs.cmd_vel(14100, True)
     obs.tic(15000)
@@ -422,3 +477,15 @@ def test_le_noeud_enregistre_un_avis_et_publie_son_verdict(banc, monkeypatch):
         msg='{"id": "a1", "name": "bugs-joues/tic", "avis": "garder", "note": ""}'))
     assert [json.loads(m.msg)["code"] for m in noeud.publishers["validation_sim"].messages] == ["avis_note"]
     assert registre(racine)["sequence"]["bugs-joues/tic"]["avis"]["valeur"] == "garder"
+
+
+@pytest.mark.parametrize("v, w, nul", [(0.0, 0.0, True), (0.2, 0.0, False), (0.0, -0.3, False),
+                                       (float("nan"), 0.0, None), (0.0, float("nan"), None), (float("inf"), 0.0, None)])
+def test_le_noeud_ne_prend_pas_un_nan_pour_un_mouvement(banc, monkeypatch, v, w, nul):
+    _, racine, _, _ = banc
+    ros = rclpy_factice.installer(monkeypatch)
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    ros.parametres["data_dir"] = str(racine)
+    noeud = ros.importer("didier_web.validation_sim_node").ValidationSimNode()
+    noeud.abonnements["cmd_vel"].rappel(SimpleNamespace(linear=SimpleNamespace(x=v), angular=SimpleNamespace(z=w)))
+    assert noeud.observateur.dernier_cmd_vel[1] is nul

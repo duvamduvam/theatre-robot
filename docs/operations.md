@@ -965,11 +965,17 @@ Précondition (C0) : `roues/battement` vu à 5 Hz (12 battements au moins dans l
 premier reçu). C3 a ne lève le verrou que s'il a été reçu et que tout est OK jusque-là ; sinon le
 script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour le lever à la main (T20).
 
+**Un délai d'arrêt se compte depuis la coupure de la source, jamais depuis le dernier PWM** (T305, 31/12 :
+des PWM posés encore 4,9 s après la coupure s'affichaient « 100 ms »). C4 coupe lui-même et date son
+signal. En C3 (b) et (c), David coupe sur un autre appareil : le robot ne connaît pas cet instant, le
+script affiche **NON CONCLU** et sort en erreur. Le 4/4 n'est donc pas atteignable tant que cet instant
+n'est pas mesuré (moyen à décider, T305). Un journal illisible, ou tourné à minuit pendant une étape, est un KO.
+
 | | Geste de David (roues hors sol, caméra en face) | Attendu |
 |---|---|---|
 | **C1** conduire | armer, pousser les deux faders, les croiser, lâcher ; puis un seul fader poussé, l'autre au centre, et l'inverse (T31) ; refaire à 40 % de vitesse manuelle | sens des roues juste (avant, arrière, gauche, droite) ; la roue dont le fader est au centre ne bouge pas (PWM 0) ; PWM du plafond 0,25 m/s puis réduit ; arrêt au lâcher |
 | **C2** repos des faders (T4) | armer, dix allers et retours au centre sans regarder, puis ne plus toucher | aucune roue ne tourne faders lâchés, dix fois sur dix ; « 10 s au centre » désarme |
-| **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, « manche désarmé : liaison perdue » au bandeau et point rouge en tête d'écran (plus de voile depuis L4d-1c c-2), **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
+| **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s après la coupure (délai non conclu par le script), « manche désarmé : liaison perdue » au bandeau et point rouge en tête d'écran (plus de voile depuis L4d-1c c-2), **pas de reprise au retour** ; (c) arrêt en moins de 1 s après la coupure (idem) |
 | **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé (`systemctl restart robot.service`) |
 
 **Repli : la page scène** (corrigé en L4d-1c c-0, 02/12 ; l'ancien paragraphe décrivait une machine qui

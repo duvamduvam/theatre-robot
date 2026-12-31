@@ -1,0 +1,99 @@
+"""Mesures de l'épreuve corps_sur (machines/sim/corps_sur_mesures.py, T305), sans ROS : ce qui n'est pas
+mesuré rend `nan`, qu'aucun seuil des verdicts CS n'accepte. Valeurs gravées."""
+import ast
+import math
+import sys
+from collections import Counter
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+SIM = Path(__file__).resolve().parents[4] / "machines" / "sim"
+sys.path.insert(0, str(SIM))
+
+import corps_sur_mesures as m  # noqa: E402
+
+NAN = float("nan")
+DEPART = (10.0, 1.0, 2.0, 0.0)
+# 20 Hz de t = 10 à 11,2 : il avance de 1 cm par position.
+ODOM = [(10.0 + i * 0.05, 1.0 + i * 0.01, 2.0, 0.0) for i in range(25)]
+DISTANCES = [(10.0 + i * 0.05, 0.80 - i * 0.01) for i in range(25)]
+CMD = [(10.0 + i * 0.05, 0.0, 0.0) for i in range(101)]
+
+
+def sans(serie, de, a):
+    return [e for e in serie if not de < e[0] < a]
+
+
+def test_mesures_completes():
+    assert m.deplacement(ODOM, DEPART, 10.0, 11.2) == pytest.approx(0.24)
+    assert m.dmin(DISTANCES, 10.0, 11.2) == pytest.approx(0.56)
+    assert m.cmd_mesure(CMD, 10.0, 15.0) is True
+
+
+@pytest.mark.parametrize("odom", [
+    [], ODOM[:1], ODOM[:12],                        # jamais reçue, une seule, arrêtée en route
+    ODOM[12:], sans(ODOM, 10.41, 10.79),            # commencée trop tard, trou de 0,40 s dedans
+    ODOM[:5] + [(10.25, NAN, 2.0, 0.0)] + ODOM[6:],
+])
+def test_deplacement_non_mesure(odom):
+    """Constat 8.8 : l'odométrie perdue valait « déplacement nul », accepté par `<= 0.15` (CS2b)."""
+    valeur = m.deplacement(odom, DEPART, 10.0, 11.2)
+    assert math.isnan(valeur) and not valeur <= 0.15
+
+
+def test_deplacement_sans_position_de_depart():
+    assert math.isnan(m.deplacement(ODOM, None, 10.0, 11.2))
+
+
+@pytest.mark.parametrize("distances", [
+    [], DISTANCES[:12], DISTANCES[12:], sans(DISTANCES, 10.41, 10.79), DISTANCES[:5] + [(10.25, NAN)] + DISTANCES[6:],
+])
+def test_dmin_non_mesuree(distances):
+    """Constat 8.8 : aucune paire position-obstacle valait « distance infinie », acceptée par `>= 0.30` (CS2c)."""
+    valeur = m.dmin(distances, 10.0, 11.2)
+    assert math.isnan(valeur) and not valeur >= 0.30
+
+
+def test_trou_admis_a_la_borne():
+    assert m.couvre([10.0, 10.25, 10.5], 10.0, 10.75, 0.25) is True
+    assert m.couvre([10.0, 10.25, 10.5], 10.0, 10.76, 0.25) is False
+    assert m.couvre([], 10.0, 10.1, 0.25) is False
+
+
+def test_consignes_non_mesurees():
+    assert m.cmd_mesure([], 10.0, 15.0) is False
+    assert m.cmd_mesure(CMD[:50], 10.0, 15.0) is False                 # muet les 2,5 dernières secondes
+    assert m.cmd_mesure(sans(CMD, 11.0, 12.1), 10.0, 15.0) is False
+    assert m.cmd_mesure(CMD[:3] + [(10.15, NAN, 0.0)] + CMD[4:], 10.0, 15.0) is False
+    assert m.cmd_mesure(sans(CMD, 11.0, 11.5), 10.0, 15.0) is True     # la tenue d'une consigne (0,5 s)
+
+
+def _pilote():
+    """(arbre, méthodes de mesure du Pilote) du Python embarqué dans validate-corps-sur.sh, sans ROS."""
+    script = (SIM / "validate-corps-sur.sh").read_text(encoding="utf-8")
+    arbre = ast.parse(script.split("<<'EOF'\n", 1)[1].split("\nEOF\n")[0])
+    fonctions = [f for f in ast.walk(arbre) if isinstance(f, ast.FunctionDef) and f.name in ("pres", "dmin_vraie", "deplacement")]
+    espace = {"math": math, "mesures": m}
+    exec(compile(ast.Module(fonctions, []), "validate-corps-sur", "exec"), espace)
+    return arbre, espace
+
+
+def test_le_pilote_ne_rend_plus_ni_zero_ni_infini_sans_mesure():
+    _, espace = _pilote()
+    perdu = SimpleNamespace(odom=ODOM[:3], distances_vraies=lambda *a: [])     # l'odométrie a cessé après 10,1 s
+    assert math.isnan(espace["deplacement"](perdu, 11.0, 12.2))
+    assert math.isnan(espace["dmin_vraie"](perdu, 11.0, 12.2, [], 0.15))
+    sain = SimpleNamespace(odom=ODOM, distances_vraies=lambda *a: DISTANCES)
+    assert espace["deplacement"](sain, 10.0, 11.2) == pytest.approx(0.24)
+    assert espace["dmin_vraie"](sain, 10.0, 11.2, [], 0.15) == pytest.approx(0.56)
+
+
+def test_les_epreuves_passent_par_ces_mesures():
+    """CS2b ; CS2c et CS13 ; CS5, CS8b et CS9a (« aucune consigne non nulle ») ; CS15 dans corps_sur_pivot."""
+    def appels(arbre):
+        return Counter(a.attr for a in ast.walk(arbre) if isinstance(a, ast.Attribute)
+                       and isinstance(a.value, ast.Name) and a.value.id == "mesures")
+    assert appels(_pilote()[0]) == {"deplacement": 1, "dmin": 2, "cmd_mesure": 3}
+    assert appels(ast.parse((SIM / "corps_sur_pivot.py").read_text(encoding="utf-8"))) == {"dmin": 1}
