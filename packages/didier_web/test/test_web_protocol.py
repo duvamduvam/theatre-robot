@@ -1003,8 +1003,9 @@ def test_scene_ne_lit_que_les_topics_d_etat_publics():
                            "jeu/impro_state", "jeu/intention",
                            "mission_state",
                            "persona_state", "rehearsal/objects", "rehearsal/state", "route_state"]
-    # Et aucun autre accès direct aux topics du message state.
-    assert len(re.findall(r"msg\.topics", _lire_scene())) == len(lus)
+    # Et un seul accès direct aux topics du message state : l'âge de follow_state (suiveur muet, T236).
+    assert re.findall(r"msg\.topics[.\[][^;]*;", _lire_scene()) == ["msg.topics.follow_state;"]
+    assert len(re.findall(r"msg\.topics", _lire_scene())) == len(lus) + 1
 
 
 def test_scene_personas_graves():
