@@ -70,6 +70,37 @@ def test_doublon_jouable_refuse_doublon_sans_emploi_liste(tmp_path):
         par_emploi(candidates(tmp_path), emplois)
 
 
+@pytest.mark.parametrize("chemin, data", [
+    ("bugs/salut.json", {"types": ["bug"], "wheels": [[1, {"x": 1}]]}),
+    ("b/salut.json", {"types": ["bonjour"], "wheels": [[1, {"x": 1}]]}),
+    ("b/salut.json", {"duration": 1000}),
+    ("bugs-joues/salut.json", {"types": ["bug-joue"]}),
+], ids=["bugs", "a_roues", "sans_types", "bug_joue"])
+def test_homonyme_d_une_sequence_ecartee_refuse(tmp_path, chemin, data):
+    """[sécurité] animations_node ne connaît que le nom : l'autre fichier jouerait peut-être, roues comprises."""
+    from didier_jeu.repertoire import ambigues, candidates
+    _ecrire(tmp_path, "a/salut.json", {"types": ["bonjour"]})
+    _ecrire(tmp_path, "a/seule.json", {"types": ["bonjour"]})
+    _ecrire(tmp_path, chemin, data)
+    assert [s.chemin for s in candidates(tmp_path)] == ["a/seule.json"]
+    assert {nom: sorted(c) for nom, c in ambigues(tmp_path).items()} == {"salut": sorted(["a/salut.json", chemin])}
+
+
+def test_aucun_homonyme_dans_les_vraies_sequences():
+    from didier_jeu.repertoire import ambigues
+    assert ambigues(SEQUENCES) == {}
+
+
+def test_le_noeud_avertit_d_un_homonyme(monkeypatch, tmp_path, caplog):
+    from test_bug import lancer_node
+    _ecrire(tmp_path, "json/sequences/a/salut.json", {"types": ["random"]})
+    _ecrire(tmp_path, "json/sequences/bugs/salut.json", {"types": ["bug"], "wheels": [[1, {"x": 1}]]})
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    assert noeud.sel.pools == {}
+    assert [r.message for r in caplog.records if "salut" in r.message and r.levelname == "WARNING"] == [
+        "séquences refusées, nom porté aussi par une séquence hors du jeu : {'salut': ['a/salut.json', 'bugs/salut.json']}"]
+
+
 def test_emplois_grave():
     from conftest import donnees_reglages
     from didier_jeu.repertoire import candidates, par_emploi

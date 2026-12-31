@@ -12,7 +12,7 @@ Contrat : theatre_contrats.impro ; pourquoi : docs/etudes/etude-improvisation.md
   Restent : les ordres de David (« joue avec » compris), les gestes de la bouche, le stop et le go relayés, le regard
   vers une personne, la séquence que David a lancée.
 - LES ROUES : ni go ni verrou d'ici, et un seul stop, d'origine « didier » : celui du pivot de SA lubie, qui roule ou
-  vient d'être demandé (`_pivot_de_lubie` ; jamais un ordre de David), ou celui du trajet proposé par le scénariste
+  vient d'être demandé (`pivot_de_lubie` ; jamais un ordre de David), ou celui du trajet proposé par le scénariste
   (didier_jeu.trajet, dès sa demande). Une route en cours continue ; une étape d'approche née de sa curiosité et déjà
   confiée au régisseur va à son terme, sans la suivante. S'il s'est arrêté de lui-même, il RESTE arrêté : sa reprise tombe (`retient`), c'est David qui dit go.
 """
@@ -125,7 +125,7 @@ class Impro:
 
     def _couper(self, now: float) -> None:
         sel, e = self.sel, self.sel.en_cours
-        if self._pivot_de_lubie():        # d'abord : un arrêt ne passe derrière rien
+        if self.pivot_de_lubie():        # d'abord : un arrêt ne passe derrière rien
             sel.envoyer_stop(DIDIER, now)
             sel._journal("relais_stop", f"{COUPEE} : le pivot de sa lubie s'arrête", source="impro", origine=DIDIER)
         sien = e is not None and e.origine == DIDIER
@@ -151,7 +151,7 @@ class Impro:
             else:                         # une autre est en scène : la sienne tombera si elle paraît
                 sel.bugs.annule_en_vol(sequence, now)
 
-    def _pivot_de_lubie(self) -> bool:
+    def pivot_de_lubie(self) -> bool:
         """Le pivot de sa lubie (toujours son initiative) roule, ou vient d'être demandé (le régisseur l'exécuterait
         après l'extinction). Il peut rouler encore, l'engagement fini. Un stop, un go ou une Route OFF de David
         effacent la reprise de la lubie, un déplacement engagé depuis roule à sa place : ce qui roule n'est alors

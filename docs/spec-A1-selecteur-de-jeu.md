@@ -97,7 +97,7 @@ Racine = **sélecteur de priorités** py_trees :
    *(S1 : verrou seulement pour un `stop` d'origine `david`, levé par un `go` de David.)*
 2. **Superviseur absent** (`jeu/console` sans battement depuis > 1 s **en mode exigeant** ;
    en A1 sim, mode « présence supposée » par défaut, réglable) → aucune initiative de
-   déplacement ; expressions autorisées.
+   déplacement ; expressions autorisées. *(31/12 : disparu pendant un déplacement, un « stop » de David.)*
 3. **Ordre macro en cours** (`va_la`, `joue_avec`, `reviens`, `ignore`, `plus_lent`) →
    l'ordre fixe la cible et un biais de score ; `ignore` tue les offres de la cible.
 4. **Action engagée** → on la finit (durée de la séquence / `route_goto_result`) ; seule

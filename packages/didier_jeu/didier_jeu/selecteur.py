@@ -901,9 +901,17 @@ class Selecteur:
         """L'issue de l'étape engagée."""
         resultat = payload.get("result") if isinstance(payload, dict) else None
         if resultat == "arrived" and e.etapes:
-            piste = self.pistes.courante(now)       # il s'est tourné : la personne a pu venir à lui, ou partir
-            if piste is not None and piste.id == e.candidat.cible and self._assez_loin(piste):
+            # Il s'est tourné : la personne a pu venir à lui ou partir, David couper la route, la page se fermer.
+            if self._superviseur_perdu(now):
+                return
+            arret = self._refus_deplacement(now, ordre=True)
+            refus = arret or self._refus_approche(e.candidat.cible, now)
+            if refus is None:
                 self._etape_suivante(e, now)
+                return
+            self._journal("refus", f"tourné vers {e.candidat.cible}, il n'avance pas : {refus}", source="jeu", cible=e.candidat.cible)
+            if arret is not None:
+                self._annuler(now, arret)        # la reprise est tombée avec le verrou
                 return
         # La reprise après le déplacement (le sien ou un geste de la bouche) s'arme dans _finir.
         raison = payload.get("reason") if isinstance(payload, dict) else None
@@ -1298,6 +1306,8 @@ class Selecteur:
         if cible is not None:
             self.ignores[cible] = now + self.r.get("console.ignore_s")
             self.offres.tuer_cible(cible)
+        if self.impro.pivot_de_lubie() and cible in (None, self.reprise["cible"]):
+            self.envoyer_stop(DIDIER, now)      # il survit à son engagement : _arreter_sans_suivi ne le voit pas
         e = self.en_cours
         if e is not None and (cible is None or e.candidat.cible == cible):
             (self._arreter_son_trajet if self._son_trajet() else self._annuler)(now, f"David dit d'ignorer {cible or 'ça'}")
@@ -1369,10 +1379,7 @@ class Selecteur:
         refus = self._refus_deplacement(now, ordre=True)
         piste = self.pistes.courante(now)
         if refus is None and o["action"] == "approcher":
-            if piste is None or piste.id != o["cible"]:
-                refus = f"il ne voit plus {o['cible']}"
-            elif not self._assez_loin(piste):
-                refus = f"déjà trop près de {o['cible']}"
+            refus = self._refus_approche(o["cible"], now)
         if refus:
             self._journal("refus", f"{o['pourquoi']} — impossible : {refus}", source="console", cmd=o["cmd"],
                           cible=o["cible"])
@@ -1434,6 +1441,13 @@ class Selecteur:
         """Garde de distance de toute approche : hauteur de boîte < hauteur_max."""
         return piste.hauteur < self.r.get("approche.hauteur_max")
 
+    def _refus_approche(self, cible: Optional[str], now: float) -> Optional[str]:
+        """Pourquoi il ne peut pas avancer vers cette piste (None = il peut) : plus vue, une autre, ou trop près."""
+        piste = self.pistes.courante(now)
+        if piste is None or piste.id != cible:
+            return f"il ne voit plus {cible}"
+        return None if self._assez_loin(piste) else f"déjà trop près de {cible}"
+
     def _piste_regardee(self, now: float) -> Optional[str]:
         p = self.pistes.courante(now)
         if p is None:
@@ -1493,6 +1507,7 @@ class Selecteur:
     def tick(self, now: float) -> Optional[Decision]:
         self._now = now
         self._decision_tick = None
+        self._superviseur_perdu(now)
         self.impro.veiller(now)
         dt = 0.0 if self._t_prec is None else max(0.0, now - self._t_prec)
         self._t_prec = now
@@ -1523,6 +1538,19 @@ class Selecteur:
         self.arbre.tick_once()
         self._reaction(now)
         return self._decision_tick
+
+    def _superviseur_perdu(self, now: float) -> bool:
+        """Superviseur exigé, disparu pendant un déplacement (toute origine, pivot d'une lubie et « reviens » en attente
+        compris) : un « stop » de David, un seul. Son retour ne relance rien, seul le go de David. -> True s'il vient de partir."""
+        self._now, e = now, self.en_cours       # hors du tick aussi (_issue)
+        if not self.superviseur_absent() or not (
+                self._arret_reviens or self.ordres.en_vol() or (e is not None and e.candidat.deplacement)):
+            return False
+        self._issue_geste(corps_etat.GESTE_ABANDONNE, "sans_superviseur", None, now)
+        self.relayer_stop(DAVID, "superviseur", now)
+        self._journal("superviseur", "personne ne surveille plus (page fermée) pendant un déplacement → comme un "
+                      "« stop » de David")
+        return True
 
     def _expirer(self, now: float) -> None:
         self.ignores = {c: fin for c, fin in self.ignores.items() if fin > now}
@@ -1721,7 +1749,8 @@ class Selecteur:
         b, e = self.bugs.a_la_main(now), self.en_cours
         if b is None or (e is not None and e.lance):
             return
-        raison = "David l'a arrêté : son go d'abord" if self.bugs.arrete_par_david else (
+        raison = "son corps est verrouillé par sécurité" if self._corps_verrouille() else (
+            "David l'a arrêté : son go d'abord" if self.bugs.arrete_par_david else
             "le curseur de vitesse est à 0" if self.bugs.curseur_a_zero else
             self.bugs.cause_coupe if self.bugs.interrompu() else
             bug.ROUES_RETENUES if self._faits_bug().retenu else None)
