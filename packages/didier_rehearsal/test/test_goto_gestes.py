@@ -8,7 +8,7 @@ Passe de mutation du lot M2 (chaque ligne doit rougir) :
   - err du pivot replié par wrap_angle -> test_demi_tour_sens_deterministe_malgre_le_bruit
   - rotation non intégrée à travers ±π -> test_pivot_traverse_pi_et_arrive
   - référence du pivot non remise à la 1re pose FRAÎCHE -> test_pivot_ancre_sur_la_premiere_pose_fraiche
-  - délai du pivot (15 s) retiré -> test_pivot_delai_15_s
+  - délai du pivot (60 s) retiré -> test_pivot_delai_60_s
   - translation du pivot non bornée -> test_pivot_pousse_abandon_max_travel
   - borne |turn_rad| retirée -> test_parse_refuse[tour complet]
   - borne forward_m > 5 retirée -> test_parse_refuse[5,01 m]

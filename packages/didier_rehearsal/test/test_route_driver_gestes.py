@@ -107,12 +107,12 @@ def test_meme_pivot_redemande_nouvel_ordre(pilote):
     assert pilote.goto is not None                              # 90° comptés depuis 1 rad
 
 
-def test_pivot_delai_15_s_abandon(pilote):
+def test_pivot_delai_60_s_abandon(pilote):
     _odom(pilote, 5.0, 0.0, 0.0, 0)
     _recevoir(pilote, "route_goto", PIVOT_GAUCHE)               # reçu à 0 ms
-    _odom(pilote, 5.0, 0.0, 0.0, 14995)
-    _tick(pilote, 15000)
+    _odom(pilote, 5.0, 0.0, 0.0, 59995)
+    _tick(pilote, 60000)
     assert pilote.goto is not None
-    _tick(pilote, 15001)
+    _tick(pilote, 60001)
     assert pilote.goto is None and _etats(pilote)[-1] == "off"
     assert _resultats(pilote)[-1]["reason"] == "timeout"

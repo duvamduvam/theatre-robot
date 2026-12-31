@@ -619,16 +619,15 @@ def test_t157_budget_compte_depuis_l_ordre():
     assert _r(g.tick(100001, 0.1)) == (0.0, 0.0, ABORTED, "timeout")   # pas à 150 s
 
 
-def test_t157_tourner_avancer_inchanges():
-    # Pivot de 90° : 15 s ; avancer 5 m : 10 + 4 × 5 = 30 s — pas 50 s (5 m / 0,1).
-    for order, budget_ms in ((TurnOrder("pivot +90°", math.pi / 2), 15000),
-                             (ForwardOrder("avancer 5 m", 5.0), 30000)):
+def test_t283_tourner_et_avancer_ont_60_s():
+    # Séance du 30/12 : 15 s et 10 + 4 s/m coupaient des gestes qui avançaient, freinés par RALENTI.
+    for order, budget_ms in ((TurnOrder("demi-tour", math.pi), 60000), (ForwardOrder("avancer 5 m", 5.0), 60000)):
         g = _goto(order)
         assert g.tick(100, 0.1).reason == "ok"
         assert g.approach_timeout_s * 1000.0 == budget_ms
-        # Fader 0,1. Pivot : il tourne à 0,09 rad/s, sans finir (T146 : figé, il calerait en 2 s) ;
+        # Fader 0,1. Pivot : il tourne à 0,04 rad/s, sans finir (T146 : figé, il calerait en 2 s) ;
         # avance : 0,05 m/s, sous le plancher de calage.
-        w = 0.09 if isinstance(order, TurnOrder) else 0.0
+        w = 0.04 if isinstance(order, TurnOrder) else 0.0
         for t in range(200, budget_ms + 100, 100):
             g.update_pose(0.0, 0.0, w * (t - 50) / 1000.0, t - 50)
             assert g.tick(t, 0.1).reason == "ok", (order, t)
