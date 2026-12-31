@@ -382,12 +382,11 @@ def _presence(s, t):
 
 def test_s2c_a1_superviseur_exigeant_absent_pas_de_pivot_stop():
     """2e relecture adverse (28/11) : le pivot DÉPLACE le corps — sans superviseur (mode
-    exigeant, aucun battement de console), pas de pivot, le « stop » d'avant S2c. Mutation :
-    garde retirée -> le pivot partait à 4,3 s."""
-    out = jouer(fabriquer({"superviseur.mode": "exigeant"}), 0.0, 9.0, [(0.0, marche), (1.0, _poi("anneaux"))])
-    assert moves(out) == [(4.3, STOP_DIDIER)]
-    assert [(t, p["pourquoi"]) for t, p in journal(out, "lubie_sans_pivot")] == [
-        (4.3, "lubie « anneaux » : pas de pivot, personne ne surveille (page fermée) → il s'arrête sans se tourner")]
+    exigeant, page fermée à 3,25 s), pas de pivot. Depuis le 31/12, sa route seule est arrêtée
+    d'abord, comme par David."""
+    out = jouer(fabriquer({"superviseur.mode": "exigeant"}), 0.0, 9.0, [(0.0, marche), (1.0, _poi("anneaux"))] + [
+        (0.25 + k / 2, lambda s, t: s.sur_console({"presence": True}, t)) for k in range(7)])
+    assert [m for _, m in moves(out)] == [STOP_DAVID]
 
 
 def test_s2c_a1_superviseur_exigeant_present_il_pivote():
@@ -627,11 +626,11 @@ def test_va_la_cible_inconnue_refusee():
 
 def test_superviseur_exigeant_absent_aucun_deplacement():
     sel = fabriquer({"superviseur.mode": "exigeant"})
-    out = jouer(sel, 0.0, 3.0, [(0.0, marche),
+    out = jouer(sel, 0.0, 3.0, [(0.0, marche), (0.0, lambda s, t: s.sur_route_state("off", t)),
                                 (1.0, lambda s, t: s.sur_console({"cmd": "va_la", "cible": "anneaux"}, t))])
     assert moves(out) == []
     sel2 = fabriquer({"superviseur.mode": "exigeant"})
-    out2 = jouer(sel2, 0.0, 3.0, [(0.0, marche),
+    out2 = jouer(sel2, 0.0, 3.0, [(0.0, marche), (0.0, lambda s, t: s.sur_route_state("off", t)),
                                   (1.0, lambda s, t: s.sur_console({"cmd": "va_la", "cible": "anneaux",
                                                                     "presence": True}, t))])
     # Un seul battement, à 1,0 s : parti, puis arrêté.

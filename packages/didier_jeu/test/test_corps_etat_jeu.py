@@ -256,7 +256,7 @@ def test_3_hors_seance_un_ordre_de_david_part_jamais_hors_seance():
 
 def test_3_sans_superviseur():
     out = jouer_corps(fabriquer({"superviseur.mode": "exigeant"}, pools={}), 0.0, 2.0,
-                      [(0.0, scene), (1.0, bouche(AV_BANC))])
+                      [(0.0, scene), (0.0, lambda s, t: s.sur_route_state("off", t)), (1.0, bouche(AV_BANC))])
     assert reponses(out) == [(1.0, {"demande": AV_BANC, "effect": "dropped", "reason": "sans_superviseur",
                                     "source": "jeu"})]
 

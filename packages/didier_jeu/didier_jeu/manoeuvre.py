@@ -89,6 +89,8 @@ class Ordres:
         self._file[:i] = avant
         if not accepte:
             self._file.remove(ordre)
+            if not self._attend():
+                self._issues = []       # gardées, elles vaudraient pour un ordre du même nom, plus tard
             return ordre.engagement, None
         ordre.accepte, ordre.nom = True, nom
         self._hors_goto = None                  # la route ne le dit pas encore

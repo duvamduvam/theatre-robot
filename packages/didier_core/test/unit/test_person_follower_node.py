@@ -106,12 +106,17 @@ def test_demarre_desactive_etat_off_latche_et_roues_muettes(suiveur):
         assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")
 
 
-@pytest.mark.parametrize("topic", ["follow", "jeu/console", "rehearsal/chat_move", "rehearsal/cmd", "vision/person_box",
-                                   "scene/partenaire", "ground_truth/odom"])
+@pytest.mark.parametrize("topic", ["follow", "jeu/console", "rehearsal/chat_move", "rehearsal/cmd", "scene/partenaire"])
 def test_les_ordres_sont_volatils(suiveur, topic):
     """Publieurs volatils : un abonné latché ne recevrait AUCUN de leurs messages, STOP compris. L'entier
     10 est le profil volatile de rclpy, profondeur 10."""
     assert suiveur.abonnements[topic].qos == 10
+
+
+@pytest.mark.parametrize("topic", ["vision/person_box", "ground_truth/odom"])
+def test_les_mesures_sont_volatiles_la_derniere_seule(suiveur, topic):
+    """T307 : une file en retard ferait passer une vieille mesure pour fraîche."""
+    assert suiveur.abonnements[topic].qos == 1
 
 
 @pytest.mark.parametrize("domaine", ["42", "0", "", "043", None])

@@ -158,7 +158,7 @@ class RouteDriverNode(Node):
         self.goto_config = GotoConfig(**{**goto_defaults.__dict__,
                                          "max_lin": min(goto_defaults.max_lin, self.follower.config.max_lin),
                                          "max_ang": min(goto_defaults.max_ang, self.follower.config.max_ang)})
-        self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
+        self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 1)   # T307 : la dernière mesure seule
         self.create_subscription(StringTime, ROUTE_CMD_TOPIC, self._on_route_cmd, 10)
         self.create_subscription(StringTime, ROUTE_SPEED_TOPIC, self._on_speed, 10)
         # VOLATILE : un ordre ancien rejoué au démarrage ferait partir Didier.

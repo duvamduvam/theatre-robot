@@ -213,7 +213,7 @@ class GazeFollowerNode(Node):
             ] if self.eyes_enabled else []
 
         # --- Entrées ---
-        self.create_subscription(PointStamped, VISION_TOPIC, self._on_person, 10)
+        self.create_subscription(PointStamped, VISION_TOPIC, self._on_person, 1)   # T307 : la dernière mesure seule
         self.create_subscription(StringTime, GAZE_CMD_TOPIC, self._on_gaze_cmd, 10)
         # VOLATILE (défaut) : un « regarde à droite » ancien rejoué à la
         # connexion n'a plus de sens scénique.

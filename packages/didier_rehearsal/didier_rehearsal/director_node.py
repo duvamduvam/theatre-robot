@@ -349,7 +349,7 @@ class DirectorNode(Node):
         self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE, self._on_stop_direct, 10)
         self.create_subscription(StringTime, topics.JEU_CONSOLE, self._on_stop_direct, 10)     # STOP des pages, télécommande
         # Pose vérité terrain (SIM-ONLY) : seulement pour la borne de distance d'« aller voir ».
-        self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
+        self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 1)   # T307 : la dernière mesure seule
         # Tableau des objets (lot O1, 18/11) : un geste vers un objet le désigne par son `id`,
         # résolu UNE fois par la bouche ou le sélecteur ; la régie y lit la position. LATCHÉ
         # des deux côtés (didier_perception/objets_node le publie latché).

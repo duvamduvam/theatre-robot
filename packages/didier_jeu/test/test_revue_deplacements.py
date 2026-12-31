@@ -97,9 +97,33 @@ def test_1_superviseur_suppose_rien_ne_change():
 
 
 def test_1_a_l_arret_le_superviseur_perdu_n_arrete_rien():
-    """Aucun déplacement engagé : ni stop, ni verrou, il parle et bouge la tête comme avant."""
+    """Route arrêtée, aucun déplacement engagé : ni stop, ni verrou, il parle et bouge la tête comme avant."""
     sel = fabriquer(EXIGEANT, pools={})
-    assert moves(jouer(sel, 0.0, 20.0, [(0.0, marche)] + battements(0.0, 1.5))) == [] and sel.verrou is None
+    assert moves(jouer(sel, 0.0, 20.0, [(0.0, route("off"))] + battements(0.0, 1.5))) == [] and sel.verrou is None
+
+
+def test_1_sur_sa_route_sans_geste_un_seul_stop():
+    sel = fabriquer(EXIGEANT, pools={})
+    out = jouer(sel, 0.0, 30.0, [(0.0, marche)] + battements(0.0, 1.5) + battements(10.0, 30.0))
+    assert moves(out) == [(2.6, STOP_DAVID)] and sel.verrou == "voix"
+
+
+@pytest.mark.parametrize("page_revient, attendu", [(False, [(2.6, STOP_DAVID)]), (True, [(2.6, STOP_DAVID), (20.0, GO_DAVID)])])
+def test_1_un_go_dit_ne_relance_que_sous_surveillance(page_revient, attendu):
+    sel = fabriquer(EXIGEANT, pools={})
+    out = jouer(sel, 0.0, 30.0, [(0.0, marche)] + battements(0.0, 1.5) + (battements(10.0, 30.0) if page_revient else [])
+                + [(20.0, bouche(GO_DAVID))])
+    assert moves(out) == attendu
+    reponses = [(o[1]["effect"], o[1]["reason"]) for _, *o in out if o[0] == "chat_move_reply"]
+    assert reponses == [("accepted", None) if page_revient else ("dropped", "sans_superviseur")]
+
+
+def test_1_sa_reprise_ne_part_pas_au_retour_de_la_page():
+    """Il s'est arrêté de lui-même, la page meurt puis revient : il attend un go."""
+    sel = fabriquer(EXIGEANT, pools={})
+    out = jouer(sel, 0.0, 110.0, [(0.0, marche), (1.0, bouche(STOP_DIDIER))] + battements(0.0, 1.5)
+                + [(1.1, lambda s, t: s.sur_route_state("on", t))] + battements(60.0, 110.0))
+    assert "go" not in [m["cmd"] for _, m in moves(out)] and sel.reprise is None
 
 
 # ================================================================ 2. « tourner » fini : avancer se revérifie
@@ -150,6 +174,25 @@ def test_2_le_superviseur_perdu_depuis_le_dernier_tick_compte():
     assert ordres(sel.vider_sorties()) == [STOP_DAVID] and sel.en_cours is None
 
 
+AVANCE = [(4.2, accepte(AVANCER, "avance 1 m")), (4.3, route("goto"))]
+
+
+@pytest.mark.parametrize("fait, vu, quand", [
+    ([(5.0, lambda s, t: s.sur_person_box(0.0, 0.95, 0.9, t))], (0.0, 4.9), 5.0),
+    ([], (0.0, 5.0), 7.0),              # plus vue depuis 2 s
+], ids=["trop_pres", "perdue"])
+def test_2_pendant_qu_il_avance_la_personne_reste_surveillee(fait, vu, quand):
+    out = approche(fabriquer(pools={}), 4.0, AVANCE + fait, vu, t1=12.0)
+    assert moves(out) == [(2.5, TOURNER), (4.0, AVANCER), (quand, STOP_DIDIER)]
+
+
+def test_2_un_trou_de_detection_d_une_seconde_ne_l_arrete_pas():
+    sel = fabriquer(pools={})
+    out = approche(sel, 4.0, AVANCE + [(6.0 + k / 10, lambda s, t: s.sur_person_box(0.0, 0.4, 0.9, t)) for k in range(30)],
+                   (0.0, 5.0), t1=8.5)
+    assert moves(out) == [(2.5, TOURNER), (4.0, AVANCER)]
+
+
 # ================================================================ 4. une issue ne vaut qu'appariée au nom accepté
 def test_4_l_issue_d_un_ancien_ordre_avant_l_accord_n_avance_rien():
     sel = fabriquer(pools={})
@@ -163,6 +206,16 @@ def test_4_la_sienne_lue_avant_l_accord_attend_son_nom():
     out = jouer(sel, 0.0, 3.5, [(0.0, marche), (2.5, console(**VA_LA_P1)), (2.6, issue(PIVOT)),
                                 (2.8, accepte(TOURNER, PIVOT))], continu=boite(0.0, 5.0, azimut=0.5))
     assert moves(out) == [(2.5, TOURNER), (2.8, AVANCER)]
+
+
+def test_4_une_issue_en_double_ne_vaut_pas_pour_le_meme_ordre_redit():
+    """Relue pendant qu'« avancer » attend, puis « avancer » est refusé : le « va là » suivant attend la sienne."""
+    refus = lambda s, t: s.sur_move_reply({"demande": AVANCER, "effect": "obstacle", "reason": None, "source": "director"}, t)
+    out = jouer(fabriquer(pools={}), 0.0, 21.0, [
+        (0.0, marche), (2.5, console(**VA_LA_P1)), (2.6, accepte(TOURNER, PIVOT)), (2.7, route("goto")), (4.0, issue(PIVOT)),
+        (4.0, route("arrived")), (4.05, issue(PIVOT)), (4.2, refus), (20.0, console(**VA_LA_P1)),
+        (20.2, accepte(TOURNER, PIVOT)), (20.3, route("goto"))], continu=boite(0.0, 30.0, azimut=0.5))
+    assert [m for _, m in moves(out)] == [TOURNER, AVANCER, TOURNER]
 
 
 # ================================================================ 5. ignoré ou échu : l'arrêt est demandé
@@ -183,6 +236,12 @@ def test_5_echeance_sans_issue_il_s_arrete():
 def test_5_ignore_le_pivot_de_sa_lubie_il_s_arrete_jusqu_au_go(quand, evenements, cible):
     _, out = lubie(60.0, evenements + [(quand, console(cmd="ignore", cible=cible))])
     assert moves(out) == [(4.3, PIVOT_LUBIE("banc")), (pytest.approx(quand, abs=0.051), STOP_DIDIER)]
+
+
+def test_5_ignore_sans_cible_arrete_aussi_le_pivot_quand_il_regarde_quelqu_un():
+    boites = [(8.0 + k / 10, lambda s, t: s.sur_person_box(0.3, 0.4, 0.9, t)) for k in range(30)]
+    _, out = lubie(60.0, [ACCEPTE, ROULE] + boites + [(10.0, console(cmd="ignore"))])
+    assert moves(out) == [(4.3, PIVOT_LUBIE("banc")), (10.0, STOP_DIDIER)]
 
 
 @pytest.mark.parametrize("quand, evenements, cible", [(6.0, [ACCEPTE, ROULE], "grue"), (9.0, [ACCEPTE, ROULE, (8.0, pivot_fini)], "banc")],
@@ -218,3 +277,13 @@ def test_8_bug_a_la_main_sous_un_verrou_ancien_coupe_a_chaque_lancement():
     sel.sur_animation_state("coupure", 20.0)
     sel.tick(20.1)
     assert anims(sel) == []                     # levé : David le joue
+
+
+def test_8_bug_a_la_main_page_fermee_coupe():
+    sel = repos({"superviseur.mode": "exigeant"})
+    sel.sur_console({"presence": True}, 5.0)
+    sel.sur_animation_state("coupure", 5.0)
+    sel.tick(5.1)
+    assert anims(sel) == []
+    sel.tick(6.2)
+    assert anims(sel) == [False]

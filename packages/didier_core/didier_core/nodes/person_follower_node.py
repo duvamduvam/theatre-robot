@@ -153,9 +153,9 @@ class PersonFollowerNode(Node):
         self.info = None          # dernier follow_info publié
 
         # --- Entrées ---
-        self.create_subscription(PointStamped, VISION_BOX_TOPIC, self._on_person_box, 10)
+        self.create_subscription(PointStamped, VISION_BOX_TOPIC, self._on_person_box, 1)   # T307 : la dernière mesure seule
         self.create_subscription(StringTime, topics.SCENE_PARTENAIRE, self._on_partenaire, 10)
-        self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
+        self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 1)   # T307 : la dernière mesure seule
         self.create_subscription(StringTime, FOLLOW_CMD_TOPIC, self._on_follow_cmd, 10)
         self.create_subscription(StringTime, topics.ROUTE_STATE, self._on_route_state, qos.latched())
         self.create_subscription(StringTime, topics.JEU_CONSOLE, self._on_console, 10)
