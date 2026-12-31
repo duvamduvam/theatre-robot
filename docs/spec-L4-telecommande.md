@@ -460,9 +460,9 @@ Les décisions continuent la numérotation du §2. Trois d'entre elles attendaie
       encore en main ;
     - un lien coupé dans un seul sens (la télécommande entend le robot, pas l'inverse) : le
       deadman arrête, la télécommande reste armée ;
-    - `cmd_vel_remote` est publié en fiable, profondeur 10 : au retour d'un lien, jusqu'à dix
-      Twist en attente partent d'un coup. Après un désarmement les cinq derniers sont les zéros :
-      l'à-coup dure quelques millisecondes ; C3 (b) le regarde à la caméra.
+    - `cmd_vel_remote` est publié en fiable, profondeur 1 (T307, 31/12 ; dix avant) : au
+      retour d'un lien, seul le dernier Twist part ; après un désarmement c'est un zéro. C3 (b) le
+      regarde à la caméra.
 
 #### Un seul écrivain sur l'entrée 100 du mux
 

@@ -81,7 +81,7 @@ def test_editeur_un_publieur_par_topic_et_les_qos(faux_ros):
         assert noeud.publieurs[topic].type is StringTime and noeud.publieurs[topic].profil.depth == 10
     assert "superviseur/battement" not in noeud.publieurs                  # D23 (30/11)
     roues = noeud.publieurs["cmd_vel_remote"]
-    assert roues.type is Twist and roues.profil.depth == 10 and not hasattr(roues.profil, "reliability")
+    assert roues.type is Twist and roues.profil.depth == 1 and not hasattr(roues.profil, "reliability")
 
 
 def test_publier_le_codec_stringtime_avec_la_duree(faux_ros):
