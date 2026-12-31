@@ -93,9 +93,9 @@ def test_stop_de_david_l_etat_part_dans_le_meme_lot_derriere_le_stop_et_sa_repon
 
 @pytest.mark.parametrize("evenement, cause, qui, phrase", [
     (lambda s, t: s.sur_console({"cmd": "stop"}, t), "david_stop_console", "david_console",
-     "Tu es arrêté : David t'a arrêté à la console. Seul son bouton GO te relance. " + AUTOUR),
+     "Tu es arrêté : David t'a arrêté. Seul un geste de David te relance, un mot ne suffit pas. " + AUTOUR),
     (lambda s, t: (s.sur_route_cause("cmd", t), s.sur_route_state("off", t)), "david_route_off", "david_console",
-     "Tu es arrêté : David a coupé ta route. Seul David la relance, sur la page. " + AUTOUR),
+     "Tu es arrêté : David a coupé ta route. Seul un geste de David la rouvre, un mot ne suffit pas. " + AUTOUR),
     (bouche(STOP_DIDIER), "didier_stop", "didier",
      "Tu es arrêté : c'est toi qui t'es arrêté. Tu repars dans 17 s si personne ne parle. " + AUTOUR),
     (bouche({"cmd": "pause", "origine": "david"}), "didier_pause", "didier",

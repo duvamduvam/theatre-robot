@@ -365,8 +365,8 @@ REPART = "Tu repars dans {n} s si personne ne parle."
 REPART_SANS_DELAI = "Tu repartiras seul après un silence."
 PHRASES_CAUSE = {
     DAVID_STOP_VOIX: ("Tu es arrêté : David t'a dit stop.", "Seul un go de David te relance."),
-    DAVID_STOP_CONSOLE: ("Tu es arrêté : David t'a arrêté à la console.", "Seul son bouton GO te relance."),
-    DAVID_ROUTE_OFF: ("Tu es arrêté : David a coupé ta route.", "Seul David la relance, sur la page."),
+    DAVID_STOP_CONSOLE: ("Tu es arrêté : David t'a arrêté.", "Seul un geste de David te relance, un mot ne suffit pas."),
+    DAVID_ROUTE_OFF: ("Tu es arrêté : David a coupé ta route.", "Seul un geste de David la rouvre, un mot ne suffit pas."),
     DIDIER_LUBIE: ("Tu es arrêté, attiré par « {cible} » : c'est toi qui t'es arrêté.", REPART),
     DIDIER_PAUSE: ("Tu es arrêté pour regarder : c'est toi qui t'es arrêté.", REPART),
     DIDIER_STOP: ("Tu es arrêté : c'est toi qui t'es arrêté.", REPART),

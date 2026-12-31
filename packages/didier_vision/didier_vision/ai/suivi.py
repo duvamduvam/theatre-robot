@@ -44,7 +44,9 @@ ORDRE_MAX_S = 30.0
 # de sens, ni « non » ni « attends » autour d'un départ.
 _REMPLISSAGE = (r"didier|allez|alors|bon|ok|oui|maintenant|eh|he|hey|oh|ho|ah|euh|stp|svp"
                 r"|s il (?:te|vous) plait")
-_PARS = r"suis moi|suivez moi"      # pas « tu me suis » : à l'oral, rien ne le distingue de la question
+# Pas « tu me suis » : à l'oral, rien ne le distingue de la question. « T'as qu'à me suivre » (T292) n'en est
+# jamais une ; sa négation (« t'as pas qu'à… ») et « il a qu'à… » ne passent pas.
+_PARS = r"suis moi|suivez moi|(?:t|tu|tu n) as qu a me suivre|vous (?:n )?avez qu a me suivre"
 # L'ordre au moins une fois, et rien d'autre que lui et le remplissage.
 _RE_PARS = re.compile(rf"(?:(?:{_REMPLISSAGE}) )*(?:{_PARS}) (?:(?:{_PARS}|{_REMPLISSAGE}) )*")
 # N'importe où dans l'énoncé : une négation de suivre (« suit » : faute courante du STT), ou un verbe d'arrêt

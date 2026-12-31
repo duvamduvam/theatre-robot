@@ -35,6 +35,8 @@ ARME, PAS_ARMES = '{"etat": "ARME", "zone": "LIBRE"}', ['{"etat": "VERROU"}', '{
 # --- Règles 1, 2 et 7 : les mots ------------------------------------------------
 
 @pytest.mark.parametrize("texte", [
+    "T'as qu'à me suivre", "Bon, Didier, tu n'as qu'à me suivre !", "Tu as qu'à me suivre.",    # T292
+    "Vous n'avez qu'à me suivre",
     "Suis-moi", "Suis-moi !", "suis moi.", "Didier, suis-moi !", "Allez, suivez-moi s'il te plaît.",
     "Suivez-moi, s'il vous plaît", "SUIS-MOI, SUIS-MOI !", "Euh… suis-moi stp", "Ok, suis-moi",
 ])
@@ -62,6 +64,8 @@ def test_ordre_d_arreter(texte):
 
 @pytest.mark.parametrize("texte", [
     None, "", "Didier", "s'il te plaît",
+    "T'as qu'à me suivre ?", "T'as pas qu'à me suivre", "Il a qu'à me suivre", "T'as qu'à me suivre des yeux",
+    "T'as qu'à suivre", "T'as plus qu'à me suivre", "Si t'as qu'à me suivre c'est facile",     # T292
     "Tu me suis ?", "Suis-moi ?", "Est-ce que tu me suis",      # questions
     "Tu me suis.", "Tu me suis", "Bon, Didier, maintenant tu me suis",     # à l'oral, la même que la question
     "Je suis moi-même", "Je suis moi", "Moi, je suis", "Suis-moi du regard", "Suis-moi des yeux",
