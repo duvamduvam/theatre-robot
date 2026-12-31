@@ -6,7 +6,7 @@
 - **Périmètre** : `packages/`, `machines/`, `deploy/`, hors tests, en huit lots relus séparément.
   Quatre repères cachés dans chaque lot ont tous été rendus : chaque fichier est arrivé entier.
 - **Limite** : Astra n'a vu qu'un lot à la fois. Une protection écrite dans un autre lot lui manquait.
-- **Résultat** : 91 constats.
+- **Résultat** : 91 constats. Réponses complètes : [texte intégral](2026-12-31-astra-texte-integral.md).
 - **Contrôle** (Opus 5.6, même jour) : la colonne « Vérifié » dit ce qui a été fait.
   **R** = reproduit en exécutant le code du dépôt ; **L** = ligne relue, défaut réel ;
   **N** = réel mais atténué, voir la note ; **C** = déjà connu ou choix écrit ; **—** = pas encore
