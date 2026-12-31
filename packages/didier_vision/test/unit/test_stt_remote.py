@@ -4,7 +4,9 @@ import logging
 import sys
 import types
 
-from didier_vision.ai.stt import FallbackStt, OpenRouterStt, pcm_to_wav_bytes
+from didier_vision.ai.ecoute_garde import GUARD_SEGMENT_MAX_S
+from didier_vision.ai.emergency import is_emergency_stop, stop_words_in
+from didier_vision.ai.stt import ORDRE_COURT_S, FallbackStt, OpenRouterStt, pcm_to_wav_bytes
 from didier_vision.vision_config import config
 
 
@@ -139,15 +141,30 @@ def test_un_texte_latin_ou_vide_reste_celui_du_distant():
 
 
 def test_un_arret_ecrit_en_russe_part_sans_attendre_le_local():
-    # Relecture du 31/12 : mélangés, ces textes échappaient au filtre, ou se perdaient quand le local rendait "".
-    for texte in ("Стоп.", "Didier, стоп!", "Дидьи, стоп!", "Стоп. Stop!", "Stop! Остановись!"):
+    # Relectures du 31/12 : mélangés, allongés ou traduits, ces textes échappaient au filtre, ou se perdaient quand
+    # le local rendait "". Seuls restent les mots latins : la règle d'arrêt stricte juge le reste.
+    for texte in ("Стоп.", "Стоооп!", "Didier, стоп!", "Дидьи,стоп!", "Стоп. Stop!", "Stop! Остановись!", "Stoп!",
+                  "Cтoп!", "Didier, стой!", "Arrête, Дидье!"):
         local = _Fixe("")
-        assert FallbackStt(_Fixe(texte), local).transcribe(b"", 16000) == "Stop !"
+        entendu = FallbackStt(_Fixe(texte), local).transcribe(bytes(160000), 16000)
+        assert is_emergency_stop(entendu), (texte, entendu)
         assert local.appels == 0
 
 
-def test_un_long_texte_etranger_ne_paie_pas_le_local():
-    for secondes, appels in ((2, 1), (2.1, 0)):
-        local = _Fixe("")
-        FallbackStt(_Fixe("Что?"), local).transcribe(bytes(int(32000 * secondes)), 16000)
-        assert local.appels == appels
+def test_un_arret_melange_garde_ses_mots():
+    # « Arrête » devenu « Stop ! » passait pour l'écho d'un « stop » que Didier venait de dire : arrêt perdu.
+    def entendu(texte):
+        return FallbackStt(_Fixe(texte), _Fixe("local")).transcribe(b"", 16000)
+    assert stop_words_in(entendu("Arrête, Дидье!")) == {"arrete"}
+    assert not is_emergency_stop(entendu("Arrête de râler, Дидье"))
+    assert entendu("стопка книг") == "local"            # une pile de livres
+
+
+def test_un_mot_etranger_dans_un_enonce_court_est_relu_en_local():
+    # 4 s : au-delà de toute tranche de l'écoute garde. Plus long, ce n'est plus un ordre, et Didier resterait sourd.
+    for texte in ("Что?", "Didier, стату!"):
+        for secondes, appels in ((4, 1), (4.1, 0)):
+            local = _Fixe("")
+            FallbackStt(_Fixe(texte), local).transcribe(bytes(int(32000 * secondes)), 16000)
+            assert local.appels == appels
+    assert ORDRE_COURT_S > GUARD_SEGMENT_MAX_S

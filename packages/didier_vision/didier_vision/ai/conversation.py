@@ -203,6 +203,7 @@ STAGE_POLL_S = 0.05
 # Didier enchaînerait sa relance juste après sa propre réplique, sans laisser
 # à David le temps de répondre — c'est une relance, pas une interruption.
 SPONTANEOUS_MIN_SILENCE_S = 3.0
+PAROLE_INCOMPRISE_MS = 2000
 APRES_BRUIT_S = 1.5         # après un son sans parole : si c'était David mal compris, il a le temps de répéter
 
 # Écart minimal (s) entre deux tours spontanés SERVIS, mesuré côté PAROLE.
@@ -1024,8 +1025,9 @@ class ConversationEngine:
             # S0 (25/11) : avec la durée et la crête de l'énoncé, qui
             # départagent micro plat (crête ~0), bruit, ou voix incomprise.
             self._jetes_de_suite += 1
-            self._apres_bruit = True
             niveau = utterance_level(speech_bytes, self._mic.sample_rate)
+            # Longue et pas comprise, c'est quelqu'un qui parle (autre langue), pas un bruit : le silence repart de là.
+            self._apres_bruit = not text or niveau["duree_ms"] < PAROLE_INCOMPRISE_MS
             logger.info("Tour abandonné, STT inexploitable : %r (%d ms, crête %d, %d de suite)",
                         text, niveau["duree_ms"], niveau["crete"], self._jetes_de_suite)
             if self._jetes_de_suite == JETES_ALERTE:

@@ -247,7 +247,7 @@ class SpontaneousPolicy:
     def allow(self, result_parler: bool, deep: bool, chat_state: str, now_s: float,
               last_transcript_s: Optional[float],
               last_spontaneous_s: Optional[float], *, moving: bool,
-              passing_poi: Optional[str] = None, personne: bool = False) -> bool:
+              passing_poi: Optional[str] = None, personne: bool = False, geste: bool = False) -> bool:
         """`moving` : Didier roule VRAIMENT (SituationBoard.moving : route on
         ET vitesse > 0). `passing_poi` : objet dont l'ENTRÉE a déclenché cette
         réflexion (None = autre déclencheur, battement compris). `personne` : quelqu'un est en vue ;
@@ -277,8 +277,9 @@ class SpontaneousPolicy:
             # Personne en vue : muet en marche, il parlerait à une rue vide.
             return False
         # « thinking » : le micro vient d'attraper un bruit, le plus souvent (39 fois en 7 min le 31/12). Si c'était
-        # David, la bouche jette l'initiative et lui répond.
-        if chat_state not in ("listening", "thinking"):
+        # David, la bouche jette l'initiative et lui répond. Un GESTE, lui, attend l'écoute : le sélecteur le
+        # refuserait, et ce refus coûte REFUS_PAUSE_S.
+        if chat_state not in (("listening",) if geste else ("listening", "thinking")):
             return False
         if last_transcript_s is not None and now_s - last_transcript_s < self._min_silence_s:
             return False

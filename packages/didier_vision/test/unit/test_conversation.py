@@ -2317,6 +2317,22 @@ def test_un_bruit_ne_rompt_pas_le_silence_avant_un_tour_spontane(timeline, clock
     assert brain.calls[0]["direction"] == "Relance."
 
 
+def test_une_longue_parole_incomprise_n_est_pas_un_bruit(timeline, clock, monkeypatch):
+    # Quelqu'un parle une autre langue : le silence repart de la fin de sa phrase, il peut continuer.
+    for duree_ms, servi in ((1999, True), (2000, False)):
+        monkeypatch.setattr(conversation_module, "utterance_level", lambda *_, d=duree_ms: {"duree_ms": d, "crete": 900})
+        stage = StageState()
+        engine, _brain = _spontane_engine(
+            timeline, stage, clock, frames=[b"f0", b"f1", b"f2", b"f3"], stt_text="你好",
+            vad_events=[VadEvent(kind="speech_start", preroll_frames=1), VadEvent(kind="speech_end", reason="silence")])
+        try:
+            assert engine.run_once() is False
+            stage.push_prompt("Relance.", clock.t)
+            assert engine.run_once() is servi       # 2 s d'écoute
+        finally:
+            _cleanup_beeps(engine)
+
+
 def test_tour_spontane_jamais_quand_le_micro_est_coupe(timeline, clock):
     # Chat OFF : mic.stop() -> read_frame() rend None. Même avec 5 s
     # écoulées, aucune direction n'est servie (elle attendra ou se périmera).

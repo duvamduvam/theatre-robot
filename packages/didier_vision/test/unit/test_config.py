@@ -226,9 +226,10 @@ def test_reflexion_invalide_leve():
 def test_config_reflexion_valeurs_gravees():
     from didier_vision.vision_config import config
     assert config["chat_reflection_enabled"] is False
-    assert config["reflection_model"] == "anthropic/claude-haiku-5.5"
+    # Banc i3 du 30/12 : Sonnet, réflexion courte, pour la réflexion ordinaire.
+    assert config["reflection_model"] == "anthropic/claude-sonnet-5.5"
     assert config["reflection_deep_model"] == "anthropic/claude-sonnet-5.5"
-    assert config["reflection_extra_body"] == {"reasoning": {"effort": "medium"}}
+    assert config["reflection_extra_body"] == {"reasoning": {"effort": "low"}}
     assert config["reflection_max_tokens"] == 3000
     assert config["reflection_use_image"] is True
 

@@ -620,7 +620,8 @@ class ReflectionNode(Node):
             # La direction encore à jouer vaut mieux que la situation : l'IA vient de dire qu'elle tient toujours.
             en_attente = self._directions.a_dire() if meme_persona and not (gele or joue or job.deep) else None
             text = direction or (en_attente[1] if en_attente else result.situation)
-            personne = self._board.personne_en_vue(now)
+            # Parler en roulant (T297) suppose qu'un « stop » crié pendant la réplique arrête les roues : simulation seule.
+            personne = self._board.personne_en_vue(now) and (config["chat_move_enabled"] or not self._board.moving())
             parler = result.parler or (result.action == reflection.ACTION_RIEN and en_attente is not None
                                        and self._policy.silence_installe(now, self._last_transcript_s, personne))
             # `text` D'ABORD : allow() consomme l'objet croisé quand il accorde
@@ -640,7 +641,7 @@ class ReflectionNode(Node):
             ecart_depuis = max((t for t in (self._last_spontaneous_s, self._attente.dernier_depart) if t is not None),
                                default=None)
             if joue and meme_persona and initiative and self._policy.allow(
-                    True, False, self._chat_state, now, self._last_transcript_s, ecart_depuis, moving=False):
+                    True, False, self._chat_state, now, self._last_transcript_s, ecart_depuis, moving=False, geste=True):
                 try:
                     payload = impro.encoder_proposition(result.action, result.cible, result.raison,
                                                         self._attente.prochain, result.geste)

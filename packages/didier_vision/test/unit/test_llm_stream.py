@@ -97,7 +97,8 @@ def test_apres_la_reponse_du_corps_dire_seul_par_le_modele_apres_corps(brain):
     assert r2["tours"][-1] == {"role": "user", "content": [
         {"type": "tool_result", "tool_use_id": "toolu_g1",
          "content": "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."},
-        {"type": "text", "text": "(Maintenant tu parles : réponds par l'outil `dire`, sans autre geste.)"}]}
+        {"type": "text", "text": outils.RAPPEL_DIRE}]}
+    assert "`dire`" in outils.RAPPEL_DIRE and "Geste refusé : dis-le" in outils.RAPPEL_DIRE
     tour.clore()
     assert brain.historique() == [
         {"role": "user", "content": "Va voir les anneaux."},
@@ -127,8 +128,7 @@ def test_tour_de_rattrapage_dire_seul_force_par_le_modele_apres_corps(brain):
     r = brain.apres.requetes[0]
     assert r["outils"] == ["dire"]
     assert r["choix"] == {"type": "tool", "name": "dire"}
-    assert r["tours"][-1]["content"][-1] == {
-        "type": "text", "text": "(Maintenant tu parles : réponds par l'outil `dire`, sans autre geste.)"}
+    assert r["tours"][-1]["content"][-1] == {"type": "text", "text": outils.RAPPEL_DIRE}
 
 
 def test_tour_sans_apres_corps_garde_le_modele_de_la_bouche(brain):

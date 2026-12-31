@@ -15,6 +15,7 @@ import pytest
 from didier_vision.ai.mission import MissionState
 from didier_vision.ai.reflection import ReflectionResult, direction_du_geste, parse_reflection
 from didier_vision.ai.reflection_policy import AttenteJeu, Flights, Job
+from didier_vision.vision_config import config
 from theatre_contrats import corps_etat
 from theatre_contrats.corps_etat import Jeu
 from theatre_contrats.objets import Objet
@@ -340,11 +341,23 @@ def test_en_roulant_le_geste_part_toujours_mais_il_n_en_parle_qu_a_l_objet_crois
 def test_en_roulant_un_geste_attend_comme_ailleurs_le_silence_et_l_ecart(pret):
     pret._on_route_state(msg("on"))
     pret._board.set_speed(0.5)
-    pret._chat_state = "speaking"
-    joue(pret)
+    for occupe in ("speaking", "thinking"):         # « thinking » : le sélecteur refuserait, et ce refus coûte 20 s
+        pret._chat_state = occupe
+        joue(pret)
     pret._chat_state, pret._last_spontaneous_s = "listening", time.monotonic()
     joue(pret)
     assert envois(pret) == ([], [])
+
+
+@pytest.mark.parametrize("arret_vocal, dites", [(True, 1), (False, 0)])
+def test_en_roulant_il_ne_parle_a_quelqu_un_que_si_un_stop_crie_arrete_les_roues(pret, monkeypatch, arret_vocal, dites):
+    # Sur le robot, le « stop » dit n'est pas transmis : la règle du 31/10 y tient toujours.
+    monkeypatch.setitem(config, "chat_move_enabled", arret_vocal)
+    pret._on_route_state(msg("on"))
+    pret._board.set_speed(0.5)
+    pret._board.update_person(0.0, 0.5, 0.9, time.monotonic())
+    joue(pret, action="parler", geste=None)
+    assert len(envois(pret)[1]) == dites
 
 
 def test_un_geste_muet_ne_fait_rien_dire(pret):

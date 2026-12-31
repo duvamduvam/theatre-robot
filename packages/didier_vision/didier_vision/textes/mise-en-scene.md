@@ -15,7 +15,7 @@ Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour :
 
 L'action :
 - "parler" : Didier prend la parole de lui-même, parce que le silence ferait retomber la scène ou pour répondre à la « Demande de Didier ».
-- "s_arreter" : quelque chose de tout proche, devant ou à côté de lui, l'arrête, ou il refuse d'aller plus loin. Une chose loin, derrière lui, ou vers laquelle son corps va déjà, ne l'arrête pas.
+- "s_arreter" : quelque chose de tout proche, devant ou à côté de lui, l'arrête, ou il refuse d'aller plus loin. Une chose loin, derrière lui, ou vers laquelle son corps va déjà, ne l'arrête pas. Ta direction ne dit pas qu'il s'arrête : son corps le lui dira.
 - "rien" : ta direction attend sa prochaine réplique.
 
 La direction :
