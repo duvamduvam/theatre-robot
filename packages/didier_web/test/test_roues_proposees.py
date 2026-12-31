@@ -127,8 +127,11 @@ def test_une_autre_version_jouee_se_dit():
       await verdict("a/vue", "tamponnee"); attendre(120000);
       await verdict("a/vue", "tamponnee", undefined, "v2"); vus.push(ligne(0)[0].textContent);
       await verdict("a/vue", "deja_tamponnee", undefined, "v2"); vus.push(ligne(0)[0].textContent);
+      await verdict("a/vue", "roues_validees"); await verdict("a/vue", "tamponnee", undefined, "v2");
+      vus.push(ligne(0)[0].textContent);
     """)
-    assert r["vus"] == ["vue : NOUVELLE VERSION, jouée jusqu'au bout à 00:02. ", "vue : jouée jusqu'au bout à 00:02. "]
+    nouvelle = "vue : NOUVELLE VERSION, jouée jusqu'au bout à 00:02. "
+    assert r["vus"] == [nouvelle, nouvelle, "vue : jouée jusqu'au bout à 00:02. "]
 
 
 @node

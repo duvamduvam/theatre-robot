@@ -332,9 +332,11 @@ async function proposerRoues(name, empreinte) {
     creerLigneRoues(name);
   }
   const vue = rouesProposees[name];
-  const autre = vue.empreinte !== undefined && vue.empreinte !== empreinte;   // elle a pu être jouée sans David
+  if (vue.empreinte !== undefined && vue.empreinte !== empreinte) {
+    vue.autre = true;   // elle a pu être jouée sans David : dit jusqu'à la validation
+  }
   vue.empreinte = empreinte;
-  ecrireLigneRoues(vue, nomCourt(name) + (autre ? " : NOUVELLE VERSION, jouée" : " : jouée") + " jusqu'au bout à "
+  ecrireLigneRoues(vue, nomCourt(name) + (vue.autre ? " : NOUVELLE VERSION, jouée" : " : jouée") + " jusqu'au bout à "
       + new Date(Date.now()).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + ".", false);
   vue.bouton.disabled = !state.isWriter;
   $("scene-roues").hidden = false;
@@ -353,6 +355,7 @@ function suivreRoues(v) {
     proposerRoues(v.name, v.empreinte);
   } else if (Object.hasOwn(rouesProposees, v.name)) {
     const vue = rouesProposees[v.name];
+    vue.autre = vue.autre && !faite;
     if (faite || (typeof v.id === "string" && v.id === vue.demande)) {   // validée ailleurs (éditeur) : vrai aussi
       ecrireLigneRoues(vue, nomCourt(v.name)
           + (faite ? " : roues validées pour le robot." : " : pas validée (" + v.code + ")."), faite);
