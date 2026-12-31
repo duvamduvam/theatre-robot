@@ -172,8 +172,8 @@ class CorpsSur:
 
     def consigne(self, canal: str, t: float, v: float, w: float) -> list[Sortie]:
         """Une demande sur `canal` → les Twist à publier, DANS L'ORDRE : zéros anticipés des
-        autres canaux, puis la sortie de ce canal (une sortie par entrée), puis un zéro si le
-        blocage naissait après elle."""
+        autres canaux, puis la sortie de ce canal (une sortie par entrée), remplacée par un zéro
+        si cette consigne fait naître un blocage."""
         if canal not in CANAUX:
             raise ValueError(f"corps_sur : canal inconnu {canal!r}")
         precedente = self._entree_t.get(canal)
@@ -193,8 +193,10 @@ class CorpsSur:
         self.garde.noter_sortie(canal, t, v_sortie == 0.0 and w_sortie == 0.0, avance=v_sortie != 0.0)
         if motif is not None:
             self._refus[canal] = motif
-        sorties.append(Sortie(canal, v_sortie, w_sortie, motif))
-        return sorties + self._zeros_si_bascule(t)
+        zeros = self._zeros_si_bascule(t)
+        if any(z.canal == canal for z in zeros):
+            return sorties + zeros   # la borne de durée tombe sur CETTE consigne : son zéro la remplace (1.7)
+        return [*sorties, Sortie(canal, v_sortie, w_sortie, motif), *zeros]
 
     def e_stop(self, valeur: bool, t: float) -> list[Sortie]:
         self.garde.noter_e_stop(valeur, t)

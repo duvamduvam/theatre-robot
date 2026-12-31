@@ -126,10 +126,21 @@ Fingerprints : `theatre_contrats.donnees.empreinte_contenu` / `empreinte_roues`.
 
 - **Stamp `rejeu`** (observer, whatever triggered the play) : sequence — `animation_state` goes to
   the name then back to `""` between 0.95 × `duration` and `duration` + 5 s, no new ERROR/CRITICAL
-  line in the robot log, nodes present at start still there, and for a wheel track a `cmd_vel`
-  received during the play and the last one null 1 s after the end ; expression / light — name
+  line in the robot log (unreadable, rotated — other inode — or shortened log → `erreur_journal`, never a
+  stamp), nodes present at start still there, and for a wheel track a `cmd_vel` received during the play and
+  every direction written in the track (sign of v, sign of ω ; a frame at 100 % is never played, T178) asked on
+  `cmd_vel_anim`, and the commands counted per direction on `cmd_vel_anim_sur` : at most one missing (depth-1
+  queues, T307), never all of them ; `corps_sur/etat` never other than `ARME` ; at least one non-null `cmd_vel` if
+  a movement left the safe body ; else `roues_sans_cmd_vel` (`cmd_vel` mixes the other sources : it
+  proves the stop, not the track) — and, from 1 s to 2.5 s after the end (slow sim), a last `cmd_vel` null AND received
+  after the end (the deadman sends zeros at 20 Hz at rest), else `roues_non_arretees` ;
+  a NaN is neither a movement nor a stop (T302, T305) ; expression / light — name
   received on `face` / `robot_lights`, `face_sim_node` / `leds_sim_node` alive and error-free for
-  min(`duration`, 10 s) without another command. Same fingerprint already stamped → no write.
+  min(`duration`, 10 s) without another command. Same fingerprint already stamped with the same warnings → no write.
+- **Warning `recul_jamais_vu`** : only reverse motions (v < 0) were held back, by a `corps_sur` that answered
+  and whose `corps_sur/etat` stayed `ARME` with `vue.arriere` false during the whole play → stamped, with
+  `"avertissements": ["recul_jamais_vu"]` in the verdict (also in the answers to a wheel validation) and next
+  to `rejeu` in the register (dropped by the next stamp without it).
 - **Codes** (engraved, `didier_web.validation_sim`) : played — `tamponnee`, `deja_tamponnee` (ok),
   `interrompue`, `trop_longue`, `erreur_journal`, `noeud_absent`, `roues_sans_cmd_vel`,
   `roues_non_arretees`, `absente`, `homonyme` (same bare name in two folders : never stamped),
@@ -169,7 +180,7 @@ cmd_vel_remote (telecommande_core ONLY, NOT filtered) ────────�
 |---|---|---|---|---|
 | `scan` | `sensor_msgs/LaserScan` | in | best effort, 1 | lidar (sim: `pont_lidar`; robot: `sllidar_ros2`, A0-6) |
 | `cmd_vel_anim`, `cmd_vel_follow`, `cmd_vel_web` | `geometry_msgs/Twist` | in | reliable, 1 | requests; publishers unchanged |
-| `cmd_vel_anim_sur`, `cmd_vel_follow_sur`, `cmd_vel_web_sur` | `geometry_msgs/Twist` | out | reliable, 10 | one output per input, plus the anticipated ZERO (always null) when the body becomes blocked |
+| `cmd_vel_anim_sur`, `cmd_vel_follow_sur`, `cmd_vel_web_sur` | `geometry_msgs/Twist` | out | reliable, 1 | one output per input, plus the anticipated ZERO (always null) when the body becomes blocked |
 | `e_stop` | `std_msgs/Bool` | in | reliable, 10 | same topic as the mux lock; also read by `animations_node` and every `servo_node` (T177, below) |
 | `superviseur/battement` | `std_msgs/Empty` | in | best effort, 1 | contract for A-préalables: ≥ 5 Hz, any message = present. **Nobody publishes it** since L4c (David's decision of 30/11, D23); `exige: false` everywhere |
 | `corps_sur/rearmer` | `std_msgs/Empty` | in | reliable, 10 | lifts a lock once its cause is gone; published by the stage page « Réarmer » button (`web_bridge_node`, WS type `corps_sur_rearmer`, writer only, A0-5) |

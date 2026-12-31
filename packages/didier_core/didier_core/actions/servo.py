@@ -1,5 +1,6 @@
 # Imports matériels différés (pattern wheels.py) : le module doit s'importer sans les libs Pi.
 import logging
+import math
 import random
 
 from dadou_utils_ros.misc import Misc
@@ -167,7 +168,11 @@ class Servo(Action):
         """Fixe la CIBLE de la rampe (échelle 0-99). Ne touche PAS le matériel :
         c'est process() qui fait avancer current_pos vers la cible et écrit
         l'I2C. Conserve le quirk historique de set_angle : une valeur dans ]0,1]
-        est interprétée comme une fraction et ramenée sur 0-99 (*100)."""
+        est interprétée comme une fraction et ramenée sur 0-99 (*100).
+        Une valeur non finie est ignorée (T304) : bornée, NaN devenait 99, la butée haute."""
+        if not math.isfinite(value):
+            logging.error("servo {} : cible non finie ignorée ({})".format(self.servo_type, value))
+            return
         if 0 < value <= 1:
             value = value * 100
         self.target_pos = max(INPUT_MIN, min(INPUT_MAX, value))

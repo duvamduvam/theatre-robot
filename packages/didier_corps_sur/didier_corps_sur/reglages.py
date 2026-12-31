@@ -37,6 +37,14 @@ PART_AVEUGLE_MAX_MAX = 0.10
 # (20 cm/s au bout de la flèche arrière), et jamais plus de 15 s d'un seul geste de pivot.
 W_MAX_PIVOT_ARRET_MAX = 0.3
 DUREE_MAX_PIVOT_MAX_S = 15.0
+DUREE_MAX_MOUVEMENT_MAX_REEL_S = 10.0     # le robot livré est à 4 s ; sans odométrie, c'est la seule borne
+# T309 (31/12, revue externe) : des réglages acceptés hier aveuglaient ou retardaient l'arrêt.
+PORTEE_MIN_MAX_M = 0.10       # plus haut, un obstacle proche n'est plus mesuré
+PORTEE_MAX_MIN_M = 3.0        # plus bas, la zone de ralenti sort de la vue du lidar
+AGE_MAX_RECEPTION_MAX_S = 0.5
+AVANCE_MAX_MAX_S = 0.5
+PAUSE_MIN_S = 0.5             # sinon la durée bornée repart aussitôt
+W_MAX_MAX = {"sim": 3.5, "reel": 1.5}   # rad/s
 # Tolérance des comparaisons de bornes : 0,60 + 0,30 vaut 0,8999999999999999.
 EPS = 1e-9
 
@@ -139,11 +147,16 @@ def reglages_depuis(data: Any, ros_domain_id: str | None) -> Reglages:
         age_max_reception_s=_nombre(data, "balayage.age_max_reception_s"),
         avance_max_s=_nombre(data, "balayage.avance_max_s"),
         masques_deg=masques, temoin=temoin)
-    _exiger(0 <= balayage.portee_min_m < balayage.portee_max_m,
-            "balayage : 0 ≤ portee_min_m < portee_max_m attendu")
+    _exiger(0 <= balayage.portee_min_m <= PORTEE_MIN_MAX_M + EPS,
+            f"balayage.portee_min_m : entre 0 et {PORTEE_MIN_MAX_M} m (reçu {balayage.portee_min_m})")
+    _exiger(balayage.portee_max_m >= PORTEE_MAX_MIN_M - EPS,
+            f"balayage.portee_max_m : au moins {PORTEE_MAX_MIN_M} m (reçu {balayage.portee_max_m})")
     _exiger(balayage.rayons_min >= 1, "balayage.rayons_min : au moins 1")
-    _exiger(balayage.age_max_reception_s > 0, "balayage.age_max_reception_s : > 0 attendu")
-    _exiger(balayage.avance_max_s >= 0, "balayage.avance_max_s : ≥ 0 attendu")
+    _exiger(0 < balayage.age_max_reception_s <= AGE_MAX_RECEPTION_MAX_S + EPS,
+            f"balayage.age_max_reception_s : au plus {AGE_MAX_RECEPTION_MAX_S} s et > 0 "
+            f"(reçu {balayage.age_max_reception_s})")
+    _exiger(0 <= balayage.avance_max_s <= AVANCE_MAX_MAX_S + EPS,
+            f"balayage.avance_max_s : entre 0 et {AVANCE_MAX_MAX_S} s (reçu {balayage.avance_max_s})")
 
     zones = ParametresZones(
         marge_arret_m=_nombre(data, "zones.marge_arret_m"),
@@ -181,7 +194,8 @@ def reglages_depuis(data: Any, ros_domain_id: str | None) -> Reglages:
         # Borne dure 6 (un plafond ≤ 0 inverserait ou figerait le sens : refusé).
         _exiger(0 < v_max <= V_MAX_MAX + EPS,
                 f"canaux.{canal}.v_max : au plus {V_MAX_MAX} m/s et > 0 (reçu {v_max})")
-        _exiger(w_max > 0, f"canaux.{canal}.w_max : > 0 attendu (reçu {w_max})")
+        _exiger(0 < w_max <= W_MAX_MAX[terrain] + EPS,
+                f"canaux.{canal}.w_max : au plus {W_MAX_MAX[terrain]} rad/s et > 0 (reçu {w_max})")
         plafonds[canal] = Plafond(v_max, w_max)
     filtre = ParametresFiltre(plafonds, facteur, w_aveugle,
                               _booleen(data, "couverture.angulaire_aveugle_autorise"), w_pivot_arret)
@@ -201,8 +215,13 @@ def reglages_depuis(data: Any, ros_domain_id: str | None) -> Reglages:
             f"superviseur.perime_s : au plus {SUPERVISEUR_PERIME_MAX_S} s "
             f"(reçu {garde.superviseur_perime_s})")
     _exiger(garde.sante_s >= 0, "capteur.sante_s : ≥ 0 attendu")
-    _exiger(garde.duree_max_mouvement_s >= 0 and garde.pause_s >= 0,
-            "duree : duree_max_mouvement_s et pause_s ≥ 0 attendus (0 = durée non bornée)")
+    _exiger(garde.duree_max_mouvement_s > 0 or (garde.duree_max_mouvement_s == 0 and terrain == "sim"),
+            "duree.duree_max_mouvement_s : > 0 attendu (0 = durée non bornée, admis en sim seulement)")
+    _exiger(terrain == "sim" or garde.duree_max_mouvement_s <= DUREE_MAX_MOUVEMENT_MAX_REEL_S + EPS,
+            f"duree.duree_max_mouvement_s : au plus {DUREE_MAX_MOUVEMENT_MAX_REEL_S} s sur le robot "
+            f"(reçu {garde.duree_max_mouvement_s})")
+    _exiger(garde.pause_s >= PAUSE_MIN_S - EPS or garde.duree_max_mouvement_s == 0 and garde.pause_s >= 0,
+            f"duree.pause_s : au moins {PAUSE_MIN_S} s (reçu {garde.pause_s})")
     _exiger(0 < garde.duree_max_pivot_s <= DUREE_MAX_PIVOT_MAX_S + EPS,
             f"duree.duree_max_pivot_s : au plus {DUREE_MAX_PIVOT_MAX_S} s et > 0 (reçu {garde.duree_max_pivot_s})")
 

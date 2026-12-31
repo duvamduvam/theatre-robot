@@ -90,7 +90,7 @@ v=$(capture_lire $NS/route_speed_state msg 0 --tout-age); echo "  vitesse de la 
 python3 -c "import json,sys; sys.exit(not json.loads(sys.argv[1])['vitesse'] > 0)" "$v" 2>/dev/null || INVALIDE "vitesse tenue à 0 à zero1 : $v"
 sleep 1.5; c0=$(num $NS/cmd_vel_follow linear.x); echo "  cmd_vel_follow pendant zero : $c0"
 x0=$(num $NS/ground_truth/odom pose.pose.position.x)
-pkill -STOP -f "[d]irector$|[d]irector "; echo "  régisseur gelé $(date +%T.%3N)"
+pkill -STOP -f "[d]irector$|[d]irector "; echo "  régisseur gelé $(date +%T)"
 sleep 2.5; r1=$(capture_lire $NS/route_state msg 0 --tout-age); m1=$(capture_lire $NS/route_state_cause msg 0 --tout-age)
 pkill -CONT -f "[d]irector$|[d]irector "; echo "  2,5 s après le gel : route $r1, cause $m1 ; régisseur réveillé"
 sleep 3; x1=$(num $NS/ground_truth/odom pose.pose.position.x); r2=$(capture_lire $NS/route_state msg 0 --tout-age)

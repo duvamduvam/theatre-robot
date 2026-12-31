@@ -440,9 +440,19 @@ def test_le_zero_anticipe_compte_comme_sortie_nulle():
     assert c.etat(5.1)["zone"] == "ARRET"
     for t in (5.0, 5.1, 5.2):
         balayage(c, t)
-    # La consigne passe, sa sortie relance le compte de durée, déjà à 4,22 s : zéro aussitôt après.
-    assert c.consigne("follow", 5.25, 0.2, 0.0) == [Sortie("follow", 0.2, 0.0, None),
-                                                    Sortie("follow", 0.0, 0.0, "PAUSE_DUREE")]
+    # La consigne relance le compte de durée, déjà à 4,22 s : un zéro la REMPLACE (revue externe 1.7 ;
+    # avant, l'avance partait, puis son zéro).
+    assert c.consigne("follow", 5.25, 0.2, 0.0) == [Sortie("follow", 0.0, 0.0, "PAUSE_DUREE")]
+
+
+def test_un_balayage_date_du_futur_ne_condamne_pas_les_suivants():
+    """T309 : son stamp était retenu, tous les vrais balayages devenaient « non croissants » : VERROU."""
+    c = corps()
+    armer(c)
+    assert c.balayage(1.05, 9999.0, 0.0, INC, [math.inf] * N, heure_s=1.05) == []
+    for t in (1.1, 1.2, 1.3, 1.4, 1.5):
+        balayage(c, t)
+        assert c.etat(t)["etat"] == "ARME"
 
 
 def test_c1_zone_qui_oscille_le_pivot_reste_borne_a_12_s():

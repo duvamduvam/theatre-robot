@@ -20,6 +20,7 @@ const LIBELLE_ROUES = { a_faire: "roues à valider", heritee: "roues héritées"
 const LIBELLE_AVERTISSEMENT = {
   a_rejouer_en_sim: "à rejouer en sim",
   roues_a_valider_en_sim: "roues à valider en sim",
+  recul_jamais_vu: "RECUL JAMAIS VU en sim : le corps sûr l'a retenu (arrière non vu)",
 };
 
 // charge : ce que « Charger » a lu ({kind, name, sha256}) -> Envoyer fait un replace avec
@@ -369,7 +370,8 @@ function surVerdictPorte(v) {
   }
   suivreRoues(v);
   const texte = "porte sim : " + v.code + " — " + v.kind + " " + v.name
-      + (Array.isArray(v.detail) && v.detail.length ? "\n" + v.detail.join("\n") : "");
+      + (Array.isArray(v.detail) && v.detail.length ? "\n" + v.detail.join("\n") : "")
+      + (Array.isArray(v.avertissements) ? v.avertissements.map((a) => "\n⚠️ " + (LIBELLE_AVERTISSEMENT[a] || a)).join("") : "");
   if (typeof v.id === "string" && Object.hasOwn(editeur.attentes, v.id)) {
     clearTimeout(editeur.attentes[v.id]);
     delete editeur.attentes[v.id];

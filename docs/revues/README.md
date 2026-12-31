@@ -6,6 +6,8 @@ dette trouvée est classée et rangée dans un lot de `docs/chantiers.md`.
 
 Après la migration (L5) : analyse adverse externe par un modèle d'OpenAI (« Sol », demande de
 David du 29/11), en plus de la revue Fable.
+**Faite le 31/12 avec GPT-6 Astra** : [91 constats](2026-12-31-revue-externe-astra.md), tickets T303 à T308.
+**Même passe avec Gemini 4 Carbon** : [lot 1 seulement](2026-12-31-revue-externe-carbon.md), service en panne ensuite ; tickets T309 à T311.
 
 Vue vérifiée en continu (CI) : `tests/architecture/architecture.toml` — cliquet de taille et
 dépendances entre paquets.

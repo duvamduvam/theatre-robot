@@ -63,7 +63,7 @@ class WheelsBridgeNode(Node):
 
         try:
             raw = json.loads(ros_msg.msg)
-        except (TypeError, ValueError, RecursionError) as e:
+        except (TypeError, ValueError, RecursionError) as e:   # jamais la mort du pont : il n'est pas relancé (T310)
             logging.warning("payload roues illisible ({}) : {}".format(ros_msg.msg, e))
             return
 

@@ -47,7 +47,7 @@ def test_qos_gravees():
         "scan": Qos(False, 1), "e_stop": fiable10, "superviseur/battement": Qos(False, 1),
         "corps_sur/rearmer": fiable10, "corps_sur/etat": Qos(True, 1, True), "diagnostics": fiable10,
         "cmd_vel_anim": fiable1, "cmd_vel_follow": fiable1, "cmd_vel_web": fiable1,
-        "cmd_vel_anim_sur": fiable10, "cmd_vel_follow_sur": fiable10, "cmd_vel_web_sur": fiable10}
+        "cmd_vel_anim_sur": fiable1, "cmd_vel_follow_sur": fiable1, "cmd_vel_web_sur": fiable1}
     assert (contrat.PERIODE_TIC_S, contrat.TICS_PAR_DIAGNOSTIC) == (0.05, 20)
 
 

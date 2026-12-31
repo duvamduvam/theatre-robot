@@ -72,15 +72,15 @@ def _tic(n, banc, mode, t_ms):
 
 # ---------------------------------------------------------------- noms, types, QoS, minuteurs
 def test_contrat_du_noeud(noeud):
-    """Noms relatifs, type Twist, profondeur 10, tic de 50 ms, timeout_ms 400 par défaut."""
+    """Noms relatifs, type Twist, profondeur 1 (T307), tic de 50 ms, timeout_ms 400 par défaut."""
     assert noeud.nom == "twist_deadman_node"
     assert noeud.params["timeout_ms"] == 400
     assert set(noeud.abonnements) == {"cmd_vel_mux"}
     abo = noeud.abonnements["cmd_vel_mux"]
-    assert abo.type is rclpy_factice.Twist and abo.qos == 10
+    assert abo.type is rclpy_factice.Twist and abo.qos == 1
     assert set(noeud.publishers) == {"cmd_vel", "roues/battement"}
     pub = noeud.publishers["cmd_vel"]
-    assert pub.type is rclpy_factice.Twist and pub.qos == 10
+    assert pub.type is rclpy_factice.Twist and pub.qos == 1
     tic = noeud.minuteurs[0]
     assert (tic.periode, tic.rappel) == (0.05, noeud.timer_callback)
 
