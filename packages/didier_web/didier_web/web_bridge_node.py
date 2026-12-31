@@ -82,7 +82,7 @@ from didier_web.web_protocol import (
     ProtocolError, SessionManager, build_ack, build_err, build_feed,
     build_hello, build_lumieres, build_state, drive_to_twist, plafond_valide,
     effective_whitelist, mode_from_domain_id, parse_client_message,
-    ordres_hors_stop, rehearsal_allowed, snapshot_visible, texte_ticket,
+    ordres_hors_stop, rehearsal_allowed, sans_non_finis, snapshot_visible, texte_ticket,
 )
 
 STATE_PERIOD_S = 2.0  # cadence de diffusion du message "state" à tous les clients
@@ -286,6 +286,9 @@ class WebBridgeNode(Node):
             if self.drive_enabled else None
         self.drive_flow = DriveFlow()
         self._drive_active = False  # salve en cours ? (log INFO début/fin une seule fois)
+        self._stop_vu_s = None      # STOP lu sur jeu/console (fil ROS), pris en compte par la consigne suivante
+        if self.drive_enabled:
+            self.create_subscription(StringTime, contrats_topics.JEU_CONSOLE, self._sur_jeu_console, 10)
 
         # --- Retour vidéo (caméra embarquée + perception), logique dans video.py ---------
         # Une DerniereFrameJpeg par flux (écrite par le callback thread spin, lue par
@@ -345,19 +348,22 @@ class WebBridgeNode(Node):
         def _on_message(msg):
             try:
                 value = stringtime.loads(msg.msg)
-            except (TypeError, json.JSONDecodeError):
+            except (TypeError, ValueError):
                 # Payload non-JSON (ne devrait pas arriver, cf. décodage StringTime
                 # commun côté nodes robot) : republié tel quel, la supervision ne
                 # doit jamais planter sur un topic externe au bridge.
                 value = msg.msg
             with self.lock:
-                self.last_topics[topic] = {"msg": value, "at_s": time.monotonic()}
-                if topic == ROBOT_LIGHTS_TOPIC:
-                    # msg.time compte : il remplace la durée de l'entrée (fin -> repos).
-                    self.apercu_lumieres.recevoir(value, msg.time, _maintenant_ms())
-                elif topic == FACE_TOPIC:
-                    # Le corps suit le visage (même règle que lights_node, étude visage §12.6).
-                    self.apercu_lumieres.recevoir_visage(value, msg.time, _maintenant_ms())
+                self.last_topics[topic] = {"msg": sans_non_finis(value), "at_s": time.monotonic()}
+                try:
+                    if topic == ROBOT_LIGHTS_TOPIC:
+                        # msg.time compte : il remplace la durée de l'entrée (fin -> repos).
+                        self.apercu_lumieres.recevoir(value, msg.time, _maintenant_ms())
+                    elif topic == FACE_TOPIC:
+                        # Le corps suit le visage (même règle que lights_node, étude visage §12.6).
+                        self.apercu_lumieres.recevoir_visage(value, msg.time, _maintenant_ms())
+                except Exception as e:  # noqa: BLE001 -- un dessin mal écrit ne tue pas le fil ROS, qui porte le STOP
+                    self.get_logger().error("aperçu des lumières impossible ({}) : {!r}".format(topic, e))
         return _on_message
 
     def instant_lumieres(self) -> dict:
@@ -372,7 +378,7 @@ class WebBridgeNode(Node):
         def _on_feed(msg):
             try:
                 value = stringtime.loads(msg.msg)
-            except (TypeError, json.JSONDecodeError):
+            except (TypeError, ValueError):
                 value = msg.msg
             if topic == "chat_hearing":
                 # Témoin « Didier m'entend » de l'onglet Audio : gardé même sans client connecté.
@@ -381,7 +387,7 @@ class WebBridgeNode(Node):
             sink = self.feed_sink  # une seule lecture : l'attribut peut passer à None en arrêt
             if sink is None:
                 return
-            sink(build_feed(topic, value))
+            sink(build_feed(topic, sans_non_finis(value)))
         return _on_feed
 
     def publish_cmd(self, topic: str, value, time_ms: int = 0) -> None:
@@ -414,10 +420,23 @@ class WebBridgeNode(Node):
         msg.angular.z = float(ang_z)
         self.twist_pub.publish(msg)
 
+    def _sur_jeu_console(self, msg) -> None:
+        """Le STOP de la télécommande coupe aussi la conduite web : zéro tout de suite, manette poussée refusée."""
+        try:
+            ordre = stringtime.loads(msg.msg)
+        except (TypeError, ValueError):
+            return
+        if isinstance(ordre, dict) and ordre.get("cmd") == "stop":
+            self._stop_vu_s = time.monotonic()
+            self.publish_twist(0.0, 0.0)
+
     def on_drive_received(self, x: float, z: float, now_s: float) -> None:
         """Applique une consigne de drive : plafonne (drive_to_twist), publie,
         et arme le zéro. Log INFO SEULEMENT au premier drive d'une salve (15 Hz
         de messages -> pas de log par message, motif anti-spam wheels_node)."""
+        vu, self._stop_vu_s = self._stop_vu_s, None
+        if vu is not None:
+            self.drive_flow.stop(vu)
         if not self.drive_flow.admet(x, z, now_s):
             return      # STOP : la manette est restée poussée
         lin, ang = drive_to_twist(x, z, self.max_linear, self.max_angular)
@@ -473,7 +492,7 @@ class WebBridgeNode(Node):
             if not self.pare_rafale_tickets.admettre(time.monotonic()):
                 raise ProtocolError("un autre vient d'être noté")
             chemin = self.ecrire_ticket(texte, "telecommande")
-        except (TypeError, json.JSONDecodeError, ProtocolError, OSError) as e:
+        except (TypeError, ValueError, ProtocolError, OSError) as e:
             self.get_logger().error("ticket de la télécommande NON écrit : {}".format(e))
             return
         self.get_logger().info("ticket de la télécommande noté : {}".format(chemin))

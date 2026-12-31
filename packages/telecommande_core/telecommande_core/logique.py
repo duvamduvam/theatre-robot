@@ -215,7 +215,7 @@ class Telecommande:
         self._centre_ms = None                           # armé, au centre depuis t_ms (None : hors centre)
         self._rendu_t = None                             # t_ms du dernier rendu
         self._affichee = None                            # la vue du dernier rendu : ce que le doigt vise
-        self._contexte_vu = None                         # (onglet, sous) de cette image
+        self._contexte_vu = None                         # ce que montrait cette image (_contexte)
         self._stop_pris_ms = None                        # t_ms du dernier STOP (pas un désarmement)
         self._arret_ms = None                            # t_ms du dernier STOP ou désarmement
         self._go_vus = set()                             # les boutons GO (rectangles) du dernier rendu
@@ -377,7 +377,7 @@ class Telecommande:
             self._filtre.taire(t_ms)        # un appui arrivé trop tard n'agit pas non plus
             self._dire("abandonné, rien de changé", t_ms)
         if self._du("rendu", t_ms, self.rendu_ms):
-            self._affichee, self._contexte_vu = self.vue(t_ms), (self.onglet, self.sous)
+            self._affichee, self._contexte_vu = self.vue(t_ms), self._contexte()
             self.pilotes.ecran.afficher(self._affichee)
             ok = self.pilotes.ecran.sante() == "ok"
             if ok and self.pilotes.toucher.sante() == "ok":
@@ -454,9 +454,13 @@ class Telecommande:
             return self.journal(f"{ici} -> hors zone ({vu})")
         # « choisir » seul est un NUMÉRO, lu dans l'écran courant : si une liste s'est ouverte ou fermée
         # depuis l'image, il y désigne autre chose que ce que le doigt a visé (3.2 de la revue du 31/12).
-        if nom == "choisir" and (self.onglet, self.sous) != self._contexte_vu:
+        if nom == "choisir" and self._contexte() != self._contexte_vu:
             return self.journal(f"{ici} -> {nom} {arg} ignoré : image dépassée ({vu})")
         self.journal(f"{ici} -> {nom} {arg} ({vu}) : {self.action(nom, 'ecran', arg, t_ms) or 'accepté'}")
+
+    def _contexte(self):
+        """Ce que désigne un numéro touché : la page, et les fils (un catalogue republié est une nouvelle liste)."""
+        return self.onglet, self.sous, self.fil, self.fils
 
     def action(self, nom, origine, arg, t_ms):
         """La porte d'entrée. Rend le texte du refus, ou "" si l'action est acceptée."""

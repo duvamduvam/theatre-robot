@@ -17,6 +17,7 @@ def test_position_aller_retour():
 
 
 @pytest.mark.parametrize("texte", [
+    "[" * 100000,                       # trop imbriqué : ValueError, jamais RecursionError
     "pas du json",
     "[1, 2]",
     '{"x": 1, "y": 2}',                                   # repère absent

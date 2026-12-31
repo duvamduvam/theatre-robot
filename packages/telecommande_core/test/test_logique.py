@@ -1008,6 +1008,25 @@ def test_un_second_contact_sur_les_tuiles_ne_choisit_pas_une_cible_jamais_montre
     assert [v for t, v, _ in sorties if t == "jeu/console"] == [{"cmd": "va_la", "cible": "1"}]
 
 
+def test_un_catalogue_republie_entre_l_image_et_le_doigt_ne_lance_pas_une_autre_replique():
+    """Relecture du 31/12 : le numéro touché valait pour l'ancienne liste."""
+    def fil(*noms):
+        return json.dumps({"playlists": [{"nom": "f", "repliques": [{"label": n, "audio": n + ".mp3"} for n in noms]}]})
+    tc, sorties, pilotes = faire()
+    tc.catalogue(fil("oeil", "bruit"), 1000)
+    tc.action("onglet", "ecran", "jeu", 1000)
+    tc.tic(1000)
+    x, y = next((z[0] + 5, z[1] + 5) for z in ecran.zones(tc._affichee) if z[4:] == ("choisir", 1))
+    tc.catalogue(fil("bruit", "oeil"), 1020)
+    pilotes.toucher.injecter(x, y)
+    tc.tic(1050)
+    assert [t for t, _, _ in sorties if t == "audio"] == []
+    tc.tic(1300)
+    pilotes.toucher.injecter(x, y)
+    tc.tic(1350)
+    assert [v for t, v, _ in sorties if t == "audio"] == ["oeil.mp3"]
+
+
 @pytest.mark.parametrize("brut", ["illisible", "[" * 100000], ids=["illisible", "imbrication"])
 def test_un_corps_illisible_ne_s_affiche_pas_arrete(brut):
     """3.7 et 3.10 : INCONNU, daté de maintenant, donnait « Arrêté · GO le relance » et acceptait les ordres."""

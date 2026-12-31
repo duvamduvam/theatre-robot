@@ -37,6 +37,11 @@ def test_seance_en_cours_stop_si_david_retient_sinon_go(cause, attendu):
     assert paire_jeu.etat(topics(cause)) == attendu
 
 
+def test_l_ecrivain_qui_ne_sait_pas_n_allume_rien():
+    """« empêché » sans cause : corps_etat.exploitable le refuse, ni GO ni STOP."""
+    assert paire_jeu.etat(topics("aucune", marche="empeche")) == {"allume": None, "texte": "pas de retour du robot"}
+
+
 def corps_arrete(cause, qui, repart):
     c = corps(cause, "arrete")
     c.update(qui_relance=qui, repart_dans_s=repart)

@@ -100,6 +100,15 @@ TOPICS_SILENCIEUX = frozenset({contrats_topics.SIM_PARTENAIRE_CMD})
 TOPICS_MASQUES = frozenset({"chat_instruction", "route_speed"})
 
 
+def sans_non_finis(valeur):
+    """NaN et infinis -> None : json.dumps les écrit tels quels, JSON.parse refuse alors tout le message d'état."""
+    if isinstance(valeur, float):
+        return valeur if math.isfinite(valeur) else None
+    if isinstance(valeur, dict):
+        return {c: sans_non_finis(v) for c, v in valeur.items()}
+    return [sans_non_finis(v) for v in valeur] if isinstance(valeur, list) else valeur
+
+
 def snapshot_visible(topics: dict) -> dict:
     """Instantané des derniers payloads SANS les topics masqués -- appliqué par
     le node AVANT build_state : le filtre est pur et testable."""
@@ -760,6 +769,10 @@ class SessionManager:
         if was_writer:
             self.writer_id = None
         return was_writer
+
+    def est_authentifie(self, client_id: str) -> bool:
+        session = self._sessions.get(client_id)
+        return session is not None and session.authenticated
 
     def is_writer(self, client_id: str) -> bool:
         return client_id == self.writer_id

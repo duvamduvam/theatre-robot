@@ -2402,7 +2402,8 @@ console.log(JSON.stringify(traces));"""
     assert _jouer_js(script) == [
         ["ws", {"type": "scene_stop"}],
         ["saisie", "jeu/console", {"cmd": "go", "presence": True}],
-        ["attente", "btn-stop"]]
+        ["attente", "btn-stop"],
+        ["ws", {"type": "scene_stop"}]]         # sans la main aussi
 
 
 @pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : scene_led.js non joué")
@@ -2523,13 +2524,53 @@ def test_pont_stop_un_envoi_qui_leve_n_empeche_ni_les_suivants_ni_l_ack(pont, mo
 
 
 @pytest.mark.parametrize("bouton", ["stop_all", "scene_stop"])
-def test_pont_stop_refuse_en_lecture_seule_rien_ne_part(pont, monkeypatch, bouton):
+def test_pont_stop_part_sans_la_main_mais_pas_sans_authentification(pont, monkeypatch, bouton):
+    """Relecture du 31/12 : un Wi-Fi calé 3 s fait perdre la main, jamais le STOP."""
     noeud, ws = _stop(pont, monkeypatch, rehearsal_enabled=True)
     noeud.sessions.authenticate("c2", token=None, now_s=0.0)   # c1 garde la main
     ordre = _espionner(noeud, monkeypatch)
+    _appuyer(pont, noeud, ws, bouton, client="inconnu")
+    assert ordre == [] and ws.envoyes == [pont.build_err(pont.ERR_LECTURE_SEULE)]
     _appuyer(pont, noeud, ws, bouton, client="c2")
-    assert ordre == []
-    assert ws.envoyes == [pont.build_err(pont.ERR_LECTURE_SEULE)]
+    assert ordre == dict(BOUTONS_STOP)[bouton]
+
+
+def test_pont_le_stop_de_la_telecommande_coupe_la_conduite_web(pont, monkeypatch):
+    noeud, _ws = _stop(pont, monkeypatch)
+    ordre = _espionner(noeud, monkeypatch)
+    horloge = [10.0]
+    monkeypatch.setattr(pont.time, "monotonic", lambda: horloge[0])
+    noeud.on_drive_received(1.0, 0.0, 10.0)
+    ordre.clear()
+    message = types.SimpleNamespace(msg='{"cmd": "stop"}', time=0)
+    noeud.abonnements["jeu/console"].rappel(message)
+    assert ordre == [("cmd_vel_web", (0.0, 0.0))]
+    for k in range(1, 20):                              # manette restée poussée, 15 Hz
+        noeud.on_drive_received(1.0, 0.0, 10.0 + k * 0.066)
+    assert ordre == [("cmd_vel_web", (0.0, 0.0))]
+    noeud.on_drive_received(1.0, 0.0, 12.0)             # lâchée, puis reprise
+    assert len(ordre) == 2 and ordre[1][1][0] > 0
+
+
+@pytest.mark.parametrize("texte", ["[" * 100000, "1" * 5000, '{"brightness": 1' + "0" * 400 + "}", '"\\ud800"', '{"v": NaN}'],
+                         ids=["imbrique", "entier_geant", "hors_flottant", "surrogat", "nan"])
+@pytest.mark.parametrize("topic", ["chat_transcript", "robot_lights", "face", "corps/etat", "ticket"])
+def test_pont_aucun_texte_recu_ne_tue_le_fil_ros(pont, monkeypatch, tmp_path, topic, texte):
+    noeud = _creer_noeud(pont, monkeypatch, tickets_dir=str(tmp_path))
+    noeud.abonnements[topic].rappel(types.SimpleNamespace(msg=texte, time=0))
+
+
+def test_pont_un_nan_recu_ne_fige_pas_la_page(pont, monkeypatch):
+    noeud = _creer_noeud(pont, monkeypatch)
+    noeud.abonnements["corps/etat"].rappel(types.SimpleNamespace(msg='{"v": [NaN, 1e999, 2.5, "a"]}', time=0))
+    assert noeud.snapshot_topics()["corps/etat"]["msg"] == {"v": [None, None, 2.5, "a"]}
+
+
+def test_pont_un_apercu_qui_leve_ne_tue_pas_le_fil_ros(pont, monkeypatch):
+    noeud = _creer_noeud(pont, monkeypatch)
+    noeud.apercu_lumieres.recevoir = lambda *a: float("vite")
+    noeud.abonnements["robot_lights"].rappel(types.SimpleNamespace(msg='"rouge"', time=0))
+    assert noeud.last_topics["robot_lights"]["msg"] == "rouge" and len(_erreurs(noeud)) == 1
 
 
 @pytest.mark.parametrize("bouton", ["stop_all", "scene_stop"])

@@ -270,7 +270,7 @@ function ajouterLigneJeu(ligne) {
 }
 
 function envoyerJeu(cmd, bouton) {
-  if (!state.isWriter) {
+  if (cmd !== "stop" && !state.isWriter) {
     return;
   }
   if (cmd === "stop") {

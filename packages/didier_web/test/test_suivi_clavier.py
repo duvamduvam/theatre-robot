@@ -161,6 +161,11 @@ def test_sans_la_main_rien_ne_part():
     assert jouer(["poser", {"isWriter": False}], etat("off"), SUIS_MOI, etat("off"))["envois"] == [FOCUS_RENDU]
 
 
+@node
+def test_sans_la_main_le_stop_part():
+    assert jouer(["poser", {"isWriter": False}], ["keydown", "Escape"])["envois"] == ["scene_stop"]
+
+
 # ---------------------------------------------------------------- flèches (§2)
 def _marche(dx, dy, allure, repere="didier", angle=0):
     return ["sim/partenaire_cmd", {"dx": dx, "dy": dy, "repere": repere, "angle": angle, "allure": allure}]

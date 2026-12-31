@@ -39,8 +39,8 @@ state.catalog = null;
 
 liaison.surLiaison = () => {
   // Les boutons d'action (catalogue + panneau technique) sont inertes en
-  // lecture seule -- l'UI le reflète (le serveur refuse déjà côté écriture).
-  document.querySelectorAll(".bouton-catalogue, .servo-ligne button, #btn-stop-contenus, "
+  // lecture seule -- l'UI le reflète (le serveur refuse déjà côté écriture). Le STOP jamais.
+  document.querySelectorAll(".bouton-catalogue, .servo-ligne button, "
       + "#btn-system-restart, #btn-system-shutdown")
     .forEach((btn) => { btn.disabled = !state.isWriter; });
   majPilotageUI();

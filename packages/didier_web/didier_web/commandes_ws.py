@@ -74,8 +74,8 @@ def _envoyer_stop(node, commands) -> list:
 
 async def _handle_stop_all(node, app, client_id, ws, msg):
     """STOP général de la régie (page `/`) : stop_all_commands, cf. sa docstring."""
-    if not node.sessions.is_writer(client_id):
-        node.get_logger().warning("stop_all refusé (lecture seule) id={}".format(client_id))
+    if not node.sessions.est_authentifie(client_id):     # jamais besoin de la main : une coupure réseau la fait perdre
+        node.get_logger().warning("stop_all refusé (non authentifié) id={}".format(client_id))
         await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
         return
     rates = _envoyer_stop(node, stop_all_commands(node.rehearsal_enabled, node.whitelist))
@@ -86,8 +86,8 @@ async def _handle_stop_all(node, app, client_id, ws, msg):
 async def _handle_scene_stop(node, app, client_id, ws, msg):
     """Gros STOP du panneau « Jeu » de la page scène : scene_stop_commands, cf. sa docstring
     (pas un arrêt général : un GO console fait repartir Didier, règle S1)."""
-    if not node.sessions.is_writer(client_id):
-        node.get_logger().warning("scene_stop refusé (lecture seule) id={}".format(client_id))
+    if not node.sessions.est_authentifie(client_id):
+        node.get_logger().warning("scene_stop refusé (non authentifié) id={}".format(client_id))
         await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
         return
     rates = _envoyer_stop(node, scene_stop_commands(node.rehearsal_enabled))
