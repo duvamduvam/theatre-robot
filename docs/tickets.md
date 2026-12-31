@@ -224,6 +224,9 @@ dans la PR où on le voit devient **une ligne ici**, le jour même, avec le lot 
 | T306 | 31/12 | [revue Astra](revues/2026-12-31-revue-externe-astra.md) | Déploiement : compilation ratée acquittée, échec de Docker rendu comme un succès, robot sans `stop_signal: SIGINT`, vision sans `restart:` (8.2, 8.3, 8.11, 8.12). | à ranger | ouvert |
 | T307 | 31/12 | [revue Astra](revues/2026-12-31-revue-externe-astra.md) | Fraîcheur des consignes et des mesures comptée à la réception (1.4, 2.3, 3.5, 4.7, 5.4, 6.1, 7.6) : une décision unique à prendre. | à ranger | ouvert |
 | T308 | 31/12 | [revue Astra](revues/2026-12-31-revue-externe-astra.md) | Trier le reste des 91 constats : ceux marqués « — » ne sont pas contrôlés. | à ranger | ouvert |
+| T309 | 31/12 | [revue Carbon](revues/2026-12-31-revue-externe-carbon.md) | [sécurité] Corps sûr et lidar : obstacle à moins de 5 cm jugé libre (C1.1b), un seul balayage daté du futur verrouille tout (C1.10), bornes dures manquantes sur les portées, l'âge, la pause et `w_max` (C1.5). Avec T304. | sécurité roues | ouvert |
+| T310 | 31/12 | [revue Carbon](revues/2026-12-31-revue-externe-carbon.md) | [sécurité] Pont roues tué par un message mal typé, sans relance (C1.9) ; deadman jamais expiré si l'horloge de sim recule (C1.7). | sécurité roues | ouvert |
+| T311 | 31/12 | [revue Carbon](revues/2026-12-31-revue-externe-carbon.md) | Outil des masques à corriger avant la mesure A0-7 (C1.11) ; verrou de `couverture_poses.py` au mauvais endroit (C1.12). | sécurité roues | ouvert |
 
 ## Fermés
 
