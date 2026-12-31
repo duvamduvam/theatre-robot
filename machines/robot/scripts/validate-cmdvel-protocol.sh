@@ -208,7 +208,7 @@ arret() {
     "ros2 topic pub $NS/e_stop std_msgs/msg/Bool \"{data: false}\" --once -w $ABONNES_E_STOP ==="
   exit 1
 }
-# poser_e_stop [abonnés exigés] : un seul en urgence (roues en marche), le poser à moitié vaut mieux que pas du tout.
+# poser_e_stop [abonnés exigés, défaut 1]
 poser_e_stop() { ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: true}" --once -w "${1:-1}" --max-wait-time-secs 5 >/dev/null; }
 # tourne_encore <délai ou mot> : l'arrêt n'a pas été vu, ou n'a pas tenu.
 tourne_encore() { [[ "$1" =~ ^(jamais|reprise|illisible)$ ]]; }
@@ -220,8 +220,10 @@ couper_puissance() {
 # finir_si_tourne <délai ou mot> <étape> : e_stop posé et protocole fini, avant l'étape qui tue le deadman.
 finir_si_tourne() {
   tourne_encore "$1" || return 0
-  if poser_e_stop; then couper_puissance "e_stop posé ; si elles tournent encore, il n'a pas suffi"
-  else couper_puissance "e_stop NON posé (aucun abonné en 5 s)"; fi
+  couper_puissance "sans attendre l'e_stop, qui part maintenant"
+  poser_e_stop      # tout de suite, au premier abonné trouvé ; puis à tous, le mux compris
+  if poser_e_stop "$ABONNES_E_STOP"; then echo "  e_stop posé ; si elles tournent encore, il n'a pas suffi"
+  else echo "  e_stop NON posé partout (moins de $ABONNES_E_STOP abonnés en 5 s)"; fi
   arret "$2 : arrêt « $1 »"
 }
 

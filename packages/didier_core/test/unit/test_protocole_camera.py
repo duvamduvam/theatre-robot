@@ -270,6 +270,16 @@ def test_roues_pas_arretees_l_e_stop_est_pose_et_le_protocole_finit_avant_c4(jou
     assert code == 1 and "e_stop NON posé" in "\n".join(lignes)
 
 
+def test_e_stop_de_secours_parti_tout_de_suite_mais_dit_pose_seulement_si_tous_l_ont(journal):
+    """Huit abonnés depuis T177 : le premier trouvé peut être un servo, le mux (les roues) n'a alors rien reçu."""
+    ros2 = 'ros2() { [[ "$*" == *"data: true"* ]] || return 0; echo "VERROU $*" >&3; [[ "$*" != *"-w 8 "* ]]; }'
+    lignes, code = etape("C3b", "C3c", journal, COUPURE_JOUEE.format("pwm") + ros2)
+    envois = [i for i, l in enumerate(lignes) if l.startswith("VERROU")]
+    assert code == 1 and [("-w 1 " in lignes[i], "-w 8 " in lignes[i]) for i in envois] == [(True, False), (False, True)]
+    alerte, = [i for i, l in enumerate(lignes) if "COUPER LA PUISSANCE" in l]
+    assert alerte < envois[0] and "e_stop NON posé" in "\n".join(lignes) and "e_stop posé" not in "\n".join(lignes)
+
+
 def test_c3b_liaison_jamais_revenue_non_conclu(journal):
     """Un message d'AVANT le retour (les 12 s) ne le prouve pas."""
     for scenario in ("geste() { :; }", 'geste() { :; }; sleep() { [ $1 != 12 ] || echo etat >> "$TRACE"; }'):

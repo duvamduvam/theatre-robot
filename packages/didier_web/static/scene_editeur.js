@@ -296,14 +296,14 @@ function nomCourt(name) {
 }
 
 function ecrireLigneRoues(vue, texte, faite) {
-  vue.etat.textContent = texte + " ";
+  vue.etat.textContent = texte + vue.alertes + " ";     // l'alerte reste, refus ou silence compris
   vue.bouton.hidden = faite;
   rouesBougeA = Date.now();
 }
 
 function creerLigneRoues(name) {
   const ligne = document.createElement("p");
-  const vue = { etat: document.createElement("span"), bouton: document.createElement("button"), demande: null };
+  const vue = { etat: document.createElement("span"), bouton: document.createElement("button"), demande: null, alertes: "" };
   vue.bouton.type = "button";
   vue.bouton.className = "roues-valider";
   vue.bouton.textContent = "Je l'ai vue : valider ses roues pour le robot";
@@ -317,7 +317,7 @@ function creerLigneRoues(name) {
   rouesProposees[name] = vue;
 }
 
-async function proposerRoues(name, empreinte) {
+async function proposerRoues(name, empreinte, alertes) {
   const lecture = rouesLectures[name];
   let element;
   try {
@@ -337,10 +337,16 @@ async function proposerRoues(name, empreinte) {
     vue.autre = true;   // elle a pu être jouée sans David : dit jusqu'à la validation
   }
   vue.empreinte = empreinte;
+  vue.alertes = alertes;
   ecrireLigneRoues(vue, nomCourt(name) + (vue.autre ? " : NOUVELLE VERSION, jouée" : " : jouée") + " jusqu'au bout à "
       + new Date(Date.now()).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + ".", false);
   vue.bouton.disabled = !state.isWriter;
   $("scene-roues").hidden = false;
+}
+
+// Ce que la sim n'a pas pu montrer (un recul retenu…) : dit AVANT le clic de David, et après.
+function texteAlertes(v) {
+  return Array.isArray(v.avertissements) ? v.avertissements.map((a) => "\n⚠️ " + (LIBELLE_AVERTISSEMENT[a] || a)).join("") : "";
 }
 
 function suivreRoues(v) {
@@ -353,7 +359,7 @@ function suivreRoues(v) {
     rouesLectures[v.name] = (rouesLectures[v.name] || 0) + 1;
   }
   if (tampon && typeof v.empreinte === "string") {
-    proposerRoues(v.name, v.empreinte);
+    proposerRoues(v.name, v.empreinte, texteAlertes(v));
   } else if (Object.hasOwn(rouesProposees, v.name)) {
     const vue = rouesProposees[v.name];
     vue.autre = vue.autre && !faite;
@@ -371,7 +377,7 @@ function surVerdictPorte(v) {
   suivreRoues(v);
   const texte = "porte sim : " + v.code + " — " + v.kind + " " + v.name
       + (Array.isArray(v.detail) && v.detail.length ? "\n" + v.detail.join("\n") : "")
-      + (Array.isArray(v.avertissements) ? v.avertissements.map((a) => "\n⚠️ " + (LIBELLE_AVERTISSEMENT[a] || a)).join("") : "");
+      + texteAlertes(v);
   if (typeof v.id === "string" && Object.hasOwn(editeur.attentes, v.id)) {
     clearTimeout(editeur.attentes[v.id]);
     delete editeur.attentes[v.id];

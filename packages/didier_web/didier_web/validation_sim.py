@@ -521,12 +521,12 @@ class Observateur:
                            ["la version actuelle n'a pas été jouée jusqu'au bout en sim"], id_demande)
         avertissements = entree.get("avertissements", ())   # David valide en sachant ce qu'il n'a pas vu
         if entree.get("roues") == roues and entree.get("origine_roues") == "sim":
-            return verdict("sequence", nom, "deja_validees", [], id_demande, avertissements)
+            return verdict("sequence", nom, "deja_validees", [], id_demande, avertissements=avertissements)
         try:
             ecrire_registre(self.data_dir, sans_orphelines(poser_roues(registre, nom, roues, "sim"), self.data_dir))
         except OSError as e:
             return verdict("sequence", nom, "erreur_ecriture", ["{} : {}".format(type(e).__name__, e)], id_demande)
-        return verdict("sequence", nom, "roues_validees", [], id_demande, avertissements)
+        return verdict("sequence", nom, "roues_validees", [], id_demande, avertissements=avertissements)
 
     # ------------------------------------------------------------ outils
     def _noeuds_surveilles(self):

@@ -30,8 +30,9 @@ const element = (name, rejeu, roues) => ({ name, rejeu, roues });
 const ligne = (i) => $("roues-lignes").children[i].children;
 const voir = () => [$("scene-roues").hidden, $("roues-lignes").children.map((l) => [l.children[0].textContent,
                     l.children[1].hidden, l.children[1].disabled])];
-const verdict = async (name, code, id, empreinte = code.endsWith("tamponnee") ? "v1" : undefined) => {
-  surVerdictPorte({ kind: "sequence", name, code, id, ok: true, detail: [], empreinte });
+const verdict = async (name, code, id, empreinte = code.endsWith("tamponnee") ? "v1" : undefined,
+                       avertissements) => {
+  surVerdictPorte({ kind: "sequence", name, code, id, ok: true, detail: [], empreinte, avertissements });
   await new Promise((f) => setImmediate(f));
 };
 state.validationSim = true;
@@ -77,6 +78,21 @@ def test_jamais_proposee_si_coupee_deja_validee_ou_hors_sim_ni_cliquable_en_lect
     """)
     assert r["vus"] == [[True, []], [False, [["vue : jouée jusqu'au bout à 00:00. ", False, True]]]]
     assert r["envois"] == []
+
+
+@node
+def test_un_recul_jamais_vu_est_dit_avant_le_clic_et_le_reste_jusqu_au_bout():
+    """T305 : le corps sûr a retenu le recul en sim ; David ne valide pas sans le savoir."""
+    r = jouer("""
+      servi = [element("a/recul", "a_jour", "a_faire")];
+      await verdict("a/recul", "tamponnee", undefined, "v1", ["recul_jamais_vu"]); vus.push(voir()[1][0][0]);
+      cliquer(0); minuteries.at(-1)(); vus.push(voir()[1][0][0]);
+      cliquer(0); await verdict("a/recul", "roues_validees", envois[1].id, undefined, ["recul_jamais_vu"]); vus.push(voir()[1][0][0]);
+      await verdict("a/recul", "tamponnee", undefined, "v2"); vus.push(voir()[1][0][0]);
+    """)
+    alerte = "\n⚠️ RECUL JAMAIS VU en sim : le corps sûr l'a retenu (arrière non vu) "
+    assert r["vus"] == ["recul : jouée jusqu'au bout à 00:00." + alerte, "a/recul : pas de réponse de la porte sim (5 s)" + alerte,
+                        "recul : roues validées pour le robot." + alerte, "recul : NOUVELLE VERSION, jouée jusqu'au bout à 00:00. "]
 
 
 @node
