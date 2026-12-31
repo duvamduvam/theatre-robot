@@ -57,6 +57,7 @@ def _envoyer_stop(node, commands) -> list:
     n'empêche pas les suivants. Rend les topics ratés (le Twist nul : `cmd_vel_web`), que l'ack
     porte à la page."""
     rates = []
+    node.drive_flow.stop(time.monotonic())
     try:
         node.publish_drive_zero()
     except Exception as erreur:  # noqa: BLE001 — le STOP doit aller au bout

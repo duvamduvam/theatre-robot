@@ -6,6 +6,8 @@ Python PUR, stdlib seulement.
 """
 import json
 
+from theatre_contrats import stringtime
+
 
 def encoder_azimut(azimut: float) -> str:
     return json.dumps({"azimut": azimut})
@@ -13,7 +15,7 @@ def encoder_azimut(azimut: float) -> str:
 
 def lire_azimut(texte: str) -> float:
     """L'azimut demandé ; ValueError si le message est autre chose que {"azimut": nombre dans [-1, 1]}."""
-    brut = json.loads(texte)
+    brut = stringtime.loads(texte)
     if not isinstance(brut, dict) or set(brut) != {"azimut"}:
         raise ValueError(f"{{\"azimut\": x}} attendu : {texte!r:.80}")
     azimut = brut["azimut"]

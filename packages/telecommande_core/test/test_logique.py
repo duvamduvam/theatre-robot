@@ -3,10 +3,11 @@ injectée, bornes à leur limite. Chaque règle clé est contrôlée par mutatio
 L'attendu est écrit EN DUR : jamais recalculé avec la fonction testée.
 """
 import json
+import types
 
 import pytest
 
-from telecommande_core import logique
+from telecommande_core import ecran, logique
 from telecommande_core.pilotes import sim
 from theatre_contrats import appareils, corps_etat, objets
 
@@ -964,3 +965,62 @@ def test_t46_les_trames_du_manche_quand_elles_changent_ou_arme():
     pilotes.manche.injecter(0.5, -1.0)
     tc.tic(100)
     assert lignes == ["manche (+0.000, +0.000)", "manche (+0.250, -0.500) (+0.500, -1.000)"]
+
+
+# ---------------------------------------------------------------- revue externe du 31/12 (constats 3.2, 3.3, 3.7, 3.10)
+def test_stop_passe_seul_devant_tout_le_lot_de_contacts():
+    """3.3 : STOP puis Envoyer dans le même tic relançait l'animation que STOP venait de couper."""
+    tc, sorties, pilotes = faire()
+    tc.tic(1000)
+    for lot in ([PIED, (400, 80)], [(400, 80), PIED]):
+        sorties.clear()
+        for contact in lot:
+            pilotes.toucher.injecter(*contact)
+        tc.tic(1050)
+        assert [(t, v) for t, v, _ in sorties] == [
+            ("animation", False), ("jeu/console", {"cmd": "stop"}), ("audio", "stop")]
+
+
+def test_une_replique_ne_part_pas_dans_la_seconde_du_stop():
+    tc, sorties, _ = faire()
+    tc.action("stop", "ecran", None, 1000)
+    sorties.clear()
+    assert tc.action("envoyer", "ecran", None, 1999) == "refusé : arrêté à l'instant, retouche dans 1 s"
+    assert sorties == []
+    assert tc.action("envoyer", "ecran", None, 2000) != "refusé : arrêté à l'instant, retouche dans 1 s"
+    assert sorties != []
+
+
+def test_un_second_contact_sur_les_tuiles_ne_choisit_pas_une_cible_jamais_montree():
+    """3.2 : « Va là » ouvre la liste ; le contact suivant visait encore la tuile 1 de l'ancienne image."""
+    tc, sorties, pilotes = faire()
+    tc._cibles = lambda t_ms: [types.SimpleNamespace(id=str(i), nom=f"chose {i}") for i in range(3)]
+    tc.action("onglet", "ecran", "ordres", 1000)
+    tc.tic(1000)
+    pilotes.toucher.injecter(30, 70)            # « Va là »
+    pilotes.toucher.injecter(180, 70)           # « Joue avec lui », sur la même image
+    tc.tic(1050)
+    assert tc.sous == "cibles" and _consoles(sorties) == []
+    tc.tic(1300)                                # la liste est montrée : ce qu'on y touche compte
+    x, y = next((z[0] + 5, z[1] + 5) for z in ecran.zones(tc._affichee) if z[4:] == ("choisir", 1))
+    pilotes.toucher.injecter(x, y)
+    tc.tic(1350)
+    assert [v for t, v, _ in sorties if t == "jeu/console"] == [{"cmd": "va_la", "cible": "1"}]
+
+
+@pytest.mark.parametrize("brut", ["illisible", "[" * 100000], ids=["illisible", "imbrication"])
+def test_un_corps_illisible_ne_s_affiche_pas_arrete(brut):
+    """3.7 et 3.10 : INCONNU, daté de maintenant, donnait « Arrêté · GO le relance » et acceptait les ordres."""
+    tc, sorties, _ = faire(corps_cause="david_stop_voix")
+    tc.corps(brut, 1100)
+    pied = tc.vue(1100)["pied"]
+    assert (pied["texte"], pied["bouton"]) == ("aucun retour du robot", "stop")
+    assert tc.action("reviens", "ecran", None, 1100) and tc.action("go", "ecran", None, 1100)
+    assert _consoles(sorties) == []
+    assert tc._verrou[0] == "david_stop_voix"
+
+
+def test_seance_intention_et_catalogue_imbriques_ne_levent_pas():
+    tc, _, _ = faire()
+    for rappel in (tc.seance, tc.objets, tc.intention, tc.catalogue):
+        rappel("[" * 100000, 1100)

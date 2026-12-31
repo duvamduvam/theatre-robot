@@ -375,3 +375,28 @@ def test_vider_tmp_des_deux_temporaires(data_dir):
         (data_dir / relatif).mkdir(parents=True)
         (data_dir / relatif / "vieux").write_text("x")
     assert data_edit.vider_tmp(data_dir) == 2
+
+
+def test_une_sequence_illisible_est_un_refus_pas_la_mort_du_noeud(data_dir, monkeypatch):
+    """Revue externe du 31/12 (5.11) : le fichier disparaît entre le test d'existence et sa lecture."""
+    cible = data_dir / "json/sequences/essai/bonjour.json"
+    cible.write_bytes(b"{}")
+    vrai = open
+
+    def ouvrir(chemin, *args, **kw):
+        if str(chemin) == str(cible):
+            raise FileNotFoundError(str(cible))
+        return vrai(chemin, *args, **kw)
+    monkeypatch.setattr("builtins.open", ouvrir)
+    v = lancer(data_dir, demande("sequence", "replace", "essai/bonjour", SEQUENCE, base_sha256="0" * 64))
+    assert (v["ok"], v["code"]) == (False, "illisible")
+
+
+def test_disque_non_confirme_apres_le_remplacement_n_est_pas_un_echec(data_dir, monkeypatch):
+    """5.12 : la cible est déjà la nouvelle version ; annoncer « échec » mentait."""
+    def rate(_dossier):
+        raise OSError("fsync")
+    monkeypatch.setattr("didier_web.data_edit._fsync_dossier", rate)
+    v = lancer(data_dir, demande("sequence", "create", "essai/bonjour", SEQUENCE))
+    assert (v["ok"], v["code"]) == (True, "ok")
+    assert (data_dir / "json/sequences/essai/bonjour.json").read_bytes() == OCTETS_SEQUENCE

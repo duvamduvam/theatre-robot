@@ -28,7 +28,7 @@ def etat(topics: dict) -> dict:
     lu = corps_etat.INCONNU
     if isinstance(corps, dict) and isinstance(corps.get("age_s"), (int, float)):
         lu = corps_etat.lire(json.dumps(corps.get("msg")), 0.0, float(corps["age_s"]))
-    if lu is corps_etat.INCONNU:
+    if not corps_etat.exploitable(lu):      # périmé, illisible, ou l'écrivain ne sait pas lui-même
         return {"allume": None, "texte": "pas de retour du robot"}
     brut = (topics.get(contrats_topics.REHEARSAL_STATE) or {}).get("msg")
     valeur = brut.get("seance") if isinstance(brut, dict) else None

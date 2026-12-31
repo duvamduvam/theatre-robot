@@ -51,6 +51,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional, Tuple
 
+from theatre_contrats import stringtime
+
 
 VERSION = 1
 SOURCES = ("carte", "vu")
@@ -415,7 +417,7 @@ def decoder(raw) -> Tableau:
     compté (`rejetes`), les autres passent. Ids en double : le premier gagne (compté). Un nombre
     absurde ne lève jamais : défaut sûr, compté (`anomalies`) — cf. tête de module."""
     try:
-        v = json.loads(raw)
+        v = stringtime.loads(raw)
     except (ValueError, TypeError) as exc:
         raise ValueError(f"scene/objets illisible (objet JSON attendu) : {raw!r:.120}") from exc
     if not isinstance(v, dict) or v.get("v") != VERSION or not isinstance(v.get("objets"), list):

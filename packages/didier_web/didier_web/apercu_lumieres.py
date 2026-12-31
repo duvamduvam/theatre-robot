@@ -225,10 +225,11 @@ class Apercu:
         if not isinstance(nom, str):
             return
         self.expressions = charger_expressions(self.json_dir)  # relu : une retouche compte tout de suite
-        if nom not in self.expressions:
-            return  # expression inconnue : le vrai Face l'ignore aussi
-        entree = self.expressions.get(nom, {})
-        duree = float(time_ms) if time_ms else float(entree.get("duration") or 0)
+        entree = self.expressions.get(nom)
+        if not isinstance(entree, dict):
+            return  # inconnue (le vrai Face l'ignore aussi) ou mal formée : jamais une exception dans le fil ROS
+        duree = entree.get("duration")
+        duree = float(time_ms) if time_ms else float(duree) if type(duree) in (int, float) else 0.0
         self._fin_visage = None if entree.get("loop") or nom == REPOS else now_ms + duree
         self._jouer_corps(self.arbitre.visage(self._corps(nom)), now_ms)
 
