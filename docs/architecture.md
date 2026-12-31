@@ -104,7 +104,7 @@ Dépendances de test (en plus de celles du paquet) :
 
 Code de `machines/` :
 
-- `machines/sim` → `didier_corps_sur`, `didier_rehearsal`, `theatre_contrats`, `theatre_interfaces`
+- `machines/sim` → `didier_core`, `didier_corps_sur`, `didier_rehearsal`, `didier_vision`, `theatre_contrats`, `theatre_interfaces`
 - `machines/telecommande` → `telecommande_core`
 <!-- vue-archi:fin -->
 
