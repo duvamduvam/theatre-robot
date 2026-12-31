@@ -311,6 +311,10 @@ class RouteFollower:
     def __init__(self, route: Route, config: RouteConfig = RouteConfig(), *,
                  enabled: bool = False, speed: float = 1.0):
         self.route = route
+        # Un plafond négatif ferait reculer sans borne, un NaN annule les comparaisons : refus au démarrage.
+        for nom, v in vars(config).items():
+            if not math.isfinite(v) or v < 0 or (nom == "heading_slow_rad" and v == 0):
+                raise RouteError(f"réglage {nom} invalide : {v!r} (nombre fini, positif)")
         # Plafonds absolus appliqués AU CONSTRUCTEUR : un paramètre ROS trop
         # grand ne peut pas les franchir (même garantie que FollowControl).
         self.config = RouteConfig(
@@ -325,6 +329,7 @@ class RouteFollower:
         )
         self._enabled = enabled
         self._speed = 0.0
+        self._arret = False     # arrêt vocal tenu par le régisseur : vitesse 0 quoi que dise le curseur
         self.set_speed(speed)
         self._pose: Optional[Tuple[float, float, float]] = None
         self._pose_ms: Optional[int] = None
@@ -342,7 +347,8 @@ class RouteFollower:
 
     @property
     def speed(self) -> float:
-        return self._speed
+        """Facteur APPLIQUÉ : 0 sous un arrêt tenu (set_arret)."""
+        return 0.0 if self._arret else self._speed
 
     @property
     def waypoint_index(self) -> int:
@@ -370,6 +376,14 @@ class RouteFollower:
         if not math.isfinite(f):
             return
         self._speed = min(1.0, max(0.0, f))
+
+    def set_arret(self, arret: bool) -> None:
+        """Pose ou lève l'arrêt ; le curseur reçu entre-temps est gardé et ne vaut qu'à la levée."""
+        self._arret = arret
+
+    def invalider_pose(self) -> None:
+        """Odométrie illisible : plus de pose, donc zéro franc (« no_pose ») jusqu'à la prochaine bonne."""
+        self._pose = self._pose_ms = None
 
     def update_pose(self, x: float, y: float, yaw: float, now_ms: int) -> None:
         self._pose = (float(x), float(y), float(yaw))
@@ -440,7 +454,7 @@ class RouteFollower:
             break
         if self._index >= len(wps):
             return self._zero("finished", finished=True)
-        if self._speed == 0.0:
+        if self.speed == 0.0:
             # Fader à zéro (arrêt vocal, lubie stop, David) : zéro FRANC, pas
             # même un pivot vers le waypoint (revue M1 : après rejoin(), Didier
             # pivotait à 0,8 rad/s fader en bas). Le node PUBLIE ce zéro à

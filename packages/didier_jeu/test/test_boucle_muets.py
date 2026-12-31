@@ -10,6 +10,7 @@ Mutations (doivent rougir) :
   - relance réservée à la séance -> test_hors_seance_un_seul_go
   - T280 : vitesse du pilote non lue à la naissance -> test_regisseur_relance_rend_la_vitesse_du_curseur ; lue, mais
     pas son arrêt -> test_stop_puis_regisseur_relance_il_attend_le_go ; relue ensuite -> …_n_est_lue_qu_a_la_naissance
+  - le pilote oublie l'arrêt tenu -> test_curseur_redit_sous_un_stop_pas_un_tour_de_roue
   - un « stop » déjà relayé est réobéi en direct -> test_stop_direct_relu_apres_le_go
 """
 import json
@@ -455,6 +456,23 @@ def test_le_curseur_redit_a_sa_place_ne_leve_pas_le_stop(scene, redit, roule):  
     s.david("route_speed", redit)
     s.jusqu_a(30.0)
     assert bool(s.roule(26.0)) is roule and (s.regisseur.voice.hold_before is None) is roule
+
+
+def test_curseur_redit_sous_un_stop_pas_un_tour_de_roue(scene):  # noqa: F811
+    """Revue externe (31/12) : la correction du régisseur, occupé, arrive tard ; le pilote ne l'attend plus."""
+    s = scene
+    s.david("route_speed", "0.3")
+    s.jusqu_a(22.0)
+    s.console("stop")
+    s.jusqu_a(24.0)
+    s.retards["route_speed", "regisseur"] = 1.5
+    for t in (25.0, 25.5, 26.0):
+        s.a(t, s.david, "route_speed", "0.3")
+    s.jusqu_a(30.0)
+    assert s.roule(22.5) == [] and s.regisseur.voice.hold_before == 0.3
+    s.console("go")
+    s.jusqu_a(33.0)
+    assert s.roule(32.0) and s.pilote.follower.speed == 0.3
 
 
 def test_deux_crans_de_curseur_sous_un_stop_un_go_suffit(scene):  # noqa: F811

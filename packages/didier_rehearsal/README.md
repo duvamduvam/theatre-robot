@@ -39,6 +39,10 @@ dernière consigne, zero = arrêt net, drop = à-coups, delay = réagit en retar
 reboot-prétexte), `speed` (batterie faible), `instruction` (canal joué,
 publié sur `chat_instruction` depuis le lot R3 — ex-`rehearsal/instruction`).
 
+Régisseur en retard (31/12) : la fin de séance passe avant tout démarrage, une panne dont la fenêtre est
+passée est sautée (`fault_skip`), une panne entamée ne dure que ce qu'il en reste ; une ponctuelle
+(durée 0) part encore. Gardien d'une pause impossible à créer : les processus arrêtés reprennent aussitôt.
+
 Commandes : `rehearsal/cmd` = `start` | `stop` | `abort`. Le journal de la
 séance est la **source de vérité du débrief** (ce qui a été tiré, quand) — à
 lire **après**, jamais pendant (étude §4.3).
@@ -149,7 +153,10 @@ agit par `route` / `route_speed`. Tout ordre est journalisé
   est posé, le régisseur ne publie **jamais** de vitesse non nulle, sauf par
   « go » ou levée au fader — une panne
   `speed` ne publie rien (`"suppressed_by": "voice_hold"` au journal).
-- Vitesse en vigueur : celle d'une panne `speed` active, sinon le fader.
+- **Verrou chez le pilote** (31/12) : l'arrêt vocal part aussi, latché, sur `route_arret` (JSON `true` |
+  `false`). Tant qu'il est posé, `route_driver` garde la vitesse 0, même si le boîtier redit sa position sur
+  `route_speed` ; un geste du fader ou un « go » le fait lever par le régisseur.
+- Vitesse en vigueur : celle d'une panne `speed` active, jamais au-dessus du fader ; sinon le fader.
   Le fader lève l'arrêt vocal sans rien publier. Abort / fin de séance le
   **gardent** (lot S1, M2 : avant, ils le levaient en silence et le `go` de David
   qui suivait ne rendait plus rien) et annulent une salve de relance.
@@ -170,10 +177,13 @@ agit par `route` / `route_speed`. Tout ordre est journalisé
   annulait la relance).
 
 `route_driver` publie aussi `route_speed_state` (latché : sa vitesse, et la dernière non nulle), qu'un régisseur
-relancé seul lit une fois pour retrouver le curseur et l'arrêt de David (T280).
+relancé seul lit une fois à sa naissance pour retrouver le curseur et l'arrêt de David (T280).
 
 `route_driver` publie `route_state_cause` (latché, JSON `"boot"` | `"cmd"` | `"muet"`) :
 `boot` au démarrage, `cmd` à chaque extinction par commande, tout format, `muet` quand il coupe faute de régisseur (T274).
+`route_driver` naît toujours éteint, relancé après un crash compris (l'argument `enabled` du launch est
+supprimé : il était rejoué à chaque renaissance). Lue par le régisseur, la cause `cmd` annule comme un
+`off` les relances en attente, et aucun `on` ne part ensuite tant que la route n'a pas été rallumée.
 
 Tests : `test_director.py` (logique pure) et `test_director_node.py` (node), section I1.
 
@@ -213,7 +223,7 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
   (`decisions_gestes.ordre_deja_la` : route_goto à la distance actuelle, pivot face au bord si « pivot »,
   droit devant sinon). Accepté en séance comme hors séance ; l'arrêt vocal
   est levé à la vitesse du « go » (jamais au-dessus du fader ni d'une
-  batterie).
+  batterie), une fois l'ordre parti ; s'il ne part pas, l'arrêt reste.
 - **Ordre** : `route_goto` (`{"name","x","y","standoff"}` ou `"cancel"`). **Standoff**
   (`director.standoff_pour`) = `max(1,5 ; emprise + 0,5 + 0,5 ; emprise + garde + 0,5)` du CENTRE
   de l'objet — pour un objet à emprise rectangle (S4-f), du point de son **bord** le plus proche,

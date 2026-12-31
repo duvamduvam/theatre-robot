@@ -48,7 +48,8 @@ def find_pids(process: str, *, pgrep: Callable[[List[str]], str] | None = None) 
 def apply(action: str, process: str, *, kill: Callable[[int, int], None] = os.kill,
           pgrep: Callable[[List[str]], str] | None = None) -> List[int]:
     """Vérifie, trouve, signale. -> PIDs effectivement signalés (un PID disparu
-    entre pgrep et le signal est ignoré, pas une erreur : ProcessLookupError)."""
+    entre pgrep et le signal est ignoré, pas une erreur : ProcessLookupError). Une pause
+    qui échoue en route reprend ceux qu'elle a déjà arrêtés."""
     check(action, process)
     sig = {"pause": signal.SIGSTOP, "resume": signal.SIGCONT, "kill": signal.SIGTERM}[action]
     done: List[int] = []
@@ -58,7 +59,20 @@ def apply(action: str, process: str, *, kill: Callable[[int, int], None] = os.ki
             done.append(pid)
         except ProcessLookupError:
             continue
+        except OSError:
+            if action == "pause":
+                _reprendre(done, kill)
+            raise
     return done
+
+
+def _reprendre(pids: List[int], kill: Callable[[int, int], None]) -> None:
+    """SIGCONT aux PIDs connus, sans pgrep : c'est souvent la création de processus qui vient d'échouer."""
+    for pid in pids:
+        try:
+            kill(pid, signal.SIGCONT)
+        except OSError:
+            continue
 
 
 def resume_command(pids: List[int], duration_s: float) -> List[str]:
@@ -77,7 +91,8 @@ def pause_bounded(process: str, duration_s: float, *, spawn: Callable[[List[str]
                   pgrep: Callable[[List[str]], str] | None = None) -> List[int]:
     """SIGSTOP + gardien détaché qui fera SIGCONT après duration_s quoi qu'il
     arrive au régisseur. Le régisseur enverra AUSSI SIGCONT à la fin normale
-    (idempotent). -> PIDs mis en pause."""
+    (idempotent). Gardien impossible à créer : pause annulée, l'erreur remonte.
+    -> PIDs mis en pause."""
     check("pause", process)
     pids = apply("pause", process, kill=kill, pgrep=pgrep)
     cmd = resume_command(pids, duration_s)
@@ -86,5 +101,9 @@ def pause_bounded(process: str, duration_s: float, *, spawn: Callable[[List[str]
                                                      stdin=subprocess.DEVNULL,
                                                      stdout=subprocess.DEVNULL,
                                                      stderr=subprocess.DEVNULL))
-        runner(cmd)
+        try:
+            runner(cmd)
+        except Exception:
+            _reprendre(pids, kill)
+            raise
     return pids

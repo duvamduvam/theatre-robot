@@ -47,9 +47,6 @@ def generate_launch_description():
         DeclareLaunchArgument("speed", default_value="0.5",
                               description="facteur de vitesse initial 0..1 (modifiable à chaud par"
                                           " le topic route_speed — le fader de la télécommande)"),
-        DeclareLaunchArgument("enabled", default_value="false",
-                              description="SÉCURITÉ : true = part dès le lancement. Défaut false :"
-                                          " activation explicite par le topic route (on/off)."),
         DeclareLaunchArgument("scenario", default_value="demo",
                               description="nom du YAML de scénario dans config/scenarios/ (sans extension)"),
         DeclareLaunchArgument("seed", default_value="-1",
@@ -70,13 +67,13 @@ def generate_launch_description():
 
             # Cheminement : publie vers l'AMONT du relais. respawn : une panne
             # « kill » le fait renaître après respawn_delay (le reboot-prétexte) ;
-            # il renaît OFF, le régisseur renvoie « route on » (reenable).
+            # il renaît TOUJOURS OFF (aucun argument pour partir seul : il serait rejoué à
+            # chaque renaissance, même après un « stop »), le régisseur renvoie « route on » (reenable).
             Node(
                 package="didier_rehearsal", executable="route_driver", name="route_driver", output="screen",
                 parameters=[{
                     "route_file": route_file,
                     "speed": ParameterValue(LaunchConfiguration("speed"), value_type=float),
-                    "enabled": ParameterValue(LaunchConfiguration("enabled"), value_type=bool),
                 }],
                 remappings=[("cmd_vel_follow", "cmd_vel_follow_raw")],
                 respawn=True, respawn_delay=5.0,

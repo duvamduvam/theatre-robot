@@ -478,6 +478,11 @@ class GotoManeuver:
         self._pose = (x, y, yaw)
         self._pose_ms = int(now_ms)
 
+    def invalider_pose(self) -> None:
+        """Odométrie illisible : zéro (« no_pose ») jusqu'à la prochaine bonne ; les délais courent."""
+        self._pose_ms = None
+        self._stall_ref = self._turn_stall_ref = None   # un trou d'odométrie n'est pas un calage
+
     def cancel(self) -> None:
         """stop / route off / cancel : zéro franc, terminal, sur-le-champ."""
         self._end(ABORTED, "cancelled")
