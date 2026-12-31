@@ -12,6 +12,16 @@
 > réversibles. La construction est prévue dans ~2 ans : on optimise l'expressivité,
 > pas le prix d'aujourd'hui.
 
+> ⚠️ **RÉVISION du 25/12 — lire d'abord le §11.** Recherche refaite sous le critère
+> « simple et solide ». Elle garde le cardan, remplace les courroies du §10 par deux
+> biellettes poussées par des moteurs fixes, et montre que l'accélération est bornée par
+> le basculement de la base : l'objectif de 20 rad/s² du §10 ne tient pas.
+
+> ✅ **CHOIX DE DESSIN du 25/12 (soir) — §12.** À la demande de David, le modèle v2 est
+> dessiné avec **deux moteurs qui tirent chacun une boucle de câble**, mécanisme apparent.
+> Le cardan, les moteurs fixes et les limites du §11 restent ; les biellettes deviennent
+> la variante de repli.
+
 ## 0. Cible : la PROCHAINE version (Didier v2, concept « robot triangle »)
 
 > Précisé par David le 25/10 : l'étude vise la **v2**, pas le Didier actuel. Les §4.2,
@@ -326,3 +336,242 @@ gain que A ne donne pas (A peut toujours confier la respiration à un petit serv
    selon le revendeur) : tout relire au moment de l'achat, dans ~2 ans.
 4. **Lire le préprint arXiv 2608.30832** (un seul vérin à gaz partagé pour tangage et
    roulis, sur des chevilles d'humanoïde), téléchargé mais illisible par l'outil.
+
+## 11. Simple et solide d'abord (recherche complète du 25/12)
+
+> Demande de David le 25/12 : refaire la recherche en entier, sous le critère « des
+> déplacements expressifs du torse, en restant simple et solide mécaniquement ».
+> Quatre collectes web parallèles, rapports bruts dans `veille/brut/2026-12-25-tronc-*.md`
+> (robots existants, mécanismes, actionneurs, expressivité). **Proposition, rien d'acté.**
+> Les prix marqués *(extrait)* n'ont pas été lus sur la page du vendeur.
+
+### 11.1 En bref
+
+1. **Le cardan central reste la bonne pièce porteuse.** Toutes les sources qui font pencher
+   une charge lourde l'utilisent ; aucun mécanisme plus exotique n'a d'exemple à 10 kg.
+2. **Changer la commande : deux moteurs fixés à la colonne, qui poussent le dessous du
+   corps par une manivelle et une biellette à rotules** (solution C), à la place des
+   courroies et du moteur embarqué de la solution A. Moins de pièces, aucun câble qui
+   bouge, rien à tendre, et les pièces d'usure se changent en cinq minutes.
+3. **La limite n'est pas le moteur, c'est le basculement de la base.** Un corps de 20 kg
+   accéléré à 20 rad/s² (objectif du §10) soulèverait une roue : la base bascule dès
+   9 rad/s². L'accélération utile est de 4,5 à 12 rad/s² selon la masse du corps. Un geste
+   de 10° prend alors 0,24 à 0,39 s, ce qui reste vif.
+4. **Conséquence : un moteur plus petit suffit**, et les ressorts de centrage deviennent
+   un confort (retour au centre à la coupure) au lieu d'une condition de fonctionnement.
+5. **Commencer par un seul axe, le tangage.** C'est celui dont le sens est le mieux
+   établi ; le roulis s'ajoute plus tard en remplaçant une biellette fixe par le second
+   moteur, sans rien redessiner.
+6. **La respiration ne demande plus d'actionneur à part** : un moteur réversible n'a pas
+   de cycle de service, un tangage lent de ±1° la joue.
+7. **La masse du corps décide de tout** et elle n'est ni pesée ni totalisée dans le
+   modèle. Viser 10 à 12 kg au-dessus du cardan vaut plus que n'importe quel moteur.
+
+### 11.2 Ce que la recherche a trouvé
+
+**Robots existants.** Aucun robot de spectacle documenté ne penche 10 à 20 kg à 120 °/s.
+
+| Référence | Ce qu'elle apporte | Source |
+|---|---|---|
+| Torse de recherche du DLR, 29 à 36 kg | Cardan sur roulements coniques, 3 câbles, **un seul ressort** qui compense la gravité sur les deux axes, **limiteurs de couple** contre les chocs (6 kg lâchés de 0,3 m sur l'épaule). Jugé par ses auteurs plus simple et moins sujet aux pannes que les torses à muscles. Fatigue non testée | [DLR](https://elib.dlr.de/139155/1/main_torso_impact_gravcomp.pdf) (lu) |
+| Sièges de simulateur à 2 axes (amateurs) | Cardan central + 2 moteurs + manivelles + biellettes, pour porter une personne. Pannes rapportées : cardan trop petit (« quite wobbly »), biellettes qui coincent en bout de course, rotules bon marché qui prennent du jeu. Conseil : cardan plutôt que rotule centrale, qui laisse le siège tourner | [FAQ xsimulator](https://www.xsimulator.net/community/help/faq-design-considerations-resources/), [fil d'un constructeur](https://www.xsimulator.net/community/threads/2dof-motion-sim-on-universal-joint-with-two-wiper-motor-from-mb-actros.15914/) (lus) |
+| Chevilles d'humanoïdes | Même montage (cardan + 2 jambes manivelle-biellette), moteurs réversibles à réducteur planétaire 9:1 à 19:1. Mode d'échec décrit : géométrique seulement (le mécanisme ne ferme plus) | [arXiv 2509.16469](https://arxiv.org/html/2509.16469v1) (lu) |
+| Robot à roues et jambes de 30,7 kg | **Le jeu vient du réducteur du moteur, pas des biellettes** : 5 minutes d'arc neuf, 50 après usage prolongé ; une dégradation attribuée à des vis desserrées | [arXiv 2604.21541](https://arxiv.org/html/2604.21541) (lu) |
+| ToddlerBot (taille à différentiel imprimé) | Un seul moteur ne porte pas le haut du corps ; pièces imprimées cassées au bout de 7 chutes, réparées en 35 min | [arXiv 2502.00893](https://arxiv.org/html/2502.00893v4) (lu) |
+| Reachy Mini (tête sur 6 biellettes) | Rotules qui grincent et font de la poussière noire : usure dite normale, nettoyage et graisse | [dépannage officiel](https://huggingface.co/docs/reachy_mini/troubleshooting) (lu) |
+| Olaf (Disney, 2025) | Pas de taille articulée ; surchauffe du cou (grosse tête, petits moteurs) ; pièces fragiles tenues par aimants pour se détacher au choc | [arXiv 2512.16705](https://arxiv.org/html/2512.16705v1) (lu) |
+
+**Mécanismes écartés**, faute de preuve sous cette charge ou pour leur complexité :
+
+| Famille | Pourquoi non |
+|---|---|
+| Différentiel (pignons coniques, courroies, câbles) | Un moteur en défaut fait perdre **les deux** axes ; un engrenage de plus, donc du jeu ; pièces à ajuster |
+| Plateforme à 3 jambes, articulation sphérique parallèle | Seuls exemples trouvés : 0,9 kg et une caméra miniature |
+| Deux disques inclinés (principe de Jibo) | Aucune charge chiffrée, aucun retour de panne ; moteurs embarqués dans les disques |
+| Pivot en élastomère ou colonne souple | Aucun exemple en robot ; fluage de 1,3 à 2,4 % par décade *(extrait)* |
+| 3 câbles + ressort (DLR) | Trois moteurs, des câbles à surveiller : c'est la solution B du §10, en plus lourd |
+| Cames + ressort à gaz partagé (arXiv 2608.30832, point 4 du §10.5, **lu**) | Simulation seule, aucun prototype ; contraintes proches de la limite de l'aluminium |
+| Corps posé sur ressort, sans moteur | Aucune mesure trouvée ; 10 à 20 kg qui oscillent librement sur une base dont le basculement est le risque n° 1 |
+| Un seul axe + rotation de la base | Aucune étude trouvée ; la base met du temps à s'orienter (braquage à 40-60 °/s) |
+
+**Ce que le public lit dans un buste qui penche.**
+
+| Résultat | Source |
+|---|---|
+| Buste à **un seul axe** (tangage), 145 personnes, robot simulé : en arrière = surprise, en avant = tristesse ; l'intérêt ne ressort pas du buste seul. Vitesse maximale 57 °/s | [Kaushik et Simmons, 2021](https://par.nsf.gov/servlets/purl/10310641) (lu) |
+| Sur un cou, 17 personnes : roulis seul = curiosité (53,5 %), tangage seul = accord (71,4 %) ; **trois axes à la fois = « rien » pour 37,3 %**. Intensité perçue 2,16 à 5° contre 2,57 à 10° | [Sirithunge et al., 2026](https://arxiv.org/pdf/2607.07390) (lu ; prépublication, incohérences internes relevées) |
+| L'anticipation avant un geste rend le robot plus attirant (4,83 contre 4,27 sur 7, 273 personnes) ; faute d'articulation du buste, l'engagement y est joué par un **petit pas en avant ou en arrière** | [Takayama et al., 2011](https://www.wendyju.com/publications/151r-takayama.pdf) (lu) |
+| Un gonflement lent (période 6 s) fait passer la sensation de vie de 2,12 à 2,61 sur 5 ; ajouté à une rotation : 3,17 | [Mogi et al., 2025](https://arxiv.org/html/2509.09613v2) (lu) |
+| Mouvement de repos lent (périodes de 12 à 16 s) : jugé plus intelligent ; rapide (4 s) : le public bouge moins | [Casso et al., 2022](https://arxiv.org/pdf/2209.00983) (lu) |
+| Marionnettistes : « une marionnette respire toujours » ; le regard dit l'intérêt ; la tête recule puis part en avant avec la parole | [Lewis et al., 2026](https://arxiv.org/html/2607.03289) (lu en partie) |
+
+Trois conséquences pour Didier : **un axe à la fois** se lit mieux que deux mélangés ;
+**5 à 10° suffisent** ; le souffle et le regard (l'anneau du visage) comptent autant que
+le penché.
+
+### 11.3 La limite vient du basculement, pas du moteur
+
+Calcul : `outils/schema_tronc_v2_biellettes.py`. Accélérer le corps demande à la base un
+moment, compté autour de l'arête d'appui du triangle, de `(I + m·h·(z + h))·α` (`z` =
+hauteur du cardan, 0,70 m). Le poids du robot (50 kg, arête à 185 mm) ne rappelle que
+73 à 83 N·m une fois le corps penché.
+
+| Corps au-dessus du cardan | La base bascule à | Accélération retenue (roue opposée déchargée de moitié) | Geste de 10° | Couple de pointe à l'axe |
+|---|---|---|---|---|
+| 10 kg, centre de gravité à 30 cm | 24,8 rad/s² | 12,4 rad/s² | 0,24 s (pointe 84 °/s) | 23,3 N·m |
+| 15 kg, à 35 cm | 12,8 rad/s² | 6,4 rad/s² | 0,33 s (61 °/s) | 28,6 N·m |
+| 20 kg, à 35 cm | 9,1 rad/s² | 4,5 rad/s² | 0,39 s (51 °/s) | 32,1 N·m |
+
+- L'objectif du §10.1 (20 rad/s², donc 67 N·m de pointe) est **hors d'atteinte pour la
+  base** au-delà de 10 kg : il ne faut plus dimensionner dessus. La vitesse de 120 °/s
+  n'est atteinte que sur de grands gestes ; à 10°, la pointe est de 51 à 84 °/s, dans la
+  plage d'un buste humain détendu (60 à 104 °/s, §10.1).
+- Le pire cas est un geste perpendiculaire à un côté du triangle ; vers une pointe la
+  marge double. Le logiciel bornera l'accélération, et davantage en roulant.
+- **Un corps de 10 kg bouge presque trois fois plus vite qu'un corps de 20 kg**, avec le
+  même moteur. L'allègement du haut (enceintes, viroles, habillage) est le premier levier.
+- Hypothèses à refaire au bilan de masse : 50 kg au total, corps en cylindre plein,
+  basculement sur sol plat à l'arrêt.
+
+### 11.4 Proposition : cardan + deux biellettes (solution C)
+
+Schéma : `pictures/tronc-v2-biellettes.svg` (de principe, cotes à recaler sur la CAO).
+
+- **Colonne fixe et cardan**, comme en A. Le cardan porte tout le poids : deux axes acier
+  croisés sur quatre paliers du commerce, dimensionné large (c'est la panne n° 1 des
+  simulateurs).
+- **Deux moteurs réversibles vissés sur la colonne**, à 90° l'un de l'autre : un devant
+  (tangage), un sur le côté (roulis). Chacun porte une **manivelle de 60 mm** et pousse le
+  dessous du corps, à 150 mm de l'axe, par une **biellette de 130 mm à deux rotules**.
+- **Réduction de 2,5 au neutre à 3,5 en bout de course** : elle augmente là où la gravité
+  tire le plus. Une manivelle de 50 mm a été essayée : le mécanisme ne ferme plus à la
+  butée de 17°.
+- **Butées caoutchouc à ±17°** sous le corps ; à 17° la manivelle est à 49°, loin de
+  l'alignement.
+- **Ressorts de centrage : recommandés, plus obligatoires.** Ils ramènent le buste au
+  centre à la coupure et soulagent le moteur. S'ils sont mal réglés, ou si l'un casse,
+  le moteur tient quand même la pose.
+
+**Ce que C change par rapport à A (§10.4) :**
+
+| | A : courroies sur les axes | C : biellettes |
+|---|---|---|
+| Moteurs | un sur la colonne, **un embarqué sous le corps** | **les deux fixes** sur la colonne |
+| Câbles des moteurs | un faisceau qui fléchit à chaque geste | aucun câble en mouvement |
+| Transmission | 2 courroies, 4 poulies, tendeurs, entraxes précis | 2 manivelles, 2 biellettes, 4 rotules |
+| Réglage | tension des courroies | longueur de biellette (filetage), une fois |
+| Usure | courroie (dents), invisible sans démonter | rotules : visibles, changées en cinq minutes |
+| Choc sur le corps | repris par les dents de courroie puis le moteur | repris par la biellette puis le moteur, qui recule |
+| Couple de pointe au moteur (20 kg, 4,5 rad/s²) | 8 N·m après 1:4 | 13 N·m après 2,5 |
+| Point faible | précision de montage | rotules bon marché (jeu), géométrie à borner par butées |
+
+**Moteur.** Avec la réduction minimale de 2,5 :
+
+| Moteur (48 V) | À l'axe : nominal / crête | Tient 15° sans ressort à 20 kg (17,8 N·m) | Prix |
+|---|---|---|---|
+| RobStride 02 (7 / 17 N·m, 380 g) | 17,5 / 42,5 N·m | non, de peu ; oui jusqu'à 15 kg | non lu |
+| **RobStride 06 (11 / 36 N·m, 621 g)** | **27,5 / 90 N·m** | **oui** | 189,95 à 230,95 € *(extrait)* |
+| RobStride 03 (21 / 60 N·m, 900 g) | 52,5 / 150 N·m | oui, très large | 245,95 € *(extrait)* |
+
+Couples lus le 25/12 sur le [tableau du revendeur OpenELAB](https://openelab.io/blogs/learn/robstride-joint-torque-thermal-sizing-can-setup),
+pas sur une fiche constructeur. Le GO-M8010-6 du §10 est **épuisé** chez deux revendeurs
+*(extrait)*. La classe du RobStride 06 suffit dans les trois cas de masse ; le choix se
+fera au bilan de masse, et tous les prix sont à relire à l'achat.
+
+**Construire en deux temps.** D'abord le tangage seul : un moteur, et à la place du second
+une **biellette fixe** qui verrouille le roulis. C'est déjà le buste à un axe de l'étude
+Quori, plus la respiration. Le roulis s'ajoute en remplaçant la biellette fixe par le
+second moteur.
+
+**Respiration.** Le §6 la confiait à un servo à part parce qu'un vérin ne supporte pas le
+mouvement permanent. Un moteur réversible n'a pas cette limite : ±1° de tangage sur une
+période de 6 à 12 s, autour du neutre, où le couple à tenir est presque nul.
+
+### 11.5 Sécurité et tenue
+
+- **Coupure** : avec ressorts, retour au centre ; sans, le buste descend en butée. L'énergie
+  en jeu est faible (2,3 J pour 20 kg qui tombent de 15°), mais le centre de gravité du
+  robot se décale de 3,6 cm : c'est une raison de garder les ressorts.
+- **Choc** : le moteur recule, et sa limite de couple logicielle joue le rôle des
+  limiteurs mécaniques du DLR. Pièces fragiles du haut tenues pour se détacher (idée
+  d'Olaf).
+- **Perte de liaison** : nœud `torso` à deadman, comme au §7 ; couple coupé, retour au
+  centre par les ressorts.
+- **Pincement** : inchangé (§7), soufflet ou jupe souple entre corps et base.
+- **En roulant** : amplitude et accélération réduites, règle à poser dans la spec.
+
+### 11.6 Ce que la recherche n'a pas trouvé
+
+- **Bruit** : aucune mesure indépendante pour RobStride, Damiao ou Unitree. Seuls
+  chiffres, déclarés par le fabricant : CubeMars AK70-10 à 58 dB et AK80-9 à 60 dB, à
+  65 cm (le §10.3 notait 55 dB pour ce dernier). **À mesurer au banc avant tout achat en
+  nombre** : c'est le critère de théâtre.
+- **Fiabilité des moteurs intégrés** : aucun retour d'utilisateur trouvé, ce qui ne
+  prouve rien.
+- **Pilote ROS 2** : `robstride_ros2` existe (communautaire, testé sous Humble) ; Jazzy
+  non confirmé. Interface CAN du Pi 5 à 1 Mbit/s non vérifiée.
+- **Tenue des rotules** dans le temps, charge et jeu : non cherchés (fiches à lire).
+- **Effet réel sur un public** d'un buste lourd : toutes les mesures portent sur des
+  vidéos ou de petits robots.
+
+### 11.7 Ordre proposé
+
+1. **Bilan de masse du corps** au-dessus du cardan dans la CAO du concept (masse et
+   hauteur du centre de gravité) : il fixe l'accélération permise et le moteur.
+2. **Un moteur au banc** (classe RobStride 06) avec une manivelle, une biellette et une
+   masse sur un bras : mesurer le bruit, la chauffe à 15° tenus, la tenue au choc.
+3. Reporter la solution C dans `colonne_suspension.py` (colonne fixe, supports moteurs,
+   butées), à la place des vérins à gaz.
+4. Spec fermée du nœud `torso` : bornes d'angle et d'accélération, deadman, règle en
+   roulant, respiration.
+
+**Décisions à prendre par David** : C à la place de A (§10.4, retenue le 25/10) ; un axe
+d'abord ; abandon de l'objectif de 20 rad/s².
+
+## 12. Solution D, dessinée : deux boucles de câble (25/12, soir)
+
+> Idée de David : « deux moteurs qui tirent devant/derrière et à droite/à gauche »,
+> « mécanisme apparent pour le moment ». Dessinée dans le concept triangle (dépôt
+> d'atelier, `concepts/triangle-3roues/tronc.py`). C'est une **implantation**, pas un plan
+> de fabrication.
+
+![Mécanisme, corps retiré](pictures/tronc-v2-boucles.png)
+![Robot penché de 12° en avant et 8° de côté](pictures/tronc-v2-penche.png)
+
+- **Une boucle par axe.** Le câble part d'une attache du corps, descend dans l'âme creuse du
+  caisson par une poulie de renvoi, fait un tour sur le tambour du moteur où il est ancré,
+  et remonte à l'attache opposée. Deux moteurs suffisent alors que des câbles séparés en
+  demandent trois.
+- **Moteurs et batterie dans le caisson** (demande de David) : il descend de 110 mm entre les
+  roues, batterie au centre, un moteur de chaque côté, fond démontable (garde au sol 270 mm).
+  Chaque poulie de renvoi est tournée vers son tambour.
+- **Attaches à la hauteur du cardan** (z = 655 mm), à 160 mm de l'axe : la longueur de la
+  boucle varie de 0,3 mm au plus sur toute la plage, un petit tendeur suffit.
+- **Le tangage est l'axe fixe du cardan** : le roulis ne tire pas sur la boucle du tangage.
+- **Tambour de 45 mm de rayon, réduction constante de 3,56.** Pour les trois cas du §11.3,
+  la pointe demandée au moteur est de 6,5 à 9 N·m, pour 11 N·m nominaux (RobStride 06), et la
+  force dans le câble de 146 à 201 N. À la crête du moteur (36 N·m), elle monterait à
+  800 N : le couple sera borné par logiciel, et le câble choisi pour ce cas.
+- **Quatre ressorts**, du caisson au corps (250 mm, tassés de 16 % au plus), ramènent au centre à la coupure ; une couronne de caoutchouc arrête
+  le corps à 17° dans toutes les directions.
+
+| | C : biellettes (§11) | D : boucles de câble |
+|---|---|---|
+| Alignement | rotules, jeu possible | tolérant |
+| Entretien | rotules | tension et usure du câble |
+| Rupture d'une liaison | axe libre, ressorts et butée | axe libre, ressorts et butée |
+| Place | au-dessus du caisson, autour de la colonne | dans le caisson, deux renvois par axe |
+
+**Pourquoi un brushless et pas un pas-à-pas** : il cède quand on pousse le corps, garde sa
+position et tient mieux sa force en vitesse. Un pas-à-pas à codeur suffit pour l'essai au
+banc d'un axe.
+
+**Ouvert par ce dessin :**
+
+1. **Suspension verticale supprimée** : colonne fixe, il ne reste que les pneus.
+2. **Rack électronique à redessiner** autour de la colonne, entre câbles et ressorts.
+3. **Moteurs enfermés** : accès par la trappe du fond, chauffe à mesurer. L'angle mort des
+   lidars est levé en les plaçant à gauche et à droite sur un pied de 60 mm (calcul 2D, au loin).
+4. **Protection des doigts** près du public : le mécanisme apparent n'est admis qu'en atelier.
+5. **Masse du corps** toujours inconnue : elle fixe ressorts et accélération.
+6. Câble (matière, diamètre, ancrage) et bruit : au banc.
