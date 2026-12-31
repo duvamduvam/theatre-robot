@@ -9,6 +9,7 @@ table de dispatch (_HANDLERS) reste dans le nœud : c'est lui qui câble type ->
 le réarmement du corps sûr (message ROS Empty) y reste avec elle.
 """
 
+import asyncio
 import time
 
 from didier_web.diffusion_ws import _send_json_safe
@@ -133,7 +134,7 @@ async def _handle_ticket(node, app, client_id, ws, msg):
         await _send_json_safe(ws, build_err("ticket refusé : un autre vient d'être noté"))
         return
     try:
-        chemin = node.ecrire_ticket(msg["texte"])
+        chemin = await asyncio.to_thread(node.ecrire_ticket, msg["texte"])
     except OSError as e:
         node.get_logger().error("ticket NON écrit id={} : {}".format(client_id, e))
         await _send_json_safe(ws, build_err("ticket non écrit : {}".format(e)))

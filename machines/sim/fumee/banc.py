@@ -240,7 +240,8 @@ def verrou_sim(chemin: Path, forcer: bool, notes: list, maintenant=None):
         with open(chemin, "x", encoding="utf-8") as f:
             f.write(contenu)
     except FileExistsError:
-        return None   # posé par quelqu'un dans la même seconde : le sien gagne
+        # Le sien gagne : continuer, c'était recréer puis supprimer SES conteneurs (mêmes noms).
+        raise Refus("la sim vient d'être réservée par quelqu'un d'autre ({})".format(chemin)) from None
     return contenu
 
 

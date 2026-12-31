@@ -399,3 +399,47 @@ def test_aplay_absent_une_erreur_au_journal_et_la_voix_revient(caplog):
     player.play(b"\0\0" * 100, 16000)
     assert _wait_until(lambda: joues == ["aplay"])
     player.stop()
+
+
+def _joueur_codes(codes):
+    """Lecteur dont chaque aplay rend le code suivant de la liste."""
+    class Fini(FakeProcess):
+        def __init__(self, code):
+            self.code = code
+
+        def wait(self):
+            return self.code
+    suite = iter(codes)
+    return AudioPlayer("carte_absente", run_cmd=lambda cmd: Fini(next(suite)))
+
+
+def test_carte_son_absente_dite_une_fois_par_panne(caplog):
+    player = _joueur_codes([1, 1, 0, 1])
+    for _ in range(4):
+        player.play(b"\x00\x00" * 10, 16000)
+    assert _wait_until(lambda: player._queue.unfinished_tasks == 0)
+    player.stop()
+    erreurs = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
+    assert len(erreurs) == 2 and all("carte_absente" in e for e in erreurs)
+
+
+def test_voix_coupee_expres_n_est_pas_une_panne(caplog):
+    lance, coupe = threading.Event(), threading.Event()
+
+    class Coupable(FakeProcess):
+        def __init__(self):
+            lance.set()
+
+        def terminate(self):
+            coupe.set()
+
+        def wait(self):
+            coupe.wait(2)
+            return 1
+    player = AudioPlayer("carte", run_cmd=lambda cmd: Coupable())
+    player.play(b"\x00\x00" * 10, 16000)
+    assert lance.wait(2)
+    player.interrupt()
+    assert _wait_until(lambda: player._queue.unfinished_tasks == 0)
+    player.stop()
+    assert not caplog.records

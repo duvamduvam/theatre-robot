@@ -2116,6 +2116,33 @@ def test_pont_api_data_de_bout_en_bout(pont, monkeypatch, donnees_banc):
     asyncio.run(scenario())
 
 
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+def test_pont_un_disque_lent_ne_retient_pas_la_boucle(pont, monkeypatch, donnees_banc):
+    """La même boucle envoie le zéro de la conduite web."""
+    import threading
+    from aiohttp.test_utils import TestClient, TestServer
+    from didier_web import api_lecture
+
+    noeud = _creer_noeud(pont, monkeypatch, data_dir=str(donnees_banc))
+    fini = threading.Event()
+    lent = lambda *_: [{"attendu": fini.wait(5)}]  # noqa: E731
+    monkeypatch.setattr(api_lecture.lecture_donnees, "lister", lent)
+    monkeypatch.setattr(api_lecture.lecture_donnees, "bugs_joues", lent)
+    monkeypatch.setattr(api_lecture, "build_catalog", lent)
+
+    async def scenario():
+        async with TestServer(pont.build_app(noeud)) as serveur, TestClient(serveur) as client:
+            for url in ("/api/data?kind=sequence", "/api/bugs-joues", "/api/catalog"):
+                fini.clear()
+                demande = asyncio.create_task(client.get(url))
+                await asyncio.sleep(0.1)        # la boucle tourne pendant la lecture : c'est elle qui la libère
+                assert not demande.done(), url
+                fini.set()
+                assert await (await demande).json() == [{"attendu": True}], url
+
+    asyncio.run(scenario())
+
+
 # --- La page : panneau masqué, une seule voie d'écriture ---
 
 def test_scene_editeur_masque_par_defaut_dans_la_colonne_conversation():
