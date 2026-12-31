@@ -394,3 +394,14 @@ def test_jeu_node_publie_corps_etat_latche_et_ecoute_le_corps_sur_latche():
     assert 'getattr(self.sel, "rafraichir_corps", None)' in node
     from didier_jeu.relais import RelaisSeul
     assert getattr(RelaisSeul("x"), "rafraichir_corps", None) is None     # mode dégradé : rien de publié
+
+
+def test_suis_moi_il_se_dit_en_route_tant_que_le_suiveur_bat():
+    """T232 : « Suis-moi » coupe la route (verrou « route ») ; il se croyait arrêté en roulant derrière David."""
+    out = jouer_corps(fabriquer(pools={}), 0.0, 6.0, [
+        (0.0, scene), (1.0, lambda s, t: (s.sur_route_off(t), s.sur_route_state("off", t))),
+        (2.0, lambda s, t: s.suivi.recevoir("on", t))])
+    assert causes(out) == [(0.0, "en_route", "aucune"), (1.0, "arrete", "david_route_off"),
+                           (2.0, "en_route", "aucune"), (5.1, "arrete", "david_route_off")]   # muet 3 s : mort
+    dite = [c["phrase"] for t, c in corps(out) if t == 2.0]
+    assert dite[0].startswith("Tu suis David : il t'a demandé de le suivre.")

@@ -240,6 +240,7 @@ class Faits:
     ici: Ici = Ici()
     immobile_depuis_s: Optional[float] = None
     jeu: Optional[Jeu] = None
+    suit: bool = False              # T232 : le suiveur (follow_state, frais) conduit
 
 
 @dataclass(frozen=True)
@@ -278,7 +279,7 @@ INCONNU = EtatCorps(EMPECHE, AUCUNE, None, None, None, Ici(), PHRASE_INCONNU)
 # ---------------------------------------------------------------- la règle
 def etablir(f: Faits) -> EtatCorps:
     """Marche et UNIQUE cause, par priorité (spec §2) : source manquante -> INCONNU ; corps sûr
-    (verrou, puis zone) ; verrou de David (son genre) ; geste en cours (un ordre de David peut
+    (verrou, puis zone) ; suivi de David (`suit`) ; verrou de David (son genre) ; geste en cours (un ordre de David peut
     partir sur une reprise armée : il roule, il n'attend plus) ; reprise armée ; hors séance et à
     l'arrêt ; en route ; sinon arrêté sans cause connue (seul un go de David le relance).
     ValueError sur un genre de verrou ou une reprise hors contrat (erreur de l'écrivain)."""
@@ -292,6 +293,9 @@ def etablir(f: Faits) -> EtatCorps:
         marche, cause, qui = EMPECHE, cause_zone(f.corps_sur, f.immobile_depuis_s), QUI_PERSONNE
         if cause == CORPS_SUR_COINCE:
             qui = QUI_DAVID
+    elif f.suit:
+        # Avant le verrou : « Suis-moi » coupe la route, et tout STOP coupe le suivi. S'il suit, David l'a voulu depuis.
+        marche, cause, qui = EN_ROUTE, AUCUNE, None
     elif f.verrou is not None:
         if f.verrou not in VERROU_CAUSE:
             raise ValueError(f"genre de verrou hors contrat : {f.verrou!r}")
@@ -309,7 +313,7 @@ def etablir(f: Faits) -> EtatCorps:
         marche, cause, qui = ARRETE, SEANCE_NON_LANCEE, QUI_DAVID_CONSOLE
     else:
         marche, cause, qui = ARRETE, AUCUNE, QUI_DAVID
-    phrase = composer(marche, cause, repart, f.geste, f.ici, f.reprise_cible, f.jeu)
+    phrase = composer(marche, cause, repart, f.geste, f.ici, f.reprise_cible, f.jeu, suit=f.suit)
     return EtatCorps(marche, cause, qui, repart, f.geste, f.ici, phrase, f.jeu)
 
 
@@ -394,6 +398,7 @@ PHRASES_CAUSE = {
     SEANCE_NON_LANCEE: ("Tu es arrêté : la séance n'est pas lancée.",
                         "Tu ne bouges que si David te le demande."),
 }
+PHRASE_SUIT = "Tu suis David : il t'a demandé de le suivre."
 PHRASE_EN_ROUTE = "Tu roules sur ta route."
 PHRASE_GESTE = "Tu es en plein geste : {geste}."
 PHRASE_GESTE_SANS_DEMANDE = "Tu es en pleine manœuvre."
@@ -571,7 +576,7 @@ def _phrases_ici(ici: Ici, en_mouvement: bool) -> list:
 
 
 def composer(marche: str, cause: str, repart_dans_s: Optional[float] = None, geste: Optional[Geste] = None,
-             ici: Ici = Ici(), reprise_cible: Optional[str] = None, jeu: Optional[Jeu] = None) -> str:
+             ici: Ici = Ici(), reprise_cible: Optional[str] = None, jeu: Optional[Jeu] = None, suit: bool = False) -> str:
     """La phrase (spec §2) : une à PHRASES_MAX phrases, PHRASE_MAX_CHARS au plus. Ordre de
     priorité : l'état et sa cause, le bug EN COURS, le dernier geste fini, le bug fini ou coupé, l'objet sous
     Didier, les objets proches — ce qui déborde est retiré par la FIN, jamais coupé au milieu d'une phrase."""
@@ -584,7 +589,7 @@ def composer(marche: str, cause: str, repart_dans_s: Optional[float] = None, ges
         if phrases[-1] == REPART:
             phrases[-1] = REPART_SANS_DELAI if n is None else REPART.format(n=n)
     elif marche == EN_ROUTE:
-        phrases = [PHRASE_EN_ROUTE]
+        phrases = [PHRASE_SUIT if suit else PHRASE_EN_ROUTE]
     elif marche == GESTE:
         en_cours = geste is not None and geste.etat == GESTE_EN_COURS
         phrases = [PHRASE_GESTE.format(geste=geste_dit(geste.demande)) if en_cours else PHRASE_GESTE_SANS_DEMANDE]

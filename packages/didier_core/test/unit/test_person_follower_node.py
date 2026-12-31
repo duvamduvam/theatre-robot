@@ -626,7 +626,7 @@ def test_position_perimee_il_s_arrete_ignore_tout_le_monde_puis_se_coupe(suiveur
 
 def test_position_perimee_pendant_la_rotation_zero_franc_et_la_reprise_finit_par_un_zero(suiveur):
     _en_rotation(suiveur)
-    suiveur.horloge["ms"] += 2001
+    suiveur.horloge["ms"] += 501                            # cap plus vieux que 0,5 s : il ne tourne plus à l'aveugle
     suiveur._on_tick()
     suiveur._on_tick()
     assert _roues(suiveur) == [(0.0, 0.0)]
@@ -669,3 +669,115 @@ def test_follow_info_latche_dit_ce_qui_se_passe(suiveur):
     assert _infos(suiveur) == [
         "", "il se tourne vers toi", "il ne te voit pas", "il te suit", "il est assez près",
         "suivi coupé : STOP de la console", "refusé : le corps sûr n'est pas armé", ""]
+
+
+# ---------------------------------------------------------------- qui conduit, qui surveille, qui est figé
+def _conduire(noeud, topic, lin=0.0, ang=0.0):
+    twist = rclpy_factice.Twist()
+    twist.linear.x, twist.angular.z = lin, ang
+    noeud.abonnements[topic].rappel(twist)
+
+
+@pytest.mark.parametrize("topic, lin, ang", [
+    ("cmd_vel_remote", 0.0, 0.0),                           # manche armé, au centre : elle tient déjà les roues
+    ("cmd_vel_remote", 0.2, 0.0), ("cmd_vel_web", 0.1, 0.0), ("cmd_vel_web", 0.0, -0.2)])
+def test_david_reprend_la_conduite_le_suivi_ne_revient_pas_seul(suiveur, topic, lin, ang):
+    """T240 : masqué par le mux, il repartait 0,5 s après le relâchement."""
+    _en_suivi(suiveur)
+    _conduire(suiveur, topic, lin, ang)
+    _tick(suiveur, 5)
+    assert _roues(suiveur) == [(0.0, 0.0)]
+    assert _infos(suiveur)[-1] == "suivi coupé : tu as repris la conduite"
+    _conduire(suiveur, topic, lin, ang)
+    suiveur.horloge["ms"] += 500
+    _recevoir(suiveur, "follow", '"on"')                    # il conduit encore
+    assert _etats(suiveur) == ["off"]
+    assert _infos(suiveur)[-1] == "refusé : tu conduis à la main"
+    suiveur.horloge["ms"] += 1
+    _recevoir(suiveur, "follow", '"on"')
+    assert _etats(suiveur) == ["off", "on"]
+
+
+def test_le_zero_du_pont_web_n_est_pas_une_conduite(suiveur):
+    _en_suivi(suiveur)
+    _conduire(suiveur, "cmd_vel_web")
+    _tick(suiveur)
+    assert _etats(suiveur) == []
+
+
+PRESENCE = ("jeu/console", '{"presence": true}')
+
+
+def test_page_perdue_3_s_coupe_le_suivi(suiveur):
+    """T235 : pont web mort, il ne peut plus envoyer `follow off`."""
+    _en_suivi(suiveur)
+    _recevoir(suiveur, *PRESENCE)
+    _tick(suiveur, 30)
+    assert _etats(suiveur) == []                            # 3,0 s
+    _tick(suiveur)
+    assert _etats(suiveur) == ["off"]
+    assert _infos(suiveur)[-1] == "suivi coupé : plus aucune page ne le surveille"
+    _recevoir(suiveur, *PRESENCE)                           # elle revient : rien ne repart
+    _tick(suiveur, 3)
+    assert _etats(suiveur) == ["off"]
+
+
+def test_page_fermee_avant_le_depart_ne_surveille_pas_ce_suivi(suiveur):
+    _recevoir(suiveur, *PRESENCE)
+    suiveur.horloge["ms"] += 3001
+    _en_suivi(suiveur)
+    _tick(suiveur, 40)
+    assert _etats(suiveur) == []
+
+
+def test_page_ouverte_avant_le_depart_le_surveille(suiveur):
+    _recevoir(suiveur, *PRESENCE)
+    _en_suivi(suiveur)                                      # 0,3 s
+    _tick(suiveur, 27)
+    assert _etats(suiveur) == []
+    _tick(suiveur)
+    assert _etats(suiveur) == ["off"]
+
+
+@pytest.mark.parametrize("ms, etats", [(2000, []), (2001, ["off"])])
+def test_fige_plus_de_2_s_il_se_coupe_au_degel(suiveur, ms, etats):
+    """T236 : pendant le gel, un STOP a pu être évincé de sa file."""
+    _en_suivi(suiveur)
+    suiveur.horloge["ms"] += ms
+    _placer(suiveur)
+    _personne_loin(suiveur)
+    suiveur._on_tick()
+    assert _etats(suiveur) == etats
+
+
+def test_un_noeud_ancien_n_est_pas_dit_fige_a_son_premier_suivi(suiveur):
+    suiveur.horloge["ms"] = 60000
+    _en_suivi(suiveur)
+
+
+@pytest.mark.parametrize("ordre", ["off", "on", '{"azimut": 0.2}'])
+def test_une_designation_venue_d_ailleurs_coupe_le_suivi(suiveur, ordre):
+    """T237 : « regard libre » ou « c'est moi » relâchait la personne, le suivi continuait."""
+    _en_suivi(suiveur)
+    _recevoir(suiveur, "designate", DEVANT)                 # l'écho de la sienne
+    _tick(suiveur)
+    assert _etats(suiveur) == []
+    _recevoir(suiveur, "designate", ordre)
+    assert _etats(suiveur) == ["off"]
+
+
+def test_l_echo_de_sa_coupure_ne_coupe_pas_le_suivi_d_apres(suiveur):
+    _en_suivi(suiveur)
+    _recevoir(suiveur, "follow", '"off"')                   # publie `designate` off
+    _recevoir(suiveur, "follow", '"on"')
+    _recevoir(suiveur, "designate", DEVANT)
+    _recevoir(suiveur, "designate", "off")
+    assert _etats(suiveur) == ["off", "on"]
+
+
+def test_l_etat_est_republie_chaque_seconde(suiveur):
+    from theatre_contrats import suivi
+    assert suivi.PEREMPTION_S == 3.0
+    _en_suivi(suiveur)
+    next(m for m in suiveur.minuteurs if m.periode == 1.0).rappel()
+    assert _etats(suiveur) == ["on"]

@@ -73,6 +73,14 @@ class FaultRelay:
         # d'un ordre précédent ne doivent pas resurgir sous un autre régime.
         self._queue.clear()
 
+    def purger(self) -> List[Any]:
+        """Le conducteur se retire (route coupée) : ses ordres retardés ne se mêlent pas à ceux du
+        suivant (T233). Un zéro prend leur place."""
+        if not self._queue:
+            return []
+        self._queue.clear()
+        return [ZERO]
+
     def _revert(self, reason: str) -> None:
         self._op = "pass"
         self._params = {}

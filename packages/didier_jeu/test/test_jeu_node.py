@@ -67,3 +67,10 @@ def test_l_etat_de_l_impro_bat_meme_sans_rien_de_neuf(noeud, monkeypatch):
         monkeypatch.setattr(time, "monotonic", lambda t=depart + ecoule: t)
         noeud.minuteurs[0].rappel()
     assert etats_impro(noeud) == [("off", "demarrage"), ("off", "demarrage")]
+
+
+def test_t232_follow_state_latche_arrive_au_selecteur(noeud):
+    abo = noeud.abonnements["follow_state"]
+    assert (abo.qos.depth, abo.qos.durability) == (1, "TRANSIENT_LOCAL")
+    abo.rappel(rclpy_factice.StringTime(msg="on", time=0, anim=False))      # brut, comme person_follower
+    assert noeud.sel.suivi.suit(time.monotonic())

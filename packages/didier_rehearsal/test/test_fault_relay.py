@@ -120,3 +120,13 @@ def test_file_de_retard_videe_au_changement_et_a_la_revocation():
     s.process("ancien", 100)
     s.process("x", 1000)                             # expiration -> revert
     assert s.op == "pass" and len(s._queue) == 0
+
+
+def test_route_coupee_les_ordres_retardes_deviennent_un_zero():
+    """T233 : ils se mêlaient 1,5 s à ceux du suivi de personne."""
+    r = _relay("delay", {"delay_ms": 300})
+    r.process("a", 100)
+    r.process("b", 200)
+    assert r.purger() == [ZERO]
+    assert r.purger() == [] and r.tick(900) == []
+    assert r.op == "delay"                       # la panne, elle, continue

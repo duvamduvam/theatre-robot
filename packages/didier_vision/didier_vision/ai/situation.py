@@ -122,6 +122,8 @@ class SituationBoard:
         etat = self._corps[0]
         if self.sur_sa_route() and not self.moving() and etat.cause == corps_etat.AUCUNE:
             return False
+        if self._route_quittee and etat.marche == corps_etat.EN_ROUTE:
+            return False      # il suit David (T232) : tout geste serait refusé
         return etat.marche != corps_etat.EMPECHE and etat.cause in CAUSES_JOUABLES
 
     def set_poi(self, poi: str, event: str, now_s: float) -> None:

@@ -11,6 +11,7 @@
 // deux états, sur reste_ms. Le journal arrive par le flux (une ligne par message).
 
 const JEU_JOURNAL_MAX = 20;
+const SUIVEUR_MUET_S = 3;       // theatre_contrats.suivi.PEREMPTION_S (égalité gravée en test)
 const JEU_PRESENCE_MS = 500;   // battement « presence » : 2 Hz (spec A1 §4)
 const JAUGES = [["ennui", "ennui"], ["curiosite", "curiosité"], ["lubie", "lubie"],
                 ["fatigue", "fatigue"], ["pression_route", "pression de route"]];
@@ -85,8 +86,12 @@ function afficherJeu(msg) {
   afficherImpro(lireJson(valeurTopic(msg.topics, "jeu/impro_state")));
   afficherPaire(msg.jeu_paire);
   suivreStopJeu(brutIntention);
-  suivreSuivi(valeurTopic(msg.topics, "follow_state"));
-  $("suivi-info").textContent = valeurTopic(msg.topics, "follow_info") || "";   // le texte de person_follower, tel quel
+  // Republié chaque seconde : trop vieux, le suiveur est mort, son dernier « on » ne vaut plus rien (T236).
+  const suiveur = msg.topics.follow_state;
+  const suiveurMuet = Boolean(suiveur) && suiveur.age_s > SUIVEUR_MUET_S;
+  suivreSuivi(suiveurMuet ? null : valeurTopic(msg.topics, "follow_state"));
+  // Le texte de person_follower, tel quel.
+  $("suivi-info").textContent = suiveurMuet ? "le suiveur ne répond plus" : valeurTopic(msg.topics, "follow_info") || "";
   const brutObjets = valeurTopic(msg.topics, "rehearsal/objects");
   if (brutObjets !== null && brutObjets !== jeu.objets) {
     jeu.objets = brutObjets;

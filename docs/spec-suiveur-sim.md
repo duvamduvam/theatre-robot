@@ -150,6 +150,20 @@ le corps sûr ne changent pas ; ils gardent tous leurs refus et toutes leurs cou
 « Stop » puis « suis-moi » tapés pendant la même réplique : l'arrêt part à sa réception, puis le suivi part quand « suis-moi » est servi (l'ordre est donné après l'arrêt, T231). Accepté en sim :
 un suivi lancé à la voix sans page ouverte ; il se coupe toujours après 10 s sans David. À reprendre avant le vrai robot.
 
+## 3 quater. Rien ne repart seul, personne ne se trompe d'état (31/12)
+
+1. **David reprend la conduite** (T240) : tout ordre de `cmd_vel_remote`, ou un ordre non nul de `cmd_vel_web`, coupe le suivi ;
+   « Suis-moi » est refusé tant qu'il conduit (0,5 s). Le mux masquait le suivi, qui repartait seul au relâchement.
+2. **Page perdue** (T235) : le battement de la page (`jeu/console`, 2 Hz) absent 3 s coupe le suivi. Sans aucun battement au départ
+   (suivi lancé à la voix, page fermée), il est accepté : sim seulement, à reprendre avant le vrai robot.
+3. **Suiveur figé plus de 2 s** (T236) : il se coupe au dégel. **Suiveur mort** : `follow_state` est republié chaque seconde ; vieux de
+   3 s, la page dit « le suiveur ne répond plus » et `corps/etat` ne dit plus qu'il suit.
+4. **Personne libérée par un autre** (T237) : un `designate` qui n'est pas le sien coupe le suivi. « Suis-moi » après « c'est moi »
+   désigne de nouveau David, d'après sa position : voulu.
+5. **Rotation à l'aveugle** (T240) : cap de Didier plus vieux que 0,5 s, il ne tourne plus (2 s avant).
+6. **Il sait qu'il suit** (T232) : `corps/etat` dit `en_route`, « Tu suis David », et aucun geste n'est proposé.
+7. **Panne « retard »** (T233) : route coupée, les ordres retardés sont jetés et remplacés par un zéro.
+
 ## 4. Tout au clavier
 
 - **Entrée** hors d'un champ : le curseur va dans le champ de texte (onglet ouvert s'il le faut).
