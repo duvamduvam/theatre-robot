@@ -450,6 +450,8 @@ class PersonTrackerNode(Node):
     def _on_timer(self) -> None:
         if not self._sync_camera():
             return  # coupée (ou en cours de réouverture) : AUCUNE publication
+        # T307 : la date de l'IMAGE, prise avant la lecture ; l'inférence peut durer, elle ne rajeunit pas la personne.
+        stamp = self.get_clock().now().to_msg()
         frame = self._read_frame()
         if frame is None:
             return
@@ -466,8 +468,6 @@ class PersonTrackerNode(Node):
         if result is None:
             # Silence = personne perdue (contrat ARCHITECTURE.md) : ne rien publier.
             return
-
-        stamp = self.get_clock().now().to_msg()
 
         msg = PointStamped()
         msg.header.stamp = stamp

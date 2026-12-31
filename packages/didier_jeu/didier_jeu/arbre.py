@@ -8,7 +8,8 @@ Racine = sélecteur de PRIORITÉS (le premier enfant qui réussit gagne) :
                       regards permis. Le relais lui-même est fait À LA
                       RÉCEPTION, jamais dans l'arbre ni pondéré
                       (selecteur.relayer_stop / relayer_go) ;
-  2. superviseur absent (mode « exigeant » seulement) : aucun déplacement ;
+  2. superviseur absent (mode « exigeant » seulement) : aucun déplacement (celui qui roule :
+                      Selecteur._superviseur_perdu) ;
   3. action engagée : on la finit — seule une offre de valeur >=
                       engagement.seuil_rupture peut l'interrompre, et jamais un
                       ORDRE de David engagé (lot S1) ;

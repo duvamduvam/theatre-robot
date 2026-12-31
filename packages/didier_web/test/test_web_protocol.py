@@ -2116,6 +2116,33 @@ def test_pont_api_data_de_bout_en_bout(pont, monkeypatch, donnees_banc):
     asyncio.run(scenario())
 
 
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+def test_pont_un_disque_lent_ne_retient_pas_la_boucle(pont, monkeypatch, donnees_banc):
+    """La même boucle envoie le zéro de la conduite web."""
+    import threading
+    from aiohttp.test_utils import TestClient, TestServer
+    from didier_web import api_lecture
+
+    noeud = _creer_noeud(pont, monkeypatch, data_dir=str(donnees_banc))
+    fini = threading.Event()
+    lent = lambda *_: [{"attendu": fini.wait(5)}]  # noqa: E731
+    monkeypatch.setattr(api_lecture.lecture_donnees, "lister", lent)
+    monkeypatch.setattr(api_lecture.lecture_donnees, "bugs_joues", lent)
+    monkeypatch.setattr(api_lecture, "build_catalog", lent)
+
+    async def scenario():
+        async with TestServer(pont.build_app(noeud)) as serveur, TestClient(serveur) as client:
+            for url in ("/api/data?kind=sequence", "/api/bugs-joues", "/api/catalog"):
+                fini.clear()
+                demande = asyncio.create_task(client.get(url))
+                await asyncio.sleep(0.1)        # la boucle tourne pendant la lecture : c'est elle qui la libère
+                assert not demande.done(), url
+                fini.set()
+                assert await (await demande).json() == [{"attendu": True}], url
+
+    asyncio.run(scenario())
+
+
 # --- La page : panneau masqué, une seule voie d'écriture ---
 
 def test_scene_editeur_masque_par_defaut_dans_la_colonne_conversation():
@@ -2402,7 +2429,8 @@ console.log(JSON.stringify(traces));"""
     assert _jouer_js(script) == [
         ["ws", {"type": "scene_stop"}],
         ["saisie", "jeu/console", {"cmd": "go", "presence": True}],
-        ["attente", "btn-stop"]]
+        ["attente", "btn-stop"],
+        ["ws", {"type": "scene_stop"}]]         # sans la main aussi
 
 
 @pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : scene_led.js non joué")
@@ -2523,13 +2551,53 @@ def test_pont_stop_un_envoi_qui_leve_n_empeche_ni_les_suivants_ni_l_ack(pont, mo
 
 
 @pytest.mark.parametrize("bouton", ["stop_all", "scene_stop"])
-def test_pont_stop_refuse_en_lecture_seule_rien_ne_part(pont, monkeypatch, bouton):
+def test_pont_stop_part_sans_la_main_mais_pas_sans_authentification(pont, monkeypatch, bouton):
+    """Relecture du 31/12 : un Wi-Fi calé 3 s fait perdre la main, jamais le STOP."""
     noeud, ws = _stop(pont, monkeypatch, rehearsal_enabled=True)
     noeud.sessions.authenticate("c2", token=None, now_s=0.0)   # c1 garde la main
     ordre = _espionner(noeud, monkeypatch)
+    _appuyer(pont, noeud, ws, bouton, client="inconnu")
+    assert ordre == [] and ws.envoyes == [pont.build_err(pont.ERR_LECTURE_SEULE)]
     _appuyer(pont, noeud, ws, bouton, client="c2")
-    assert ordre == []
-    assert ws.envoyes == [pont.build_err(pont.ERR_LECTURE_SEULE)]
+    assert ordre == dict(BOUTONS_STOP)[bouton]
+
+
+def test_pont_le_stop_de_la_telecommande_coupe_la_conduite_web(pont, monkeypatch):
+    noeud, _ws = _stop(pont, monkeypatch)
+    ordre = _espionner(noeud, monkeypatch)
+    horloge = [10.0]
+    monkeypatch.setattr(pont.time, "monotonic", lambda: horloge[0])
+    noeud.on_drive_received(1.0, 0.0, 10.0)
+    ordre.clear()
+    message = types.SimpleNamespace(msg='{"cmd": "stop"}', time=0)
+    noeud.abonnements["jeu/console"].rappel(message)
+    assert ordre == [("cmd_vel_web", (0.0, 0.0))]
+    for k in range(1, 20):                              # manette restée poussée, 15 Hz
+        noeud.on_drive_received(1.0, 0.0, 10.0 + k * 0.066)
+    assert ordre == [("cmd_vel_web", (0.0, 0.0))]
+    noeud.on_drive_received(1.0, 0.0, 12.0)             # lâchée, puis reprise
+    assert len(ordre) == 2 and ordre[1][1][0] > 0
+
+
+@pytest.mark.parametrize("texte", ["[" * 100000, "1" * 5000, '{"brightness": 1' + "0" * 400 + "}", '"\\ud800"', '{"v": NaN}'],
+                         ids=["imbrique", "entier_geant", "hors_flottant", "surrogat", "nan"])
+@pytest.mark.parametrize("topic", ["chat_transcript", "robot_lights", "face", "corps/etat", "ticket"])
+def test_pont_aucun_texte_recu_ne_tue_le_fil_ros(pont, monkeypatch, tmp_path, topic, texte):
+    noeud = _creer_noeud(pont, monkeypatch, tickets_dir=str(tmp_path))
+    noeud.abonnements[topic].rappel(types.SimpleNamespace(msg=texte, time=0))
+
+
+def test_pont_un_nan_recu_ne_fige_pas_la_page(pont, monkeypatch):
+    noeud = _creer_noeud(pont, monkeypatch)
+    noeud.abonnements["corps/etat"].rappel(types.SimpleNamespace(msg='{"v": [NaN, 1e999, 2.5, "a"]}', time=0))
+    assert noeud.snapshot_topics()["corps/etat"]["msg"] == {"v": [None, None, 2.5, "a"]}
+
+
+def test_pont_un_apercu_qui_leve_ne_tue_pas_le_fil_ros(pont, monkeypatch):
+    noeud = _creer_noeud(pont, monkeypatch)
+    noeud.apercu_lumieres.recevoir = lambda *a: float("vite")
+    noeud.abonnements["robot_lights"].rappel(types.SimpleNamespace(msg='"rouge"', time=0))
+    assert noeud.last_topics["robot_lights"]["msg"] == "rouge" and len(_erreurs(noeud)) == 1
 
 
 @pytest.mark.parametrize("bouton", ["stop_all", "scene_stop"])
@@ -2611,3 +2679,108 @@ def test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues(pont, monkeypat
                       ("sono/relais", "stop")]
     assert ws.envoyes == [{"type": "ack", "topic": "stop_all", "rates": []}]
 
+
+
+# --- Revue externe du 31/12 : STOP et conduite, plafonds, écriture périmée, client lent ----
+def test_stop_puis_manette_restee_poussee_ne_roule_pas(pont, monkeypatch):
+    """5.1 : la page continue d'émettre à 15 Hz après le STOP ; rien ne repart avant 0,3 s de silence."""
+    noeud = _creer_noeud(pont, monkeypatch, drive_enabled=True)
+    envoyes = []
+    noeud.publish_twist = lambda lin, ang: envoyes.append((lin, ang))
+    noeud.on_drive_received(1.0, 0.0, 10.0)
+    assert envoyes.pop()[0] > 0
+    monkeypatch.setattr(pont.time, "monotonic", lambda: 10.0)
+    commandes = sys.modules["didier_web.commandes_ws"]
+    commandes._envoyer_stop(noeud, [])
+    assert envoyes == [(0.0, 0.0)]
+    noeud.on_drive_received(0.0, 0.0, 10.01)        # le zéro que la page envoie avec son STOP ne lève rien
+    for i in range(1, 60):
+        noeud.on_drive_received(1.0, 0.0, 10.0 + i * 0.066)
+    assert set(envoyes) == {(0.0, 0.0)}
+    noeud.on_drive_received(1.0, 0.0, 10.0 + 59 * 0.066 + 0.31)     # lâchée, puis reprise
+    assert envoyes[-1][0] > 0
+
+
+@pytest.mark.parametrize("plafond", [float("nan"), float("inf"), -0.3, 0.0])
+def test_un_plafond_non_fini_ou_negatif_refuse_le_pilotage(pont, monkeypatch, plafond):
+    noeud = _creer_noeud(pont, monkeypatch, drive_enabled=True, max_linear=plafond)
+    assert noeud.drive_enabled is False and noeud.twist_pub is None
+
+
+def test_un_battement_trop_tard_ne_ressuscite_pas_l_ecriture():
+    """5.5 : battement à 3,9 s, contrôle à 4 s : l'écriture devait tomber à 3 s."""
+    sessions = web_protocol.SessionManager("")
+    sessions.authenticate("c1", None, 0.0)
+    assert sessions.heartbeat("c1", 3.0) is True
+    assert sessions.heartbeat("c1", 6.9) is False
+    assert sessions.check_timeouts(7.0) == "c1"
+
+
+def test_un_client_qui_ne_lit_plus_est_coupe(pont, monkeypatch):
+    """5.5 : sans délai, il bloquait la boucle qui publie « perte d'écriture -> Twist nul »."""
+    diffusion = sys.modules["didier_web.diffusion_ws"]
+    monkeypatch.setattr(diffusion, "ENVOI_MAX_S", 0.02)
+    coupes = []
+
+    class Lent:
+        closed = False
+        _req = types.SimpleNamespace(transport=types.SimpleNamespace(abort=lambda: coupes.append(1)))
+
+        async def send_json(self, _payload):
+            await asyncio.sleep(3600)
+    vif = _ClientFactice()
+
+    async def scenario():
+        await asyncio.wait_for(diffusion._broadcast({"clients": {"a": Lent(), "b": vif}}, {"type": "state"}), 2)
+    asyncio.run(scenario())
+    assert coupes == [1] and vif.recus == [{"type": "state"}]
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : app.js non joué")
+def test_page_apres_stop_la_manette_doit_revenir_au_repos():
+    source = (PACKAGE_WEB / "static" / "app.js").read_text(encoding="utf-8")
+    fonction = source[source.index("function consignePilotage()"):source.index("function lireManette()")]
+    stop = source[source.index('$("btn-stop-contenus")'):source.index("// --- Système (double")]
+    script = """
+    const drive = { padActive: false, attendRelache: false };
+    let manche = { x: 1, z: 0 };
+    function lireManette() { return manche; }
+    let presser; const $ = () => ({ addEventListener: (_e, f) => { presser = f; } });
+    const envoyer = () => {}; const arreterPilotage = () => {};
+    %s
+    %s
+    const vus = [consignePilotage()];
+    presser();
+    vus.push(consignePilotage(), consignePilotage());
+    manche = null; vus.push(consignePilotage());
+    manche = { x: 1, z: 0 }; vus.push(consignePilotage());
+    console.log(JSON.stringify(vus));
+    """ % (fonction, stop)
+    sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    assert json.loads(sortie.stdout) == [{"x": 1, "z": 0}, None, None, None, {"x": 1, "z": 0}]
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : commun.js non joué")
+def test_page_un_flux_video_fini_est_dit_et_redemande():
+    """5.13 : la dernière image d'une caméra morte restait affichée comme vivante."""
+    source = (PACKAGE_WEB / "static" / "commun.js").read_text(encoding="utf-8")
+    code = source[source.index("const FLUX_RETRY_MS"):source.index("// --- Vidéo (flux MJPEG /video)")]
+    script = """
+    const minuteurs = []; let n = 0;
+    globalThis.setInterval = () => 0; globalThis.clearInterval = () => {};
+    globalThis.setTimeout = (f, ms) => { minuteurs.push({ id: ++n, f, ms }); return n; };
+    globalThis.clearTimeout = (id) => { const i = minuteurs.findIndex((m) => m.id === id);
+                                        if (i >= 0) { minuteurs.splice(i, 1); } };
+    const ecoutes = {}; const srcs = [];
+    const img = { naturalWidth: 640, addEventListener: (e, f) => { ecoutes[e] = f; }, set src(u) { srcs.push(u); } };
+    const placeholder = { hidden: false };
+    const $ = (id) => (id === "img" ? img : placeholder);
+    %s
+    creerFluxMjpeg("img", "p", () => "/video").charger();
+    ecoutes.load(); ecoutes.load();
+    const vu = [placeholder.hidden, minuteurs.map((m) => m.ms), srcs.length];
+    minuteurs[0].f();
+    console.log(JSON.stringify([vu, placeholder.hidden, minuteurs.length, srcs.length]));
+    """ % code
+    sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    assert json.loads(sortie.stdout) == [[True, [3000], 1], False, 0, 2]

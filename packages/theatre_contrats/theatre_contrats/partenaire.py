@@ -26,6 +26,8 @@ Python PUR, stdlib seulement.
 import json
 import math
 
+from theatre_contrats import stringtime
+
 # Identifiant de l'objet au tableau : pas de préfixe « carte/ » (la régie y chercherait un POI).
 ID = "partenaire"
 # « Rejoins-moi », « viens vers moi » : le LLM le désigne aussi ainsi.
@@ -64,7 +66,7 @@ def _fini(v, nom):
 
 def _objet_json(texte) -> dict:
     try:
-        brut = json.loads(texte)
+        brut = stringtime.loads(texte)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"JSON illisible : {texte!r:.80}") from exc
     if not isinstance(brut, dict):

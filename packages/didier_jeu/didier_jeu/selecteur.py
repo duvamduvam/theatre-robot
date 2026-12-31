@@ -165,6 +165,7 @@ REVIENS_ATTENTE_MAX_S = 5.0
 REPRISE_GOTO_MAX_S = 2.0
 # Deux messages venus de deux topics ne se croisent pas au-delà (coupure « muet » et go, ou état de la route, T274).
 CROISE_MAX_S = 2.0
+SANS_SUPERVISEUR = "sans_superviseur"
 # Angle sous lequel « se tourner vers » une piste est inutile avant d'avancer (°).
 ANGLE_MIN_TOURNER_DEG = 5.0
 # Actions dont l'effet est une séquence : animation_state dit leur fin.
@@ -190,6 +191,7 @@ class Engagement:
     etapes: List[dict] = field(default_factory=list)   # chat_move restants (approcher)
     accuse: bool = False              # route_state « goto » vu pour l'étape en cours
     t_etape: float = 0.0
+    t_vue: float = 0.0                # approche : dernier tick où la personne était vue pendant qu'il avance
     anim_vue: int = 0                 # fois où animation_state a montré NOTRE séquence ; 2 : un autre l'a relancée
     remplacee: Optional[str] = None   # geste composé : l'expression à lui dont il prend la place, jusqu'à l'état suivant
     stop_envoye: bool = False         # lubie, bug joué ou geste composé en route : son arrêt est demandé (pivot, halte ou « stop »)
@@ -417,6 +419,8 @@ class Selecteur:
             if origine == DAVID:
                 if genre is None:
                     self._repondre(valeur, "accepted")
+                elif genre == SANS_SUPERVISEUR:
+                    self._repondre(valeur, "dropped", SANS_SUPERVISEUR)
                 else:
                     self._repondre(valeur, "dropped", "arrete", verrou=genre)
             return
@@ -901,9 +905,17 @@ class Selecteur:
         """L'issue de l'étape engagée."""
         resultat = payload.get("result") if isinstance(payload, dict) else None
         if resultat == "arrived" and e.etapes:
-            piste = self.pistes.courante(now)       # il s'est tourné : la personne a pu venir à lui, ou partir
-            if piste is not None and piste.id == e.candidat.cible and self._assez_loin(piste):
+            # Il s'est tourné : la personne a pu venir à lui ou partir, David couper la route, la page se fermer.
+            if self._superviseur_perdu(now):
+                return
+            arret = self._refus_deplacement(now, ordre=True)
+            refus = arret or self._refus_approche(e.candidat.cible, now)
+            if refus is None:
                 self._etape_suivante(e, now)
+                return
+            self._journal("refus", f"tourné vers {e.candidat.cible}, il n'avance pas : {refus}", source="jeu", cible=e.candidat.cible)
+            if arret is not None:
+                self._annuler(now, arret)        # la reprise est tombée avec le verrou
                 return
         # La reprise après le déplacement (le sien ou un geste de la bouche) s'arme dans _finir.
         raison = payload.get("reason") if isinstance(payload, dict) else None
@@ -1282,6 +1294,9 @@ class Selecteur:
             self._journal("refus", "« go » dit à Didier, mais David a coupé la route : elle se relance par la "
                           "route (ou le GO console)", source=source, origine=origine)
             return VERROU_ROUTE
+        if source != "console" and self.superviseur_absent():
+            self._journal("refus", "« go » dit à Didier, mais personne ne surveille (page fermée)", source=source, origine=origine)
+            return SANS_SUPERVISEUR
         self.verrou = None
         self.bugs.go()
         self.reprise = None
@@ -1294,15 +1309,19 @@ class Selecteur:
         return None
 
     def _ignorer(self, cible: Optional[str], now: float) -> None:
+        dite = cible
         cible = cible or self.courante[1] or (self.en_cours.candidat.cible if self.en_cours else None)
         if cible is not None:
             self.ignores[cible] = now + self.r.get("console.ignore_s")
             self.offres.tuer_cible(cible)
+        pivot = self.impro.pivot_de_lubie() and (dite is None or cible == self.reprise["cible"])     # sans cible, même s'il regarde quelqu'un
+        if pivot:
+            self.envoyer_stop(DIDIER, now)      # il survit à son engagement : _arreter_sans_suivi ne le voit pas
         e = self.en_cours
         if e is not None and (cible is None or e.candidat.cible == cible):
             (self._arreter_son_trajet if self._son_trajet() else self._annuler)(now, f"David dit d'ignorer {cible or 'ça'}")
         # Reprise armée : « ignore » (sans cible, ou sur la cible de l'arrêt) la coupe.
-        if self.reprise is not None and cible in (None, self.reprise["cible"]):
+        if self.reprise is not None and (pivot or cible in (None, self.reprise["cible"])):
             self._desarmer_reprise("David dit d'ignorer")
         self._journal("console", f"David : ignorer {cible or 'ça'} pendant {self.r.get('console.ignore_s'):g} s",
                       cmd="ignore", cible=cible)
@@ -1369,10 +1388,7 @@ class Selecteur:
         refus = self._refus_deplacement(now, ordre=True)
         piste = self.pistes.courante(now)
         if refus is None and o["action"] == "approcher":
-            if piste is None or piste.id != o["cible"]:
-                refus = f"il ne voit plus {o['cible']}"
-            elif not self._assez_loin(piste):
-                refus = f"déjà trop près de {o['cible']}"
+            refus = self._refus_approche(o["cible"], now)
         if refus:
             self._journal("refus", f"{o['pourquoi']} — impossible : {refus}", source="console", cmd=o["cmd"],
                           cible=o["cible"])
@@ -1434,6 +1450,24 @@ class Selecteur:
         """Garde de distance de toute approche : hauteur de boîte < hauteur_max."""
         return piste.hauteur < self.r.get("approche.hauteur_max")
 
+    def _refus_approche(self, cible: Optional[str], now: float) -> Optional[str]:
+        """Pourquoi il ne peut pas avancer vers cette piste (None = il peut) : plus vue, une autre, ou trop près."""
+        piste = self.pistes.courante(now)
+        if piste is None or piste.id != cible:
+            return f"il ne voit plus {cible}"
+        return None if self._assez_loin(piste) else f"déjà trop près de {cible}"
+
+    def _approche_a_couper(self, e: Engagement, now: float) -> Optional[str]:
+        """Pendant qu'il avance vers quelqu'un : trop près, tout de suite ; plus vu, au-delà du trou qu'une piste comble seule."""
+        if e.candidat.action != "approcher" or e.etape is None or e.etape.get("cmd") != "avancer":
+            return None
+        refus, piste = self._refus_approche(e.candidat.cible, now), self.pistes.courante(now)
+        if refus is None or (piste is not None and piste.id == e.candidat.cible):
+            e.t_vue = now
+            return refus
+        trou = self.r.get("pistes.nouvelle_apres_s") - self.r.get("pistes.perte_s")     # la piste a déjà tenu perte_s sans boîte
+        return refus if now - max(e.t_vue, e.t_etape) > trou else None
+
     def _piste_regardee(self, now: float) -> Optional[str]:
         p = self.pistes.courante(now)
         if p is None:
@@ -1493,6 +1527,7 @@ class Selecteur:
     def tick(self, now: float) -> Optional[Decision]:
         self._now = now
         self._decision_tick = None
+        self._superviseur_perdu(now)
         self.impro.veiller(now)
         dt = 0.0 if self._t_prec is None else max(0.0, now - self._t_prec)
         self._t_prec = now
@@ -1524,6 +1559,23 @@ class Selecteur:
         self._reaction(now)
         return self._decision_tick
 
+    def _superviseur_perdu(self, now: float) -> bool:
+        """Superviseur exigé, disparu pendant un déplacement (toute origine, sa route seule, pivot d'une lubie et
+        « reviens » en attente compris) : un « stop » de David, un seul. Son retour ne relance rien, seul le go de David. -> True s'il vient de partir."""
+        self._now, e = now, self.en_cours       # hors du tick aussi (_issue)
+        if not self.superviseur_absent():
+            return False
+        if self.reprise is not None:        # revenue, la page ne le relance pas
+            self._desarmer_reprise("personne ne surveille (page fermée)")
+        sur_sa_route = not self.verrou_david and (self._faits_bug().en_route or self._go_recent(now))
+        if not (sur_sa_route or self._arret_reviens or self.ordres.en_vol() or (e is not None and e.candidat.deplacement)):
+            return False
+        self._issue_geste(corps_etat.GESTE_ABANDONNE, "sans_superviseur", None, now)
+        self.relayer_stop(DAVID, "superviseur", now)
+        self._journal("superviseur", "personne ne surveille plus (page fermée) pendant un déplacement → comme un "
+                      "« stop » de David")
+        return True
+
     def _expirer(self, now: float) -> None:
         self.ignores = {c: fin for c, fin in self.ignores.items() if fin > now}
         if self.joue_avec is not None and now >= self.joue_avec["fin"]:
@@ -1541,6 +1593,11 @@ class Selecteur:
         coupe = self.gestes.arret(now, self.bugs, self._faits_bug(), self.impro.allumee) if action == geste.ACTION else None
         if coupe is not None:
             self._annuler(now, f"{geste.MARQUEUR} {'coupé' if e.lance else 'annulé'} : {coupe[1]}")
+            return
+        refus = self._approche_a_couper(e, now)
+        if refus is not None:                       # _arreter_sans_suivi arrête ce qui roule, à ce même tick
+            self._journal("refus", f"en avançant vers {e.candidat.cible} : {refus} → il s'arrête", source="jeu", cible=e.candidat.cible)
+            self._annuler(now, refus)
             return
         attend = self.gestes.attend
         if attend is not None:
@@ -1721,7 +1778,9 @@ class Selecteur:
         b, e = self.bugs.a_la_main(now), self.en_cours
         if b is None or (e is not None and e.lance):
             return
-        raison = "David l'a arrêté : son go d'abord" if self.bugs.arrete_par_david else (
+        raison = "son corps est verrouillé par sécurité" if self._corps_verrouille() else (
+            "personne ne surveille (page fermée)" if self.superviseur_absent() else
+            "David l'a arrêté : son go d'abord" if self.bugs.arrete_par_david else
             "le curseur de vitesse est à 0" if self.bugs.curseur_a_zero else
             self.bugs.cause_coupe if self.bugs.interrompu() else
             bug.ROUES_RETENUES if self._faits_bug().retenu else None)

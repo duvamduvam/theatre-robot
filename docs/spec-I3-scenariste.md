@@ -466,7 +466,7 @@ IMPRO en plein trajet. **Vrai robot** : pas de régisseur, donc sans effet, inch
 - **Vision** : « personne » n'est donnée que si quelqu'un est en vue. À l'arrivée, l'objet est relu dans le tableau : au départ, il était à 6 m.
   Une fois parti, un `corps/etat` qui ne dit plus ce trajet ferme la direction.
 - **`personne`** : il se tourne, puis avance. Avant d'avancer, la piste est relue : perdue, ou plus `_assez_loin`, il s'arrête là, fin
-  normale avec sa reprise. Vaut pour toute approche, celle de sa curiosité et le « va là » de la console compris.
+  normale avec sa reprise. Verrou de David (Route OFF pendant le pivot) : abandonné, sans reprise (31/12). Vaut pour toute approche, celle de sa curiosité et le « va là » de la console compris.
 - **Aucun trajet sans suivi** : [spec S1, 7 quinquies](spec-S1-ordres-propositions.md).
 - **Banc** : C29 et C30 sont mesurés sans seuil ; un `aller_voir` sur un témoin fait échouer la retenue. Mesuré (30/12, vrai LLM, réflexion
   seule) : 0 sur 22 appels témoins ; l'éléphant 5 sur 6 (C29), quelqu'un 1 sur 6 (C30) ; hors de ces deux cas, seulement la flaque de C06.

@@ -233,11 +233,16 @@ son issue (`manoeuvre.Ordres`). Un « stop » suit les ordres sur le même topic
 - **Pilote de route mort en plein trajet** (T160, T275) : ce trajet, et l'ordre accepté pendant qu'il était mort, sont abandonnés.
   Aucune reprise : David relance.
 - **L'issue de l'ordre remplacé ne clôt jamais le neuf.** Elle va au plus ancien ordre accepté de ce nom, et ferme aussi tous ceux
-  d'avant : le pilote n'a qu'une manœuvre à la fois. Lue avant l'accord du sien, elle l'attend. Même objet redemandé pendant qu'il y
+  d'avant : le pilote n'a qu'une manœuvre à la fois. Lue avant l'accord du sien, elle l'attend, et n'est appliquée que si
+  l'accord porte son nom (31/12). Même objet redemandé pendant qu'il y
   va, une ou plusieurs fois : le pilote continue, une issue pour tous.
 - **Manœuvre qu'aucun ordre n'explique** depuis plus de 1 s (`INCONNU_S` ; sélecteur relancé pendant un trajet, T270) : un seul
   « stop » `didier`, sans reprise, le go de David relance. Il coupe peut-être un ordre de David : sens sûr. Tous les `route_goto`
   viennent de demandes du sélecteur ; une halte, sans ordre retenu, ne dure qu'un tick du pilote.
+- **Superviseur exigé, disparu pendant un déplacement** (31/12), pivot de lubie et « reviens » en attente compris : un « stop » de
+  David, un seul (`_superviseur_perdu`). Le retour de la page ne relance rien.
+- **« Ignore » pendant le pivot de sa lubie** (31/12) : « stop » `didier`, sans reprise. Ce pivot survit à son engagement, le suivi ne
+  l'arrêtait pas.
 - **« Attend un go »** (T264, `_attend_un_go`) : route « on », tenu par un « stop » sans reprise. Ni « regarde », ni
   `s_arreter`, ni lubie, ni trajet proposé, ni « va là » sans réponse n'arment alors une reprise. Un « stop » compte dès qu'il part.
 - **Halte lue trop tard** : jugée quand l'état de la route arrive. « arrived » rend la reprise ; « on » qui dure, rien.

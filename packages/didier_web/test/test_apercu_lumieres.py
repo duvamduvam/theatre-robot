@@ -247,3 +247,14 @@ def test_toutes_les_methodes_du_contrat_se_dessinent():
     for methode, pixels in zip(METHODES_LUMIERE, resultats):
         assert len(pixels) == 160 and all(len(p) == 3 and all(0 <= c <= 255 for c in p) for p in pixels), methode
         assert any(p != [0, 0, 0] for p in pixels), "{} : rien d'allumé à 1234 ms".format(methode)
+
+
+@pytest.mark.parametrize("entree", [["joie"], {"duration": {"ms": 3}}, {"duration": "vite"}, None])
+def test_une_expression_mal_formee_ne_leve_pas(tmp_path, entree):
+    """Revue externe du 31/12 (5.8) : l'exception tuait le fil ROS du pont, la page restant ouverte."""
+    for nom in apercu_lumieres.FICHIERS:
+        shutil.copy(JSON / nom, tmp_path / nom)
+    a = Apercu(tmp_path, 0)
+    (tmp_path / "expressions.json").write_text(json.dumps({"joie": entree}))
+    a.recevoir_visage("joie", 0, 10)
+    a.instant(20)

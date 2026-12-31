@@ -229,3 +229,13 @@ def test_les_bornes_du_plafond_sont_les_maxima_du_robot():
             if f.is_file() and f.suffix in (".py", ".yml", ".yaml", ".sh", ".launch"):
                 texte = f.read_text(encoding="utf-8", errors="ignore")
                 assert "max_linear" not in texte and "max_angular" not in texte, f
+
+
+@pytest.mark.parametrize("coins", [
+    {"haut_gauche": [0, 0], "haut_droite": [3000, 0], "bas_droite": [0, 3000], "bas_gauche": [3000, 3000]},
+    {"haut_gauche": [0, 0], "haut_droite": [1500, 1500], "bas_droite": [4000, 4000], "bas_gauche": [1000, 2600]},
+], ids=["croises", "alignes"])
+def test_coins_croises_ou_alignes_refuses(coins):
+    """Revue externe du 31/12 (3.9) : tous les contacts tombaient au milieu de l'écran, STOP compris."""
+    with pytest.raises(reglages.ReglagesError, match="croisés ou alignés"):
+        reglages.valider({"toucher": {"peripherique": "/x", "coins": coins}})

@@ -126,11 +126,11 @@ function construirePersonas() {
 // --- Liaison : ce qui dépend de l'écriture et du mode ----------------------------
 
 liaison.surLiaison = () => {
-  // Boutons d'action inertes en lecture seule (le serveur refuse déjà). Le champ
+  // Boutons d'action inertes en lecture seule (le serveur refuse déjà), sauf le STOP. Le champ
   // visage et le ⟳ restent actifs : regarder ne demande pas l'écriture.
   // Éditeur : « Charger » reste actif (lire ne demande pas l'écriture), pas les envois.
   document.querySelectorAll(".bouton-catalogue, #scene-form-texte button, "
-      + "#scene-form-consigne button, #scene-vitesse, .jeu-bouton, #jeu-cible-va-la, #suis-moi, "
+      + "#scene-form-consigne button, #scene-vitesse, .jeu-bouton:not(.jeu-stop), #jeu-cible-va-la, #suis-moi, "
       + "#editeur-envoyer, #editeur-rejouer, #editeur-valider-roues, .roues-valider, #editeur-image-envoyer, #bugs-couper, #danses-couper, #impro, "
       + "#audio-tester, #audio-redetecter, .appareil-bouton")
     .forEach((el) => { el.disabled = !state.isWriter; });

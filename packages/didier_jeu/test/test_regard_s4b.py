@@ -116,7 +116,8 @@ def test_c3_objet_derriere_pause_d_origine_didier_aucun_pivot():
 
 def test_c3_objet_derriere_sans_superviseur_refuse():
     out = jouer_regisseur(fabriquer({"superviseur.mode": "exigeant"}, pools={}), 4.0,
-                          [(0.0, marche), (0.5, avec_tableau), (2.0, bouche(pause(objet="elephant")))],
+                          [(0.0, marche), (0.0, lambda s, t: s.sur_route_state("off", t)), (0.5, avec_tableau),
+                           (2.0, bouche(pause(objet="elephant")))],
                           regisseur_2121)
     assert [m for _, m in moves(out) if m.get("cmd") == "tourner_vers"] == []
     assert reponses(out) == [(2.0, {"demande": pause(objet="elephant"), "effect": "dropped",

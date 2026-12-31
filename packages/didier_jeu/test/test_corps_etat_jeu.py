@@ -126,6 +126,7 @@ def test_lubie_arretee_d_elle_meme():
 def test_geste_en_cours_puis_fini_et_reprise():
     out = jouer_corps(fabriquer(pools={}), 0.0, 6.0, [
         (0.0, scene), (1.0, bouche(AV_BANC)), (1.2, lambda s, t: s.sur_route_state("goto", t)),
+        (1.2, lambda s, t: s.sur_move_reply({"demande": AV_BANC, "effect": "accepted", "name": "banc", "source": "director"}, t)),
         (5.0, lambda s, t: (s.sur_route_state("arrived", t),
                             s.sur_goto_result({"name": "banc", "result": "arrived", "travelled": 3.46}, t)))])
     assert causes(out) == [(0.0, "en_route", "aucune"), (1.0, "geste", "aucune"), (5.0, "arrete", "geste_fini")]
@@ -140,6 +141,7 @@ def test_geste_en_cours_puis_fini_et_reprise():
 def test_corps_sur_verrouille_pendant_un_geste_il_passe_avant_tout():
     out = jouer_corps(fabriquer(pools={}), 0.0, 3.0, [
         (0.0, scene), (1.0, bouche(AV_BANC)), (1.2, lambda s, t: s.sur_route_state("goto", t)),
+        (1.2, lambda s, t: s.sur_move_reply({"demande": AV_BANC, "effect": "accepted", "name": "banc", "source": "director"}, t)),
         (2.0, lambda s, t: s.sur_corps_sur(VERROU, t)),
         (2.5, lambda s, t: s.sur_goto_result({"name": "banc", "result": "aborted", "reason": "stalled",
                                               "travelled": 0.04}, t))])
@@ -254,7 +256,7 @@ def test_3_hors_seance_un_ordre_de_david_part_jamais_hors_seance():
 
 def test_3_sans_superviseur():
     out = jouer_corps(fabriquer({"superviseur.mode": "exigeant"}, pools={}), 0.0, 2.0,
-                      [(0.0, scene), (1.0, bouche(AV_BANC))])
+                      [(0.0, scene), (0.0, lambda s, t: s.sur_route_state("off", t)), (1.0, bouche(AV_BANC))])
     assert reponses(out) == [(1.0, {"demande": AV_BANC, "effect": "dropped", "reason": "sans_superviseur",
                                     "source": "jeu"})]
 

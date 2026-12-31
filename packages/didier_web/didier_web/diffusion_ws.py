@@ -13,6 +13,7 @@ from aiohttp import web
 # produit quelques messages par minute : 256 ne sature que si la boucle asyncio
 # est bloquée ; on jette alors (avec un WARNING) plutôt que de grossir sans fin.
 FEED_QUEUE_MAX = 256
+ENVOI_MAX_S = 1.0       # au-delà, le client ne lit plus : on le coupe
 
 
 async def _send_json_safe(ws: web.WebSocketResponse, payload: dict) -> None:
@@ -21,9 +22,14 @@ async def _send_json_safe(ws: web.WebSocketResponse, payload: dict) -> None:
     if ws.closed:
         return
     try:
-        await ws.send_json(payload)
+        await asyncio.wait_for(ws.send_json(payload), ENVOI_MAX_S)
     except ConnectionResetError:
         pass
+    except asyncio.TimeoutError:
+        # Il ne lit plus : le garder bloquerait la boucle d'état, qui porte « perte d'écriture -> Twist
+        # nul ». Coupé net (sa page se reconnecte) ; ws.close() attendrait encore sa réponse.
+        if ws._req is not None and ws._req.transport is not None:
+            ws._req.transport.abort()
 
 
 async def _broadcast(app: web.Application, payload: dict) -> None:

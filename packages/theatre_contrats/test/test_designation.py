@@ -15,6 +15,7 @@ def test_messages_lus(texte, azimut):
 
 
 @pytest.mark.parametrize("texte", [
+    "[" * 100000,                       # trop imbriqué : ValueError, jamais RecursionError
     "pas du json", "", '"on"', "0.25", "null", "[0.25]", "{}",
     '{"azimut": true}', '{"azimut": "0.25"}', '{"azimut": null}', '{"azimut": [0.25]}',
     '{"azimut": NaN}', '{"azimut": Infinity}', '{"azimut": -1e999}',

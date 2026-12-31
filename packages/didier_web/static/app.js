@@ -27,6 +27,7 @@ const drive = {
   padActive: false,         // pointeur enfoncé dans le pad
   padX: 0, padZ: 0,         // consigne normalisée [-1,1] issue du pad
   gamepadIndex: null,       // index de la manette connectée, ou null
+  attendRelache: false,     // STOP pressé manche poussé : conduite coupée jusqu'au retour au repos
   lastSentZero: true,       // dernier envoi était-il un zéro ? (anti-spam côté UI)
 };
 
@@ -38,8 +39,8 @@ state.catalog = null;
 
 liaison.surLiaison = () => {
   // Les boutons d'action (catalogue + panneau technique) sont inertes en
-  // lecture seule -- l'UI le reflète (le serveur refuse déjà côté écriture).
-  document.querySelectorAll(".bouton-catalogue, .servo-ligne button, #btn-stop-contenus, "
+  // lecture seule -- l'UI le reflète (le serveur refuse déjà côté écriture). Le STOP jamais.
+  document.querySelectorAll(".bouton-catalogue, .servo-ligne button, "
       + "#btn-system-restart, #btn-system-shutdown")
     .forEach((btn) => { btn.disabled = !state.isWriter; });
   majPilotageUI();
@@ -69,6 +70,8 @@ document.querySelectorAll(".onglet-btn").forEach((btn) => {
 $("btn-stop-contenus").addEventListener("click", () => {
   // Arrêt général, roues d'abord : le serveur publie le Twist nul en premier (cf. stop_all_commands).
   envoyer({ type: "stop_all" });
+  // La main est peut-être encore sur le manche : rien ne repart avant qu'elle l'ait lâché.
+  drive.attendRelache = true;
   arreterPilotage(true);
 });
 
@@ -135,10 +138,11 @@ function majPilotageUI() {
 // Consigne active courante : pad si un pointeur est enfoncé, sinon manette si
 // hors zone morte, sinon null (repos).
 function consignePilotage() {
-  if (drive.padActive) {
-    return { x: drive.padX, z: drive.padZ };
+  const src = drive.padActive ? { x: drive.padX, z: drive.padZ } : lireManette();
+  if (src === null) {
+    drive.attendRelache = false;
   }
-  return lireManette();
+  return drive.attendRelache ? null : src;
 }
 
 function lireManette() {

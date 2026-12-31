@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, List, Tuple
 
 from theatre_contrats import stringtime
@@ -150,13 +150,15 @@ class Director:
 
     def _begin(self, f: Fault, now_s: float, start_rel: float) -> List[Action]:
         """Démarre f (fin prévue à start_rel + durée) — ou la SAUTE si sa cible
-        est occupée, jamais empilée. Dans tous les cas elle quitte « pending »."""
-        if f.target in self._active_targets:
+        est occupée, jamais empilée, ou si un tick en retard la trouve déjà finie (ponctuelle : RETARD_MAX_S).
+        En retard, elle part avec sa durée RESTANTE. Dans tous les cas elle quitte « pending »."""
+        dur = min(f.duration_s, FAULT_MAX_DURATION_S[f.type])
+        reste = round(start_rel + (dur or RETARD_MAX_S) - (now_s - self._t0), 3)     # à la ms, comme les ordres aux exécuteurs
+        if f.target in self._active_targets or reste <= 0.0:
             self._status[f.id] = "skipped"
             return [Action("skip", f, now_s)]
         self._status[f.id] = "active"
-        actions = [Action("start", f, now_s)]
-        dur = min(f.duration_s, FAULT_MAX_DURATION_S[f.type])
+        actions = [Action("start", replace(f, duration_s=reste) if dur > 0.0 else f, now_s)]
         if dur <= 0.0:
             # Ponctuelle : start et stop dans le même tick.
             actions.append(self._stop(f.id, now_s))
@@ -171,12 +173,7 @@ class Director:
         rel = now_s - self._t0
         # 1. arrêts dus (avant les démarrages : libère les cibles)
         actions = self._due_stops(rel, now_s)
-        # 2. démarrages dus
-        for f in self.scenario.faults:
-            if self._status[f.id] != "pending" or rel < f.t_s:
-                continue
-            actions.extend(self._begin(f, now_s, f.t_s))
-        # 3. fin de scénario
+        # 2. fin de scénario (avant les démarrages : rien ne part après la fin, même en retard)
         if rel >= self.scenario.duration_s:
             for fid in list(self._active_targets.values()):
                 actions.append(self._stop(fid, now_s))
@@ -185,10 +182,17 @@ class Director:
                     self._status[fid] = "skipped"
             self._ended = True
             actions.append(Action("end", None, now_s))
+            return actions
+        # 3. démarrages dus
+        for f in self.scenario.faults:
+            if self._status[f.id] != "pending" or rel < f.t_s:
+                continue
+            actions.extend(self._begin(f, now_s, f.t_s))
         return actions
 
 
 MESSAGE_TYPES = ("instruction", "chat")
+RETARD_MAX_S = 5.0      # panne ponctuelle : au-delà, une reprise de gel la jouerait hors de sa scène
 
 
 def messages(f: Fault, kind: str) -> List[Tuple[str, str]]:

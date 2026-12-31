@@ -64,7 +64,7 @@ def main(args=None):
             self._pose_t = None
             self.pub = self.create_publisher(StringTime, topics.SCENE_OBJETS, qos.latched())
             self.create_subscription(StringTime, CARTE_TOPIC, self._on_carte, qos.latched())
-            self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
+            self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 1)   # T307 : la dernière mesure seule
             self.create_subscription(StringTime, topics.SCENE_PARTENAIRE, self._on_partenaire, 10)
             self.create_timer(float(p("periode_s")), self._publier)
             self.get_logger().info(f"tableau des objets -> {topics.SCENE_OBJETS} (carte : {CARTE_TOPIC}, "

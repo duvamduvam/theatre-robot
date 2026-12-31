@@ -325,3 +325,121 @@ def test_interruption_ferme_la_bouche_et_les_sons_sautes_ne_l_ouvrent_pas():
     player.drain()
     player.stop()
     assert durees == [2000, 0]
+
+
+# --------------------------------------------------------------------------
+# Revue externe 6.7 et 6.8 : aplay sourd à SIGTERM, aplay qui ne se lance pas.
+# --------------------------------------------------------------------------
+
+class Sourd(FakeProcess):
+    """aplay suspendu : seul SIGKILL le termine (borné à 5 s pour ne pas pendre la CI)."""
+
+    def __init__(self, cmd):
+        super().__init__(cmd)
+        self.tue = threading.Event()
+
+    def wait(self):
+        self.tue.wait(5)
+
+    def terminate(self):
+        pass
+
+    def kill(self):
+        self.tue.set()
+
+
+@pytest.mark.parametrize("geste", ["interrupt", "stop"])
+def test_un_aplay_sourd_ne_retient_ni_l_interruption_ni_l_arret(monkeypatch, geste):
+    monkeypatch.setattr("didier_vision.audio.playback.COUPURE_MAX_S", 0.05)
+    procs = []
+    player = AudioPlayer("mixette", run_cmd=lambda cmd: procs.append(Sourd(cmd)) or procs[-1])
+    player.play(b"\0\0" * 100, 16000)
+    player.play(b"\0\0" * 100, 16000)
+    assert _wait_until(lambda: len(procs) == 1)
+    debut = time.monotonic()
+    getattr(player, geste)()
+    player.drain()
+    assert time.monotonic() - debut < 1.0
+    assert len(procs) == 1                      # la phrase en file est sautée
+    player.stop()
+    assert not player._thread.is_alive()
+
+
+def test_stop_rend_la_main_meme_si_aplay_survit_a_tout(monkeypatch):
+    monkeypatch.setattr("didier_vision.audio.playback.COUPURE_MAX_S", 0.05)
+    monkeypatch.setattr("didier_vision.audio.playback.ARRET_LECTEUR_S", 0.2)
+    monkeypatch.setattr(Sourd, "kill", lambda self: None)
+    procs = []
+    player = AudioPlayer("mixette", run_cmd=lambda cmd: procs.append(Sourd(cmd)) or procs[-1])
+    player.play(b"\0\0" * 100, 16000)
+    assert _wait_until(lambda: len(procs) == 1)
+    debut = time.monotonic()
+    player.stop()
+    assert time.monotonic() - debut < 1.0
+    procs[0].tue.set()
+
+
+def test_aplay_absent_une_erreur_au_journal_et_la_voix_revient(caplog):
+    absent, joues = [True], []
+
+    def run_cmd(cmd):
+        if absent[0]:
+            raise FileNotFoundError("aplay")
+        joues.append(cmd[0])
+        return FakeProcess(cmd)
+
+    player = AudioPlayer("mixette", run_cmd=run_cmd)
+    player.play_async_raw("/tmp/bips.wav")      # les bips non plus ne tuent pas le tour
+    player.play(b"\0\0" * 100, 16000)
+    player.play(b"\0\0" * 100, 16000)
+    assert _wait_until(lambda: player._queue.unfinished_tasks == 0)     # drain() pendrait la CI
+    assert [r.getMessage() for r in caplog.records if r.levelname == "ERROR"] == [
+        "voix impossible à jouer, aplay ne se lance pas : aplay"]
+    absent[0] = False
+    player.play(b"\0\0" * 100, 16000)
+    assert _wait_until(lambda: joues == ["aplay"])
+    player.stop()
+
+
+def _joueur_codes(codes):
+    """Lecteur dont chaque aplay rend le code suivant de la liste."""
+    class Fini(FakeProcess):
+        def __init__(self, code):
+            self.code = code
+
+        def wait(self):
+            return self.code
+    suite = iter(codes)
+    return AudioPlayer("carte_absente", run_cmd=lambda cmd: Fini(next(suite)))
+
+
+def test_carte_son_absente_dite_une_fois_par_panne(caplog):
+    player = _joueur_codes([1, 1, 0, 1])
+    for _ in range(4):
+        player.play(b"\x00\x00" * 10, 16000)
+    assert _wait_until(lambda: player._queue.unfinished_tasks == 0)
+    player.stop()
+    erreurs = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
+    assert len(erreurs) == 2 and all("carte_absente" in e for e in erreurs)
+
+
+def test_voix_coupee_expres_n_est_pas_une_panne(caplog):
+    lance, coupe = threading.Event(), threading.Event()
+
+    class Coupable(FakeProcess):
+        def __init__(self):
+            lance.set()
+
+        def terminate(self):
+            coupe.set()
+
+        def wait(self):
+            coupe.wait(2)
+            return 1
+    player = AudioPlayer("carte", run_cmd=lambda cmd: Coupable())
+    player.play(b"\x00\x00" * 10, 16000)
+    assert lance.wait(2)
+    player.interrupt()
+    assert _wait_until(lambda: player._queue.unfinished_tasks == 0)
+    player.stop()
+    assert not caplog.records

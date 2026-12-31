@@ -20,6 +20,7 @@ def test_un_fil_valide_passe_tel_quel():
     {"label": "x", "animation": None},
     {"label": "x", "audio": "a.mp3", "duration": "5000"},  # le champ time du StringTime : un entier
     {"label": "x", "audio": "a.mp3", "duration": -1},
+    {"label": "x", "audio": "a.mp3", "duration": 86_400_001},     # plus d'un jour
     {"label": "x", "audio": "a.mp3", "duration": True},
     {"label": "x", "audio": "a.mp3", "duration": 1.5},
 ])

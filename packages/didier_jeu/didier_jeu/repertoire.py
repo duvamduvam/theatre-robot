@@ -9,6 +9,7 @@
   prio 10 du twist_mux, sans fatigue, sans superviseur, sans « stop »).
 - Nom d'une séquence = nom du fichier sans .json : c'est la clé que
   animations_node résout (robot/actions/abstract_json_actions.py).
+- Nom porté aussi par une séquence écartée : refusée (`ambigues`).
 - Emploi d'une séquence = premier type de reglages `emplois` (dans l'ordre du
   réglage : bonjour -> accueil, random -> spontanee…) qu'elle porte ; aucun =
   « sans emploi ».
@@ -80,14 +81,27 @@ def lire_sequences(dossier) -> List[Sequence]:
     return sequences
 
 
+def _jouable(s: Sequence) -> bool:
+    return (s.a_types and pathlib.PurePath(s.chemin).parts[0] not in DOSSIERS_EXCLUS
+            and contrat_bugs.TYPE not in s.types and not s.roues)
+
+
 def candidates(dossier) -> List[Sequence]:
     """Séquences JOUABLES par le sélecteur (filtre gravé en test) : clé
-    `types` présente, hors bugs/ et bugs-joues/, sans type bug-joue, sans piste roues."""
-    return [s for s in lire_sequences(dossier)
-            if s.a_types
-            and pathlib.PurePath(s.chemin).parts[0] not in DOSSIERS_EXCLUS
-            and contrat_bugs.TYPE not in s.types
-            and not s.roues]
+    `types` présente, hors bugs/ et bugs-joues/, sans type bug-joue, sans piste roues, et sans
+    homonyme parmi les séquences que ce filtre écarte (`ambigues`)."""
+    refusees = ambigues(dossier)
+    return [s for s in lire_sequences(dossier) if _jouable(s) and s.nom not in refusees]
+
+
+def ambigues(dossier) -> Dict[str, List[str]]:
+    """{nom: chemins} des séquences jouables refusées parce qu'une séquence ÉCARTÉE porte le même nom :
+    animations_node, qui les connaît toutes par leur nom, pourrait jouer l'autre, roues comprises. Deux
+    homonymes jouables : `par_emploi`."""
+    par_nom: Dict[str, List[Sequence]] = {}
+    for s in lire_sequences(dossier):
+        par_nom.setdefault(s.nom, []).append(s)
+    return {nom: [s.chemin for s in seqs] for nom, seqs in par_nom.items() if len({_jouable(s) for s in seqs}) == 2}
 
 
 def bugs_joues(dossier: "str | os.PathLike[str]",

@@ -221,9 +221,11 @@ def test_un_nouveau_stop_sans_jeu_ne_ferme_pas_le_cycle():
 
 
 @node
-def test_lecture_seule_rien_ne_part_rien_ne_change():
+def test_lecture_seule_seul_le_stop_part():
     r = jouer([["t", 0], etat(0), ["ecrivain", False], ["t", 100], STOP, VOIR])
-    assert r["vus"] == [["rouge", "en route"]] and r["envois"] == []
+    assert r["envois"] == [{"type": "scene_stop"}]
+    r = jouer([["t", 0], etat(0), ["ecrivain", False], ["t", 100], GO, VOIR])
+    assert r["envois"] == []
     r = jouer([["t", 0], etat(0), ["t", 100], STOP, ["ecrivain", False], GO, VOIR])
     assert [v[0] for v in r["vus"]] == ["clignote"]
 

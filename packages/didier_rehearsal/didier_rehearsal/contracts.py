@@ -21,6 +21,9 @@ ROUTE_SPEED_TOPIC = "route_speed"
 # Vitesse EN VIGUEUR du pilote, latchée (T280) : JSON {"vitesse": 0..1, "derniere": la dernière non nulle}. Lue une
 # seule fois, par un régisseur qui naît : relancé seul, il a oublié le curseur, et si un « stop » tenait Didier.
 ROUTE_SPEED_STATE_TOPIC = "route_speed_state"
+# Arrêt vocal tenu par le régisseur, latché : JSON true | false. Le pilote garde la vitesse 0 tant qu'il est posé, quoi
+# que redise le curseur sur route_speed. Jamais publié à la naissance du régisseur : un arrêt posé avant lui tient.
+ROUTE_ARRET_TOPIC = "route_arret"
 # ÉTAT de la route, publié par route_driver en TRANSIENT_LOCAL (latché) :
 # à chaque changement et au démarrage. C'est la SOURCE DE VÉRITÉ du
 # régisseur (bug vécu le 2026-10-08 : il déduisait l'état d'un unique

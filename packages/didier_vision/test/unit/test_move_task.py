@@ -632,3 +632,12 @@ def test_t132_avancer_au_bord_du_chemin_dit_ce_qui_manquait_et_son_refus():
 def test_t166_objet_en_travers_nomme_a_la_bouche():
     assert move_task_module.refusal_reason({"effect": "obstacle", "obstacle": "table_basse"}) == (
         "« table basse » est en travers du chemin, et tu ne sais pas contourner")
+
+
+def test_suite_permise_jusqu_a_180_s_puis_la_tache_se_ferme():
+    # Revue externe 6.5 : la suite rangée à 179 s attendait la voix et le LLM, et son geste partait à 201 s.
+    task = MoveTask()
+    task.gesture_emitted("fais le tour", False, 1000.0)
+    assert task.suite_permise(1179.9) is True
+    assert task.suite_permise(1180.0) is False
+    assert not task.is_open() and task.last_close == "budget"

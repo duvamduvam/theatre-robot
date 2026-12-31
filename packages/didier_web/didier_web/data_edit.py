@@ -20,6 +20,7 @@ Ordre d'écriture (échec à une étape = `erreur_ecriture`, cible intacte) :
 import base64
 import binascii
 import json
+import logging
 import os
 import re
 import shutil
@@ -278,8 +279,11 @@ def _canonique_ou_none(octets):
 
 
 def _lire_octets(chemin):
-    with open(chemin, "rb") as f:
-        return f.read()
+    try:
+        with open(chemin, "rb") as f:
+            return f.read()
+    except OSError as e:        # disparu ou illisible entre-temps : un refus, pas la mort du nœud
+        raise Refus("illisible", "{} : {}".format(type(e).__name__, e))
 
 
 def _contrat(kind, name, contenu, data_dir):
@@ -380,7 +384,10 @@ def _ecrire(demande, cible, octets, sha, sauvegarder, data_dir, maintenant):
             os.chmod(tmp, stat.S_IMODE(os.stat(cible).st_mode))
         # (d) remplacement atomique
         os.replace(tmp, cible)
-        _fsync_dossier(os.path.dirname(cible))
+        try:
+            _fsync_dossier(os.path.dirname(cible))
+        except OSError as e:    # la cible EST remplacée : dire « échec » mentirait
+            logging.warning("data_edit : %s écrit, mais pas confirmé sur le disque (%s)", cible, e)
         crees.append(cible)
         # (e) propriétaire de json/
         for chemin in crees:

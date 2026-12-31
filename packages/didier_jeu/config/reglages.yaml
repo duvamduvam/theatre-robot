@@ -123,7 +123,9 @@ reprise:
 
 superviseur:
   # « suppose » (A1 sim, défaut) : présence supposée. « exigeant » : sans
-  # battement jeu/console depuis silence_max_s, aucune initiative de déplacement.
+  # battement jeu/console depuis silence_max_s, aucun déplacement ne part, celui qui
+  # roule (sa route comprise) est arrêté jusqu'au go de David, et un « go » dit ne relance rien.
+  # À PASSER EN « exigeant » avant le vrai robot (T301).
   mode: suppose
   silence_max_s: 1.0
   # STOP IMPRO (étude improvisation §4.1), quel que soit le mode : page muette depuis ce délai, l'impro

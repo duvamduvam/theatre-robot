@@ -4,7 +4,8 @@ logique (logique.py) décide. rclpy et les messages sont importés À L'APPEL (l
 sur le PC).
 
 La liaison se lit sur `roues/battement` (`ecouter_battement`, L4d-1a). Codec StringTime : `theatre_contrats.stringtime.encode` (msg = JSON de la valeur nue, `time` = la
-durée en ms) ; `cmd_vel_remote` est un `geometry_msgs/Twist` (valeur = (linéaire x en m/s, angulaire z en rad/s)), fiable profondeur 10.
+durée en ms) ; `cmd_vel_remote` est un `geometry_msgs/Twist` (valeur = (linéaire x en m/s, angulaire z en rad/s)), fiable
+profondeur 1 (T307 : au retour du lien, la dernière consigne seule part, pas dix anciennes).
 """
 from theatre_contrats import stringtime
 
@@ -19,7 +20,7 @@ def editeur(ros):
 
     publieurs = {t: ros.create_publisher(StringTime, t, qos.volatile(10))
                  for t in contrat.PUBLIES if t != contrat.CMD_VEL_REMOTE}
-    publieurs[contrat.CMD_VEL_REMOTE] = ros.create_publisher(Twist, contrat.CMD_VEL_REMOTE, qos.volatile(10))
+    publieurs[contrat.CMD_VEL_REMOTE] = ros.create_publisher(Twist, contrat.CMD_VEL_REMOTE, qos.volatile(1))
 
     def twist(valeur, duree_ms):
         message = Twist()

@@ -101,7 +101,7 @@ def test_2_deux_arrets_deux_tirages():
 
 
 def test_2_r5_la_reprise_attend_le_superviseur():
-    """Garde superviseur de la reprise (mode « exigeant ») : sans battement de la page, pas de go ;
+    """Garde superviseur de la reprise (mode « exigeant ») : sans battement de la page, arrêté d'office et pas de go ;
     avec, le go part à l'instant tiré."""
     def presence(s, t):
         if abs(t * 2 - round(t * 2)) < 1e-6:                   # battement à 2 Hz
@@ -110,7 +110,7 @@ def test_2_r5_la_reprise_attend_le_superviseur():
                  [(0.0, marche), (1.0, bouche(STOP_DIDIER))])
     avec = jouer(fabriquer({"superviseur.mode": "exigeant"}, pools={}), 0.0, 60.0,
                  [(0.0, marche), (1.0, bouche(STOP_DIDIER))], continu=presence)
-    assert marches(sans) == [(1.0, STOP_DIDIER)]
+    assert marches(sans) == [(0.0, STOP_DAVID), (1.0, STOP_DIDIER)]
     assert marches(avec) == [(1.0, STOP_DIDIER), (18.1, GO_DIDIER)]
 
 

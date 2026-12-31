@@ -241,3 +241,52 @@ def test_stop_concurrents_sans_exception_et_un_seul_terminate():
     assert errors == []
     assert len(procs) == 1 and procs[0].terminate_calls == 1
     assert mic.read_frame() is None
+
+
+@pytest.mark.parametrize("meurt_au_kill", [True, False])
+def test_stop_n_attend_pas_un_arecord_sourd(monkeypatch, meurt_au_kill):
+    """Revue externe 6.7 : suspendu, arecord ne meurt pas de SIGTERM ; bloqué dans le pilote, d'aucun signal."""
+    monkeypatch.setattr("didier_vision.audio.mic.ARRET_MAX_S", 0.05)
+    signaux = []
+
+    class Sourd(FakeProcess):
+        def poll(self):
+            return -9 if meurt_au_kill and "kill" in signaux else None
+
+        def terminate(self):
+            signaux.append("term")
+
+        def kill(self):
+            signaux.append("kill")
+
+        def wait(self):
+            time.sleep(2)
+
+    mic = MicCapture("casque_mic", run_cmd=lambda cmd, stdout=None: Sourd(b""))
+    mic.start()
+    debut = time.monotonic()
+    mic.stop()
+    assert time.monotonic() - debut < 1.0
+    assert signaux == ["term", "kill"]
+
+
+def test_arecord_absent_micro_mort_dit_une_fois_puis_revient(caplog):
+    """Avant : FileNotFoundError tuait la conversation, texte tapé compris."""
+    essais = []
+
+    def run_cmd(cmd, stdout=None):
+        essais.append(cmd)
+        if len(essais) in (1, 2, 4):
+            raise FileNotFoundError("arecord")
+        return FakeProcess(b"\x01\x00" * 480)
+    mic = MicCapture("casque_mic", run_cmd=run_cmd)
+    mic.start()
+    mic.start()
+    assert mic.read_frame() is None
+    assert [r.levelname for r in caplog.records] == ["ERROR"]
+    mic.start()
+    assert mic.read_frame() == b"\x01\x00" * 480
+    mic.stop()
+    mic.start()                             # nouvelle panne : dite à nouveau
+    assert mic.read_frame() is None
+    assert len(caplog.records) == 2

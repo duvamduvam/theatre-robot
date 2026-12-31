@@ -21,8 +21,10 @@ POURQUOI run_cmd injectable : permet aux tests de remplacer
 """
 from __future__ import annotations
 
+import logging
 import subprocess
 import threading
+import time
 from collections import deque
 from typing import Optional
 
@@ -32,6 +34,20 @@ import numpy as np
 # frame_ms (durée) en taille de trame en OCTETS (taille exacte lue à chaque
 # read_frame(), condition de détection de flux mort ci-dessous).
 _BYTES_PER_SAMPLE = 2
+
+# Attente (s) de la mort d'arecord après SIGTERM, puis après SIGKILL : il meurt en quelques ms ;
+# suspendu ou bloqué dans le pilote audio, il ne doit pas retenir le thread ROS (chat OFF, arrêt).
+ARRET_MAX_S = 1.0
+
+
+def _attendre_fin(process) -> bool:
+    """Attend la fin du process au plus ARRET_MAX_S. -> False s'il vit encore."""
+    limite = time.monotonic() + ARRET_MAX_S
+    while process.poll() is None:
+        if time.monotonic() >= limite:
+            return False
+        time.sleep(0.005)
+    return True
 
 
 def frame_peak(frame: bytes) -> float:
@@ -90,6 +106,7 @@ class MicCapture:
         # process (stdout scripté) pour ne jamais dépendre du binaire arecord.
         self._run_cmd = run_cmd or subprocess.Popen
         self._process = None
+        self._en_panne = False          # arecord ne se lance pas : dit une fois par panne
         # start()/stop() appelés par TROIS threads (seconde revue du 31/10) :
         # conversation, lecteur de l'écoute garde, callback ROS chat OFF
         # (chat_node._on_chat_cmd). Sans verrou, un stop() pouvait trouver
@@ -121,7 +138,16 @@ class MicCapture:
             "-c", "1",
             "-t", "raw",
         ]
-        self._process = self._run_cmd(cmd, stdout=subprocess.PIPE)
+        try:
+            self._process = self._run_cmd(cmd, stdout=subprocess.PIPE)
+        except OSError as exc:
+            # Même suite qu'un flux mort : read_frame rend None, la conversation réessaie, le texte tapé passe.
+            self._process = None
+            if not self._en_panne:
+                logging.error("micro impossible à ouvrir, arecord ne se lance pas : %s", exc)
+            self._en_panne = True
+            return
+        self._en_panne = False
 
     def stop(self) -> None:
         """Coupe le flux micro et PURGE le ring buffer.
@@ -138,8 +164,10 @@ class MicCapture:
             process, self._process = self._process, None
             if process is not None:
                 process.terminate()
-                if hasattr(process, "wait"):
-                    process.wait()
+                if not _attendre_fin(process):
+                    process.kill()
+                    if not _attendre_fin(process):
+                        logging.error("arecord ne meurt pas, même tué : abandonné, le micro peut rester pris")
         self.purge_preroll()
 
     def purge_preroll(self) -> None:

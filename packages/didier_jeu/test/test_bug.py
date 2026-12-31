@@ -1284,7 +1284,7 @@ def test_le_node_branche_la_bouche_latchee_et_l_inventaire():
     assert affectations["CHAT_STATE_TOPIC"] == "'chat_state'"
     with open(MONO + "/packages/didier_vision/didier_vision/nodes/chat_node.py", encoding="utf-8") as f:
         assert re.search(r'^CHAT_STATE_TOPIC = "chat_state"$', f.read(), re.M)
-    assert ["Odometry", "ODOM_TOPIC", "self._on_odom", "10"] in abonnements
+    assert ["Odometry", "ODOM_TOPIC", "self._on_odom", "1"] in abonnements
     assert affectations["self.sel.bugs.inventaire"] == "inventaire.acceptes"
 
 

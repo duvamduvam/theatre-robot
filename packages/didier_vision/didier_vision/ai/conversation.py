@@ -460,6 +460,7 @@ class ConversationEngine:
         # de « micro coupé volontairement par le toggle OFF » (silencieux,
         # pas de restart — le micro doit RESTER coupé pendant la pause).
         self._enabled: Optional[threading.Event] = None
+        self._tour_coupe = False        # chat éteint depuis le début de ce tour (cf. couper_gestes)
 
         # La piste de bips est écrite en wav temporaire UNE SEULE FOIS ici
         # (pas à chaque tour) : son contenu ne change pas d'un tour à
@@ -593,8 +594,7 @@ class ConversationEngine:
         intent[outils.NUMERO] = self._numero
         if self._turn_continuation and cmd == "go":
             return reponse_corps.resultat(cmd, {"effect": "dropped", "reason": "reprise_du_corps"})
-        if (self._turn_continuation and self._move_task is not None
-                and not self._move_task.is_open()):
+        if not self._suite_permise():
             return reponse_corps.resultat(cmd, {"effect": "dropped", "reason": "tache_close"})
         if self._turn_arret and cmd != "pause":     # David vient de dire « stop » ; un regard reste permis
             return reponse_corps.resultat(cmd, {"effect": "dropped", "reason": "arrete"})
@@ -760,7 +760,19 @@ class ConversationEngine:
         `label` (« Outil repartir ») ne sert qu'aux journaux. -> False si
         l'ordre a été JETÉ (réplique interrompue par un arrêt vocal) : un
         geste jeté n'ouvre aucune tâche."""
-        return self._sous_garde(lambda: self._emit_move(intent, ORIGINE_DAVID), label)
+        # Relu ici : l'attente de la garde précédente (5 s) a pu épuiser le budget, ou un stop fermer la tâche.
+        return self._sous_garde(lambda: self._suite_permise() and self._emit_move(intent, ORIGINE_DAVID), label)
+
+    def _suite_permise(self) -> bool:
+        """Hors continuation, toujours ; sinon tant que sa tâche est ouverte et dans son budget."""
+        return (not self._turn_continuation or self._move_task is None
+                or self._move_task.suite_permise(time.monotonic()))
+
+    def couper_gestes(self) -> None:
+        """Chat éteint ou nœud arrêté (thread rclpy) : Didier finit sa phrase, mais le tour en cours ne met
+        plus rien en mouvement, même si le chat est rallumé avant sa fin. Un arrêt part toujours.
+        À appeler APRÈS avoir baissé `enabled` : run_forever relève ce drapeau avant de le lire."""
+        self._tour_coupe = True
 
     def _sous_garde(self, emettre: Callable[[], Optional[bool]], label: str, tardif: bool = True) -> bool:
         """Suite de _emit_start, partagée avec « suis-moi ». `tardif` faux : si la garde précédente n'a pas
@@ -780,6 +792,9 @@ class ConversationEngine:
         with self._sans_garde_lock if guard is None else guard.lock:
             if guard is not None and guard.interrupted.is_set():
                 logger.warning("%s ignoré : réplique interrompue par David.", label)
+                return False
+            if self._tour_coupe:
+                logger.warning("%s ignoré : le chat a été éteint depuis.", label)
                 return False
             if self._stage is not None and self._stage.arret_en_attente():
                 logger.warning("%s ignoré : David a tapé un arrêt depuis.", label)
@@ -1873,6 +1888,7 @@ class ConversationEngine:
         interrompt une ÉCOUTE en cours, cf. chat_node._on_chat_cmd."""
         self._enabled = enabled
         while not stop_event.is_set():
+            self._tour_coupe = False
             if enabled is not None and not enabled.is_set():
                 # mic.stop() idempotent À CHAQUE passage : certains chemins de
                 # fin de tour redémarrent le micro (fin de réplique, STT

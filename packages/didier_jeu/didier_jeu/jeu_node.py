@@ -69,7 +69,7 @@ from theatre_contrats.chat_move import dates
 
 from didier_jeu.journal import Journal, marquer_sans_pourquoi
 from didier_jeu.reglages import charger_reglages
-from didier_jeu.repertoire import (bugs_a_refaire, bugs_joues, candidates, charger_deplacements, fichiers_bugs,
+from didier_jeu.repertoire import (ambigues, bugs_a_refaire, bugs_joues, candidates, charger_deplacements, fichiers_bugs,
                                     palette, par_emploi, references)
 from didier_jeu.relais import RelaisSeul
 from didier_jeu.selecteur import Selecteur
@@ -134,12 +134,15 @@ def main(args=None):
                 tick_s = self.reglages.get("tick_s")
                 pools, sans_emploi, doublons = par_emploi(candidates(p("sequences_dir")),
                                                           self.reglages.get("emplois"))
+                homonymes = ambigues(p("sequences_dir"))
+                if homonymes:
+                    self.get_logger().warning(f"séquences refusées, nom porté aussi par une séquence hors du jeu : {homonymes}")
                 self.sel = Selecteur(self.reglages, pools, charger_deplacements(p("deplacements_file")),
                                      graine=graine)
                 demarrage = {"pourquoi": "le sélecteur de jeu démarre (simulation seulement, domaine 43)",
                              "graine": graine,
                              "repertoire": {k: [s.nom for s in v] for k, v in pools.items()},
-                             "sans_emploi": sans_emploi, "doublons_sans_emploi": doublons,
+                             "sans_emploi": sans_emploi, "doublons_sans_emploi": doublons, "homonymes_refuses": homonymes,
                              "superviseur": self.reglages.get("superviseur.mode")}
             except Exception as e:  # noqa: BLE001 — répertoire, réglages, vocabulaire illisibles
                 # MODE DÉGRADÉ (revue A1, bloquant 2) : le régisseur
@@ -187,7 +190,7 @@ def main(args=None):
                     demarrage["palette_illisible"] = repr(e)
                 self._journaliser("demarrage", demarrage)
 
-            self.create_subscription(PointStamped, topics.VISION_PERSON_BOX, self._on_box, 10)
+            self.create_subscription(PointStamped, topics.VISION_PERSON_BOX, self._on_box, 1)   # T307 : la dernière mesure seule
             self.create_subscription(StringTime, topics.REHEARSAL_POI_EVENT, self._json(self.sel.sur_poi_event), 10)
             self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE,
                                      self._json(self.sel.sur_chat_move_bouche, date=True), 10)
@@ -217,7 +220,7 @@ def main(args=None):
             # Corps sûr (lot S2a) : LATCHÉ des deux côtés (corps_sur publie TRANSIENT_LOCAL depth 1).
             self.create_subscription(StringTime, topics.CORPS_SUR_ETAT, self._json(self.sel.sur_corps_sur),
                                      qos.latched())
-            self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
+            self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 1)   # T307 : la dernière mesure seule
             self._t_intention = 0.0
             self.create_timer(tick_s, self._tick)
             self._vider()

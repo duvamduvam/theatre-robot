@@ -6,7 +6,7 @@ lui. D'où :
   - le plus récent, pas couvert, n'est plus à l'engagement en cours : `sans_suivi`, le sélecteur l'arrête. Suivi, il a
     remplacé celui d'avant, ou le remplacera ; refusé, il sort de la file et la question se repose ;
   - une issue va au plus ancien ordre accepté de ce nom : celle de l'ordre REMPLACÉ ne clôt jamais le neuf. Lue avant
-    son accord (deux topics), elle l'attend si un autre ordre est là. Le pilote n'a qu'une manœuvre à la fois : elle ferme
+    son accord (deux topics), elle l'attend, et ne vaut que si l'accord porte son nom. Le pilote n'a qu'une manœuvre à la fois : elle ferme
     aussi tous ceux d'avant, finis, ou continués sans « goto » à eux.
 
 PILOTE DE ROUTE MORT en pleine manœuvre (`Manoeuvre`, T160, séance du 25/12).
@@ -59,6 +59,10 @@ class Ordres:
         for o in self._file:
             o.couvert = True
 
+    def en_vol(self) -> bool:
+        """Un ordre parti roule ou va rouler : aucun « stop » ne le couvre."""
+        return any(not o.couvert for o in self._file)
+
     def precedent(self, engagement: Any) -> Optional[Ordre]:
         """Le plus récent qui ne soit pas à cet engagement : il roule, ou va rouler."""
         o = next((o for o in reversed(self._file) if o.engagement is not engagement), None)
@@ -85,6 +89,8 @@ class Ordres:
         self._file[:i] = avant
         if not accepte:
             self._file.remove(ordre)
+            if not self._attend():
+                self._issues = []       # gardées, elles vaudraient pour un ordre du même nom, plus tard
             return ordre.engagement, None
         ordre.accepte, ordre.nom = True, nom
         self._hors_goto = None                  # la route ne le dit pas encore
@@ -118,8 +124,6 @@ class Ordres:
             self.clore(engagement)
             return True
         ordre = self._du_nom(payload.get("name"))
-        if ordre is None and len(self._file) == 1 and not self._file[0].accepte:
-            ordre = self._file[0]               # aucun autre : la sienne, lue avant son accord
         if ordre is not None:
             self._fermer(ordre, payload)
             return ordre.engagement is engagement

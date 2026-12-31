@@ -63,7 +63,7 @@ class WheelsBridgeNode(Node):
 
         try:
             raw = json.loads(ros_msg.msg)
-        except (TypeError, json.JSONDecodeError) as e:
+        except (TypeError, ValueError, RecursionError) as e:
             logging.warning("payload roues illisible ({}) : {}".format(ros_msg.msg, e))
             return
 
