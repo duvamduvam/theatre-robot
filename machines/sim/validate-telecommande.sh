@@ -38,7 +38,7 @@
 #   TC14 un ordre sous STOP : rien ne part sur jeu/console, refus `stop_actif` dans l'état publié
 #   TC15 la page scène (L4c) : sous ce STOP, `jeu_paire` du state du pont = STOP allumé, en ≤ 5 s
 #   TC16 GO lève le verrou : jeu/console go, corps/etat sans david_stop_console en ≤ 4 s
-#   TC17 la page scène : GO allumé (« en route ») en ≤ 5 s
+#   TC17 la page scène : GO allumé (« en route », et l'impro dite éteinte, T288) en ≤ 5 s
 #   TC18 BUG (tuile Bug de l'écran Ordres, L4c) : un ticket JSON écrit par le pont dans log/tickets/,
 #        origine `telecommande`, en ≤ 5 s
 #   TC19 liaison perdue (L4d-1a, 8e cause) : armé, tiré en arrière, le processus twist_deadman GELÉ
@@ -452,7 +452,7 @@ verdict(levee and "go" in commandes(t0),
 
 # TC17 — la page scène : GO allumé
 paire = paire_page("go")
-verdict(paire == {"allume": "go", "texte": "en route"}, "TC17 page scène après GO : jeu_paire %s" % paire)
+verdict(paire == {"allume": "go", "texte": "en route · IMPRO éteinte, il n'invente rien"}, "TC17 page scène après GO : jeu_paire %s" % paire)
 
 # TC18 — BUG : la tuile Bug de l'écran Ordres, le pont écrit le ticket (origine telecommande)
 def tickets_telecommande():

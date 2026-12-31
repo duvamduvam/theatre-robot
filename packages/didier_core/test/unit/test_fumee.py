@@ -442,10 +442,10 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
         "CS1a", "CS1b", "CS1c", "CS2a", "CS2b", "CS2c", "CS2d", "CS3", "CS4a", "CS4b", "CS5", "CS6", "CS7",
         "CS8a", "CS8b", "CS8c", "CS9a", "CS9b", "CS10a", "CS10b", "CS11", "CS12a", "CS12b", "CS12c", "CS13",
         "CS14a", "CS14b", "CS14c", "CS15"]
-    # validate-rehearsal-faults.sh (V-R2, au plan depuis F2, 28/11) : 12 verdict(), T3 « relance retenue
-    # sous un STOP » compris (PR #68) : 1 (T1) + 2 (T2) + 6 (T3) + 3 (T4).
+    # validate-rehearsal-faults.sh (V-R2, au plan depuis F2, 28/11) : 13 verdict(), T3 « relance retenue
+    # sous un STOP » compris (PR #68) : 1 (T1) + 3 (T2, régisseur muet : T319) + 6 (T3) + 3 (T4).
     pannes = (SCRIPTS / "validate-rehearsal-faults.sh").read_text(encoding="utf-8")
-    assert len(re.findall(r'^verdict "\$\(', pannes, re.M)) == 12
+    assert len(re.findall(r'^verdict "\$\(', pannes, re.M)) == 13
     # Mise en route en BOUCLE FERMÉE (fumée F2 du 28/11 : « start » `-1` perdu, 4/12 sans rien dire
     # de Didier) : ni `route on` ni `start` ne partent en un seul envoi hors de ROUTE() et START().
     code = [l for l in pannes.splitlines() if not l.lstrip().startswith("#")]
@@ -453,6 +453,12 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
                 and not l.startswith(("ROUTE()", "START()"))]
     assert [l for l in code if "ROUTE on" in l] == ["sleep 2; P route_speed 1.0; ROUTE on; T0=$(date +%s); START; sleep 3"]
     assert "--dernier $NS/route_state=theatre_interfaces/msg/StringTime,latche" in pannes
+    # T319 : un ❌ déjà rendu n'est jamais effacé par « mesure invalide » (la fumée rejouerait un vrai défaut).
+    invalide = re.search(r"^INVALIDE\(\) \{.*?exit 2; \}$", pannes, re.M | re.S).group(0)
+    for ko, code_attendu in ((0, 2), (1, 0)):
+        r = subprocess.run(["bash", "-c", "capture_arreter() { :; }\nko=%d\n%s\nINVALIDE raison\nexit 0" % (ko, invalide)],
+                           capture_output=True, text=True)
+        assert (r.returncode, "MESURE INVALIDE" in r.stdout) == (code_attendu, ko == 0)
     # validate-audio.sh (onglet Audio, 22/11) : AU1-AU10, un verdict() chacun.
     audio_ = (SCRIPTS / "validate-audio.sh").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?"(AU\d+) ', audio_, re.M | re.S) == ["AU%d" % n for n in range(1, 11)]

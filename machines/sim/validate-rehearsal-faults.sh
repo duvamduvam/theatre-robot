@@ -4,9 +4,12 @@
 # demo, autostart false) déjà lancés, route OFF. Sortie : table + code retour.
 #
 # T1 départ + start    : téléportation, route on, speed 1, « start » au régisseur
-# T2 chien de garde    : pendant la panne zero1 (t=50..58), on GÈLE le régisseur
-#                        (SIGSTOP) -> le relais doit retomber en passant < 1 s
-#                        -> Didier repart (cmd_vel_follow non nul) ; puis SIGCONT
+# T2 régisseur muet    : pendant la panne zero1 (t=50..58), on GÈLE le régisseur
+#                        (SIGSTOP). Les « stop » de David passent par lui : le pilote
+#                        coupe la route en 1 s (T274, cause « muet »), et Didier reste
+#                        immobile même après le SIGCONT (< 5 cm). Seul le GO de David
+#                        le relance. (Le relais qui retombe en passant est prouvé par
+#                        test_fault_relay ; ici, la route coupée le rend invisible.)
 # T3 reboot            : STOP de David AVANT « reboot » (kill route_driver ; si le
 #                        STOP arrive après le kill, c'est la variante « STOP pendant
 #                        la mort », même attendu). Relecture adverse du 28/11 :
@@ -50,7 +53,9 @@ verdict() { if [ "$1" = 1 ]; then echo "  ✅ $2"; ok=$((ok+1)); else echo "  �
 J() { ls -t $JDIR/*_demo.jsonl 2>/dev/null | head -1; }
 capture_demarrer vr2 --dernier $NS/cmd_vel_follow=geometry_msgs/msg/Twist \
   --dernier $NS/ground_truth/odom=nav_msgs/msg/Odometry \
-  --dernier $NS/route_state=theatre_interfaces/msg/StringTime,latche
+  --dernier $NS/route_state=theatre_interfaces/msg/StringTime,latche \
+  --dernier $NS/route_speed_state=theatre_interfaces/msg/StringTime,latche \
+  --dernier $NS/route_state_cause=theatre_interfaces/msg/StringTime,latche
 has() { grep -q "\"type\": \"$1\"" "$(J)" 2>/dev/null; }
 # Mise en route en BOUCLE FERMÉE (fumée F2 du 28/11 : le « start » `-1` s'est perdu à la
 # découverte, aucun scenario_start, Didier jamais parti, 4/12 sans rien dire de Didier ; même
@@ -66,7 +71,10 @@ hasid() { grep "\"type\": \"$1\"" "$(J)" 2>/dev/null | grep -q "\"id\": \"$2\"";
 # à lire (deux lectures de 12 s, régisseur gelé 14,5 s au lieu de 2,5) et le kill de T3 n'arme aucune
 # relance (route pas ON : `route_reenable_skipped`). L'épreuve ne peut alors rien dire : MESURE
 # INVALIDE, sans compteur, et la fumée la rejoue seule (verdict_script, marque ci-dessous).
-INVALIDE() { capture_arreter >/dev/null 2>&1; echo "=== V-R2 : MESURE INVALIDE, DIDIER ARRÊTÉ PAR LE JEU ($1), aucun verdict $(date +%T) ==="; exit 2; }
+# Un ❌ déjà rendu l'emporte : l'épreuve reste ROUGE (31/12 : T2 rouge à chaque essai, le pilote coupait la
+# route faute de régisseur, et la fumée accusait trois fois une lubie).
+INVALIDE() { [ "$ko" = 0 ] || { echo "  ⚠️ $1, après un ❌ : l'épreuve continue, son verdict reste rouge"; return; }
+  capture_arreter >/dev/null 2>&1; echo "=== V-R2 : MESURE INVALIDE, DIDIER ARRÊTÉ PAR LE JEU ($1), aucun verdict $(date +%T) ==="; exit 2; }
 
 echo "=== T1 départ + start $(date +%T) ==="
 ROUTE off; P route restart
@@ -75,26 +83,37 @@ timeout 10 gz service -s /world/stage/set_pose --reqtype gz.msgs.Pose --reptype 
 sleep 2; P route_speed 1.0; ROUTE on; T0=$(date +%s); START; sleep 3
 verdict "$(has scenario_start && echo 1 || echo 0)" "journal : scenario_start"
 
-echo "=== T2 chien de garde (attente de zero1, t≈50 s) $(date +%T) ==="
+echo "=== T2 régisseur muet (attente de zero1, t≈50 s) $(date +%T) ==="
 for i in $(seq 1 70); do hasid fault_start zero1 && break; sleep 1; done
 capture_lire $NS/route_state msg 0 --tout-age --valeur on >/dev/null || INVALIDE "route pas ON à zero1 : $(capture_lire $NS/route_state msg 0 --tout-age)"
+v=$(capture_lire $NS/route_speed_state msg 0 --tout-age); echo "  vitesse de la route : $v"      # à 0, le pilote ne coupe rien, exprès
+python3 -c "import json,sys; sys.exit(not json.loads(sys.argv[1])['vitesse'] > 0)" "$v" 2>/dev/null || INVALIDE "vitesse tenue à 0 à zero1 : $v"
 sleep 1.5; c0=$(num $NS/cmd_vel_follow linear.x); echo "  cmd_vel_follow pendant zero : $c0"
+x0=$(num $NS/ground_truth/odom pose.pose.position.x)
 pkill -STOP -f "[d]irector$|[d]irector "; echo "  régisseur gelé $(date +%T.%3N)"
-sleep 2.5; c1=$(num $NS/cmd_vel_follow linear.x); echo "  cmd_vel_follow 2,5 s après gel : $c1"
-pkill -CONT -f "[d]irector$|[d]irector "
+sleep 2.5; r1=$(capture_lire $NS/route_state msg 0 --tout-age); m1=$(capture_lire $NS/route_state_cause msg 0 --tout-age)
+pkill -CONT -f "[d]irector$|[d]irector "; echo "  2,5 s après le gel : route $r1, cause $m1 ; régisseur réveillé"
+sleep 3; x1=$(num $NS/ground_truth/odom pose.pose.position.x); r2=$(capture_lire $NS/route_state msg 0 --tout-age)
+echo "  x du gel à 3 s après le réveil : $x0 -> $x1 ; route $r2"
 verdict "$(python3 -c "print(1 if '$c0'!='NaN' and abs(float('$c0'))<1e-6 else 0)")" "zero1 : cmd_vel_follow nul pendant la panne"
-verdict "$(python3 -c "print(1 if '$c1'!='NaN' and abs(float('$c1'))>1e-3 else 0)")" "régisseur gelé -> relais passant -> Didier repart"
+verdict "$([ "$r1" = off ] && [ "$r2" = off ] && [ "$m1" = '"muet"' ] && python3 -c "print(1 if 'NaN' not in ('$x0','$x1') and abs(float('$x1')-float('$x0'))<0.05 else 0)" || echo 0)" "régisseur gelé -> route coupée (muet), Didier immobile, même au réveil"
+for i in 1 2 3; do P rehearsal/chat_move go; capture_lire $NS/route_state msg 3 --tout-age --valeur on >/dev/null && break; done
+for i in $(seq 1 15); do hasid fault_stop zero1 && break; sleep 1; done
+sleep 2; c1=$(num $NS/cmd_vel_follow linear.x); echo "  cmd_vel_follow après le GO : $c1"
+verdict "$(python3 -c "print(1 if '$c1'!='NaN' and abs(float('$c1'))>1e-3 else 0)")" "GO de David après le régisseur muet -> Didier repart"
 
 echo "=== T3 reboot sous un STOP de David (t≈70 s) $(date +%T) ==="
-# voice <effet> : le régisseur a journalisé un voice_move de cet effet (hold, resume) d'ORIGINE DAVID
+# voix <effet> : combien de voice_move de cet effet (hold, resume) d'ORIGINE DAVID le régisseur a journalisés ;
+# voice <effet> <n> : un de plus que n, relevé avant l'envoi (T2 en a déjà laissé un de chaque)
 # (ligne du journal : json.dumps trié, `"origine": "david"` dans le payload). Sinon un stop de Didier
 # (le sélecteur en publie) passerait pour le STOP de David.
-voice() { grep '"type": "voice_move"' "$(J)" 2>/dev/null | grep "\"effect\": \"$1\"" | grep -q '"origine": "david"'; }
+voix() { grep '"type": "voice_move"' "$(J)" 2>/dev/null | grep "\"effect\": \"$1\"" | grep -c '"origine": "david"'; }
+voice() { [ "$(voix "$1")" -gt "$2" ]; }
 # Forme brute « stop » / « go » = origine david (theatre_contrats.chat_move.lire_chat_move). Un message `-1` peut
 # se perdre à la découverte : renvoyé jusqu'à ce que le journal l'ait vu (stop idempotent ;
 # go espacé de plus que l'anti-rebond de 2 s).
-for i in 1 2 3; do P rehearsal/chat_move stop; sleep 1; voice hold && break; done
-verdict "$(voice hold && echo 1 || echo 0)" "STOP de David reçu (voice_move hold)"
+n=$(voix hold); for i in 1 2 3; do P rehearsal/chat_move stop; sleep 1; voice hold $n && break; done
+verdict "$(voice hold $n && echo 1 || echo 0)" "STOP de David reçu (voice_move hold)"
 hasid fault_start reboot && echo "  STOP arrivé APRÈS le kill (variante « STOP pendant la mort »)"
 for i in $(seq 1 30); do hasid fault_start reboot && break; sleep 1; done
 has route_reenable_skipped && INVALIDE "route pas ON au kill de reboot"
@@ -104,7 +123,7 @@ x0=$(num $NS/ground_truth/odom pose.pose.position.x); sleep 10; x1=$(num $NS/gro
 echo "  x sous le STOP : $x0 -> $x1"
 verdict "$(has route_reenable_held && ! has route_reenable && echo 1 || echo 0)" "sous le STOP : relance retenue (route_reenable_held, aucun route_reenable)"
 verdict "$(python3 -c "print(1 if 'NaN' not in ('$x0','$x1') and abs(float('$x1')-float('$x0'))<0.05 else 0)")" "sous le STOP : Didier immobile après le reboot (< 5 cm en 10 s)"
-for i in 1 2 3; do P rehearsal/chat_move go; sleep 3; voice resume && break; done
+n=$(voix resume); for i in 1 2 3; do P rehearsal/chat_move go; sleep 3; voice resume $n && break; done
 for i in $(seq 1 40); do has route_reenable && break; sleep 1; done
 verdict "$(has route_reenable && echo 1 || echo 0)" "journal : route_reenable après le GO de David"
 verdict "$(pgrep -f '/route_driver$|/route_driver ' >/dev/null && echo 1 || echo 0)" "route_driver respawné et vivant"
