@@ -34,6 +34,9 @@ def test_les_cibles_les_objets_ou_il_peut_aller_puis_la_personne():
     t = Tableau((objet("table", 1.0), objet("banc"), objet("banc", 7.0, id="carte/banc2"), objet("flaque", 9.0), objet("grue", 25.0)))
     assert cibles_aller_voir(t, False) == ("banc", "flaque")
     assert cibles_aller_voir(t, True) == ("banc", "flaque", "personne")
+    passant = objet("passant", id="passant/1")               # T282 : réservé aux ordres de David
+    assert cibles_aller_voir(Tableau((objet("banc"), passant)), True) == ("banc", "personne")
+    assert cibles_aller_voir(Tableau((passant,)), True) == ()
 
 
 @pytest.mark.parametrize("tableau", [None, Tableau(()), Tableau((objet("grue", 25.0), objet("table", 1.0)))])

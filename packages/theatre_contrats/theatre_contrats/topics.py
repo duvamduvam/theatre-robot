@@ -41,6 +41,8 @@ VISION_PERSON = 'vision/person'
 # de distance), z=confiance ; silence = perdue. Consommé par person_follower
 # et reflection_node.
 VISION_PERSON_BOX = 'vision/person_box'
+# StringTime VOLATIL, JSON (theatre_contrats.personnes) : toutes les personnes de l'image (T282). Lu par objets_node.
+VISION_PERSONNES = 'vision/personnes'
 # std_msgs/String '<hostname> uptime=<s>s' toutes les 5 s : preuve de vie du Pi vision.
 VISION_STATUS = 'vision/status'
 # StringTime COMMANDE (volatile, pas latché), JSON "on" | "off" : « on » verrouille le suivi sur la

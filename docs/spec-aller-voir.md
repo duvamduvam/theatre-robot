@@ -424,8 +424,8 @@ la voix n'existe qu'au domaine 43).
     geste ; un refus : `refused_text`), p. ex. « Ton dernier geste (avancer de 1,0 m) a été abandonné
     après 0,2 m : tu étais bloqué. ». Un pivot ne dit pas de distance.
   - `consigne` = la direction : arrivée « Ta tâche, demandée par David : « {request} ». Si elle n'est
-    pas finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est finie, dis-le en
-    une phrase, avec `dire` seul. » ; abandon par une borne (la liste ci-dessus) : consigne des
+    pas finie, fais le geste suivant. Si elle est finie, tout le monde l'a vu : ne l'annonce pas. Avec
+    `dire` seul, une phrase courte à la personne, ou sur ce que tu vois vraiment. » (T286) ; abandon par une borne (la liste ci-dessus) : consigne des
     refus (« … Dis-le en personnage… ne prétends JAMAIS l'avoir fait. Ne redemande pas ce geste-là… »),
     la tâche reste ouverte et le dernier geste est en ÉCHEC (une réplique sans geste ferme
     « échec : geste refusé ou abandonné », jamais « fini ») ; autre abandon : tâche close, consigne

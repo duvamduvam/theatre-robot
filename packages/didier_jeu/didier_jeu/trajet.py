@@ -63,13 +63,14 @@ def juger(sel, p: impro.Proposition, now: float) -> Tuple[Optional[Candidat], st
 
 
 def _vers(sel, p: impro.Proposition, now: float) -> Tuple[Optional[Candidat], dict]:
-    """La cible trouvée, et la demande que le corps sûr doit pouvoir laisser faire (vers quelqu'un : l'avance)."""
+    """La cible trouvée, et la demande que le corps sûr doit pouvoir laisser faire (vers quelqu'un : l'avance). Un passant du tableau
+    n'est jamais une cible de Didier, seulement de David (T282)."""
     if p.cible == impro.CIBLE_PERSONNE:
         piste = sel.pistes.courante(now)
         if piste is None or not sel._assez_loin(piste):
             return None, {}
         return Candidat("approcher", piste.id, detail={"azimut": piste.azimut, PROPOSE: p.n}), sel.deplacements["approcher"]
     o = sel.tableau(now).resoudre(p.cible).objet        # l'objet que _executer retrouvera par ce nom
-    if o is None or o.nom != p.cible or not o.atteignable or tableau_objets.deja_la(o) is not None:
+    if o is None or o.passant or o.nom != p.cible or not o.atteignable or tableau_objets.deja_la(o) is not None:
         return None, {}
     return Candidat("aller_voir", o.nom, detail={PROPOSE: p.n}), {"cmd": "aller_voir", "id": o.id}

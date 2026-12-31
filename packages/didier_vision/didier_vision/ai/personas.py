@@ -219,7 +219,7 @@ def entourage_prompt(tableau, yeux: bool = False) -> str:
     if not ici and not yeux:
         morceaux.append(ENTOURAGE_RIEN)
     tours = [o.nom for o in ici if o.tour and o.atteignable]   # en vue mais hors d'atteinte : ni l'un ni l'autre
-    sans = [o.nom for o in ici if not o.tour]
+    sans = [o.nom for o in ici if not o.tour and not o.passant]
     if tours:
         morceaux.append(TOURS_PREFIX + ", ".join(tours) + ".")
     if sans:

@@ -10,6 +10,8 @@ Lit   : rehearsal/objects (LATCHÉ, la carte de la régie : sim ou lieu prépar�
         scene/partenaire (lot T101 : position du partenaire de scène, sim seulement dans ce lot ;
         n'entre au tableau que si le paramètre `partenaire_nom` est renseigné — VIDE par défaut,
         seul le lancement de la sim le pose — et qu'elle a moins de 2 s, cf. tableau.py).
+        vision/personnes (T282 : les gens que la caméra voit ; caméra de la sim seulement, la pose
+        n'existe que là, et image oubliée si Didier a tourné depuis).
 Écrit : scene/objets (LATCHÉ), toutes les `periode_s` (1 s) et à chaque changement de carte.
         Les lecteurs (bouche, réflexion) périment le tableau s'il se tait 3 s. Le partenaire qui
         marche y est donc vu avec au plus 1 s de retard (et figé à la décision d'« aller voir »).
@@ -21,9 +23,11 @@ passe pas ici : le tableau fournit une CIBLE, la régie et route_driver déciden
 import json
 import math
 import time
+from collections import deque
+from typing import Optional
 
 from theatre_contrats import objets as contrat
-from theatre_contrats import partenaire, topics
+from theatre_contrats import partenaire, personnes, topics
 
 from didier_perception.tableau import CHAMP_DEMI_DEG, VUE_MAX_M, TableauObjets, carte_depuis_payload
 
@@ -37,11 +41,41 @@ PERIODE_S = 1.0
 # Nom du partenaire de scène (paramètre `partenaire_nom`, lot T101) : VIDE par défaut = jamais de
 # partenaire au tableau (robot réel) ; seul le lancement de la sim le renseigne.
 PARTENAIRE_NOM = ""
+# Source d'images de la sim : littéral gravé avec didier_vision.tracking.camera_source (test_objets_node.py).
+CAMERA_SIM = "gazebo"
+# Trajet de l'image avant la vision (5 Hz en sim), en plus de son âge ; tourner de plus que ça depuis la prise de vue
+# déplacerait les gens de 0,5 m à 10 m.
+TRAJET_IMAGE_S = 0.4
+ROTATION_MAX_RAD = math.radians(3.0)
+POSES_S = 3.0
 
 
 def cap_depuis_quaternion(q) -> float:
     """Lacet (rad) d'une orientation 2D."""
     return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+
+
+class Poses:
+    """Les dernières poses (x, y, cap en rad) : où était Didier quand l'image a été prise."""
+
+    def __init__(self):
+        self._poses = deque()
+
+    def poser(self, x: float, y: float, cap: float, t: float) -> None:
+        self._poses.append((t, x, y, cap))
+        while self._poses[0][0] < t - POSES_S:
+            self._poses.popleft()
+
+    def au_moment(self, t: float) -> Optional[contrat.Pose]:
+        """La pose d'alors ; None si on ne sait pas (rien d'aussi vieux) ou s'il a tourné depuis : l'heure exacte de
+        l'image n'est pas connue."""
+        if not self._poses or self._poses[0][0] > t:
+            return None
+        depuis = [p for i, p in enumerate(self._poses) if i + 1 == len(self._poses) or self._poses[i + 1][0] > t]
+        _, x, y, cap = depuis[0]
+        if any(abs(math.remainder(p[3] - depuis[-1][3], math.tau)) > ROTATION_MAX_RAD for p in depuis):
+            return None
+        return contrat.Pose("monde", x, y, math.degrees(cap))
 
 
 def main(args=None):
@@ -62,10 +96,12 @@ def main(args=None):
             self.tableau = TableauObjets(float(p("champ_demi_deg")), float(p("vue_max_m")),
                                          partenaire_nom=str(p("partenaire_nom")))
             self._pose_t = None
+            self._poses = Poses()
             self.pub = self.create_publisher(StringTime, topics.SCENE_OBJETS, qos.latched())
             self.create_subscription(StringTime, CARTE_TOPIC, self._on_carte, qos.latched())
             self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 1)   # T307 : la dernière mesure seule
             self.create_subscription(StringTime, topics.SCENE_PARTENAIRE, self._on_partenaire, 10)
+            self.create_subscription(StringTime, topics.VISION_PERSONNES, self._on_personnes, 1)
             self.create_timer(float(p("periode_s")), self._publier)
             self.get_logger().info(f"tableau des objets -> {topics.SCENE_OBJETS} (carte : {CARTE_TOPIC}, "
                                    f"pose : {ODOM_TOPIC}, partenaire : "
@@ -83,9 +119,10 @@ def main(args=None):
 
         def _on_odom(self, msg):
             pose = msg.pose.pose
-            self.tableau.poser_pose("monde", pose.position.x, pose.position.y,
-                                    cap_depuis_quaternion(pose.orientation))
+            cap = cap_depuis_quaternion(pose.orientation)
+            self.tableau.poser_pose("monde", pose.position.x, pose.position.y, cap)
             self._pose_t = time.monotonic()
+            self._poses.poser(pose.position.x, pose.position.y, cap, self._pose_t)
 
         def _on_partenaire(self, msg):
             try:
@@ -94,6 +131,18 @@ def main(args=None):
                 self.get_logger().warning(f"{topics.SCENE_PARTENAIRE} illisible : {e}")
                 return
             self.tableau.poser_partenaire(x, y, time.monotonic())
+
+        def _on_personnes(self, msg):
+            try:
+                boites, age, source = personnes.lire(msg.msg)
+            except ValueError as e:
+                self.get_logger().warning(f"{topics.VISION_PERSONNES} illisible : {e}", throttle_duration_sec=5.0)
+                return
+            now = time.monotonic()
+            prise = self._poses.au_moment(now - age - TRAJET_IMAGE_S)
+            if source == CAMERA_SIM and prise is not None and self._pose_t is not None \
+                    and now - self._pose_t <= POSE_TTL_S:
+                self.tableau.voir_passants(boites, now, prise)
 
         def _publier(self):
             now = time.monotonic()

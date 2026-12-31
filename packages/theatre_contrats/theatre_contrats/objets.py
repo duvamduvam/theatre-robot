@@ -151,6 +151,9 @@ def cote(azimut_deg: float) -> str:
     return "derriere"
 
 
+PASSANT = "passant/"      # début d'`id` d'une personne vue par la caméra (didier_perception.tableau)
+
+
 @dataclass(frozen=True)
 class Objet:
     id: str
@@ -171,6 +174,11 @@ class Objet:
     tour: bool = False
     atteignable: bool = False
     par_etapes: bool = False          # position sûre, au-delà de PORTEE_M : par étapes (S4-d suite)
+
+    @property
+    def passant(self) -> bool:
+        """Quelqu'un que la caméra voit (T282), pas un objet."""
+        return self.id.startswith(PASSANT)
 
     @property
     def a_portee(self) -> bool:
@@ -261,6 +269,9 @@ def resoudre(tableau: Tableau, texte) -> Resolution:
     if not candidats:
         return Resolution(INCONNU)
     ici = [o for o in candidats if o.ici]
+    if ici and all(o.passant for o in ici):
+        # « Les gens » : le plus proche, jamais passer à côté de lui pour un autre plus loin (T282). Son nom exact d'abord.
+        return Resolution(ICI, min(ici, key=lambda o: (normaliser_nom(o.nom) != cle, o.distance_m is None, o.distance_m or 0.0, o.id)))
     if ici:
         return Resolution(ICI, min(ici, key=lambda o: (not o.a_portee, abs(o.azimut_deg) if o.azimut_deg
                                                         is not None else 999.0, o.id)))

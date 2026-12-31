@@ -111,4 +111,4 @@ def test_nombre_de_topics_grave():
     # + 3 (robot suiveur, 29/12 : follow, follow_state, route_state ; seul follow_state est nouveau sur le fil).
     # + 1 (29/12, spec-suiveur-sim.md §3 bis : follow_info, ce que fait le suivi, pour la page).
     # + 1 route (T230, 29/12 : topic ancien du régisseur, nommé pour « suis-moi » dit ou tapé).
-    assert len(_noms_de_topics()) == 68
+    assert len(_noms_de_topics()) == 69

@@ -276,9 +276,10 @@ CIBLES = "Où il peut aller : {}."                   # L4c
 
 def cibles_aller_voir(tableau, personne: bool) -> tuple:
     """Les cibles d'un « aller_voir », pour CET appel : les objets que Didier peut rejoindre et où il n'est pas déjà, puis
-    « personne » s'il voit quelqu'un. Aucun objet = rien d'offert (spec R3 quinquies). Le sélecteur rejuge tout."""
+    « personne » s'il voit quelqu'un. Jamais un passant du tableau : de lui-même il n'approche des gens que par
+    « personne », avec ses gardes (T282). Aucun objet = rien d'offert (spec R3 quinquies). Le sélecteur rejuge tout."""
     noms = dict.fromkeys(o.nom for o in (tableau.objets if tableau is not None else ())
-                         if o.atteignable and tableau_objets.deja_la(o) is None)
+                         if o.atteignable and not o.passant and tableau_objets.deja_la(o) is None)
     return (*noms, *([impro.CIBLE_PERSONNE] if personne else [])) if noms else ()
 
 
