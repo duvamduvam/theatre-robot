@@ -48,15 +48,17 @@ roulée droit à ~0,2 m/s après ~15 s de pivot, abandonnée « timeout » à
 soit 100 s pour une étape de 10 m, le plancher de 60 s sous 6 m. Seule la
 durée change : calage, distance parcourue, odométrie périmée, cancel, fader
 et vitesses abandonnent ou retiennent comme avant, sans attendre le délai.
-« Tourner » (TURN_TIMEOUT_S) et « avancer » (FORWARD_TIMEOUT_*) gardent le
-leur.
+« Tourner » et « avancer » : timeout_s (T283, 31/12). Leurs délais courts (15 s,
+10 s + 4 s/m) supposaient 0,25 m/s et aucun RALENTI : séance du 30/12, trois
+gestes sur neuf coupés alors qu'ils avançaient. Un Didier bloqué est arrêté en 2 s
+par le CALAGE, poussé par la borne de distance : le délai n'est que le dernier filet.
 
 GESTES CHIFFRÉS (lot M2, spec §7.2-§7.3) — même machine, mêmes bornes :
   TurnOrder    pivot seul : démarre en FACE, cap visé = cap de la première
                pose fraîche + turn_rad (+ = gauche, ROS). La rotation est
                INTÉGRÉE pas à pas (somme des wrap(Δyaw)), pas recalculée par
                wrap(cible − cap) : un demi-tour (π) aurait sinon un sens
-               choisi au bruit de la pose près. Délai TURN_TIMEOUT_S ;
+               choisi au bruit de la pose près. Délai timeout_s ;
                translation bornée à min_travel_m (poussé = abandon).
                Calage du pivot (revue M2, étendu à tous les pivots par T132
                lot B) : |ω| consigné > stall_ang_rads et rotation <
@@ -66,8 +68,7 @@ GESTES CHIFFRÉS (lot M2, spec §7.2-§7.3) — même machine, mêmes bornes :
                déplacement sur ce cap atteint m (à forward_tol_m près) — pas
                de FACE, et jamais de pivot de retour s'il dépasse (revue
                M2 : viser un point P le faisait s'arrêter 0,3 m avant, et
-               faire demi-tour au-delà). Délai FORWARD_TIMEOUT_BASE_S +
-               FORWARD_TIMEOUT_PER_M_S × m ; distance parcourue ≤
+               faire demi-tour au-delà). Délai timeout_s ; distance parcourue ≤
                GOTO_MAX_TRAVEL_FACTOR × m ; calage, fader, croisière : ceux
                du DRIVE. Jamais de recul (m ≥ FORWARD_MIN_M).
                Cap de l'ORDRE (heading_rad, relecture adverse T132 C1, 17/12) :
@@ -121,11 +122,10 @@ from typing import Optional, Tuple, Union
 from theatre_contrats.chat_move import CHAT_MOVE_HALTE_CMD
 
 from didier_rehearsal.contracts import (ABS_MAX_ANG, ABS_MAX_LIN, FORWARD_MAX_M, FORWARD_MIN_M,
-                                       FORWARD_TIMEOUT_BASE_S,
-                                       FORWARD_TIMEOUT_PER_M_S, GOTO_MAX_ANG, GOTO_MAX_DISTANCE_M,
+                                       GOTO_MAX_ANG, GOTO_MAX_DISTANCE_M,
                                        GOTO_MAX_TRAVEL_FACTOR, GOTO_MIN_STANDOFF_M, GOTO_TIMEOUT_S,
                                        TOUR_CRUISE_MS, TOUR_MAX_DEV_M, TOUR_MAX_RADIUS_M, TOUR_MIN_MS,
-                                       TOUR_MIN_RADIUS_M, TURN_MAX_DEG, TURN_TIMEOUT_S)
+                                       TOUR_MIN_RADIUS_M, TURN_MAX_DEG)
 from didier_rehearsal.route import RouteConfig, wrap_angle
 
 ALIGN = "align"
@@ -373,12 +373,7 @@ class GotoManeuver:
 
     def __init__(self, order: Order, now_ms: int, config: GotoConfig = GotoConfig()):
         self.order = order
-        # Délai propre au geste (spec §7) : jamais au-dessus de celui de la config.
         timeout_s = config.timeout_s
-        if isinstance(order, TurnOrder):
-            timeout_s = min(timeout_s, TURN_TIMEOUT_S)
-        elif isinstance(order, ForwardOrder):
-            timeout_s = min(timeout_s, FORWARD_TIMEOUT_BASE_S + FORWARD_TIMEOUT_PER_M_S * order.metres)
         # Tour : deux budgets (cf. docstring de module, DÉLAIS) ; tour et aller
         # voir : timeout_s reste celui de l'approche avant la première pose
         # (_first_pose l'allonge à la distance) ; tourner, avancer : le seul.
@@ -391,8 +386,7 @@ class GotoManeuver:
         self.config = GotoConfig(
             **{**config.__dict__,
                "max_lin": min(config.max_lin, ABS_MAX_LIN),
-               "max_ang": min(config.max_ang, GOTO_MAX_ANG, ABS_MAX_ANG),
-               "timeout_s": timeout_s})
+               "max_ang": min(config.max_ang, GOTO_MAX_ANG, ABS_MAX_ANG)})
         self._start_ms = int(now_ms)
         # Pivot : FACE seul ; ligne droite : DRIVE seul ; aller voir : dès ALIGN.
         self._phase = (FACE if isinstance(order, TurnOrder)

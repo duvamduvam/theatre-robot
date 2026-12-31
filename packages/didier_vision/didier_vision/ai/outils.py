@@ -84,7 +84,8 @@ OUTILS_GESTES = [
     _outil("tourner_vers", texte("gestes", "tourner_vers"),
            {"objet": _OBJET}, ("objet",)),
     _outil("tourner", texte("gestes", "tourner"),
-           {"cote": {"type": "string", "enum": list(PIVOT_DEG)}}, ("cote",)),
+           {"cote": {"type": "string", "enum": list(PIVOT_DEG)},
+            "degres": {"type": "number", "description": texte("gestes", "tourner-degres")}}, ("cote",)),
     _outil("avancer", texte("gestes", "avancer"),
            {"metres": {"type": "number"}}, ("metres",)),
     _outil("regarder", texte("gestes", "regarder"),
@@ -201,9 +202,16 @@ def demande(nom: str, entree, origine: str) -> Demande:
         return (Demande({"cmd": "tour_de", "objet": objet, "sens": sens, "origine": origine})
                 if objet else _refus("illisible"))
     if nom == "tourner":
-        angle = PIVOT_DEG.get(e.get("cote"))
-        return Demande({"cmd": "tourner", "angle_deg": angle, "origine": origine}) \
-            if angle is not None else _refus("illisible")
+        angle, degres = PIVOT_DEG.get(e.get("cote")), e.get("degres")
+        if angle is None:
+            return _refus("illisible")
+        if degres is not None and e["cote"] != "demi_tour":      # T287 : « 45 degrés » donnait 30
+            if isinstance(degres, bool) or not isinstance(degres, (int, float)) or not math.isfinite(degres) or degres <= 0:
+                return _refus("illisible")
+            if degres > 180:
+                return _refus("hors_bornes")
+            angle = degres if angle > 0 else -degres
+        return Demande({"cmd": "tourner", "angle_deg": angle, "origine": origine})
     if nom == "avancer":
         m = e.get("metres")
         if isinstance(m, bool) or not isinstance(m, (int, float)) or not math.isfinite(m):

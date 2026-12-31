@@ -162,7 +162,7 @@ GOTO_MIN_STANDOFF_M = 0.8
 GOTO_MAX_DISTANCE_M = _objets.GOTO_MAX_DISTANCE_M
 #  - abandon au-delà de cette durée de manœuvre : PLANCHER du budget d'un aller voir ou de
 #    l'approche d'un tour, max(GOTO_TIMEOUT_S, distance à parcourir / TOUR_MIN_MS) (T157,
-#    goto.py, DÉLAIS) ; plafond des délais de « tourner » et « avancer » ;
+#    goto.py, DÉLAIS) ; délai de « tourner » et « avancer » (T283) ;
 GOTO_TIMEOUT_S = 60.0
 #  - abandon au-delà de ce multiple de la distance initiale parcouru (détour,
 #    oscillation, Didier poussé par la télécommande). Un Didier BLOQUÉ contre
@@ -180,8 +180,6 @@ GOTO_MAX_ANG = 0.6
 # Demi-tour de la compat = +180 : par la gauche, signe déterministe.
 TURN_MAX_DEG = 180.0
 TURN_DEG_COMPAT = {"gauche": 90.0, "droite": -90.0, "demi_tour": 180.0}
-# Abandon d'un pivot au-delà de cette durée (π à 0,6 rad/s ≈ 5 s + rampes).
-TURN_TIMEOUT_S = 15.0
 # « Avancer » (lot M2, §7.3) : ligne droite sur le cap courant, ordre
 # route_goto {"forward_m": m, "heading_rad": cap} (cap facultatif, celui que
 # goto suit : relecture adverse T132 C1), FORWARD_MIN_M ≤ m ≤ FORWARD_MAX_M. Négatif
@@ -189,9 +187,6 @@ TURN_TIMEOUT_S = 15.0
 # d'évitement). Sous FORWARD_MIN_M : refus (revue M2 — geste illisible).
 FORWARD_MIN_M = 0.1
 FORWARD_MAX_M = 5.0
-# Abandon au-delà de FORWARD_TIMEOUT_BASE_S + FORWARD_TIMEOUT_PER_M_S × m.
-FORWARD_TIMEOUT_BASE_S = 10.0
-FORWARD_TIMEOUT_PER_M_S = 4.0
 # « Faire le tour » (lot M3, §8) : orbite d'un cercle (centre, rayon) lu dans
 # config/<itinéraire>_tours.yaml, GÉNÉRÉ depuis la géométrie de COLLISION du
 # monde par tools/compute_tours.py (l'ancre d'un POI n'est pas le centre de
