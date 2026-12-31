@@ -70,7 +70,7 @@ def test_marche_exige_route_on_et_vitesse_positive():
     for route, speed, moving, phrase in cas:
         board.set_route(route)
         board.set_speed(speed)
-        assert board.moving() is moving, (route, speed)
+        assert board.moving(0.0) is moving, (route, speed)
         assert board.perception_text(0.0) == "Personne en vue." + phrase, (route, speed)
 
 
