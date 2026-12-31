@@ -19,6 +19,7 @@ l'écrivain calcule et que les lecteurs ne refont jamais :
     `partenaire_nom` est renseigné ET sa position a moins de FRAICHEUR_S.
 Horloge injectée (secondes, monotone) : aucun sleep dans les tests.
 """
+import itertools
 import math
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
@@ -27,6 +28,8 @@ from theatre_contrats import objets as contrat
 from theatre_contrats import partenaire
 from theatre_contrats.emprise import EMPRISE_RECT, Emprise, bord, emprise_depuis
 from theatre_contrats.objets import Objet, Pose, normaliser_nom
+
+from didier_perception import passants
 
 # Champ horizontal de la caméra, demi-angle (°) : 60° en sim (dadou_robot_gz.urdf.xacro,
 # §2.2). Webcam réelle non mesurée (lot O4) : paramètre du nœud.
@@ -103,6 +106,10 @@ class _Vu:
     sigma_m: float
     t_obs: float
     t_mouvement: Optional[float] = None    # repère robot : instant où la position est tombée
+    desc: str = ""
+    alias: Tuple[str, ...] = ()
+    emprise_m: Optional[float] = None
+    vie_s: float = VU_PEREMPTION_S
 
 
 def _compatible(etiquette: str, cles) -> bool:
@@ -127,6 +134,7 @@ class TableauObjets:
         self.vus: Dict[str, _Vu] = {}
         self._vu_carte: Dict[str, float] = {}     # id de carte -> dernière observation caméra
         self._partenaire: Optional[Tuple[float, float, float]] = None   # (x, y, t) repère monde
+        self._noms_passes: Dict[str, float] = {}       # passant parti -> quand (passants.NOM_LIBRE_S)
         self._n = 0
 
     # --- sources ----------------------------------------------------------
@@ -171,6 +179,46 @@ class TableauObjets:
         self.vus[id_] = _Vu(id_, etiquette.strip(), repere, x, y, sigma_m, t)
         return id_
 
+    def voir_passants(self, boites, t: float, pose: Optional[Pose] = None) -> None:
+        """Les personnes d'une image (theatre_contrats.personnes), le partenaire mis à part (T282). `pose` : celle de
+        Didier quand l'image a été prise (défaut : maintenant). Sans pose : rien."""
+        if self.pose is None:
+            return
+        p = self._partenaire if self._partenaire is not None and t - self._partenaire[2] < partenaire.FRAICHEUR_S else None
+        places = []
+        for x, y, sigma in sorted(filter(None, (passants.placer(b, pose or self.pose) for b in boites)), key=self._loin):
+            if all(math.hypot(x - a, y - b) >= passants.MEME_PERSONNE_M for a, b, _ in places):
+                places.append((x, y, sigma))
+        if p is not None and self.pose.repere == "monde" and places:
+            # LA personne la plus proche de sa position connue : quelqu'un à côté de lui reste un passant.
+            david = min(places, key=lambda q: math.hypot(q[0] - p[0], q[1] - p[1]))
+            if math.hypot(david[0] - p[0], david[1] - p[1]) < max(
+                    passants.PARTENAIRE_M, passants.PARTENAIRE_PART * self._loin(david)):
+                places.remove(david)
+        self._purger(t)
+        connus = [v for v in self.vus.values() if v.id.startswith(contrat.PASSANT) and v.repere == self.pose.repere]
+        # Qui est qui : les paires les plus proches d'abord, chacun une seule fois. Deux personnes qui marchent côte à
+        # côte gardent leur nom, et la plus lointaine n'efface jamais la plus proche.
+        paires = sorted((math.hypot(v.x - x, v.y - y), n, v.id) for n, (x, y, _) in enumerate(places) for v in connus)
+        revus = {}
+        for d, n, id_ in paires:
+            if d < max(2.0 * places[n][2], MEME_VU_M) and n not in revus and id_ not in revus.values():
+                revus[n] = id_
+        for n, (x, y, sigma) in enumerate(places):
+            if n in revus:
+                v = self.vus[revus[n]]
+                v.x, v.y, v.sigma_m, v.t_obs = x, y, sigma, t
+                continue
+            pris = {v.nom for v in self.vus.values()} | set(self._noms_passes)
+            nom = next(k for k in (passants.NOM if i == 1 else f"{passants.NOM} {i}" for i in itertools.count(1)) if k not in pris)
+            self._n += 1
+            id_ = f"{contrat.PASSANT}{self._n}"
+            self.vus[id_] = _Vu(id_, nom, self.pose.repere, x, y, sigma, t, desc=passants.DESC, alias=passants.ALIAS,
+                                emprise_m=passants.EMPRISE_M, vie_s=passants.VIE_S)
+
+    def _loin(self, place) -> float:
+        return math.hypot(place[0] - self.pose.x, place[1] - self.pose.y)
+
     def deplacement(self, distance_m: float, t: float) -> None:
         """Le robot a roulé de `distance_m` (> 0) : sigma des objets vus grandit ; en repère
         robot, la position tombe (le nom reste NOM_APRES_MOUVEMENT_S)."""
@@ -187,9 +235,13 @@ class TableauObjets:
     # --- publication ------------------------------------------------------
     def _purger(self, t: float) -> None:
         for id_ in [k for k, v in self.vus.items()
-                    if t - v.t_obs > VU_PEREMPTION_S or v.sigma_m > SIGMA_MAX_M
+                    if t - v.t_obs > v.vie_s or v.sigma_m > SIGMA_MAX_M
                     or (v.t_mouvement is not None and t - v.t_mouvement > NOM_APRES_MOUVEMENT_S)]:
-            del self.vus[id_]
+            vu = self.vus.pop(id_)
+            if vu.id.startswith(contrat.PASSANT):      # parti : son nom ne désigne personne d'autre tout de suite
+                self._noms_passes[vu.nom] = t
+        for nom in [k for k, parti in self._noms_passes.items() if t - parti > passants.NOM_LIBRE_S]:
+            del self._noms_passes[nom]
 
     def _geometrie(self, repere: str, x, y):
         """(distance, azimut) vus de Didier maintenant, ou (None, None)."""
@@ -237,11 +289,13 @@ class TableauObjets:
         for v in self.vus.values():
             d, a = self._geometrie(v.repere, v.x, v.y)
             age = max(0.0, t - v.t_obs)
-            bruts.append(dict(id=v.id, nom=v.nom, desc="", alias=(), sources=("vu",), repere=v.repere,
+            bruts.append(dict(id=v.id, nom=v.nom, desc=v.desc, alias=v.alias, sources=("vu",), repere=v.repere,
                               x=v.x, y=v.y, sigma_m=v.sigma_m, distance=d, azimut=a,
                               en_vue=age < EN_VUE_VU_S and v.x is not None, age=age, tour=False,
-                              emprise=None))
+                              emprise=v.emprise_m))
         bruts.sort(key=lambda b: (b["distance"] if b["distance"] is not None else math.inf, b["id"]))
+        rang = itertools.count()
+        bruts = [b for b in bruts if not b["id"].startswith(contrat.PASSANT) or next(rang) < passants.PASSANTS_MAX]
         noms = _noms_uniques([b["nom"] for b in bruts])
         sortie = []
         for b, nom in zip(bruts, noms):

@@ -152,6 +152,14 @@ def test_ecriture_retire_les_orphelines(banc):
         "rejeu": donnees.empreinte_contenu("sequence", "essai/calme", racine)}}, "expression": {}, "lumiere": {}}
 
 
+def test_geste_compose_ni_tampon_ni_plainte_mais_il_coupe_le_jeu_en_cours(banc):
+    """T251 : « absente » à chaque geste inventé, du bruit sur la page."""
+    obs, _, _, _ = banc
+    assert obs.etat_animation(0, "geste-libre") == obs.etat_animation(3000, "") == []
+    obs.etat_animation(4000, "calme")
+    assert codes(obs.etat_animation(5000, "geste-libre")) == [("sequence", "essai/calme", "interrompue", False)]
+
+
 def test_sequence_absente_ou_homonyme_jamais_tamponnee(banc):
     obs, racine, _, _ = banc
     assert codes(obs.etat_animation(0, "inconnue")) == [("sequence", "inconnue", "absente", False)]

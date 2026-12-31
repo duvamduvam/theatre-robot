@@ -142,7 +142,7 @@ chemins = ["packages/didier_corps_sur/", "packages/didier_drive/", "packages/tel
 [[epreuve]]
 id = "pannes"
 script = "validate-rehearsal-faults.sh"
-attendu = 12           # V-R2 : T1 1, T2 2, T3 6 (relance retenue sous STOP, PR #68), T4 3
+attendu = 13           # V-R2 : T1 1, T2 3 (régisseur muet, T274), T3 6 (relance retenue sous STOP, PR #68), T4 3
 motif = "=== V-R2"
 delai_s = 900
 sim = { monde = "chantiers", regie = "demo" }   # scénario de pannes « demo », sa propre sim

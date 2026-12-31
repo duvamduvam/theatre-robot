@@ -38,6 +38,8 @@ from __future__ import annotations
 
 from typing import NamedTuple, Optional
 
+from theatre_contrats.personnes import Boite
+
 
 class Target(NamedTuple):
     """Cible retenue pour UNE frame — azimut/élévation/hauteur lissés EMA,
@@ -94,6 +96,12 @@ def _area_ratio(x1: float, y1: float, x2: float, y2: float,
         return 0.0
     box_area = max(0.0, x2 - x1) * max(0.0, y2 - y1)
     return max(0.0, min(1.0, box_area / image_area))
+
+
+def boites(detections, image_width: float, image_height: float) -> list:
+    """Toutes les détections d'une image, au contrat de `vision/personnes` (T282), sans lissage."""
+    return [Boite(_azimuth(d.x1, d.x2, image_width), max(0.0, min(1.0, d.y2 / image_height)),
+                  _height_ratio(d.y1, d.y2, image_height), max(0.0, min(1.0, d.score))) for d in detections]
 
 
 class TargetPicker:

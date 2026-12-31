@@ -93,7 +93,7 @@ class SituationBoard:
         inconnue (valeur initiale : jamais reçue)."""
         self._speed = speed
 
-    def moving(self) -> bool:
+    def moving(self, now_s: float, retenu_compte: bool = True) -> bool:
         """Didier roule VRAIMENT : route "on" ET vitesse > 0. Revue
         adversariale du 23/10 (I2/M3) : route "on" seule ne suffit pas — le
         régisseur arrête Didier par route_speed 0 en laissant la route "on"
@@ -104,8 +104,16 @@ class SituationBoard:
         (en marche : seulement la remarque sur un objet croisé, décision du
         31/10, cf. SpontaneousPolicy), pas en accorder. Ce n'est qu'une règle de
         PAROLE : le tableau, lui, ne dit rien de la route tant que la vitesse
-        est inconnue (cf. perception_text)."""
-        return self._suit() or self._route == "on" and (self._speed is None or self._speed > 0)
+        est inconnue (cf. perception_text).
+        Retenu par le corps sûr, il ne roule pas (T285) : muet et immobile plus d'une minute devant David.
+        `retenu_compte` faux : la route seule juge, l'arrêt du corps sûr pouvant cesser au milieu d'une phrase."""
+        return self._suit() or self._route == "on" and (self._speed is None or self._speed > 0) \
+            and not (retenu_compte and self._retenu(now_s))
+
+    def _retenu(self, now_s: float) -> bool:
+        """Le corps sûr retient les roues, route « on » ou pas. Corps muet : on ne sait plus, donc non."""
+        return self._corps is not None and now_s - self._corps[1] <= corps_etat.PEREMPTION_S \
+            and self._corps[0].cause in corps_etat.CAUSES_CORPS_SUR
 
     def _suit(self) -> bool:
         """« Suis-moi » le fait rouler, route coupée (T232)."""
@@ -124,7 +132,7 @@ class SituationBoard:
                 or now_s - self._corps[1] > corps_etat.PEREMPTION_S:
             return False
         etat = self._corps[0]
-        if self.sur_sa_route() and not self.moving() and etat.cause == corps_etat.AUCUNE:
+        if self.sur_sa_route() and not self.moving(now_s) and etat.cause == corps_etat.AUCUNE:
             return False
         if etat.suit:
             return False      # il suit David (T232) : tout geste serait refusé
@@ -199,11 +207,11 @@ class SituationBoard:
         # vitesse inconnue (ou route inconnue) : phrase omise plutôt que devinée.
         if self._suit() and now_s - self._corps[1] <= corps_etat.PEREMPTION_S:
             parts.append("Tu marches.")
-        elif self._route == "on" and self._speed is not None and self._speed > 0:
+        elif self._route == "on" and self._speed is not None and self._speed > 0 and not self._retenu(now_s):
             # Pas self.moving() : lui compte la vitesse inconnue comme une
             # marche (prudence de PAROLE) ; le tableau, lui, ne devine pas.
             parts.append("Tu marches.")
-        elif self._route == "off" or self._speed == 0:
+        elif self._route == "off" or self._speed == 0 or self._retenu(now_s):
             parts.append("Tu es arrêté.")
         recent = [(t, poi) for poi, t in self._poi_in.items() if now_s - t <= POI_FRESH_S]
         if recent:

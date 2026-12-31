@@ -275,6 +275,14 @@ def test_tableau_perime():
     assert codes(proposer(pret(), t=206.0)) == ["cible"]
 
 
+def test_un_passant_du_tableau_n_est_une_cible_que_pour_david():
+    """De lui-même, il n'approche des gens que par « personne », avec ses gardes (T282)."""
+    sel = pret()
+    tableau(sel, 200.0, objet(), objet("passant", id="passant/1"))
+    sorties = proposer(sel, "passant")
+    assert (ordres(sorties), codes(sorties)) == ([], ["cible"])
+
+
 def test_cible_ignoree_par_david():
     sel = pret()
     sel.sur_console({"cmd": "ignore", "cible": "banc"}, 199.0)

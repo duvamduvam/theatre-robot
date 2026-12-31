@@ -3263,8 +3263,8 @@ FIN_DU_TOUR = Geste(TOUR_GAUCHE, "arrive", None, 12.6)
 FAIT = "Ton dernier geste (faire le tour de « poubelle tri ») est fini : tu es arrivé après 12,6 m."
 CONSIGNE = (
     "Ta tâche, demandée par David : « fais le tour de la place ». Si elle n'est pas "
-    "finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est "
-    "finie, dis-le en une phrase, avec `dire` seul.")
+    "finie, fais le geste suivant. Si elle est finie, tout le monde l'a vu : ne l'annonce pas. "
+    "Avec `dire` seul, une phrase courte à la personne, ou sur ce que tu vois vraiment.")
 CONTINUATION = Suite(FAIT, CONSIGNE, False)
 TACHE_USER = f"({FAIT} Personne ne te parle.)"
 

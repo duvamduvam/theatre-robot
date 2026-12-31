@@ -241,12 +241,17 @@ class ReflectionNode(Node):
         """Le tableau des objets, None s'il est périmé (objets_node republie à 1 Hz) ; appelé verrou pris."""
         return self._tableau[0] if self._tableau is not None and now - self._tableau[1] <= TABLEAU_TTL_S else None
 
+    def _roule(self, now):
+        """Arrêté par le corps sûr, il peut parler (T285) ; mais les roues repartent dès que la voie est libre, même pendant
+        sa phrase : seulement là où un « stop » crié les arrête (mouvement à la voix), comme pour parler en roulant."""
+        return self._board.moving(now, retenu_compte=config["chat_move_enabled"])
+
     def _direction_a_servir(self, geste, jeu, now):
         """Le geste fini peut-il parler (appelé verrou pris) ? Pas s'il a été amputé : elle parlerait de ce qu'il n'a pas
         fait. À l'arrêt oui, même parti en roulant ; en marche, seulement de l'objet croisé au départ. Un trajet arrivé
         suit la même règle."""
         return bool(geste.direction) and (geste.trajet or not jeu.ampute) and impro.encore_allumee(self._impro, now) \
-            and not self._policy.muet_en_marche(self._board.moving(), geste.croise, self._board.personne_en_vue(now))
+            and not self._policy.muet_en_marche(self._roule(now), geste.croise, self._board.personne_en_vue(now))
 
     def _on_corps_etat(self, msg):
         """Phrase de `corps/etat`, avec l'heure de réception locale (sa péremption se compte ici,
@@ -480,7 +485,7 @@ class ReflectionNode(Node):
         # il répond à une demande.
         pois, self._pending_pois = self._pending_pois, []
         passing_poi = None
-        if not job.deep and self._board.moving():
+        if not job.deep and self._roule(now):
             passing_poi = next(
                 (p for p in reversed(pois) if not self._policy.already_remarked(p)), None)
         # Tableau des objets FRAIS seulement : jamais une position périmée dans la perception.
@@ -621,7 +626,7 @@ class ReflectionNode(Node):
             en_attente = self._directions.a_dire() if meme_persona and not (gele or joue or job.deep) else None
             text = direction or (en_attente[1] if en_attente else result.situation)
             # Parler en roulant (T297) suppose qu'un « stop » crié pendant la réplique arrête les roues : simulation seule.
-            personne = self._board.personne_en_vue(now) and (config["chat_move_enabled"] or not self._board.moving())
+            personne = self._board.personne_en_vue(now) and (config["chat_move_enabled"] or not self._roule(now))
             parler = result.parler or (result.action == reflection.ACTION_RIEN and en_attente is not None
                                        and self._policy.silence_installe(now, self._last_transcript_s, personne))
             # `text` D'ABORD : allow() consomme l'objet croisé quand il accorde
@@ -632,7 +637,7 @@ class ReflectionNode(Node):
             speak = bool(text) and meme_persona and (initiative or job.deep) and self._policy.allow(
                 parler, job.deep, self._chat_state, now,
                 self._last_transcript_s, self._last_spontaneous_s,
-                moving=self._board.moving(), passing_poi=inputs["passing_poi"], personne=personne)
+                moving=self._roule(now), passing_poi=inputs["passing_poi"], personne=personne)
             if speak:
                 self._last_spontaneous_s = now
                 if numero is not None or en_attente is not None:

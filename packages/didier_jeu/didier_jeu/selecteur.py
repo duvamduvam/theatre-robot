@@ -259,9 +259,11 @@ class Selecteur:
         # Verrou d'arrêt de DAVID SEUL (lot S1), à trois GENRES (R3, 25-26/11) : None (pas de
         # verrou) | VERROU_CONSOLE (STOP de la console : levé par un GO console SEUL) |
         # VERROU_ROUTE (Route OFF : levé quand la route revient à « on », ou par un GO console) |
-        # VERROU_VOIX (mot d'arrêt : levé par un go de David en tour humain ou un GO console).
+        # VERROU_VOIX (mot d'arrêt : levé par un go de David en tour humain ou un GO console ;
+        # dit sous une Route OFF, il prend sa place, T276).
         self.verrou: Optional[str] = None
         self._route_vue_off = False                # Route OFF : l'état « off », ou l'ordre « on », vu depuis le verrou ?
+        self._david_a_coupe = False    # la coupure de David, même sous un autre verrou (T276) ; levée avec elle, ou par un go
         self._ordre_route: Optional[str] = None    # dernier ordre lu sur `route` (T261), None = aucun
         self._dernier_ordre: Optional[tuple] = None  # (cmd, cible, t) : rebond des ordres console ACCEPTÉS
         # « reviens » a posé un arrêt d'origine « david » (son stop d'annulation) : tant que son go
@@ -723,7 +725,7 @@ class Selecteur:
         sien = etat == "goto" and self.ordres.goto(e)       # sinon c'est l'ordre qu'il remplace qui roule
         if e is not None and etat == "goto":
             e.accuse = e.accuse or sien
-            e.pivot = None             # le pivot d'une lubie roule : accusé, comme un déplacement
+            self._pivot_parti(e)       # le pivot d'une lubie roule : accusé, comme un déplacement
         if etat == "off":
             self._route_vue_off = True
         self._lever_verrou_route()
@@ -736,8 +738,10 @@ class Selecteur:
         """La route revient à « on » APRÈS avoir été vue « off », ou après l'ordre « on » (route_driver publie la
         cause avant l'état : l'ancien « on » latché ne lève rien) : David l'a relancée. Jamais si son dernier ordre
         lu est « off » : ce « on » est alors en retard sur lui (T261)."""
-        if (self.verrou == VERROU_ROUTE and self.route_state == "on" and self._route_vue_off
-                and self._ordre_route != "off"):
+        if self.route_state != "on" or not self._route_vue_off or self._ordre_route == "off":
+            return
+        self._david_a_coupe = False
+        if self.verrou == VERROU_ROUTE:
             self.verrou = None
             self._journal("verrou", "David a remis la route → verrou de la route levé", genre=VERROU_ROUTE)
 
@@ -805,11 +809,12 @@ class Selecteur:
             self._annuler(now, "David a coupé la route")
         self._desarmer_reprise("David a coupé la route")
         self.ordre = None
+        if not self._david_a_coupe:
+            self._david_a_coupe, self._route_vue_off = True, self.route_state == "off"
         if self.verrou is None:
             # Jamais au-dessus d'un verrou déjà posé (voix ou console) : il reste le sien
             # (3e relecture, m3).
             self.verrou = VERROU_ROUTE
-            self._route_vue_off = self.route_state == "off"
             self._journal("verrou", "David a coupé la route → verrou de la route, levé quand il la remet",
                           genre=VERROU_ROUTE)
 
@@ -851,7 +856,8 @@ class Selecteur:
         self.arret_vocal = isinstance(etat, dict) and etat.get("arret_vocal") is True
         if self.seance_connue:      # relancé, il y retrouve le STOP et le curseur de David (T194)
             if not self.bugs.etat_vu and etat.get("arret_david") is True:
-                self.verrou = self.verrou or VERROU_VOIX    # un geste dit avant ce STOP ne le lève pas (T207)
+                # Un geste dit avant ce STOP ne le lève pas (T207), une Route ON non plus (T276).
+                self.verrou = VERROU_CONSOLE if self.verrou == VERROU_CONSOLE else VERROU_VOIX
             self.bugs.etat_regisseur(self.arret_vocal, etat.get("curseur_a_zero") is True, etat.get("arret_david") is True)
         if en != self.en_seance:
             if not en:
@@ -972,7 +978,7 @@ class Selecteur:
         if e is not None and e.pivot is not None and payload.get("demande") == e.pivot:
             # Le pivot qui sert d'arrêt à la lubie (S2c) : accepté, il roule ; sinon repli.
             if effet == "accepted":
-                e.pivot = None
+                self._pivot_parti(e)
             else:
                 self._arret_lubie_sans_pivot(e, f"pivot refusé par le régisseur ({effet})", now)
             return
@@ -1071,8 +1077,9 @@ class Selecteur:
         if origine == DAVID:
             self._go_lu = None
             self._arret_reviens = False        # l'arrêt est désormais le sien
-            # Genre (R3) : la console est la plus forte, un mot d'arrêt ne la rabaisse jamais.
-            self.verrou = VERROU_CONSOLE if source == "console" else (self.verrou or VERROU_VOIX)
+            # Genre (R3) : la console est la plus forte, un mot d'arrêt ne la rabaisse jamais. Il passe devant celui
+            # d'une Route OFF (T276) : sinon la Route ON lèverait aussi le « stop », que le régisseur tient encore.
+            self.verrou = VERROU_CONSOLE if VERROU_CONSOLE in (source, self.verrou) else VERROU_VOIX
             self._desarmer_reprise("stop de David")
             self._journal("relais_stop", f"David « stop » ({source}) → il s'arrête tout de suite, jusqu'au go "
                           "de David", source=source, origine=origine)
@@ -1269,6 +1276,8 @@ class Selecteur:
         self.sorties.append(("chat_move", marche(STOP, origine, emis)))
         self.ordres.stop()
         self._t_go, self._t_stop = None, now
+        if self.reprise is not None:
+            self.reprise["halte"] = False       # la vitesse est tenue à 0 : la route rallumée ne suffit plus
 
     def _envoyer_go(self, origine: str, now: float) -> None:
         self.sorties.append(("chat_move", marche(GO, origine)))
@@ -1290,7 +1299,9 @@ class Selecteur:
             self._journal("refus", "« go » dit à Didier, mais David a arrêté à la console : seul un GO "
                           "console le relance", source=source, origine=origine)
             return VERROU_CONSOLE
-        if source != "console" and (self.verrou == VERROU_ROUTE or self._ordre_route == "off"):
+        if source != "console" and (
+                self.verrou == VERROU_ROUTE or self._ordre_route == "off"
+                or self._david_a_coupe and self.route_state != "on"):      # « on » : une cause relue, dépassée
             # Même sous le verrou d'un « stop » dit avant (R3) : il garde le sien, qu'un « go » dit lèvera la route remise.
             self._journal("refus", "« go » dit à Didier, mais David a coupé la route : elle se relance par la "
                           "route (ou le GO console)", source=source, origine=origine)
@@ -1298,7 +1309,7 @@ class Selecteur:
         if source != "console" and self.superviseur_absent():
             self._journal("refus", "« go » dit à Didier, mais personne ne surveille (page fermée)", source=source, origine=origine)
             return SANS_SUPERVISEUR
-        self.verrou = None
+        self.verrou, self._david_a_coupe = None, False
         self.bugs.go()
         self.reprise = None
         self._arret_reviens = False
@@ -2193,6 +2204,12 @@ class Selecteur:
         self.envoyer_stop(DIDIER, now)
         self._journal("lubie_sans_pivot", f"lubie « {e.candidat.cible} » : {pourquoi} → il s'arrête sans se "
                       "tourner", cible=e.candidat.cible, raison=pourquoi)
+
+    def _pivot_parti(self, e: Engagement) -> None:
+        """Le pivot l'arrête comme une halte, sans tenir la vitesse : la route rallumée par David, il roule (T263)."""
+        if e.pivot is not None and self.reprise is not None:
+            self.reprise["halte"] = True
+        e.pivot = None
 
     def _noter_arret_didier(self, c: Candidat, now: float) -> None:
         """Un arrêt de route causé par Didier (revue A1, point 11). Lubie : l'arrêt

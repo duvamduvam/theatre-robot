@@ -1051,14 +1051,14 @@ def test_sous_un_stop_de_david_aucun_bug_de_la_page_avant_son_go(stop, etat):
 
 
 def test_un_stop_tient_meme_si_la_route_revient():
-    """Le verrou « route » tombe avec Route ON, pas le « stop » dit pendant qu'elle était éteinte."""
+    """Le verrou « route » tombe avec Route ON, pas le « stop » dit pendant qu'elle était éteinte (T276)."""
     sel = en_marche()
     sel.sur_route_cause("cmd", 1.0)
     sel.sur_route_state("off", 1.0)
     sel.sur_chat_move_bouche("stop", 2.0)
     sel.sur_route_state("on", 3.0)
     roues(sel)
-    assert sel.verrou is None
+    assert sel.verrou == "voix"
     sel.sur_animation_state("coupure", 60.0)
     assert roues(sel) == [("animation", False)]
     sel.sur_impro(ALLUMER, 60.1)                              # ni le sien
@@ -1387,7 +1387,7 @@ def coupures(sorties):
     return [s[2]["pourquoi"] for s in sorties if s[0] == "journal" and s[1] == "annulation"]
 
 
-def test_route_off_stop_vocal_route_on_curseur_la_page_dit_que_les_bugs_attendent_le_go():
+def test_route_off_stop_vocal_route_on_curseur_la_page_dit_qu_il_attend_le_go():
     sel = en_marche()
     sel.sur_route_cause("cmd", 1.0)
     sel.sur_route_state("off", 1.0)
@@ -1400,7 +1400,7 @@ def test_route_off_stop_vocal_route_on_curseur_la_page_dit_que_les_bugs_attenden
     sel.sur_seance(EN_ROUTE, 4.1)
     dit = sel.intention(5.0)
     assert (dit["verrou"], dit["pourquoi"]) == (
-        False, "bugs retenus : dire GO — David « stop » : arrêté jusqu'à son go")
+        True, "David « stop » : arrêté jusqu'à son go")
     sel.vider_sorties()
     sel.sur_animation_state("coupure", 30.0)        # toujours retenus : le dire ne lève rien
     sorties = sel.vider_sorties()

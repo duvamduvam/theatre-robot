@@ -59,7 +59,7 @@ David vient de te couper la parole : ta réplique précédente n'a pas été ent
 
 ## tache-suite
 
-Ta tâche, demandée par David : « {request} ». Si elle n'est pas finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est finie, dis-le en une phrase, avec `dire` seul.
+Ta tâche, demandée par David : « {request} ». Si elle n'est pas finie, fais le geste suivant. Si elle est finie, tout le monde l'a vu : ne l'annonce pas. Avec `dire` seul, une phrase courte à la personne, ou sur ce que tu vois vraiment.
 
 ## geste-refuse
 

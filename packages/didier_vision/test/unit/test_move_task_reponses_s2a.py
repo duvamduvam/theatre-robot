@@ -15,8 +15,8 @@ ELEPHANT = {"cmd": "tour_de", "objet": "elephant", "sens": "gauche", "origine": 
 DEMANDE = "fais le tour de l'éléphant"
 CONTINUATION = Suite(
     "Ton dernier geste (faire le tour de « elephant ») est fini : tu es arrivé après 9,4 m.",
-    "Ta tâche, demandée par David : « fais le tour de l'éléphant ». Si elle n'est pas finie, dis où tu en es "
-    "en quelques mots et fais le geste suivant ; si elle est finie, dis-le en une phrase, avec `dire` seul.",
+    "Ta tâche, demandée par David : « fais le tour de l'éléphant ». Si elle n'est pas finie, fais le geste suivant. Si elle est finie, tout "
+    "le monde l'a vu : ne l'annonce pas. Avec `dire` seul, une phrase courte à la personne, ou sur ce que tu vois vraiment.",
     False)
 
 

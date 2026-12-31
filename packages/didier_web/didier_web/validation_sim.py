@@ -248,6 +248,8 @@ class Observateur:
         return verdicts
 
     def _debut_sequence(self, t, nom):
+        if nom == donnees.SEQUENCE_GESTE_LIBRE:
+            return []       # geste composé (T251) : pas de fichier, rien à tamponner
         chemins = resoudre_sequence(self.data_dir, nom)
         if not chemins:
             return [verdict("sequence", nom, "absente", ["aucun fichier json/sequences/*/{}.json".format(nom)])]

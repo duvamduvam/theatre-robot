@@ -23,8 +23,8 @@ AVANCER_3 = {"cmd": "avancer", "metres": 3}
 
 # Consignes gravées (T135) : arrivée ; abandon ou refus qui poursuit ; abandon ou refus qui ferme.
 def _tail_arrivee(demande=DEMANDE):
-    return (f"Ta tâche, demandée par David : « {demande} ». Si elle n'est pas finie, dis où tu en es en "
-            "quelques mots et fais le geste suivant ; si elle est finie, dis-le en une phrase, avec `dire` seul.")
+    return (f"Ta tâche, demandée par David : « {demande} ». Si elle n'est pas finie, fais le geste suivant. Si elle est finie, tout "
+            "le monde l'a vu : ne l'annonce pas. Avec `dire` seul, une phrase courte à la personne, ou sur ce que tu vois vraiment.")
 
 
 def _tail_echec(demande=DEMANDE):

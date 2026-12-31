@@ -229,6 +229,14 @@ def test_entourage_je_vois_seulement_ce_que_la_camera_a_reconnu():
         "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux")
 
 
+def test_un_passant_est_vu_et_rien_n_est_dit_d_en_faire_le_tour():
+    """T282 : « tu ne peux PAS faire le tour de : passant (eau, mur ou obstacle tout près) » était faux."""
+    quelqu_un = Objet(id="passant/1", nom="passant", desc="quelqu'un que tu vois", sources=("vu",), distance_m=4.2,
+                      azimut_deg=0.0, cote="devant", en_vue=True, vu_il_y_a_s=0.4, atteignable=True)
+    assert personas.entourage_prompt(Tableau((quelqu_un,))) == (
+        "Ce que tu vois de tes yeux en ce moment : passant (quelqu'un que tu vois) à 4 m, droit devant.")
+
+
 def test_entourage_vide_ou_rien_autour():
     assert personas.entourage_prompt(Tableau()) == "" and personas.entourage_prompt(None) == ""
     assert personas.entourage_prompt(Tableau((BANC,))) == (

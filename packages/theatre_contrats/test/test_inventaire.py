@@ -20,6 +20,7 @@ TOPICS_BOUCHE = {"BOUCHE": "bouche"}
 # Nouveaux au lot L1a (anciens littéraux absolus de la vision) : PAS repris de utils_static.
 TOPICS_PERCEPTION = {
     "VISION_PERSON": "vision/person", "VISION_PERSON_BOX": "vision/person_box",
+    "VISION_PERSONNES": "vision/personnes",
     "VISION_STATUS": "vision/status",
     # Lot L4a-2 : le topic `designate` (ancien, côté vision), nommé pour que la télécommande l'écrive.
     "DESIGNATE": "designate",

@@ -360,6 +360,18 @@ def test_en_roulant_il_ne_parle_a_quelqu_un_que_si_un_stop_crie_arrete_les_roues
     assert len(envois(pret)[1]) == dites
 
 
+@pytest.mark.parametrize("arret_vocal, dites", [(True, 1), (False, 0)])
+def test_retenu_par_le_corps_sur_il_parle_meme_sans_voir_personne(pret, monkeypatch, arret_vocal, dites):
+    """T285. Sans ordre à la voix (vrai robot), non : la voie se libère, et il roulerait en parlant."""
+    monkeypatch.setitem(config, "chat_move_enabled", arret_vocal)
+    pret._on_route_state(msg("on"))
+    pret._board.set_speed(0.5)
+    retenu = replace(corps_etat.INCONNU, cause=corps_etat.CORPS_SUR_ZONE)
+    pret._board.set_corps(retenu, time.monotonic())
+    joue(pret, action="parler", geste=None)
+    assert len(envois(pret)[1]) == dites
+
+
 def test_un_geste_muet_ne_fait_rien_dire(pret):
     joue(pret, direction=None)
     repond(pret, "fini")
