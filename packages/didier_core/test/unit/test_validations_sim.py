@@ -27,7 +27,9 @@ def test_registre_present_et_au_format():
     with open(REGISTRE, "rb") as f:
         assert f.read() == donnees.serialiser_registre(registre)
     for nom, entree in registre["sequence"].items():
-        assert set(entree) <= {"rejeu", "roues", "origine_roues", "avis"}, nom
+        assert set(entree) <= {"rejeu", "roues", "origine_roues", "avis", "avertissements"}, nom
+        # T305 (31/12) : ce que le rejeu n'a pas pu montrer, à côté de son tampon.
+        assert entree.get("avertissements", ["recul_jamais_vu"]) == ["recul_jamais_vu"], nom
         # Avis de David sur un bug joué (lot B2 bis) : jamais exigé ; présent, il est bien formé.
         if "avis" in entree:
             assert nom.startswith("bugs-joues/") and set(entree["avis"]) == {"valeur", "note", "empreinte"}, nom

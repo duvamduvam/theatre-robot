@@ -117,7 +117,10 @@ def est_nombre(v: object) -> bool:
 
 
 def est_nombre_fini(v: object) -> bool:
-    return est_nombre(v) and math.isfinite(v)
+    try:
+        return est_nombre(v) and math.isfinite(v)
+    except OverflowError:       # un entier de 400 chiffres ne tient pas dans un flottant
+        return False
 
 
 def json_canonique(valeur):

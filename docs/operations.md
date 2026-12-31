@@ -17,6 +17,10 @@ ansible-playbook -i hosts deploy-pios.yml -e target_group=vision   # puis robot
   `.bashrc`), rsync du code, sentinelle de build, secrets depuis `~/.config/didier/` du PC
   (échec clair s'il en manque un), `docker compose up -d --force-recreate`, attente des nœuds
   attendus (`noeuds_attendus` du `machines/<machine>/machine.yml`) puis `running` + `restarts=0` — sinon il échoue.
+- Compilation ratée au démarrage (T306) : le conteneur ne lance RIEN (pas même l'ancien `install/`),
+  garde la sentinelle, sort en erreur après 10 s ; `restart: unless-stopped` le relance, qui
+  recompile. La cause : `sudo docker logs <conteneur>`, ligne « ERREUR : colcon build a échoué ».
+  `~/scripts/compose-up-pi.sh` rend le code d'échec de Docker (service en échec, plus « actif »).
   Durée : ≈ 1 min vision, ≈ 2-3 min robot (build incrémental).
 - IP par défaut dans `hosts` (robot .131, vision .151 ; mDNS cassé côté PC) ; une autre IP :
   `-e ansible_host=192.168.1.x`. Utilisateur `pi` et clé `~/.ssh/keys/didier` : dans `hosts`.
@@ -462,8 +466,17 @@ le robot avant L1d, jamais regardée en sim). **Ne jamais le retoucher à la mai
   `complement_sim.launch.py` seul (conteneur `robot` de la sim, L2b ; refus hors domaine 43). Il regarde ce qui se joue, quel que soit le déclencheur (page,
   régisseur, script, `ros2 topic pub`) : séquence jouée jusqu'au bout (entre 0,95 × `duration` et
   `duration` + 5 s), sans ERROR au journal du robot, nœuds toujours là, et pour une piste roues
-  `cmd_vel` nul 1 s après la fin (chaîne roues lancée) ; expression / lumière tenue
+  chaque consigne demandée (`cmd_vel_anim`) ressortie du corps sûr (`cmd_vel_anim_sur`), comptée par sens de
+  marche (une seule peut manquer par sens, jamais la seule : file de profondeur 1, T307), corps sûr jamais
+  verrouillé, au moins un `cmd_vel` non nul si l'une est sortie (une télécommande de sim armée au centre masque
+  la piste), puis `cmd_vel`
+  nul de 1 à 2,5 s après la fin (chaîne roues lancée) ; expression / lumière tenue
   min(`duration`, 10 s) sans autre commande. Verdict sur `/didier/validation_sim`.
+- **`recul_jamais_vu`** (T305) : le corps sûr ne voit pas derrière et retient les reculs (`bug1`,
+  `moon-walk`). La piste est tamponnée quand même, mais l'avertissement est dit par la page (au rejeu et à
+  la validation des roues), par `rejouer-modifiees.sh`, et gardé à côté du tampon
+  (ajouté au prochain rejeu si la séquence était déjà tamponnée : le registre change alors sans retouche) : **ce recul n'a jamais été
+  vu en sim**. Une avance ou une rotation retenue, elle, refuse le tampon.
 - **Retouche à la main dans git, ou rapatriée du robot** : UNE commande, depuis le PC :
   `machines/sim/rejouer-modifiees.sh`. Elle démarre la sim sans écran si besoin (depuis CET arbre
   — elle refuse une sim lancée d'un autre arbre), lance la chaîne roues si elle manque, rejoue un
@@ -962,14 +975,50 @@ conteneur robot, est le **guide et le lecteur de preuves** : il annonce chaque g
 le script lit `robot.log` (`cmd left …` = PWM posé, `wheels stopped` = coupure) et les topics, et rend
 le verdict. Il garde ce qui n'est pas un mouvement : le verrou `e_stop` (C3 a) et la mort du deadman (C4).
 Précondition (C0) : `roues/battement` vu à 5 Hz (12 battements au moins dans les 3 s qui suivent le
-premier reçu). C3 a ne lève le verrou que s'il a été reçu et que tout est OK jusque-là ; sinon le
+premier reçu). C3 a ne lève le verrou que s'il a été reçu et que tout est OK jusque-là (un NON CONCLU ne
+l'est pas) ; sinon le
 script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour le lever à la main (T20).
+
+**Le lancer le jour même du démarrage du conteneur** : chaque nœud tourne `robot.log` à minuit de son côté, et
+certains peuvent continuer dans l'ancien fichier. Conteneur démarré la veille, ou journal tourné depuis : le
+script refuse de commencer (`sudo systemctl restart robot.service`, puis le relancer). Minuit passé en route :
+NON CONCLU à la fin.
+
+**Roues pas arrêtées** (arrêt jamais vu, reprise, journal illisible) en C3 (b) ou (c) : le script pose `e_stop`,
+affiche « COUPER LA PUISSANCE » et finit là, sans jouer C4. En C4, `e_stop` agit avant le `twist_deadman` tué :
+il n'arrête rien, **couper la puissance** est le seul geste. Garder la main sur la coupure pendant C3 et C4.
+
+**Un délai d'arrêt se compte depuis la coupure de la source, jamais depuis le dernier PWM** (T305, 31/12 :
+des PWM posés encore 4,9 s après la coupure s'affichaient « 100 ms »). C4 coupe lui-même et date son
+signal. En C3 (b) et (c), la coupure se fait sur le Pi de la télécommande, par UNE commande que le script
+affiche avec l'IP du robot, à préparer avant d'armer :
+
+```bash
+sudo ~/ros2_ws/src/telecommande/conf/scripts/couper-liaison.sh reseau  IP_DU_ROBOT   # C3 b
+sudo ~/ros2_ws/src/telecommande/conf/scripts/couper-liaison.sh service IP_DU_ROBOT   # C3 c
+```
+
+Elle attend 5 s (pousser les faders), se connecte au robot (TCP 8799, ouvert pendant l'étape seulement) ; le
+robot note **sa** propre heure puis répond « ok » ; elle ne coupe qu'après ce ok, et rien sans lui. Le robot n'écoute
+que l'adresse de la télécommande, demandée avant C3 b (ou donnée d'avance : `IP_TELECOMMANDE=…`) ; tout
+appelant est affiché. `reseau`
+coupe l'interface qui mène réellement au robot (`ip route get`) et la rétablit après 10 s, même lancée en
+SSH à travers elle ; si une SECONDE interface mène aussi au robot, la liaison tient et C3 b est KO : n'en
+garder qu'une. `service` arrête le conteneur (`docker start dadou-telecommande-container` avant C4).
+
+**Pas mesuré = NON CONCLU**, jamais réussi : sortie en erreur, aucun roulage. C'est le cas sans coupure
+annoncée ; roues déjà à l'arrêt à la coupure ; C3 (b) si l'arrêt vient moins de 390 ms après le dernier PWM
+(un zéro reçu : faders lâchés, pas la liaison perdue) ou si rien n'arrive de la télécommande après le retour ; C2 et C3 (a) sans `cmd_vel_remote` reçu (non nul en C3 a) ou
+sans `wheels_node` vivant ; C3 (c) à 1 s ou plus (l'arrêt du service prend lui-même un temps inconnu) ; C4 si
+l'arrêt vient moins de 390 ms après le dernier PWM ou si `twist_deadman` vit encore (ce n'est pas le garde
+local de 400 ms qu'on a vu). Une reprise, un arrêt jamais vu, un journal illisible, ou tourné à minuit
+pendant une étape, est un KO.
 
 | | Geste de David (roues hors sol, caméra en face) | Attendu |
 |---|---|---|
-| **C1** conduire | armer, pousser les deux faders, les croiser, lâcher ; puis un seul fader poussé, l'autre au centre, et l'inverse (T31) ; refaire à 40 % de vitesse manuelle | sens des roues juste (avant, arrière, gauche, droite) ; la roue dont le fader est au centre ne bouge pas (PWM 0) ; PWM du plafond 0,25 m/s puis réduit ; arrêt au lâcher |
-| **C2** repos des faders (T4) | armer, dix allers et retours au centre sans regarder, puis ne plus toucher | aucune roue ne tourne faders lâchés, dix fois sur dix ; « 10 s au centre » désarme |
-| **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, « manche désarmé : liaison perdue » au bandeau et point rouge en tête d'écran (plus de voile depuis L4d-1c c-2), **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
+| **C1** conduire | armer, pousser les deux faders, les croiser, lâcher ; puis un seul fader poussé, l'autre au centre, et l'inverse (T31) ; les deux à fond, à 40 % de vitesse manuelle | sens des roues juste (avant, arrière, gauche, droite) ; la roue dont le fader est au centre ne bouge pas (PWM 0) ; à 40 %, PWM le plus grand de chaque roue sous le plafond calculé depuis celui à 100 % (5 000 + 40 % de ce qui dépasse 5 000, + 160 d'arrondis : 8 591 pour 13 579) ; arrêt au lâcher |
+| **C2** repos des faders (T4) | armer, dix allers et retours au centre sans regarder, puis ne plus toucher et valider aussitôt | aucune roue ne tourne faders lâchés, dix fois sur dix ; « 10 s au centre » désarme |
+| **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) réseau de la télécommande coupé 10 s, faders tenus jusqu'au retour ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s après la coupure, « manche désarmé : liaison perdue » au bandeau et point rouge en tête d'écran (plus de voile depuis L4d-1c c-2), **pas de reprise au retour** ; (c) arrêt en moins de 1 s après la coupure |
 | **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé (`systemctl restart robot.service`) |
 
 **Repli : la page scène** (corrigé en L4d-1c c-0, 02/12 ; l'ancien paragraphe décrivait une machine qui

@@ -57,7 +57,7 @@ TYPES = {
 }
 
 # QoS du §3.2. Le scan en best effort accepte le pilote (fiable) comme le pont Gazebo ; seul le
-# plus récent compte. Les demandes : fiables, profondeur 1 (la dernière consigne seule compte).
+# plus récent compte. Les demandes et les sorties (T307) : fiables, profondeur 1 (la dernière consigne seule compte).
 QOS = {
     SCAN: Qos(fiable=False, profondeur=1),
     E_STOP: Qos(fiable=True, profondeur=10),
@@ -66,7 +66,7 @@ QOS = {
     ETAT: Qos(fiable=True, profondeur=1, latche=True),   # = theatre_contrats.qos.latched()
     DIAGNOSTICS: Qos(fiable=True, profondeur=10),
     **{nom: Qos(fiable=True, profondeur=1) for nom in ENTREES.values()},
-    **{nom: Qos(fiable=True, profondeur=10) for nom in SORTIES.values()},
+    **{nom: Qos(fiable=True, profondeur=1) for nom in SORTIES.values()},
 }
 ABONNEMENTS = (SCAN, E_STOP, BATTEMENT, REARMER, *ENTREES.values())
 PUBLICATIONS = (ETAT, DIAGNOSTICS, *SORTIES.values())

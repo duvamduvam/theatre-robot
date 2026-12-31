@@ -36,7 +36,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from didier_corps_sur.balayage import Lecture, lire_balayage
+from didier_corps_sur.balayage import STAMP_FUTUR, Lecture, lire_balayage
 from didier_corps_sur.couverture import RegionCouverte, calculer_couverture, vue_de
 from didier_corps_sur.filtre import CANAUX, EtatFiltre, filtrer, pivot_lent_apres
 from didier_corps_sur.garde import ARME, DELAI_MUX_S, PAUSE_DUREE, VERROU, DEMARRAGE, Garde
@@ -155,7 +155,9 @@ class CorpsSur:
         r = self.reglages
         lecture = lire_balayage(r.balayage, r.caisse, r.lidar, stamp_s, self._stamp_precedent, heure_s,
                                 angle_min, increment, list(distances))
-        if self._stamp_precedent is None or stamp_s > self._stamp_precedent:
+        # Un balayage daté du futur est refusé ET oublié (T309) : retenu, il ferait refuser tous les suivants.
+        if (self._stamp_precedent is None or stamp_s > self._stamp_precedent) \
+                and STAMP_FUTUR not in lecture.motifs:
             self._stamp_precedent = stamp_s
         self._lecture = lecture
         self._balayage_recu_t = t
@@ -169,8 +171,8 @@ class CorpsSur:
 
     def consigne(self, canal: str, t: float, v: float, w: float) -> list[Sortie]:
         """Une demande sur `canal` → les Twist à publier, DANS L'ORDRE : zéros anticipés des
-        autres canaux, puis la sortie de ce canal (une sortie par entrée), puis un zéro si le
-        blocage naissait après elle."""
+        autres canaux, puis la sortie de ce canal (une sortie par entrée), remplacée par un zéro
+        si cette consigne fait naître un blocage."""
         if canal not in CANAUX:
             raise ValueError(f"corps_sur : canal inconnu {canal!r}")
         precedente = self._entree_t.get(canal)
@@ -190,8 +192,10 @@ class CorpsSur:
         self.garde.noter_sortie(canal, t, v_sortie == 0.0 and w_sortie == 0.0, avance=v_sortie != 0.0)
         if motif is not None:
             self._refus[canal] = motif
-        sorties.append(Sortie(canal, v_sortie, w_sortie, motif))
-        return sorties + self._zeros_si_bascule(t)
+        zeros = self._zeros_si_bascule(t)
+        if any(z.canal == canal for z in zeros):
+            return sorties + zeros   # la borne de durée tombe sur CETTE consigne : son zéro la remplace (1.7)
+        return [*sorties, Sortie(canal, v_sortie, w_sortie, motif), *zeros]
 
     def e_stop(self, valeur: bool, t: float) -> list[Sortie]:
         self.garde.noter_e_stop(valeur, t)

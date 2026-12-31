@@ -36,7 +36,7 @@ import mesurer_masques  # noqa: E402
 
 DEPOT = ICI.parents[2]
 SIM = DEPOT / "machines" / "sim"
-VERROU = Path.home() / "tmp" / "sim-occupee"
+VERROU = Path.home() / "tmp" / "didier" / "sim-occupee"
 JOURNAUX = Path.home() / "tmp" / "a0" / "sim-journaux"
 MONDE = "didier-sim-monde"
 PREFIXE_VERROU = "agent-A0 "   # contenu du verrou « sim occupée » posé par le lot A0
@@ -65,6 +65,17 @@ def verifier_sim_libre() -> None:
         raise SystemExit("REFUS : une fumée tourne")
     if VERROU.exists() and not VERROU.read_text(encoding="utf-8").startswith(PREFIXE_VERROU):
         raise SystemExit("REFUS : %s = %r" % (VERROU, VERROU.read_text(encoding="utf-8").strip()))
+
+
+def prendre_verrou() -> bool:
+    """Faux s'il était déjà à ce lot. Création exclusive : entre le contrôle et la pose, une autre sim a pu le prendre."""
+    try:
+        with VERROU.open("x", encoding="utf-8") as f:
+            f.write("%s%s\n" % (PREFIXE_VERROU, datetime.now().strftime("%H:%M")))
+    except FileExistsError:
+        verifier_sim_libre()
+        return False
+    return True
 
 
 def compose(*args: str, env_pose: str = "") -> subprocess.CompletedProcess:
@@ -155,9 +166,7 @@ def main() -> int:
         for d in ("log", "log-vision", "log-telecommande"):
             (JOURNAUX / d).mkdir(parents=True, exist_ok=True)
         VERROU.parent.mkdir(parents=True, exist_ok=True)
-        deja_pose = VERROU.exists()          # posé par l'appelant (même lot) : on le lui laisse
-        if not deja_pose:
-            VERROU.write_text("%s%s\n" % (PREFIXE_VERROU, datetime.now().strftime("%H:%M")), encoding="utf-8")
+        deja_pose = not prendre_verrou()     # posé par l'appelant (même lot) : on le lui laisse
         try:
             for nom, pose, _ in choisies:
                 mesurer_pose(nom, pose, args.sortie, args.nombre)

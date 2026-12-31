@@ -65,3 +65,12 @@ def test_use_sim_time_refuse_hors_du_domaine_43(domaine):
                                                    (False, None), (False, "43")])
 def test_use_sim_time_en_43_et_horloge_monotone_partout_acceptes(use_sim_time, domaine):
     refuser_sim_hors_43(use_sim_time, domaine)
+
+
+def test_une_horloge_qui_recule_expire_le_deadman():
+    """T310 : /clock repart de zéro (sim relancée) ; l'âge devenait négatif, plus rien ne coupait."""
+    d = TwistDeadman(timeout_ms=400)
+    d.feed(100_000)
+    assert d.is_expired(99_999) is True
+    d.feed(10)
+    assert (d.is_expired(410), d.is_expired(411)) == (False, True)

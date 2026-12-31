@@ -79,7 +79,7 @@ echo "=== T2 chien de garde (attente de zero1, t≈50 s) $(date +%T) ==="
 for i in $(seq 1 70); do hasid fault_start zero1 && break; sleep 1; done
 capture_lire $NS/route_state msg 0 --tout-age --valeur on >/dev/null || INVALIDE "route pas ON à zero1 : $(capture_lire $NS/route_state msg 0 --tout-age)"
 sleep 1.5; c0=$(num $NS/cmd_vel_follow linear.x); echo "  cmd_vel_follow pendant zero : $c0"
-pkill -STOP -f "[d]irector$|[d]irector "; echo "  régisseur gelé $(date +%T.%3N)"
+pkill -STOP -f "[d]irector$|[d]irector "; echo "  régisseur gelé $(date +%T)"
 sleep 2.5; c1=$(num $NS/cmd_vel_follow linear.x); echo "  cmd_vel_follow 2,5 s après gel : $c1"
 pkill -CONT -f "[d]irector$|[d]irector "
 verdict "$(python3 -c "print(1 if '$c0'!='NaN' and abs(float('$c0'))<1e-6 else 0)")" "zero1 : cmd_vel_follow nul pendant la panne"
