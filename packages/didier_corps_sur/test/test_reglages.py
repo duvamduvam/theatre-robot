@@ -225,6 +225,7 @@ BORNES_DEUX_COTES = [
     ("superviseur.perime_s", 1.0 + 1e-9, math.nextafter(1.0 + 1e-9, math.inf), "superviseur.perime_s : au plus 1.0 s", []),
     ("capteur.sante_s", 0.0, -1e-9, "capteur.sante_s : ≥ 0", []),
     ("duree.duree_max_mouvement_s", 1e-9, 0.0, "duree.duree_max_mouvement_s : > 0 attendu", []),
+    ("duree.duree_max_mouvement_s", 10.0, 10.01, "duree.duree_max_mouvement_s : au plus 10.0 s sur le robot", []),
     ("duree.pause_s", 0.5, 0.49, "duree.pause_s : au moins 0.5 s", []),
     # T90-a (06/12) : pivot pur en zone ARRET à 0,3 rad/s au plus ; pivot d'au plus 15 s.
     ("zones.w_max_pivot_arret", 1e-9, 0.0, "zones.w_max_pivot_arret : au plus 0.3 rad/s et > 0", []),

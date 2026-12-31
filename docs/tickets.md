@@ -227,6 +227,7 @@ dans la PR où on le voit devient **une ligne ici**, le jour même, avec le lot 
 | T309 | 31/12 | [revue Carbon](revues/2026-12-31-revue-externe-carbon.md) | [sécurité] Corps sûr et lidar : obstacle à moins de 5 cm jugé libre (C1.1b), un seul balayage daté du futur verrouille tout (C1.10), bornes dures manquantes sur les portées, l'âge, la pause et `w_max` (C1.5). Avec T304. | sécurité roues | corrigé le 31/12 en tests purs ; relecture adverse et fumée à faire |
 | T310 | 31/12 | [revue Carbon](revues/2026-12-31-revue-externe-carbon.md) | [sécurité] Pont roues tué par un message mal typé, sans relance (C1.9) ; deadman jamais expiré si l'horloge de sim recule (C1.7). | sécurité roues | corrigé le 31/12 en tests purs ; relecture adverse et fumée à faire |
 | T311 | 31/12 | [revue Carbon](revues/2026-12-31-revue-externe-carbon.md) | Outil des masques à corriger avant la mesure A0-7 (C1.11) ; verrou de `couverture_poses.py` au mauvais endroit (C1.12). | sécurité roues | ouvert |
+| T313 | 31/12 | relecture adverse de T303/T304 | **[sécurité] Avant de rouler au sol** : une coupure matérielle des roues (nœud figé, Pi sans courant : rien d'autre ne coupe, le relancement ne couvre qu'un nœud mort) ; un lidar aveugle (capot, vitre sale) lu « voie libre » tant que le témoin n'est pas mesuré et exigé (`temoin.exige`) ; durée réelle de l'arrêt par `docker stop` à mesurer roues hors sol ; premier déploiement roues immobiles (l'ancien conteneur s'arrête encore par SIGTERM). | sécurité roues + refonte électrique | ouvert |
 
 ## Fermés
 

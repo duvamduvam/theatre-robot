@@ -37,6 +37,7 @@ PART_AVEUGLE_MAX_MAX = 0.10
 # (20 cm/s au bout de la flèche arrière), et jamais plus de 15 s d'un seul geste de pivot.
 W_MAX_PIVOT_ARRET_MAX = 0.3
 DUREE_MAX_PIVOT_MAX_S = 15.0
+DUREE_MAX_MOUVEMENT_MAX_REEL_S = 10.0     # le robot livré est à 4 s ; sans odométrie, c'est la seule borne
 # T309 (31/12, revue externe) : des réglages acceptés hier aveuglaient ou retardaient l'arrêt.
 PORTEE_MIN_MAX_M = 0.10       # plus haut, un obstacle proche n'est plus mesuré
 PORTEE_MAX_MIN_M = 3.0        # plus bas, la zone de ralenti sort de la vue du lidar
@@ -216,6 +217,9 @@ def reglages_depuis(data: Any, ros_domain_id: str | None) -> Reglages:
     _exiger(garde.sante_s >= 0, "capteur.sante_s : ≥ 0 attendu")
     _exiger(garde.duree_max_mouvement_s > 0 or (garde.duree_max_mouvement_s == 0 and terrain == "sim"),
             "duree.duree_max_mouvement_s : > 0 attendu (0 = durée non bornée, admis en sim seulement)")
+    _exiger(terrain == "sim" or garde.duree_max_mouvement_s <= DUREE_MAX_MOUVEMENT_MAX_REEL_S + EPS,
+            f"duree.duree_max_mouvement_s : au plus {DUREE_MAX_MOUVEMENT_MAX_REEL_S} s sur le robot "
+            f"(reçu {garde.duree_max_mouvement_s})")
     _exiger(garde.pause_s >= PAUSE_MIN_S - EPS or garde.duree_max_mouvement_s == 0 and garde.pause_s >= 0,
             f"duree.pause_s : au moins {PAUSE_MIN_S} s (reçu {garde.pause_s})")
     _exiger(0 < garde.duree_max_pivot_s <= DUREE_MAX_PIVOT_MAX_S + EPS,

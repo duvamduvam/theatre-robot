@@ -114,10 +114,10 @@ def lire_balayage(params: ParametresBalayage, caisse: Caisse, pose: PoseLidar,
         motifs.append(TROP_VIEUX)
     if stamp_s - maintenant_s > params.avance_max_s:
         motifs.append(STAMP_FUTUR)
-    if not (math.isfinite(angle_min) and math.isfinite(increment)) or \
-            assez and not TOUR_MIN <= abs(increment) * len(distances) <= TOUR_MAX:
-        # Géométrie illisible : aucun point ne peut être placé.
+    placable = math.isfinite(angle_min) and math.isfinite(increment) and increment != 0
+    if not placable or assez and not TOUR_MIN <= abs(increment) * len(distances) <= TOUR_MAX:
         motifs.append(GEOMETRIE_INVALIDE)
+    if not placable:        # un tour incomplet, lui, montre encore l'obstacle qu'il voit (§5.1)
         return Lecture(tuple(motifs), math.inf, False, len(distances), 0, 0, math.inf)
 
     d_min = d_essieu = math.inf

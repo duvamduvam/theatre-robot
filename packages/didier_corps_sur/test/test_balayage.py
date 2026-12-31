@@ -86,6 +86,14 @@ def test_seul_un_tour_complet_est_cru(increment, valide):
     assert lecture.motifs == (() if valide else ("geometrie_invalide",))
 
 
+def test_un_tour_incomplet_montre_encore_l_obstacle_qu_il_voit():
+    """Relecture adverse du 31/12 : refusé, le balayage jetait un point à 0,30 m et Didier avançait encore."""
+    lecture = lire_balayage(params(), CAISSE, POSE, 10.0, 9.9, 10.05, 0.0, INC, [0.30] + [math.inf] * 449)
+    assert lecture.motifs == ("geometrie_invalide",)
+    assert lecture.d_min_m == pytest.approx(0.33, abs=1e-9)
+    assert zone_de(lecture) == ARRET
+
+
 @pytest.mark.parametrize("r", [math.nan, 12.5, math.inf])
 def test_points_trop_loin_ou_un_nan_isole_ne_font_pas_d_obstacle(r):
     d = vide()
