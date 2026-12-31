@@ -271,6 +271,14 @@ class MoveTask:
         with self._lock:
             return self._request is not None
 
+    def suite_permise(self, now: float) -> bool:
+        """Un geste de CONTINUATION peut-il encore partir ? Le budget de temps se relit ici : la suite a pu
+        être rangée à 179 s, puis attendre une réplique et le LLM. Dépassé, la tâche se ferme."""
+        with self._lock:
+            if self._request is not None and now - self._opened_at >= TASK_MAX_S:
+                self._close_locked("budget")
+            return self._request is not None
+
     def gesture_emitted(self, request: str, continuation: bool, now: float,
                         gesture: Optional[dict] = None) -> None:
         """Une réplique NON spontanée vient d'émettre un geste de corps

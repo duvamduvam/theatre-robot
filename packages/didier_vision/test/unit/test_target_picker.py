@@ -345,3 +345,10 @@ def test_redesigner_a_un_azimut_oublie_la_personne_tenue():
     assert picker.update([PASSANT, DAVID], IMG_W, IMG_H).azimuth == pytest.approx(0.0)
     picker.designate(0.25)
     assert picker.update([PASSANT, DAVID], IMG_W, IMG_H).azimuth == pytest.approx(0.25)
+
+
+@pytest.mark.parametrize("alpha", [2.0, 0.0, -0.1, float("nan"), float("inf")])
+def test_un_lissage_hors_bornes_est_refuse(alpha):
+    # Revue externe 6.2 : à 2.0, des hauteurs 0.8 puis 0.1 publiaient -0.6.
+    with pytest.raises(ValueError):
+        TargetPicker(ema_alpha=alpha)

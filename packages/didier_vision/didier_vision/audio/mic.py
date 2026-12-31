@@ -21,8 +21,10 @@ POURQUOI run_cmd injectable : permet aux tests de remplacer
 """
 from __future__ import annotations
 
+import logging
 import subprocess
 import threading
+import time
 from collections import deque
 from typing import Optional
 
@@ -32,6 +34,20 @@ import numpy as np
 # frame_ms (durée) en taille de trame en OCTETS (taille exacte lue à chaque
 # read_frame(), condition de détection de flux mort ci-dessous).
 _BYTES_PER_SAMPLE = 2
+
+# Attente (s) de la mort d'arecord après SIGTERM, puis après SIGKILL : il meurt en quelques ms ;
+# suspendu ou bloqué dans le pilote audio, il ne doit pas retenir le thread ROS (chat OFF, arrêt).
+ARRET_MAX_S = 1.0
+
+
+def _attendre_fin(process) -> bool:
+    """Attend la fin du process au plus ARRET_MAX_S. -> False s'il vit encore."""
+    limite = time.monotonic() + ARRET_MAX_S
+    while process.poll() is None:
+        if time.monotonic() >= limite:
+            return False
+        time.sleep(0.005)
+    return True
 
 
 def frame_peak(frame: bytes) -> float:
@@ -138,8 +154,10 @@ class MicCapture:
             process, self._process = self._process, None
             if process is not None:
                 process.terminate()
-                if hasattr(process, "wait"):
-                    process.wait()
+                if not _attendre_fin(process):
+                    process.kill()
+                    if not _attendre_fin(process):
+                        logging.error("arecord ne meurt pas, même tué : abandonné, le micro peut rester pris")
         self.purge_preroll()
 
     def purge_preroll(self) -> None:

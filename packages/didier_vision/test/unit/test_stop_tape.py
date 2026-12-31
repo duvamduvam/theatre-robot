@@ -11,6 +11,7 @@ import pytest
 
 from didier_vision.ai import outils
 
+from .test_chat_node import CHAT_NODE_SOURCE, _calls_in_method
 from .test_conversation import GUARD_DELTAS, GuardStt, Reponses, _tags, _wait_until
 from .test_suivi import ARRET, DEPART, Banc, timeline  # noqa: F401 (fixture)
 
@@ -204,3 +205,45 @@ def test_pendant_une_transcription_de_la_garde_il_n_attend_pas(timeline):
     b.taper("Raconte-moi la rue.")
     assert b.moteur.run_once() is False
     assert fini == [(False, True, STOP)]
+
+
+# --- Chat éteint pendant que le LLM réfléchit (revue externe 6.4) -----------------
+
+@pytest.mark.parametrize("rallume", [False, True])
+def test_chat_eteint_pendant_le_llm_le_geste_ne_part_pas(timeline, rallume):
+    b = _banc(timeline, garde=False, deltas=REPARS)
+
+    def eteindre():
+        b._on_chat_cmd(types.SimpleNamespace(msg="off"))
+        if rallume:
+            b._on_chat_cmd(types.SimpleNamespace(msg="on"))
+    b.brain.pause_avant_geste = eteindre
+    b.taper("Repars !")
+    b.moteur.run_once()
+    assert b.envois == []
+
+
+def test_chat_eteint_l_arret_demande_par_la_bouche_part_quand_meme(timeline):
+    b = _banc(timeline, garde=False, deltas=Reponses([outils.Geste("s_arreter", {}), GUARD_DELTAS]))
+    b.brain.pause_avant_geste = lambda: b._on_chat_cmd(types.SimpleNamespace(msg="off"))
+    b.taper("Tu peux te poser là")
+    b.moteur.run_once()
+    assert b.envois == [("rehearsal/chat_move", {"cmd": "stop", "origine": "didier"})]
+
+
+def test_rallume_le_tour_suivant_bouge(timeline):
+    """Le vrai run_forever relève le drapeau au tour suivant."""
+    b, fin = _banc(timeline, garde=False, deltas=REPARS), threading.Event()
+    b._enabled.set()
+    b.moteur.couper_gestes()
+    b.moteur._on_move = lambda cmd: (b._publish_move(cmd), fin.set())
+    b.taper("Repars !")
+    fil = threading.Thread(target=b.moteur.run_forever, args=(fin, b._enabled), daemon=True)
+    fil.start()
+    fil.join(5)
+    assert b.envois == GO and not fil.is_alive()
+
+
+def test_arret_du_noeud_coupe_les_gestes_avant_d_attendre():
+    appels = _calls_in_method(CHAT_NODE_SOURCE, "destroy_node")
+    assert appels.index("engine.couper_gestes") < appels.index("mic.stop")

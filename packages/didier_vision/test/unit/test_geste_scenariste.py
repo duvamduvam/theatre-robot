@@ -442,6 +442,17 @@ def test_pas_envoye_au_retour_de_l_appel_ni_direction_ni_parole(pret, gene):
     assert not pret._attente.en_attente(time.monotonic()) and pret._attente.prochain == 100
 
 
+@pytest.mark.parametrize("deep", [False, True])
+@pytest.mark.parametrize("action", ["parler", "s_arreter"])
+def test_l_ancien_personnage_ne_parle_ni_n_arrete_la_mission_reste(pret, deep, action):
+    """Revue externe 6.11 : seule sa direction était jetée ; sa situation partait en parole, son arrêt aussi."""
+    maj = []
+    pret._mission.apply = lambda m: maj.append(m) or []
+    pret._persona = "naif"
+    joue(pret, deep=deep, persona="bougon", action=action, geste=None, mission_update={"indication": "à gauche"})
+    assert envois(pret) == ([], []) and maj == [{"indication": "à gauche"}]
+
+
 @pytest.mark.parametrize("etat", ["refuse", "coupe", "fini"])
 def test_un_geste_muet_ne_fait_pas_attendre_la_parole(pret, etat):
     joue(pret, direction=None)
