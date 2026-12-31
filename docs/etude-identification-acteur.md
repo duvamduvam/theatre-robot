@@ -188,10 +188,10 @@ distance ET angle ; croisée avec la caméra et le lidar ; désaccord ou silence
 
 | Balise | Suit David | Ailleurs | Roulé vers ailleurs, par min | Suivis coupés |
 |---|---|---|---|---|
-| Position exacte (la sim) | 83 % | 4,9 % | 0,55 m | 0/200 |
-| Tous les défauts, angle ± 5° | 78 % | 6,0 % | 0,76 m | 1/200 |
-| Tous les défauts, angle ± 10° | 63 % | 8,1 % | 1,21 m | 0/200 |
-| Tous les défauts, angle ± 20° | 43 % | 16,2 % | 1,44 m | 0/200 |
+| Position exacte (la sim) | 85 % | 4,7 % | 0,50 m | 0/200 |
+| Tous les défauts, angle ± 5° | 77 % | 6,0 % | 0,80 m | 1/200 |
+| Tous les défauts, angle ± 10° | 56 % | 8,9 % | 1,32 m | 0/200 |
+| Tous les défauts, angle ± 20° | 37 % | 15,3 % | 1,36 m | 0/200 |
 
 **Ce que ça dit.**
 

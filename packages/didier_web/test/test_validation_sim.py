@@ -578,6 +578,7 @@ def test_la_version_vue_n_est_pas_celle_du_disque_refusee_meme_rejouee(banc):
 
     def vue(debut):
         obs.etat_animation(debut, "roule")
+        avancer(obs, debut + 500)
         obs.etat_animation(debut + 4000, "")
         obs.cmd_vel(debut + 4100, True)
         return obs.tic(debut + 5000)[0]
@@ -742,9 +743,10 @@ def test_la_page_dit_le_recul_jamais_vu():
     """Le vrai surVerdictPorte de scene_editeur.js, joué par node."""
     js = (STATIC / "scene_editeur.js").read_text(encoding="utf-8")
     fonctions = [js[js.index(debut):].split("\n" + fin, 1)[0] + "\n" + fin
-                 for debut, fin in (("const LIBELLE_AVERTISSEMENT", "};"), ("function surVerdictPorte", "}"))]
+                 for debut, fin in (("const LIBELLE_AVERTISSEMENT", "};"), ("function texteAlertes", "}"), ("function surVerdictPorte", "}"))]
     script = """
 const dits = [], editeur = { attentes: {} }, familleEditeur = () => "sequence", nomEditeur = () => "bugs/bug1";
+const suivreRoues = () => {};
 const $ = () => ({ hidden: true }), afficherVerdictEditeur = (texte, ok) => dits.push([texte, ok]);
 """ + "\n".join(fonctions) + """
 const v = { kind: "sequence", name: "bugs/bug1", ok: true, code: "tamponnee", detail: [] };
