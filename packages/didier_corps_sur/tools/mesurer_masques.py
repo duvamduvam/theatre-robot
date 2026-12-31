@@ -147,7 +147,10 @@ def analyser(balayages: Sequence[Balayage], caisse, pose, marge_arret_m: float =
     mesures: Dict[int, List[float]] = {}
     for b in balayages:
         for i, r in enumerate(b.ranges):
-            if not (math.isfinite(r) and b.range_min <= r <= b.range_max):
+            if r < b.range_min:     # -inf compris : le corps touche presque le lidar. Le corps sûr en
+                auto.add(i)         # ferait un obstacle (T309) : à masquer, sans distance pour le témoin
+                continue
+            if not r <= b.range_max:
                 continue
             angle = b.angle_min + i * b.angle_increment
             x, y = geometrie.point_dans_base(pose, angle, r)

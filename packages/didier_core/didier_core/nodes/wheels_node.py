@@ -7,6 +7,10 @@ S'abonne à geometry_msgs/Twist sur cmd_vel (relatif : /<robot>/cmd_vel) et appl
 roues. Le deadman local 400 ms de Wheels reste actif comme ultime rempart si toute la chaîne ROS
 amont se tait (voir Wheels.apply_twist / check_stop). Son minuteur de 100 ms est sur l'horloge
 MONOTONE (T18), comme le deadman lui-même : sur l'heure système, un recul le suspendrait.
+
+En sortant (SIGINT, SIGTERM, exception), le nœud coupe les roues (T303) : le PCA9685 garde sa dernière
+consigne, et le deadman local meurt avec ce processus. Tué net (SIGKILL) ou figé, rien ici ne peut couper :
+il faut une coupure matérielle (docs/hardware/overview.md).
 """
 import logging
 import logging.config
@@ -22,6 +26,7 @@ from didier_core.actions.wheels import Wheels
 from didier_core.robot_config import config
 
 CMD_VEL_TOPIC = "cmd_vel"
+ESSAIS_COUPURE = 3
 
 
 class WheelsCmdVelNode(Node):
@@ -53,6 +58,18 @@ class WheelsCmdVelNode(Node):
             logging.error(e, exc_info=True)
 
 
+    def couper(self):
+        """Dernière coupure, à la sortie du nœud : l'I²C peut rater une fois, on insiste un peu."""
+        if not self.wheels.enabled:
+            return
+        for _ in range(ESSAIS_COUPURE):
+            try:
+                self.wheels.stop()
+                return
+            except Exception as e:
+                logging.error(e, exc_info=True)
+
+
 def main(args=None):
     rclpy.init(args=args)
     node = WheelsCmdVelNode()
@@ -65,7 +82,8 @@ def main(args=None):
     except Exception as e:
         logging.error(e, exc_info=True)
     finally:
-        rclpy.shutdown()
+        node.couper()
+        rclpy.try_shutdown()   # déjà arrêté quand un signal a mis fin à la boucle
 
 if __name__ == '__main__':
     main()

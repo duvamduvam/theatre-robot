@@ -1415,6 +1415,11 @@ def test_le_compose_arm_de_la_sono_n_est_ni_privilegie_ni_publie():
     assert "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}" in service["environment"]
 
 
+def test_le_conteneur_du_robot_s_arrete_par_sigint():
+    """T303 : SIGTERM ignoré par le launch, puis SIGKILL : wheels_node mourait sans couper les roues."""
+    assert _service(MACHINES / "robot/docker/arm/docker-compose-arm.yml")["stop_signal"] == "SIGINT"
+
+
 def test_le_script_de_la_sono_lance_le_launch_de_l_appareil():
     script = (MACHINES / "sono/scripts/launch-ros-in-docker.sh").read_text(encoding="utf-8").splitlines()
     assert 'if [ -f "$CHANGE_FILE" ] || [ ! -f /home/ros2_ws/install/setup.bash ]; then' in script

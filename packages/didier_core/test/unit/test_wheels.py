@@ -508,11 +508,61 @@ def test_t80_coupure_en_panne_aussi_l_echeance_n_est_pas_repoussee(espion, clock
     clock["now"] = T0 + 100
     with pytest.raises(OSError):
         wheels.apply_twist(0.5, 0.0)
-    assert _canaux(pca) == (0, 39318, 39318, 0)      # rien n'a pu être écrit sur le PWM gauche
+    assert _canaux(pca) == (0, 39318, 0, 0)          # la gauche ne répond pas ; la droite est coupée (T303)
     pca.channels[1].en_panne = False
     clock["now"] = T0 + 400
     wheels.process()
-    assert _canaux(pca) == (0, 39318, 39318, 0)
+    assert _canaux(pca) == (0, 39318, 0, 0)
     clock["now"] = T0 + 401
     wheels.process()
+    assert _canaux(pca) == (0, 0, 0, 0)
+
+
+@pytest.mark.parametrize("panne, reste", [(1, (0, 22159, 0, 0)), (2, (0, 0, 22159, 0))])
+def test_t303_une_roue_muette_n_empeche_pas_de_couper_l_autre(espion, clock, panne, reste):
+    pca, wheels = espion
+    wheels.apply_twist(0.5, 0.0)
+    pca.channels[panne].en_panne = True
+    with pytest.raises(OSError):
+        wheels.apply_twist(0.0, 0.0)
+    assert _canaux(pca) == reste
+    clock["now"] = T0 + 401
+    with pytest.raises(OSError):
+        wheels.process()             # l'échéance retente à chaque tic…
+    pca.channels[panne].en_panne = False
+    wheels.process()                 # … jusqu'à ce que la roue réponde
+    assert _canaux(pca) == (0, 0, 0, 0)
+
+
+def test_t303_un_pwm_illisible_est_coupe(clock, monkeypatch):
+    """La lecture du PWM gauche échoue : avant, l'erreur sortait sans rien écrire."""
+    Canal = CanalEspion
+
+    class Muet(Canal):
+        illisible = False
+
+        @property
+        def duty_cycle(self):
+            if self.illisible:
+                raise OSError("I2C")
+            return super().duty_cycle
+
+        @duty_cycle.setter
+        def duty_cycle(self, valeur):
+            Canal.duty_cycle.fset(self, valeur)
+
+    monkeypatch.setitem(globals(), "CanalEspion", Muet)
+    pca = PCAEspion()
+    wheels = Wheels(config, pca9685=pca)
+    wheels.apply_twist(0.5, 0.0)
+    pca.channels[1].illisible = True
+    del pca.journal[:]
+    wheels.apply_twist(0.0, 0.0)
+    assert pca.journal == [(1, 0), (2, 0)]
+
+
+def test_t303_un_noeud_relance_coupe_ce_que_l_ancien_a_laisse_tourner(clock):
+    pca = FakePCA()
+    pca.channels[1].duty_cycle = pca.channels[2].duty_cycle = 39318
+    Wheels(config, pca9685=pca).process()
     assert _canaux(pca) == (0, 0, 0, 0)

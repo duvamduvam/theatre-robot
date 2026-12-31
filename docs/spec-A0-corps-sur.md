@@ -230,6 +230,10 @@ s'arrête : plus aucune sortie, donc aucun mouvement autonome).
 
 ### 4.3 Validité d'un point et d'un balayage
 
+> **31/12 (T304, T309)** : hors masque, un rayon sous `portee_min_m` ou à `-inf` est un obstacle au contact ;
+> un NaN est illisible, jamais « libre » (plus de 2 % : balayage invalide) ; un tour complet est exigé ; un
+> balayage daté du futur est refusé sans condamner les suivants. Ce qui suit reste vrai pour le reste.
+
 Un **point** compte si sa distance est finie, `portee_min_m` (0,05) ≤ r ≤ `portee_max_m` (12),
 et si son angle est hors masque. `inf`, `NaN`, 0 et hors bornes : ni obstacle ni preuve de vie.
 
@@ -373,6 +377,8 @@ VERROU ──(corps_sur/rearmer ET cause disparue)──► ARME
   jusqu'au redémarrage du conteneur, qui est un geste voulu.
 - Toutes les horloges sont celle du nœud (`use_sim_time` en sim), passées en argument à la
   logique pure, comme `TwistDeadman`.
+- **Bornes ajoutées le 31/12** (T309) : `portee_min_m` ≤ 0,10, `portee_max_m` ≥ 3, `age_max_reception_s` et
+  `avance_max_s` ≤ 0,5, `pause_s` ≥ 0,5, `w_max` ≤ 1,5 rad/s en réel (3,5 en sim), durée illimitée en sim seulement.
 - **Bornes dures** (`reglages.py` refuse le fichier, le nœud ne démarre pas) :
   `marge_arret_m` ≥ 0,60 ; `marge_ralenti_m` ≥ `marge_arret_m` + 0,30 ; `capteur.perime_s` ≤
   0,30 ; `superviseur.perime_s` ≤ 1,0 ; `facteur_ralenti` ≤ 0,5 ; `v_max` ≤ 0,9 ;
