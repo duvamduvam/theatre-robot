@@ -91,9 +91,37 @@ def test_le_pilote_ne_rend_plus_ni_zero_ni_infini_sans_mesure():
 
 
 def test_les_epreuves_passent_par_ces_mesures():
-    """CS2b ; CS2c et CS13 ; CS5, CS8b et CS9a (« aucune consigne non nulle ») ; CS15 dans corps_sur_pivot."""
+    """CS2b ; CS2c et CS13 ; CS5, CS8b et CS9a (« aucune consigne non nulle ») ; CS14 et CS15 dans corps_sur_pivot."""
     def appels(arbre):
         return Counter(a.attr for a in ast.walk(arbre) if isinstance(a, ast.Attribute)
                        and isinstance(a.value, ast.Name) and a.value.id == "mesures")
     assert appels(_pilote()[0]) == {"deplacement": 1, "dmin": 2, "cmd_mesure": 3}
-    assert appels(ast.parse((SIM / "corps_sur_pivot.py").read_text(encoding="utf-8"))) == {"dmin": 1}
+    assert appels(ast.parse((SIM / "corps_sur_pivot.py").read_text(encoding="utf-8"))) == {"dmin": 1, "cmd_mesure": 1}
+
+
+def test_aucun_nom_importe_n_est_reaffecte_dans_le_script():
+    """CS6 faisait `mesures = {}` dans l'espace du module importé : CS8b plantait ensuite. Vaut pour tout nom
+    importé, fonction ou classe du Python embarqué ; corps_sur_pivot les reçoit par `globals()`."""
+    arbre = _pilote()[0]
+    figes = {(a.asname or a.name).split(".")[0] for i in ast.walk(arbre)
+             if isinstance(i, (ast.Import, ast.ImportFrom)) for a in i.names}
+    figes |= {n.name for n in arbre.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+    assert {"mesures", "math", "pres"} <= figes
+    reaffectes = [(n.id, n.lineno) for n in ast.walk(arbre)
+                  if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)) and n.id in figes]
+    assert reaffectes == []
+
+
+@pytest.mark.parametrize("cmd, vus", [
+    ([(t, v, w) for t, v, w in CMD if t <= 13.1], 51), ([(11.0, 0.0, 0.0)], 0), ([], 0), (sans(CMD, 11.0, 12.1), 0),
+])
+def test_cs14_pivot_devant_vide_si_la_consigne_n_est_pas_mesuree(cmd, vus):
+    """La vraie fonction de CS14a/b/c, sur un pilote factice : un seul zéro valait « nul pendant 2,5 s »."""
+    arbre = ast.parse((SIM / "corps_sur_pivot.py").read_text(encoding="utf-8"))
+    fonction = next(f for f in ast.walk(arbre) if isinstance(f, ast.FunctionDef) and f.name == "pivot_devant")
+    rien = lambda *a: None  # noqa: E731
+    n = SimpleNamespace(obstacle_loin=rien, placer_didier=rien, attendre=rien, poser_obstacle=rien, dormir=rien,
+                        source=rien, silence=rien, t=lambda: 10.0, cmd=cmd)
+    espace = {"n": n, "mesures": m, "CAISSE": SimpleNamespace(x_avant=0.3), "R_OBSTACLE": 0.15}
+    exec(compile(ast.Module([fonction], []), "corps_sur_pivot", "exec"), espace)
+    assert len(espace["pivot_devant"](0.40)) == vus

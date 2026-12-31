@@ -32,7 +32,8 @@ def jouer(n, o):
         def pivot_devant(d_surface, duree=3.0):
             """Didier replacé, obstacle pile devant à d_surface de la caisse, zone ARRET, puis pivot
             pur demandé (cmd_vel_follow ω = 0,5) pendant `duree` → cmd_vel reçus dans la fenêtre
-            [0,5 s ; duree] (le premier balayage et le mux ont passé)."""
+            [0,5 s ; duree] (le premier balayage et le mux ont passé) ; vide si cmd_vel n'y est pas mesuré
+            de bout en bout (T305 : une seule consigne nulle suffisait à « nul »)."""
             n.obstacle_loin()
             n.placer_didier()
             n.attendre(lambda: n.etat().get("etat") == "ARME", 4, "ARME")
@@ -44,8 +45,9 @@ def jouer(n, o):
             n.dormir(duree)
             n.silence()
             fenetre = [(v, w) for t, v, w in n.cmd if t_p + 0.5 <= t <= t_p + duree]
+            mesure = mesures.cmd_mesure(n.cmd, t_p + 0.5, t_p + duree)
             n.obstacle_loin()
-            return fenetre
+            return fenetre if mesure else []
 
         n.remettre_sim()
         a = pivot_devant(0.55)

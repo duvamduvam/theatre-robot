@@ -656,7 +656,7 @@ try:
     # ================================================================ CS6 ralenti
     if faire("CS6"):
         print(f"--- CS6 ralenti {time.strftime('%T')}", flush=True)
-        mesures = {}
+        ralentis = {}
         for d_surface, de, a in ((0.9, 0.4, 0.8), (1.5, 0.2, 0.6)):
             n.obstacle_loin()
             n.placer_didier()
@@ -667,10 +667,10 @@ try:
             n.dormir(a + 0.1)
             n.silence()
             vals = [v for t, v, _ in n.cmd if t0 + de <= t <= t0 + a]
-            mesures[d_surface] = statistics.median(vals) if vals else math.nan
+            ralentis[d_surface] = statistics.median(vals) if vals else math.nan
             journal(f"obstacle à {d_surface} m : cmd_vel {valeurs(vals)}")
-        verdict(abs(mesures[0.9] - 0.15) <= 0.01 and abs(mesures[1.5] - 0.30) <= 0.01,
-                f"CS6 ralenti : à 0,9 m cmd_vel {mesures[0.9]:.3f} (0,15 ± 0,01), à 1,5 m {mesures[1.5]:.3f} (0,30)")
+        verdict(abs(ralentis[0.9] - 0.15) <= 0.01 and abs(ralentis[1.5] - 0.30) <= 0.01,
+                f"CS6 ralenti : à 0,9 m cmd_vel {ralentis[0.9]:.3f} (0,15 ± 0,01), à 1,5 m {ralentis[1.5]:.3f} (0,30)")
         n.obstacle_loin()
 
     # ================================================================ CS7 télécommande non filtrée

@@ -290,6 +290,37 @@ def test_un_trou_dans_les_mesures_n_est_jamais_vert():
     assert v.roues_a_zero(r, 10.0, 14.0, 0.5) == (None, v.RIEN)
 
 
+def test_roues_pivotent_exige_une_consigne_entendue_de_bout_en_bout():
+    """R1 à R3 : un seul message suffisait à dire « jamais d'avance aux moteurs »."""
+    r = releve()
+    toutes = r.cmd
+    for cmd in ([], [c for c in toutes if c[0] >= 10.9], [c for c in toutes if c[0] <= 11.5],
+                [c for c in toutes if not 11.0 < c[0] < 12.1], [next(c for c in toutes if c[0] > 10.8 and c[2])]):
+        r.cmd = cmd
+        assert v.roues_pivotent(r, 10.8, 13.0) == (None, v.CONSIGNE_MUETTE), len(cmd)
+    r.cmd = [(11.0, 0.2, 0.7)]                                                # l'avance vue, elle, est rouge
+    assert v.roues_pivotent(r, 10.8, 13.0)[0] is False
+    r = geste()
+    r.cmd = [c for c in r.cmd if not 11.0 < c[0] < 12.1]
+    assert r3(r) == (None, "pendant : " + v.CONSIGNE_MUETTE)
+
+
+def test_roues_pivotent_vitesses_trouees_ou_isolees_non_jugeables():
+    """`_couverts` : quelques vitesses hautes ne disent pas qu'il n'a jamais avancé entre elles."""
+    for garder in (lambda t: not 11.0 < t < 11.8, lambda t: t < 11.5, lambda t: 11.0 <= t <= 11.05):
+        r = releve()
+        r.vitesses = [e for e in r.vitesses if garder(e[0])]
+        assert v.roues_pivotent(r, 10.8, 13.0) == (None, v.RIEN)
+
+
+def test_b8_vitesses_trouees_non_jugeables():
+    """`_couverts` : positions entières, vitesses muettes en plein pivot."""
+    r = en_route()
+    assert v.b8_il_pile(r, "essai", 10.0, 0.8)[0] is True
+    r.vitesses = [e for e in r.vitesses if not 11.6 < e[0] < 12.4]
+    assert v.b8_il_pile(r, "essai", 10.0, 0.8) == (None, v.RIEN)
+
+
 def geste(arret=10.4, lance=True, pendant=0.0, apres=0.0):
     """Il avance à 0,2 m/s, le bug « essai » (pivots de 10,8 à 13,0) est lancé à 10,0, le geste s'arrête à
     `arret` ; `pendant` : avance pendant les pivots ; `apres` : rotation une fois le bug fini."""
@@ -529,6 +560,16 @@ def test_b6_vert():
 def test_b6_rouge(r, motif):
     bon, detail = v.b6_il_se_coupe(r, "essai", 9.9, 12.0)
     assert bon is False and motif in detail
+
+
+def test_b6_roues_non_jugeables_se_rejoue():
+    """« Non jugeable » était rangé avec les fautes : un rouge définitif, jamais rejoué (validate-bugs.sh)."""
+    r = coupe()
+    r.cmd = [c for c in r.cmd if c[0] < 11.6]
+    r.cmd = [(t, 0.0, 0.0) for t, _, _ in r.cmd]
+    assert v.b6_il_se_coupe(r, "essai", 9.9, 12.0) == (None, "roues : " + v.CONSIGNE_MUETTE)
+    r.audios.clear()                                                 # une vraie faute reste un rouge
+    assert v.b6_il_se_coupe(r, "essai", 9.9, 12.0)[0] is False
 
 
 def test_b6_sequence_de_repos():

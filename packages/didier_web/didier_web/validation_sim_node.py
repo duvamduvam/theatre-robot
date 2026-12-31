@@ -5,7 +5,8 @@ démarrer (même garde que rehearsal_enabled) : le registre des validations ne s
 Mince : toute la logique est dans validation_sim.Observateur, pure et testée sans ROS.
 
 Écoute ce qui se joue, quel que soit le déclencheur : animation_state (latché), face,
-robot_lights, cmd_vel et validation_sim_demande (bouton « Valider les roues pour le robot », avis sur un bug joué). Publie chaque verdict sur
+robot_lights, cmd_vel, cmd_vel_anim et cmd_vel_anim_sur (avant et après le corps sûr), corps_sur/etat
+(latché) et validation_sim_demande (bouton « Valider les roues pour le robot », avis sur un bug joué). Publie chaque verdict sur
 validation_sim (StringTime, qos.volatile(10)). Journal ROS : INFO si ok, WARNING sinon.
 """
 import json
@@ -45,6 +46,10 @@ class ValidationSimNode(Node):
         self.create_subscription(StringTime, topics.ROBOT_LIGHTS,
                                  lambda m: self._on_commande(topics.ROBOT_LIGHTS, m), 10)
         self.create_subscription(Twist, "cmd_vel", self._on_cmd_vel, 10)
+        for topic, cote in (("cmd_vel_anim", "demande"), (topics.CMD_VEL_ANIM_SUR, "sortie")):
+            self.create_subscription(Twist, topic, lambda m, cote=cote: self.observateur.roues_anim(
+                cote, m.linear.x, m.angular.z), 10)
+        self.create_subscription(StringTime, topics.CORPS_SUR_ETAT, self._on_corps_sur, latche)
         self.create_subscription(StringTime, topics.VALIDATION_SIM_DEMANDE, self._on_demande, qos.volatile(10))
         self.create_timer(PERIODE_TIC_S, lambda: self._sur(self.observateur.tic, _maintenant_ms()))
         self.get_logger().info("validation_sim prêt : registre {}/json/validations-sim.json".format(data_dir))
@@ -73,6 +78,13 @@ class ValidationSimNode(Node):
         nul = abs(v) < 1e-6 and abs(w) < 1e-6 if math.isfinite(v) and math.isfinite(w) else None
         self.observateur.cmd_vel(_maintenant_ms(), nul)
 
+    def _on_corps_sur(self, msg):
+        try:
+            etat = json.loads(msg.msg)
+        except ValueError:
+            etat = None   # illisible = pas armé : aucun recul excusé
+        self.observateur.corps_sur(etat)
+
     def _on_demande(self, msg):
         self._sur(lambda brut: [self.observateur.demande(brut)], msg.msg)
 
@@ -87,7 +99,8 @@ class ValidationSimNode(Node):
     def _publier(self, verdicts):
         for v in verdicts:
             self.pub.publish(StringTime(msg=json.dumps(v, ensure_ascii=False), time=0, anim=False))
-            ligne = "validation_sim {} {} -> {}".format(v["kind"], v["name"], v["code"])
+            ligne = " ".join(["validation_sim {} {} -> {}".format(v["kind"], v["name"], v["code"]),
+                              *v.get("avertissements", ())])
             if v["ok"]:
                 self.get_logger().info(ligne)
             else:

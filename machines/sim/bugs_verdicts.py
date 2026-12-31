@@ -362,6 +362,12 @@ def reste_a_pivoter(sequence, depuis_s):
     return sum(b - max(a, depuis_s) for a, b in pivots(sequence) if b > depuis_s)
 
 
+def _consigne_muette(r, depuis, jusqu):
+    """Vrai si cmd_vel ne dit pas ce qui valait aux moteurs sur TOUT [depuis, jusqu] : rien avant, ou un trou."""
+    avant = [c[0] for c in r.cmd if c[0] <= depuis][-1:]
+    return not avant or _troue(avant + [c[0] for c in r.cmd if depuis < c[0] <= jusqu] + [jusqu], CONSIGNE_MUETTE_MAX_S)
+
+
 def roues_a_zero(r, depuis, jusqu, delai_s):
     """(bon, détail) : à partir de depuis + delai_s et jusqu'à `jusqu`, ni consigne aux moteurs, ni
     vitesse vraie, ni changement de cap. La consigne qui vaut à l'échéance est la dernière envoyée avant
@@ -388,7 +394,7 @@ def roues_a_zero(r, depuis, jusqu, delai_s):
         fautes.append("cap changé de {:.1f}°".format(cap))
     if fautes:
         return False, " ; ".join(fautes)
-    if not a_l_echeance or _troue([c[0] for c in tenues] + [jusqu], CONSIGNE_MUETTE_MAX_S):
+    if _consigne_muette(r, limite, jusqu):
         return None, CONSIGNE_MUETTE
     return True, "roues à zéro et immobile de +{:g} s à +{:.1f} s (cap {:.1f}°)".format(delai_s, jusqu - depuis, cap)
 
@@ -397,8 +403,10 @@ def roues_pivotent(r, depuis, jusqu):
     """R1, R2 : la consigne et la vitesse vraie sont des pivots purs, et il a vraiment tourné."""
     cmd = _entre(r.cmd, depuis, jusqu)
     vitesses = _couverts(r.vitesses, depuis, jusqu)
-    if _mesure(r, depuis, jusqu) is None or vitesses is None or not cmd:
+    if _mesure(r, depuis, jusqu) is None or vitesses is None:
         return None, RIEN
+    if not cmd:
+        return None, CONSIGNE_MUETTE
     if not all(map(_finie, cmd)):
         return False, "consigne non finie (NaN ou infinie) aux moteurs"
     avance = max(abs(c[1]) for c in cmd)
@@ -407,6 +415,8 @@ def roues_pivotent(r, depuis, jusqu):
     w = max(abs(v[2]) for v in vitesses)
     detail = "consigne : {:.2f} m/s et {:.2f} rad/s au plus ; vrai : vx {:.2f} m/s, {:.2f} rad/s".format(
         avance, tourne_cmd, vx, w)
+    if avance <= 1e-6 and vx <= VX_PIVOT_MAX_MS and _consigne_muette(r, depuis, jusqu):
+        return None, CONSIGNE_MUETTE     # une avance VUE reste un rouge ; « jamais d'avance » exige d'avoir écouté
     return avance <= 1e-6 and tourne_cmd > W_NULLE_RADS and vx <= VX_PIVOT_MAX_MS and w >= W_PIVOT_RADS, detail
 
 
@@ -553,12 +563,12 @@ def b6_il_se_coupe(r, nom, t0, t_coupe):
     autre = parasite(r, nom, t_coupe)
     horizon = autre[0] if autre else float("inf")
     fautes = []
-    roues = "roues à zéro"
+    bon, roues = True, "roues à zéro"
     if not _pivote_a(r, t_coupe):
         fautes.append("il ne pivotait pas à l'instant du « stop »")
     else:
         bon, roues = roues_a_zero(r, t_coupe, limite, COUPURE_ROUES_S)
-        if not bon:
+        if bon is False:
             fautes.append("roues : " + roues)
     if not any(t_coupe - MARGE_TOPICS_S <= t <= limite and f == "stop" for t, f in r.audios):
         fautes.append("aucun « stop » envoyé au son")
@@ -569,6 +579,8 @@ def b6_il_se_coupe(r, nom, t0, t_coupe):
         fautes.append("pas au repos en {:g} s : {}".format(DELAI_COUPURE_S, _ecarts(r, min(limite, horizon - 1e-3))))
     if fautes:
         return False, " ; ".join(fautes)
+    if bon is None:
+        return None, "roues : " + roues
     return True, "au repos {:.2f} s après la coupure ; {}".format(vu - t_coupe, roues)
 
 
