@@ -197,7 +197,7 @@ distance ET angle ; croisée avec la caméra et le lidar ; désaccord ou silence
 
 1. **C'est l'angle qui décide.** À ± 5° (écart-type, erreur qui dure 3 s), presque aussi bien que la position exacte ; à ± 10°,
    nettement moins bien ; à ± 20°, inutilisable. Pertes, retard et bruit de distance comptent peu.
-2. **Lisser la mesure aggrave** (médiane sur 0,7 s : 48 % au lieu de 63 % à ± 10°) : l'erreur dure, le filtre n'ajoute que du retard.
+2. **Lisser la mesure aggrave** (médiane sur 0,7 s : 37 % au lieu de 56 % à ± 10°) : l'erreur dure, le filtre n'ajoute que du retard.
 3. **Avant et arrière confondus** ne coûte que 5 % de suivis coupés au départ : David doit partir devant Didier.
 4. **Même parfaite, elle ne suffit pas seule** : 5 % du temps il tient quelqu'un d'autre, David étant caché. Le corps sûr et le
    bouton tenu restent obligatoires.
