@@ -634,8 +634,9 @@ def test_superviseur_exigeant_absent_aucun_deplacement():
     out2 = jouer(sel2, 0.0, 3.0, [(0.0, marche),
                                   (1.0, lambda s, t: s.sur_console({"cmd": "va_la", "cible": "anneaux",
                                                                     "presence": True}, t))])
-    assert [m for _, m in moves(out2)] == [{"cmd": "aller_voir", "objet": "anneaux", "id": "carte/anneaux",
-                                           "origine": "david"}]
+    # Un seul battement, à 1,0 s : parti, puis arrêté.
+    assert moves(out2) == [(1.0, {"cmd": "aller_voir", "objet": "anneaux", "id": "carte/anneaux", "origine": "david"}),
+                           (2.1, STOP_DAVID)]
 
 
 def test_reviens_envoie_go():
