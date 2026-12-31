@@ -1,0 +1,262 @@
+<?xml version="1.0"?>
+<!--
+  Le robot triangle pour Gazebo : base à trois roues motrices orientables, tronc qui penche, deux
+  anneaux tournants (visage, bras). Cotes : concept « triangle-3roues » du dépôt des plans, en mètres,
+  sol à z = 0, x devant, y à gauche.
+
+  SDF et pas URDF, formes simples et pas de maillage : le modèle tient dans UN texte. Gazebo tourne
+  dans un autre conteneur, qui n'a donc besoin d'aucun fichier d'ici.
+
+  MASSES ESTIMÉES (rien n'est pesé) : 50 kg en tout, le chiffre du concept. Couples maximaux des
+  articulations estimés aussi. Ne pas en tirer une conclusion sur le basculement du vrai robot.
+  Non modélisés : ressorts et câbles du tronc, silentblocs, pinces articulées, capteurs.
+-->
+<sdf version="1.9" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:property name="PI" value="3.14159265"/>
+
+  <xacro:macro name="boite_inerte" params="m x y z">
+    <inertial>
+      <mass>${m}</mass>
+      <inertia>
+        <ixx>${m*(y*y+z*z)/12}</ixx><iyy>${m*(x*x+z*z)/12}</iyy><izz>${m*(x*x+y*y)/12}</izz>
+        <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+      </inertia>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="couleur" params="rvb brille:=0">
+    <material>
+      <ambient>${rvb} 1</ambient><diffuse>${rvb} 1</diffuse><specular>0.2 0.2 0.2 1</specular>
+      <xacro:if value="${brille}"><emissive>${rvb} 1</emissive></xacro:if>
+    </material>
+  </xacro:macro>
+
+  <xacro:macro name="cylindre" params="nom pose r h rvb solide:=0">
+    <visual name="${nom}">
+      <pose>${pose}</pose>
+      <geometry><cylinder><radius>${r}</radius><length>${h}</length></cylinder></geometry>
+      <xacro:couleur rvb="${rvb}"/>
+    </visual>
+    <xacro:if value="${solide}">
+      <collision name="${nom}_solide">
+        <pose>${pose}</pose>
+        <geometry><cylinder><radius>${r}</radius><length>${h}</length></cylinder></geometry>
+      </collision>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="boite" params="nom pose taille rvb brille:=0">
+    <visual name="${nom}">
+      <pose>${pose}</pose>
+      <geometry><box><size>${taille}</size></box></geometry>
+      <xacro:couleur rvb="${rvb}" brille="${brille}"/>
+    </visual>
+  </xacro:macro>
+
+  <!-- Articulation dont on commande la POSITION, atteinte à vitesse bornée (`allure`, rad/s). Sans
+       `debut`/`fin`, elle tourne sans fin et compte ses tours. -->
+  <xacro:macro name="articulation" params="nom parent enfant axe allure couple debut:='' fin:=''">
+    <joint name="${nom}" type="revolute">
+      <parent>${parent}</parent>
+      <child>${enfant}</child>
+      <axis>
+        <xyz>${axe}</xyz>
+        <limit>
+          <xacro:if value="${debut != ''}"><lower>${debut}</lower><upper>${fin}</upper></xacro:if>
+          <effort>${couple}</effort>
+        </limit>
+      </axis>
+    </joint>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>${nom}</joint_name>
+      <topic>/triangle/${nom}/position</topic>
+      <use_velocity_commands>true</use_velocity_commands>
+      <cmd_max>${allure}</cmd_max>
+      <cmd_min>${-allure}</cmd_min>
+    </plugin>
+  </xacro:macro>
+
+  <!-- Un coin : fourche orientable (1 rad/s, le haut des 40 à 60 °/s de la vis sans fin) et sa roue. -->
+  <xacro:macro name="coin" params="i azimut">
+    <xacro:property name="x" value="${0.370*cos(azimut)}"/>
+    <xacro:property name="y" value="${0.370*sin(azimut)}"/>
+    <link name="fourche_${i}">
+      <pose>${x} ${y} 0.16 0 0 0</pose>
+      <inertial>
+        <pose>0 0 0.12 0 0 0</pose>
+        <mass>2.0</mass>
+        <inertia><ixx>0.02</ixx><iyy>0.02</iyy><izz>0.01</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+      </inertial>
+      <xacro:boite nom="flasque_gauche" pose="0 0.0765 0.075 0 0 0" taille="0.10 0.008 0.21" rvb="0.54 0.54 0.54"/>
+      <xacro:boite nom="flasque_droit" pose="0 -0.0765 0.075 0 0 0" taille="0.10 0.008 0.21" rvb="0.54 0.54 0.54"/>
+      <xacro:boite nom="pont" pose="0 0 0.1875 0 0 0" taille="0.10 0.161 0.015" rvb="0.54 0.54 0.54"/>
+      <xacro:cylindre nom="couronne" pose="0 0 0.208 0 0 0" r="0.072" h="0.022" rvb="0.83 0.63 0.09"/>
+      <xacro:cylindre nom="arbre" pose="0 0 0.25 0 0 0" r="0.012" h="0.11" rvb="0.54 0.54 0.54"/>
+    </link>
+    <xacro:articulation nom="direction_${i}" parent="base" enfant="fourche_${i}" axe="0 0 1" allure="1.0" couple="20"/>
+
+    <link name="moyeu_${i}">
+      <pose>${x} ${y} 0.16 0 0 0</pose>
+      <inertial>
+        <mass>4.0</mass>
+        <inertia><ixx>0.028</ixx><iyy>0.051</iyy><izz>0.028</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+      </inertial>
+      <xacro:cylindre nom="pneu" pose="0 0 0 ${PI/2} 0 0" r="0.16" h="0.09" rvb="0.10 0.10 0.10"/>
+      <xacro:cylindre nom="jante" pose="0 0 0 ${PI/2} 0 0" r="0.09" h="0.094" rvb="0.60 0.60 0.62"/>
+      <!-- Repère clair : sans lui, une roue qui tourne ne se voit pas. -->
+      <xacro:boite nom="repere" pose="0 0 0 0 0 0" taille="0.15 0.098 0.02" rvb="0.95 0.95 0.95"/>
+      <!-- 1 cm de large, pas 9 : un pneu bombé touche en son milieu. À 9 cm, le contact se faisait sur
+           l'arête intérieure et le robot tournait 13 % trop vite (mesuré le 29/12). -->
+      <collision name="pneu_solide">
+        <pose>0 0 0 ${PI/2} 0 0</pose>
+        <geometry><cylinder><radius>0.16</radius><length>0.01</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>
+      </collision>
+    </link>
+    <joint name="roue_${i}" type="revolute">
+      <parent>fourche_${i}</parent>
+      <child>moyeu_${i}</child>
+      <axis><xyz>0 1 0</xyz><limit><effort>20</effort></limit></axis>
+    </joint>
+    <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController">
+      <joint_name>roue_${i}</joint_name>
+      <topic>/triangle/roue_${i}/vitesse</topic>
+      <initial_velocity>0</initial_velocity>
+    </plugin>
+  </xacro:macro>
+
+  <!-- Un bras pendu à l'anneau : épaule et coude en tangage (positif = le bras descend vers l'arrière). -->
+  <xacro:macro name="bras" params="cote y">
+    <link name="bras_${cote}">
+      <pose>0 ${y} 0.99 0 0 0</pose>
+      <inertial>
+        <pose>0 0 -0.11 0 0 0</pose>
+        <mass>0.45</mass>
+        <inertia><ixx>0.002</ixx><iyy>0.002</iyy><izz>0.0005</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+      </inertial>
+      <xacro:boite nom="epaule" pose="0 0 0 0 0 0" taille="0.07 0.07 0.07" rvb="0.48 0.37 0.65"/>
+      <xacro:cylindre nom="segment" pose="0 0 -0.11 0 0 0" r="0.0275" h="0.22" rvb="0.48 0.37 0.65"/>
+    </link>
+    <xacro:articulation nom="epaule_${cote}" parent="anneau_bras" enfant="bras_${cote}" axe="0 1 0" allure="2.0" couple="6" debut="-2.6" fin="0.8"/>
+    <link name="avantbras_${cote}">
+      <pose>0 ${y} 0.77 0 0 0</pose>
+      <inertial>
+        <pose>0.13 0 0 0 0 0</pose>
+        <mass>0.40</mass>
+        <inertia><ixx>0.0005</ixx><iyy>0.003</iyy><izz>0.003</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+      </inertial>
+      <visual name="coude">
+        <geometry><sphere><radius>0.032</radius></sphere></geometry>
+        <xacro:couleur rvb="0.48 0.37 0.65"/>
+      </visual>
+      <xacro:cylindre nom="segment" pose="0.10 0 0 0 ${PI/2} 0" r="0.021" h="0.20" rvb="0.48 0.37 0.65"/>
+      <xacro:boite nom="doigt_gauche" pose="0.255 0.03 0 0 0 0" taille="0.11 0.014 0.03" rvb="0.48 0.37 0.65"/>
+      <xacro:boite nom="doigt_droit" pose="0.255 -0.03 0 0 0 0" taille="0.11 0.014 0.03" rvb="0.48 0.37 0.65"/>
+      <xacro:boite nom="paume" pose="0.205 0 0 0 0 0" taille="0.02 0.074 0.03" rvb="0.48 0.37 0.65"/>
+    </link>
+    <!-- 0 = avant-bras à l'horizontale devant, la pose de repos du concept. -->
+    <xacro:articulation nom="coude_${cote}" parent="bras_${cote}" enfant="avantbras_${cote}" axe="0 1 0" allure="2.0" couple="3.5" debut="-1.2" fin="1.5"/>
+  </xacro:macro>
+
+  <model name="triangle" canonical_link="base">
+    <link name="base">
+      <pose>0 0 0.36 0 0 0</pose>
+      <!-- Caisson, batterie (7 kg), électronique, moteurs et lest : bas, dans le ventre. -->
+      <xacro:boite_inerte m="17.1" x="0.45" y="0.45" z="0.15"/>
+      <visual name="caisson">
+        <pose>0 0 0.02 0 0 0</pose>
+        <geometry>
+          <polyline>
+            <point>0.44 0</point><point>-0.22 0.381</point><point>-0.22 -0.381</point>
+            <height>0.06</height>
+          </polyline>
+        </geometry>
+        <xacro:couleur rvb="0.75 0.56 0.18"/>
+      </visual>
+      <xacro:boite nom="ventre" pose="0 0 -0.035 0 0 0" taille="0.36 0.32 0.11" rvb="0.75 0.56 0.18"/>
+      <xacro:cylindre nom="colonne" pose="0 0 0.185 0 0 0" r="0.045" h="0.21" rvb="0.42 0.42 0.42"/>
+      <xacro:cylindre nom="lidar_gauche" pose="-0.02 0.21 0.165 0 0 0" r="0.035" h="0.05" rvb="0.14 0.23 0.42"/>
+      <xacro:cylindre nom="lidar_droit" pose="-0.02 -0.21 0.165 0 0 0" r="0.035" h="0.05" rvb="0.14 0.23 0.42"/>
+      <xacro:boite nom="phare_gauche" pose="0.283 0.115 0.05 0 0 ${PI/3}" taille="0.03 0.045 0.045" rvb="1.0 0.96 0.80" brille="1"/>
+      <xacro:boite nom="phare_droit" pose="0.283 -0.115 0.05 0 0 ${-PI/3}" taille="0.03 0.045 0.045" rvb="1.0 0.96 0.80" brille="1"/>
+      <collision name="caisson_solide">
+        <pose>0 0 0 0 0 0</pose>
+        <geometry><cylinder><radius>0.30</radius><length>0.16</length></cylinder></geometry>
+      </collision>
+    </link>
+
+    <xacro:coin i="0" azimut="0"/>
+    <xacro:coin i="1" azimut="${2*PI/3}"/>
+    <xacro:coin i="2" azimut="${4*PI/3}"/>
+
+    <!-- Cardan à z = 0,655. 12° par axe, soit au plus les 17° de la butée quand les deux s'ajoutent. -->
+    <link name="croisillon">
+      <pose>0 0 0.655 0 0 0</pose>
+      <xacro:boite_inerte m="1.0" x="0.16" y="0.16" z="0.06"/>
+      <xacro:cylindre nom="axe_x" pose="0 0 0 0 ${PI/2} 0" r="0.02" h="0.17" rvb="0.72 0.72 0.75"/>
+      <xacro:cylindre nom="axe_y" pose="0 0 0 ${PI/2} 0 0" r="0.02" h="0.17" rvb="0.72 0.72 0.75"/>
+    </link>
+    <xacro:articulation nom="roulis" parent="base" enfant="croisillon" axe="1 0 0" allure="0.5" couple="60" debut="-0.21" fin="0.21"/>
+
+    <link name="corps">
+      <pose>0 0 0.655 0 0 0</pose>
+      <inertial>
+        <pose>0 0 0.32 0 0 0</pose>
+        <mass>10.0</mass>
+        <inertia><ixx>0.45</ixx><iyy>0.45</iyy><izz>0.25</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+      </inertial>
+      <xacro:cylindre nom="reprise" pose="0 0 0.0425 0 0 0" r="0.23" h="0.015" rvb="0.85 0.83 0.76"/>
+      <xacro:cylindre nom="mat" pose="0 0 0.325 0 0 0" r="0.21" h="0.55" rvb="0.85 0.83 0.76" solide="1"/>
+      <visual name="dome">
+        <pose>0 0 0.60 0 0 0</pose>
+        <geometry><ellipsoid><radii>0.21 0.21 0.095</radii></ellipsoid></geometry>
+        <xacro:couleur rvb="0.85 0.83 0.76"/>
+      </visual>
+      <xacro:cylindre nom="micro" pose="0 0 0.70 0 0 0" r="0.035" h="0.025" rvb="0.79 0.37 0.56"/>
+      <xacro:boite nom="camera" pose="0.205 0 0.621 0 0 0" taille="0.03 0.10 0.028" rvb="0.23 0.25 0.28"/>
+      <xacro:cylindre nom="enceinte_avg" pose="0.141 0.141 0.165 ${PI/2} 0 ${3*PI/4}" r="0.045" h="0.03" rvb="0.42 0.29 0.18"/>
+      <xacro:cylindre nom="enceinte_avd" pose="0.141 -0.141 0.165 ${PI/2} 0 ${PI/4}" r="0.045" h="0.03" rvb="0.42 0.29 0.18"/>
+      <xacro:cylindre nom="enceinte_arg" pose="-0.141 0.141 0.165 ${PI/2} 0 ${PI/4}" r="0.045" h="0.03" rvb="0.42 0.29 0.18"/>
+      <xacro:cylindre nom="enceinte_ard" pose="-0.141 -0.141 0.165 ${PI/2} 0 ${3*PI/4}" r="0.045" h="0.03" rvb="0.42 0.29 0.18"/>
+    </link>
+    <xacro:articulation nom="tangage" parent="croisillon" enfant="corps" axe="0 1 0" allure="0.5" couple="60" debut="-0.21" fin="0.21"/>
+
+    <link name="anneau_visage">
+      <pose>0 0 1.18 0 0 0</pose>
+      <xacro:boite_inerte m="1.1" x="0.45" y="0.45" z="0.15"/>
+      <xacro:cylindre nom="virole" pose="0 0 0 0 0 0" r="0.246" h="0.15" rvb="0.12 0.62 0.43"/>
+      <!-- Platine LED : 100° de l'anneau, en cinq facettes ; deux yeux et une bouche pour voir où il regarde. -->
+      <xacro:macro name="facette" params="k">
+        <xacro:boite nom="platine_${k}" pose="${0.249*cos((k-2)*PI/9)} ${0.249*sin((k-2)*PI/9)} 0 0 0 ${(k-2)*PI/9}" taille="0.012 0.090 0.11" rvb="0.91 0.76 0.23"/>
+      </xacro:macro>
+      <xacro:facette k="0"/><xacro:facette k="1"/><xacro:facette k="2"/><xacro:facette k="3"/><xacro:facette k="4"/>
+      <xacro:boite nom="oeil_gauche" pose="0.236 0.086 0.02 0 0 ${PI/9}" taille="0.012 0.03 0.03" rvb="0.05 0.05 0.05"/>
+      <xacro:boite nom="oeil_droit" pose="0.236 -0.086 0.02 0 0 ${-PI/9}" taille="0.012 0.03 0.03" rvb="0.05 0.05 0.05"/>
+      <xacro:boite nom="bouche" pose="0.252 0 -0.03 0 0 0" taille="0.012 0.07 0.012" rvb="0.05 0.05 0.05"/>
+    </link>
+    <xacro:articulation nom="visage" parent="corps" enfant="anneau_visage" axe="0 0 1" allure="2.0" couple="10"/>
+
+    <link name="anneau_bras">
+      <pose>0 0 0.99 0 0 0</pose>
+      <xacro:boite_inerte m="1.1" x="0.45" y="0.45" z="0.10"/>
+      <xacro:cylindre nom="virole" pose="0 0 0 0 0 0" r="0.246" h="0.10" rvb="0.12 0.62 0.43"/>
+    </link>
+    <xacro:articulation nom="bras" parent="corps" enfant="anneau_bras" axe="0 0 1" allure="1.5" couple="15"/>
+    <xacro:bras cote="gauche" y="0.283"/>
+    <xacro:bras cote="droite" y="-0.283"/>
+
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/triangle/joint_states</topic>
+      <update_rate>50</update_rate>
+    </plugin>
+    <!-- Pose VRAIE dans le monde (sim seulement) : le vrai robot ne la connaîtra jamais aussi bien. -->
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+      <odom_topic>/triangle/verite/odom</odom_topic>
+      <tf_topic>/triangle/verite/tf</tf_topic>
+      <odom_frame>monde</odom_frame>
+      <robot_base_frame>triangle/base</robot_base_frame>
+      <odom_publish_frequency>20</odom_publish_frequency>
+      <dimensions>3</dimensions>
+    </plugin>
+  </model>
+</sdf>

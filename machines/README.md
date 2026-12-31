@@ -11,6 +11,7 @@ est dans `packages/`, le contenu du robot dans `data/`, Ansible dans `deploy/`.
 | `sim/` | le PC de David (pas un hôte Ansible) | sim multi-conteneurs depuis L2b (`docker-compose.yml` : `monde`, `robot`, `vision`, `telecommande` neuve depuis L4a-2, `sono`, mêmes Dockerfiles que les Pi), surcouche banc vision, épreuves, fumée et sa minuterie |
 | `telecommande/` | console de pilotage (Pi `c`) | la télécommande neuve, appareil du gabarit (L4a-2 pour la sim, déployée sur le Pi depuis L4d-1b) : `machine.yml`, `docker/`, `scripts/`, `systemd/` (« Éteindre », L4d-1c c-3), `udev/`, `telecommande.yaml` ; l'ancienne est supprimée depuis L4d-1c c-3 (spec L4 décision 66) |
 | `lights/` | — | pas encore d'hôte : à créer avec `nouvel_appareil.py` (gabarit d'appareil, L3a) |
+| `triangle/` | le prochain robot, simulé sur le PC de David | `sim/` seulement (28/12) : un conteneur qui rejoint le monde de `sim/` ; aucun matériel, pas d'hôte |
 
 ## La convention `machine.yml`
 

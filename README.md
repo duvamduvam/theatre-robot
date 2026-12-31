@@ -97,7 +97,7 @@ sont pas publiés. Séance complète, réglages et épreuves : [`docs/operations
 
 | Dossier | Ce qu'on y trouve |
 |---|---|
-| [`packages/`](packages/) | **Quoi** : un paquet ROS 2 par fonction. `didier_*` pour le robot, `telecommande_*` et `sono_*` pour les appareils, `theatre_*` pour le commun |
+| [`packages/`](packages/) | **Quoi** : un paquet ROS 2 par fonction. `didier_*` pour le robot, `triangle_*` pour le prochain (en simulation), `telecommande_*` et `sono_*` pour les appareils, `theatre_*` pour le commun |
 | [`machines/`](machines/README.md) | **Où** : ce qui tourne sur chaque machine, simulation comprise |
 | [`data/`](data/) | Ce que Didier joue : séquences, expressions, lumières, dessins du visage |
 | [`deploy/`](deploy/README.md) | L'installation des Raspberry Pi, en une commande par machine |

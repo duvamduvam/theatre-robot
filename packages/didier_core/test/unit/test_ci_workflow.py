@@ -48,4 +48,6 @@ def test_les_huit_suites_documentees_sont_dans_la_ci():
         "didier_web",
         # Lot L5-4b (05/12) : la salle de répétition, ses tests chez elle (D5).
         "didier_rehearsal",
+        # 28/12 : le robot triangle, sa conduite.
+        "triangle_drive",
     }

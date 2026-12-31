@@ -59,6 +59,10 @@ didier_rehearsal = ["theatre_contrats", "theatre_interfaces",
 didier_jeu = ["theatre_contrats", "theatre_interfaces",
               "didier_rehearsal"]         # DETTE : route_state, route_state_cause, route_goto_result et
                                           # check_domain (D12) ; chat_move/POI au contrat depuis L5-2b
+# Robot triangle (28/12, demande de David : « clairement séparé, pas de dépendance croisée ») : aucun
+# paquet du dépôt. test_les_robots_ne_se_croisent_pas interdit même de DÉCLARER une arête vers Didier.
+triangle_drive = []
+triangle_sim = []
 
 # ------------------------------------------------------------------ dépendances de lancement
 # Un launch (ou le code) qui démarre le nœud d'un voisin (`package="…"`) ou lit son share
@@ -70,6 +74,7 @@ didier_drive = ["didier_corps_sur"]      # drive.launch.py lance le corps sûr d
 didier_sim = ["didier_description"]      # monde.launch.py lit l'URDF
 didier_vision = ["didier_perception"]    # vision.launch.py lance objets_node
 didier_jeu = ["didier_rehearsal"]        # L5-3 : jeu.launch.py inclut rehearsal.launch.py (même sens que le code)
+triangle_sim = ["triangle_drive"]        # triangle.launch.py lance la conduite
 
 # ------------------------------------------------------------------ cycles
 # Sur le graphe code + lancement. Un cycle déclaré est une dette NOMMÉE, à casser en L5 ; tout

@@ -190,6 +190,18 @@ def test_dependances_de_machines():
     _ecarts("machines", "le code de machines/ qui touche un paquet se déclare")
 
 
+def test_les_robots_ne_se_croisent_pas():
+    """Didier et le robot triangle (28/12, David) : ni code, ni lancement, ni test, ni machine de l'un vers
+    l'autre, même déclaré. Ce qui servirait aux deux va dans un paquet `theatre_*`."""
+    def robot(nom):
+        return nom.split("_")[0] if nom.startswith(("didier_", "triangle")) else None
+    croisees = [f"{table} : {source} → {cible}" for table, arcs in _observe().items()
+                for source, cibles in arcs.items() for cible in cibles
+                if "triangle" in (robot(source), robot(cible)) and robot(source) != robot(cible)
+                and not cible.startswith("theatre_")]
+    assert not croisees, croisees
+
+
 def test_les_scripts_sans_extension_sont_lus():
     """D35 : gravé ; un 4e script Python sans extension s'ajoute ici, en connaissance de cause."""
     scripts = sorted(f.relative_to(RACINE).as_posix()

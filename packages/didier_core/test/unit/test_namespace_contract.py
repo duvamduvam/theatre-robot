@@ -69,7 +69,10 @@ def _par_le_gabarit(p):
 
 
 def _launch_files():
-    return [p for r in (ROBOT, VISION, DEPS) for p in _fichiers(r, "*.launch.py")]
+    """Les launch de Didier et de ses appareils. Le robot triangle (28/12) est un AUTRE robot : son
+    espace de noms est le sien, jamais ROBOT_NAME (sinon ses roues prendraient le nom de celles de Didier)."""
+    return [p for r in (ROBOT, VISION, DEPS) for p in _fichiers(r, "*.launch.py")
+            if not p.relative_to(r).parts[0].startswith("triangle_")]
 
 
 def _launch_structures():

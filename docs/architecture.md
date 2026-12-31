@@ -88,6 +88,7 @@ graph LR
   didier_jeu -. lance .-> didier_rehearsal
   didier_sim -. lance .-> didier_description
   didier_vision -. lance .-> didier_perception
+  triangle_sim -. lance .-> triangle_drive
   classDef cycle stroke:#c00,stroke-width:3px
 ```
 
