@@ -21,6 +21,7 @@ null = rien de joué ces JEU_MEMOIRE_S dernières secondes ; un lecteur ancien l
 composé, lot L2b) : c'est aussi la RÉPONSE au scénariste, avec `n` (sa proposition ; null si elle vient d'ailleurs),
 `raison` (code de theatre_contrats.impro, null sinon) et l'état « refuse », jamais dit dans la phrase ; `ampute`: true si
 le corps en a retiré une part, absent sinon.
+`suit` (T232) est FACULTATIF de même : true pendant « Suis-moi », absent sinon.
 republié à chaque changement (`cle`) et AU PLUS TARD toutes les PERIODE_MAX_S : un lecteur qui
 n'a rien reçu depuis PEREMPTION_S tient l'état pour INCONNU (`lire`), jamais pour le dernier vu.
 
@@ -253,6 +254,7 @@ class EtatCorps:
     ici: Ici
     phrase: str
     jeu: Optional[Jeu] = None
+    suit: bool = False              # « Suis-moi » conduit, même route coupée, hors séance ou retenu par le corps sûr
 
     def en_dict(self) -> dict:
         g = self.geste
@@ -270,6 +272,7 @@ class EtatCorps:
                                                         **({} if self.jeu.genre == JEU_BUG else
                                                            {"n": self.jeu.n, "raison": self.jeu.raison}),
                                                         **({"ampute": True} if self.jeu.ampute else {})}}),
+                **({"suit": True} if self.suit else {}),
                 "phrase": self.phrase}
 
 
@@ -314,7 +317,7 @@ def etablir(f: Faits) -> EtatCorps:
     else:
         marche, cause, qui = ARRETE, AUCUNE, QUI_DAVID
     phrase = composer(marche, cause, repart, f.geste, f.ici, f.reprise_cible, f.jeu, suit=f.suit)
-    return EtatCorps(marche, cause, qui, repart, f.geste, f.ici, phrase, f.jeu)
+    return EtatCorps(marche, cause, qui, repart, f.geste, f.ici, phrase, f.jeu, f.suit)
 
 
 def exploitable(etat: EtatCorps) -> bool:
@@ -367,7 +370,7 @@ def cle(etat: EtatCorps) -> tuple:
     g = etat.geste
     return (etat.marche, etat.cause, etat.qui_relance,
             None if g is None else (json.dumps(g.demande, sort_keys=True, ensure_ascii=False), g.etat, g.raison),
-            etat.ici.sur, tuple((p.nom, p.cote) for p in etat.ici.proches), etat.jeu)
+            etat.ici.sur, tuple((p.nom, p.cote) for p in etat.ici.proches), etat.jeu, etat.suit)
 
 
 # ---------------------------------------------------------------- la phrase (textes gravés en test)
@@ -668,10 +671,10 @@ def decoder(raw) -> EtatCorps:
     repart = _nombre(v.get("repart_dans_s"))
     repart = repart if repart is not None and repart >= 0 else None
     geste, ici, jeu = _geste_lu(v.get("geste")), _ici_lu(v.get("ici")), _jeu_lu(v.get("jeu"))
-    phrase = v.get("phrase")
+    suit, phrase = v.get("suit") is True, v.get("phrase")
     if not isinstance(phrase, str) or not phrase.strip() or len(phrase) > PHRASE_MAX_CHARS:
-        phrase = composer(v["marche"], v["cause"], repart, geste, ici, jeu=jeu)
-    return EtatCorps(v["marche"], v["cause"], qui, repart, geste, ici, phrase, jeu)
+        phrase = composer(v["marche"], v["cause"], repart, geste, ici, jeu=jeu, suit=suit)
+    return EtatCorps(v["marche"], v["cause"], qui, repart, geste, ici, phrase, jeu, suit)
 
 
 def lire(raw, recu_t: Optional[float], now: float) -> EtatCorps:

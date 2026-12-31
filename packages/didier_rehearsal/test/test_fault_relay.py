@@ -130,3 +130,19 @@ def test_route_coupee_les_ordres_retardes_deviennent_un_zero():
     assert r.purger() == [ZERO]
     assert r.purger() == [] and r.tick(900) == []
     assert r.op == "delay"                       # la panne, elle, continue
+
+
+def test_route_coupee_sous_un_gel_c_est_un_zero_qu_il_repete():
+    r = _relay("freeze", None)
+    r.process("0.3 m/s", 100)
+    assert r.purger() == [ZERO]
+    assert r.process("suivant", 200) == [ZERO]
+
+
+def test_un_gel_pose_apres_la_coupure_ne_rejoue_pas_l_ancien_conducteur():
+    r = FaultRelay("test")
+    r.heartbeat(0)
+    r.process("0.3 m/s", 0)
+    assert r.purger() == []
+    r.set_op("freeze", {}, 10, 1000)
+    assert r.process("suivant", 20) == [ZERO]

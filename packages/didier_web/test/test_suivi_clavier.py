@@ -151,6 +151,10 @@ def test_un_suiveur_muet_n_est_plus_montre_en_marche():
     r = jouer(etat("on") + [3.0], etat("on") + [3.1])
     assert r["boutons"] == [[True, "Suis-moi"], [False, "Suis-moi"]]
     assert r["infos"] == ["", "le suiveur ne répond plus"]
+    # Son clic l'arrête : un « on » resterait dans sa file et partirait au dégel (relecture du 31/12).
+    for dernier in ("on", "off", "attente"):
+        assert jouer(etat(dernier) + [3.1], SUIS_MOI, SUIS_MOI)["envois"] == ARRET + ARRET
+    assert jouer(etat("on") + [3.1], etat("off"), SUIS_MOI)["envois"] == DEMANDE      # revenu
 
 
 @node

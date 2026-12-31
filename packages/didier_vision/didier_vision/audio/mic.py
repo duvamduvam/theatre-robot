@@ -106,6 +106,7 @@ class MicCapture:
         # process (stdout scripté) pour ne jamais dépendre du binaire arecord.
         self._run_cmd = run_cmd or subprocess.Popen
         self._process = None
+        self._en_panne = False          # arecord ne se lance pas : dit une fois par panne
         # start()/stop() appelés par TROIS threads (seconde revue du 31/10) :
         # conversation, lecteur de l'écoute garde, callback ROS chat OFF
         # (chat_node._on_chat_cmd). Sans verrou, un stop() pouvait trouver
@@ -137,7 +138,16 @@ class MicCapture:
             "-c", "1",
             "-t", "raw",
         ]
-        self._process = self._run_cmd(cmd, stdout=subprocess.PIPE)
+        try:
+            self._process = self._run_cmd(cmd, stdout=subprocess.PIPE)
+        except OSError as exc:
+            # Même suite qu'un flux mort : read_frame rend None, la conversation réessaie, le texte tapé passe.
+            self._process = None
+            if not self._en_panne:
+                logging.error("micro impossible à ouvrir, arecord ne se lance pas : %s", exc)
+            self._en_panne = True
+            return
+        self._en_panne = False
 
     def stop(self) -> None:
         """Coupe le flux micro et PURGE le ring buffer.

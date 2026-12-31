@@ -73,6 +73,15 @@ def test_1_une_phrase_gravee_par_cause(f, marche, cause, qui, phrase):
     assert (e.marche, e.cause, e.qui_relance, e.phrase) == (marche, cause, qui, phrase)
 
 
+def test_suit_passe_sur_le_fil_et_s_y_tait_sinon():
+    suivant = ce.etablir(faits(route_state="off", suit=True))
+    assert ce.decoder(ce.encoder(suivant, 0)) == suivant and suivant.suit
+    assert json.loads(ce.encoder(suivant, 0))["suit"] is True
+    assert "suit" not in json.loads(ce.encoder(ce.etablir(faits()), 0))
+    assert not ce.decoder(json.dumps({**json.loads(ce.encoder(suivant, 0)), "suit": "oui"})).suit
+    assert ce.cle(suivant) != ce.cle(dataclasses.replace(suivant, suit=False))
+
+
 def test_1_les_quatorze_causes_sont_couvertes():
     assert len(ce.CAUSES) == 14
     assert ce.CAUSES == ("david_stop_voix", "david_stop_console", "david_route_off", "didier_lubie", "didier_pause",

@@ -137,6 +137,13 @@ def test_plafonds_absolus_bornent_les_parametres_exotiques():
     assert ctl.max_ang <= ABS_MAX_ANG
 
 
+@pytest.mark.parametrize("nom", ["max_ang", "max_lin", "ang_gain", "timeout_ms"])
+@pytest.mark.parametrize("valeur", [float("nan"), float("inf")])
+def test_reglage_non_fini_refuse(nom, valeur):
+    with pytest.raises(ValueError, match=nom):
+        FollowControl(FollowConfig(**{nom: valeur}))
+
+
 # --------------------------------------------------------------------------
 # Perte de cible et confiance.
 # --------------------------------------------------------------------------

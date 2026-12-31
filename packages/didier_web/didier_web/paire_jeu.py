@@ -38,7 +38,7 @@ def etat(topics: dict) -> dict:
         return {"allume": None, "texte": "pas de retour du robot"}
     brut = (topics.get(contrats_topics.REHEARSAL_STATE) or {}).get("msg")
     valeur = brut.get("seance") if isinstance(brut, dict) else None
-    if valeur != seance.EN_COURS:
+    if valeur != seance.EN_COURS and not lu.suit:   # « Suis-moi » roule aussi hors séance (T232)
         return {"allume": None, "texte": "séance terminée · GO la relance" if valeur == seance.TERMINEE
                 else "séance pas lancée · GO la lance"}
     if lu.cause in corps_etat.CAUSES_VERROU:   # la table de la télécommande aussi (L5-2a, D37)

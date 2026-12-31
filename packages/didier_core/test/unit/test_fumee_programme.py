@@ -1635,6 +1635,19 @@ def test_plages_sans_commit(texte, jour, heure, dedans):
     assert minuterie.dans_plage(texte, jour, heure) is dedans
 
 
+def test_verrou_pose_par_un_autre_au_meme_instant_refuse(tmp_path, monkeypatch):
+    """Continuer sans le verrou, c'était supprimer les conteneurs de sa sim."""
+    verrou = tmp_path / "sim-occupee"
+
+    def ouvrir(*args, **kw):
+        verrou.write_text("séance 20:00\n")
+        return open(*args, **kw)
+    monkeypatch.setattr(bancs, "open", ouvrir, raising=False)
+    with pytest.raises(bancs.Refus, match="réservée"):
+        bancs.verrou_sim(verrou, False, [])
+    assert verrou.read_text() == "séance 20:00\n"
+
+
 def test_minuterie_rappel_quand_reportee_au_plus_toutes_les_12_h(banc):
     sy, tmp_path = _minuterie(banc, 0, "due\t3 commit(s) de code\t2026-11-25T10:00:00+01:00\toui\n")
     (tmp_path / "sim-occupee").write_text("agent 20:00\n")

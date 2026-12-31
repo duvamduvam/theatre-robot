@@ -9,6 +9,7 @@ La première boîte retenue est celle d'APRÈS la désignation, faite au premier
 import ast
 import json
 import math
+import time
 import types
 from pathlib import Path
 
@@ -36,8 +37,9 @@ def suiveur(monkeypatch):
     return noeud
 
 
-def _recevoir(noeud, topic, texte):
-    noeud.abonnements[topic].rappel(rclpy_factice.StringTime(msg=texte))
+def _recevoir(noeud, topic, texte, il_y_a_s=0.0):
+    infos = [{"received_timestamp": int((time.time() - il_y_a_s) * 1e9)}] if topic == "follow" else []
+    noeud.abonnements[topic].rappel(rclpy_factice.StringTime(msg=texte), *infos)
 
 
 def _personne_loin(noeud):
@@ -621,7 +623,7 @@ def test_position_perimee_il_s_arrete_ignore_tout_le_monde_puis_se_coupe(suiveur
     assert _etats(suiveur) == []
     _tick(suiveur)
     assert _etats(suiveur) == ["off"]
-    assert _infos(suiveur) == ["il ne te voit pas", "suivi coupé : position de David ou cap de Didier inconnu"]
+    assert _infos(suiveur) == ["il attend : ta position ou la sienne manque", "suivi coupé : position de David ou cap de Didier inconnu"]
 
 
 def test_position_perimee_pendant_la_rotation_zero_franc_et_la_reprise_finit_par_un_zero(suiveur):
@@ -750,6 +752,49 @@ def test_fige_plus_de_2_s_il_se_coupe_au_degel(suiveur, ms, etats):
     assert _etats(suiveur) == etats
 
 
+@pytest.mark.parametrize("il_y_a_s, etats", [(1.9, ["off", "on"]), (2.1, ["off"])])
+def test_un_follow_on_reste_en_file_pendant_un_gel_est_refuse(suiveur, il_y_a_s, etats):
+    """Relecture du 31/12 : il partait au dégel, même après un STOP évincé de sa file. « off », lui, passe toujours."""
+    _recevoir(suiveur, "corps_sur/etat", ARME)
+    _recevoir(suiveur, "route_state", "off")
+    _recevoir(suiveur, "follow", '"on"', il_y_a_s)
+    assert _etats(suiveur) == etats
+    _recevoir(suiveur, "follow", '"off"', 60)
+    assert _etats(suiveur)[-1] == "off"
+
+
+def test_heure_d_arrivee_inconnue_pas_de_depart(suiveur):
+    _recevoir(suiveur, "corps_sur/etat", ARME)
+    _recevoir(suiveur, "route_state", "off")
+    suiveur.abonnements["follow"].rappel(rclpy_factice.StringTime(msg='"on"'), {})
+    assert _etats(suiveur) == ["off"]
+    assert _infos(suiveur)[-1] == "refusé : demande trop vieille, redemande"
+
+
+@pytest.mark.parametrize("par_la_route", [True, False])
+def test_fige_pendant_l_attente_la_demande_tombe(suiveur, par_la_route):
+    _en_attente(suiveur)
+    suiveur.horloge["ms"] += 2001
+    if par_la_route:
+        _recevoir(suiveur, "route_state", "off")
+    _tick(suiveur)
+    _recevoir(suiveur, "route_state", "off")
+    assert _etats(suiveur) == ["off"]
+
+
+def test_page_perdue_pendant_l_attente_annule_la_demande(suiveur):
+    """Relecture du 31/12 : le suivi partait, et plus rien ne le surveillait."""
+    _recevoir(suiveur, *PRESENCE)
+    _en_attente(suiveur)
+    _tick(suiveur, 30)
+    assert _etats(suiveur) == []                            # 3,0 s
+    _tick(suiveur)
+    _recevoir(suiveur, "route_state", "off")
+    _tick(suiveur, 5)
+    assert _etats(suiveur) == ["off"]
+    assert _roues(suiveur) == []
+
+
 def test_un_noeud_ancien_n_est_pas_dit_fige_a_son_premier_suivi(suiveur):
     suiveur.horloge["ms"] = 60000
     _en_suivi(suiveur)
@@ -762,8 +807,19 @@ def test_une_designation_venue_d_ailleurs_coupe_le_suivi(suiveur, ordre):
     _recevoir(suiveur, "designate", DEVANT)                 # l'écho de la sienne
     _tick(suiveur)
     assert _etats(suiveur) == []
+    suiveur.publies.clear()
     _recevoir(suiveur, "designate", ordre)
     assert _etats(suiveur) == ["off"]
+    assert _designations(suiveur) == []                     # « c'est moi » : son choix reste à la vision
+
+
+@pytest.mark.parametrize("ms, etats", [(1700, []), (1701, ["off"])])
+def test_un_echo_perdu_ne_masque_pas_longtemps_la_designation_d_un_autre(suiveur, ms, etats):
+    """Sa désignation, partie à 0,1 s ; `_en_suivi` finit à 0,3 s. Au-delà de 2 s, elle ne compte plus."""
+    _en_suivi(suiveur)
+    suiveur.horloge["ms"] += ms + 100
+    _recevoir(suiveur, "designate", DEVANT)
+    assert _etats(suiveur) == etats
 
 
 def test_l_echo_de_sa_coupure_ne_coupe_pas_le_suivi_d_apres(suiveur):

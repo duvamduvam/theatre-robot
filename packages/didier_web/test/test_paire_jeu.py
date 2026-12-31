@@ -85,6 +85,14 @@ def test_seance_pas_en_cours_rien_d_allume_meme_sous_stop(seance, texte):
     assert paire_jeu.etat(topics("david_stop_console", seance)) == {"allume": None, "texte": texte}
 
 
+@pytest.mark.parametrize("seance", ["attente", "terminee", None, "en_cours"])
+def test_il_suit_david_hors_seance_la_paire_le_dit_en_route(seance):
+    """Relecture du 31/12 : « séance pas lancée » pendant que ses roues tournent."""
+    t = topics("aucune", seance)
+    t["corps/etat"]["msg"]["suit"] = True
+    assert paire_jeu.etat(t) == {"allume": "go", "texte": "en route"}
+
+
 def test_corps_perime_a_la_limite_de_trois_secondes():
     assert paire_jeu.etat(topics(age_s=3.0))["allume"] == "go"
     assert paire_jeu.etat(topics(age_s=3.1)) == {"allume": None, "texte": "pas de retour du robot"}

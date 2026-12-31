@@ -79,6 +79,7 @@ class AudioPlayer:
         self._current = None
         self._hors_file = None          # dernier aplay de play_async_raw (les bips)
         self._en_panne = False          # aplay ne se lance plus (cf. _lancer)
+        self._muet = False              # aplay se lance mais échoue (carte son absente)
         # Thread daemon : ne bloque jamais l'arrêt du process si stop()
         # n'était pas appelé explicitement (garde-fou, stop() reste la voie
         # normale de terminaison propre).
@@ -146,7 +147,7 @@ class AudioPlayer:
                         self._current = proc
                 if proc is not None:
                     self._annoncer_voix(duree_ms + MARGE_VOIX_MS)
-                    proc.wait()
+                    self._juger_fin(proc.wait(), epoch)
             finally:
                 with self._lock:
                     self._current = None
@@ -161,6 +162,16 @@ class AudioPlayer:
                 except OSError:
                     pass
                 self._queue.task_done()
+
+    def _juger_fin(self, code, epoch) -> None:
+        """Dit une fois par panne qu'aplay a échoué ; une coupure voulue (interrupt) n'en est pas une."""
+        with self._lock:
+            coupe = epoch != self._epoch
+        if coupe:
+            return
+        if code and not self._muet:
+            logging.error("voix non jouée : aplay a échoué (code %s) sur %s", code, self._device)
+        self._muet = bool(code)
 
     def _annoncer_voix(self, duree_ms: int) -> None:
         """Une bouche en panne ne doit jamais tuer le thread qui porte la voix."""
