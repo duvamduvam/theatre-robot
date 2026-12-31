@@ -133,7 +133,7 @@ from dataclasses import dataclass, field, replace
 from typing import Dict, List, Optional
 
 from didier_jeu import approche, arbre, bug, geste, phrases, regard, retenue, trajet
-from theatre_contrats import corps_etat, geste_libre, impro, seance
+from theatre_contrats import corps_etat, geste_libre, impro, seance, suivi
 from didier_jeu.impro import COUPEE, MARQUEURS, Impro
 from theatre_contrats import objets as tableau_objets
 from didier_jeu.phrases import n as num
@@ -282,6 +282,7 @@ class Selecteur:
         # c'est David qui le relance. Posé au départ de la suite, levé par sur_route_state.
         self.loin_de_sa_route = False
         self.presence_t: Optional[float] = None
+        self.suivi = suivi.Lecture()               # follow_state : « Suis-moi » (T232)
         self.ordre: Optional[dict] = None          # {"action", "cible", "cmd"} : ordre de la console, part au tick (R6)
         self.ignores: Dict[str, float] = {}        # cible -> t de fin
         self.joue_avec: Optional[dict] = None      # {"cible", "fin"}
@@ -1504,7 +1505,8 @@ class Selecteur:
             repart_dans_s=rep["delai"] - (now - rep["silence_depuis"]) if rep is not None else None,
             geste_en_cours=e is not None and e.candidat.deplacement and e.candidat.action != "repartir",
             geste=geste, ici=corps_etat.ici_depuis(self.tableau(now)),
-            immobile_depuis_s=self.retenue.immobile_depuis_s(now), jeu=self.gestes.jeu(now, self.bugs)))
+            immobile_depuis_s=self.retenue.immobile_depuis_s(now), jeu=self.gestes.jeu(now, self.bugs),
+            suit=self.suivi.suit(now)))
 
     def rafraichir_corps(self, now: float) -> None:
         """Republie corps/etat s'il a CHANGÉ (corps_etat.cle) ou s'il date de PERIODE_MAX_S ; un
@@ -1674,8 +1676,9 @@ class Selecteur:
         e = self.en_cours
         return bug.Faits(
             seance=self.en_seance, verrou=self.verrou_david,
-            # Un arrêt posé laisse route_state à « on » : c'est arret_vocal (régisseur) qui le dit.
-            a_l_arret=self.route_state not in (None, "goto") and (self.route_state != "on" or self.arret_vocal),
+            # Un arrêt posé laisse route_state à « on » : c'est arret_vocal (régisseur) qui le dit. « Suis-moi » roule route coupée.
+            a_l_arret=self.route_state not in (None, "goto") and (self.route_state != "on" or self.arret_vocal) and (
+                not self.suivi.suit(self._now)),
             en_route=(self.route_state == "on" and not self.arret_vocal) or (
                 self.route_state == "goto" and self.bugs.en_halte),
             retenu=self.route_state == "on" and self.arret_vocal,

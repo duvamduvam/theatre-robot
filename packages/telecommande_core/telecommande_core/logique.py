@@ -897,7 +897,7 @@ class Telecommande:
             return {"classe": "manuel", "etat": "Manuel", "texte": "manche armé", "bouton": "stop"}
         if self._jeu(t_ms) != "ok":
             return {"classe": "liaison", "etat": "Liaison", "texte": "aucun retour du robot", "bouton": "stop"}
-        if not self._lancee():
+        if not self._lancee() and not self._corps[0].suit:      # « Suis-moi » roule aussi hors séance (T232) : STOP
             texte = "terminée" if self._seance == seance.TERMINEE else "pas lancée"
             return {"classe": "attente", "etat": "Séance", "texte": texte, "bouton": "go"}
         if self._verrou_actif(t_ms):

@@ -36,11 +36,15 @@ TOLERANCE_HAUTEUR = 1.4
 # David dans l'axe et aucune boîte de lui depuis ce temps (un autre tenu, ou personne) : on désigne de nouveau.
 SANS_DAVID_MS = 1000
 
+# Une rotation se juge sur un cap frais (il est publié à 20 Hz ou plus) : figé, il tournait 2 s à l'aveugle (T240).
+CAP_ROTATION_MS = 500
+
 TOURNE, FACE, INCONNU = "tourne", "face", "inconnu"
 
 INFO_TOURNE = "il se tourne vers toi"
 INFO_SUIT = "il te suit"
 INFO_VOIT_PAS = "il ne te voit pas"
+INFO_POSITION = "il attend : ta position ou la sienne manque"
 INFO_PRES = "il est assez près"
 
 
@@ -69,7 +73,9 @@ def texte_info(phase, hauteur, config):
     """Ce que dit la page pendant le suivi. `hauteur` : silhouette lissée, None si aucune boîte retenue."""
     if phase == TOURNE:
         return INFO_TOURNE
-    if phase == INCONNU or hauteur is None:
+    if phase == INCONNU:
+        return INFO_POSITION
+    if hauteur is None:
         return INFO_VOIT_PAS
     # Même zone morte que l'avance de follow_control : « assez près » = il n'avance plus.
     return INFO_PRES if config.target_height - hauteur <= config.height_deadzone else INFO_SUIT
@@ -139,6 +145,9 @@ class GuideSuivi:
         # Pas tenu, il va jusque sous FIN avant de désigner David à la vision.
         if abs(ecart) > DEBUT_ROTATION_RAD if self._tenu else abs(ecart) >= FIN_ROTATION_RAD:
             self._tenu, self._vu_ms = False, None
+            if now_ms - self._didier[-1] > CAP_ROTATION_MS:
+                self._ang = 0.0
+                return INCONNU, 0.0, ()
             cible = math.copysign(self.max_ang, ecart)
             self._ang += max(-self.pas_ang, min(self.pas_ang, cible - self._ang))
             return TOURNE, self._ang, ()

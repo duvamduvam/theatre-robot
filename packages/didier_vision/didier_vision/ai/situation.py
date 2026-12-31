@@ -105,7 +105,11 @@ class SituationBoard:
         31/10, cf. SpontaneousPolicy), pas en accorder. Ce n'est qu'une règle de
         PAROLE : le tableau, lui, ne dit rien de la route tant que la vitesse
         est inconnue (cf. perception_text)."""
-        return self._route == "on" and (self._speed is None or self._speed > 0)
+        return self._suit() or self._route == "on" and (self._speed is None or self._speed > 0)
+
+    def _suit(self) -> bool:
+        """« Suis-moi » le fait rouler, route coupée (T232)."""
+        return self._corps is not None and self._corps[0].suit and self._corps[0].marche == corps_etat.EN_ROUTE
 
     def sur_sa_route(self) -> bool:
         """Route « on », même tenue à zéro par un arrêt : un geste s'y joue sans pivoter."""
@@ -122,6 +126,8 @@ class SituationBoard:
         etat = self._corps[0]
         if self.sur_sa_route() and not self.moving() and etat.cause == corps_etat.AUCUNE:
             return False
+        if etat.suit:
+            return False      # il suit David (T232) : tout geste serait refusé
         return etat.marche != corps_etat.EMPECHE and etat.cause in CAUSES_JOUABLES
 
     def set_poi(self, poi: str, event: str, now_s: float) -> None:
@@ -191,7 +197,9 @@ class SituationBoard:
         # « Tu marches. » seulement si Didier roule vraiment (cf. moving) ;
         # « Tu es arrêté. » sur route off OU vitesse nulle ; route "on" à
         # vitesse inconnue (ou route inconnue) : phrase omise plutôt que devinée.
-        if self._route == "on" and self._speed is not None and self._speed > 0:
+        if self._suit() and now_s - self._corps[1] <= corps_etat.PEREMPTION_S:
+            parts.append("Tu marches.")
+        elif self._route == "on" and self._speed is not None and self._speed > 0:
             # Pas self.moving() : lui compte la vitesse inconnue comme une
             # marche (prudence de PAROLE) ; le tableau, lui, ne devine pas.
             parts.append("Tu marches.")

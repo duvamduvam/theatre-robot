@@ -206,6 +206,7 @@ def main(args=None):
             # LATCHÉ des deux côtés (chat_node publie TRANSIENT_LOCAL) : aucun bug joué sur la parole.
             self.create_subscription(StringTime, CHAT_STATE_TOPIC, self._json(self.sel.sur_chat_state), qos.latched())
             self.create_subscription(StringTime, ROUTE_STATE_TOPIC, self._on_route_state, qos.latched())
+            self.create_subscription(StringTime, topics.FOLLOW_STATE, self._on_follow_state, qos.latched())
             self.create_subscription(StringTime, ROUTE_CMD_TOPIC, self._on_route_cmd, 10)
             # Cause latchée de l'état de route : « cmd » = Route OFF par David.
             self.create_subscription(StringTime, ROUTE_STATE_CAUSE_TOPIC, self._json(self.sel.sur_route_cause, date=True),
@@ -305,6 +306,11 @@ def main(args=None):
             # Contrat route_driver : payload BRUT (on/off/goto/arrived), JSON toléré.
             v = stringtime.decode_or_raw(msg.msg.strip())
             self.sel.sur_route_state(v if isinstance(v, str) else msg.msg.strip(), time.monotonic())
+
+        def _on_follow_state(self, msg):
+            suivi = getattr(self.sel, "suivi", None)   # absent en mode dégradé
+            if suivi is not None:
+                suivi.recevoir(msg.msg, time.monotonic())
 
         def _on_route_cmd(self, msg):
             # Même lecture que route_driver et le régisseur (off, false, 0 ; on, true, 1) ; restart : rien.

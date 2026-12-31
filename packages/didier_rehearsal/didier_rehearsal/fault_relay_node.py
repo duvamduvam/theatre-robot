@@ -16,7 +16,7 @@ import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
-from theatre_contrats import stringtime
+from theatre_contrats import qos, stringtime, topics
 
 from didier_rehearsal.contracts import HEARTBEAT_TOPIC, RELAYS, RELAY_CMD_TOPIC, check_domain
 from didier_rehearsal.fault_relay import ZERO, FaultRelay
@@ -45,6 +45,7 @@ class FaultRelayNode(Node):
         self.create_subscription(self.msg_type, upstream, self._on_msg, 1)
         self.create_subscription(StringTime, RELAY_CMD_TOPIC, self._on_cmd, 10)
         self.create_subscription(StringTime, HEARTBEAT_TOPIC, self._on_heartbeat, 10)
+        self.create_subscription(StringTime, topics.ROUTE_STATE, self._on_route_state, qos.latched())
         self.create_timer(0.05, self._tick)   # 20 Hz : relâche des retards + chien de garde
         self._last_op = "pass"
         # Le nom est le même que le node pour pouvoir en lancer plusieurs.
@@ -62,6 +63,10 @@ class FaultRelayNode(Node):
 
     def _tick(self):
         self._emit(self.relay.tick(_now_ms()))
+
+    def _on_route_state(self, msg):
+        if msg.msg == "off":
+            self._emit(self.relay.purger())
 
     def _on_heartbeat(self, _msg):
         self.relay.heartbeat(_now_ms())

@@ -62,10 +62,24 @@ AV_BANC = {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": 
     (faits(en_seance=False, route_state="off"), "arrete", "seance_non_lancee", "david_console",
      "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande."),
     (faits(), "en_route", "aucune", None, "Tu roules sur ta route."),
+    # T232 : « Suis-moi » coupe la route, et il se disait arrêté en roulant derrière David.
+    *[(faits(verrou=v, route_state="off", suit=True), "en_route", "aucune", None,
+       "Tu suis David : il t'a demandé de le suivre.") for v in (None, "route", "console", "voix")],
+    (faits(suit=True, corps_sur=ce.CorpsSur("ARME", "ARRET", pivot_possible=True)), "empeche", "corps_sur_zone", "personne",
+     "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner."),
 ], ids=lambda v: v if isinstance(v, str) and v in ce.CAUSES else None)
 def test_1_une_phrase_gravee_par_cause(f, marche, cause, qui, phrase):
     e = ce.etablir(f)
     assert (e.marche, e.cause, e.qui_relance, e.phrase) == (marche, cause, qui, phrase)
+
+
+def test_suit_passe_sur_le_fil_et_s_y_tait_sinon():
+    suivant = ce.etablir(faits(route_state="off", suit=True))
+    assert ce.decoder(ce.encoder(suivant, 0)) == suivant and suivant.suit
+    assert json.loads(ce.encoder(suivant, 0))["suit"] is True
+    assert "suit" not in json.loads(ce.encoder(ce.etablir(faits()), 0))
+    assert not ce.decoder(json.dumps({**json.loads(ce.encoder(suivant, 0)), "suit": "oui"})).suit
+    assert ce.cle(suivant) != ce.cle(dataclasses.replace(suivant, suit=False))
 
 
 def test_1_les_quatorze_causes_sont_couvertes():

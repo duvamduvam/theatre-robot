@@ -71,7 +71,7 @@ for (const [quoi, arg, plus] of ETAPES) {
   else if (quoi === "state") {          // un message du pont, par le crochet de la page
     const topics = {};
     for (const [nom, valeur] of Object.entries(arg)) {
-      if (valeur !== null) { topics[nom] = { msg: valeur, age_s: 0.1 }; }
+      if (valeur !== null) { topics[nom] = { msg: valeur, age_s: plus === undefined ? 0.1 : plus }; }
     }
     liaison.surEtat({ topics: topics, jeu_paire: null });
     boutons.push([$("suis-moi").classList.has("en-cours"), $("suis-moi").textContent]);
@@ -140,6 +140,21 @@ def test_le_texte_a_cote_du_bouton_est_celui_de_person_follower():
     assert r["infos"] == ["il se tourne vers toi", "suivi coupé : STOP de la console", "", ""]
     html = (STATIC / "scene.html").read_text(encoding="utf-8")
     assert re.search(r'Suis-moi</button>\s*<span id="suivi-info"', html)
+
+
+@node
+def test_un_suiveur_muet_n_est_plus_montre_en_marche():
+    """T236 : mort, son dernier « on » restait vert."""
+    from theatre_contrats import suivi
+    source = (STATIC / "scene_jeu.js").read_text(encoding="utf-8")
+    assert float(re.search(r"const SUIVEUR_MUET_S = ([0-9.]+);", source)[1]) == suivi.PEREMPTION_S == 3.0
+    r = jouer(etat("on") + [3.0], etat("on") + [3.1])
+    assert r["boutons"] == [[True, "Suis-moi"], [False, "Suis-moi"]]
+    assert r["infos"] == ["", "le suiveur ne répond plus"]
+    # Son clic l'arrête : un « on » resterait dans sa file et partirait au dégel (relecture du 31/12).
+    for dernier in ("on", "off", "attente"):
+        assert jouer(etat(dernier) + [3.1], SUIS_MOI, SUIS_MOI)["envois"] == ARRET + ARRET
+    assert jouer(etat("on") + [3.1], etat("off"), SUIS_MOI)["envois"] == DEMANDE      # revenu
 
 
 @node

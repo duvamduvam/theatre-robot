@@ -26,6 +26,13 @@ SÉCURITÉ (cf. CLAUDE.md — ce node commande les 50 kg du robot) :
  - LA CAMÉRA DE DIDIER, pas une autre : la page peut passer la vision sur la webcam du PC. Si
    `camera_source_state` dit autre chose que "gazebo", ou n'a jamais rien dit : `follow on` refusé, suivi
    coupé. Y revenir ne relance rien.
+ - DAVID REPREND LA CONDUITE (T240) : un ordre de la télécommande, ou un ordre non nul de la page web, coupe
+   le suivi ; masqué par le mux, il repartait seul au relâchement. Refusé aussi tant qu'elle conduit.
+ - SURVEILLÉ (T235) : une page ouverte bat sur `jeu/console` (2 Hz). Battement perdu PRESENCE_MAX_MS : suivi
+   coupé (pont web mort, page fermée). Jamais de battement (suivi lancé à la voix) : accepté, sim seulement.
+ - LUI-MÊME FIGÉ (T236) plus de FIGE_MAX_MS : il se coupe au dégel, un STOP a pu être évincé de sa file.
+   `follow_state` est republié toutes les BATTEMENT_S : muet, ses lecteurs le tiennent pour mort.
+ - LA PERSONNE LIBÉRÉE PAR UN AUTRE (T237 : « regard libre », « c'est moi ») : suivi coupé.
  - TOUT STOP le coupe, demande en attente comprise, d'où qu'il vienne, et il ne
    repart que sur un nouveau `follow on` : `follow off` (les deux STOP du pont
    web, le pilote perdu), le STOP de la console (`jeu/console`, page et
@@ -58,7 +65,7 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import console, partenaire, qos, stringtime, topics
-from theatre_contrats.chat_move import CHAT_MOVE_STOP, lire_chat_move
+from theatre_contrats.chat_move import CHAT_MOVE_STOP, dates, lire_chat_move
 from theatre_contrats.corps_etat import lire_corps_sur
 from theatre_contrats.domaine import est_sim
 
@@ -72,6 +79,7 @@ from didier_core.move.guide_suivi import (
 VISION_BOX_TOPIC = topics.VISION_PERSON_BOX
 FOLLOW_CMD_TOPIC = topics.FOLLOW         # StringTime "on"/"off" : activation en direct
 CMD_VEL_TOPIC = "cmd_vel_follow"         # Twist -> twist_mux priorité 20
+CMD_VEL_WEB_TOPIC = "cmd_vel_web"        # conduite de la page, avant le corps sûr
 ODOM_TOPIC = "ground_truth/odom"         # vérité terrain de gz : n'existe qu'en sim
 # Source d'images de la vision, latchée par person_tracker, et sa valeur quand c'est la caméra de Didier en sim
 # (didier_vision.tracking.camera_source, égalité gravée par test).
@@ -85,6 +93,11 @@ ATTENTE_ROUTE_MS = 5000
 PERSONNE_PERDUE_MS = 10000
 # Aucune boîte de David acceptée depuis ce délai, rotation comprise : le suivi se coupe, quoi qu'il fasse.
 SANS_BOITE_MAX_MS = 30000
+# La télécommande publie à 20 Hz, manche armé, même au centre : muette depuis ce délai, elle ne conduit plus.
+CONDUITE_RECENTE_MS = 500
+PRESENCE_MAX_MS = 3000   # comme theatre_contrats.corps_etat.PEREMPTION_S ; la page bat à 2 Hz
+FIGE_MAX_MS = 2000
+BATTEMENT_S = 1.0        # follow_state ; ses lecteurs le périment à theatre_contrats.suivi.PEREMPTION_S
 
 
 def _now_ms():
@@ -151,6 +164,10 @@ class PersonFollowerNode(Node):
         self.vue_ms = 0           # dernière détection retenue, fin de rotation ou départ du suivi
         self.boite_ms = 0         # dernière boîte de David acceptée, ou départ du suivi
         self.info = None          # dernier follow_info publié
+        self.conduite_ms = None   # dernier ordre de roues donné à la main
+        self.presence_ms = None   # dernier battement d'une page ; None = la demande en cours n'est pas surveillée
+        self.tick_ms = 0          # dernier tick, ou début de la demande
+        self.mes_designations = []   # (valeur, heure d'envoi), dont l'écho n'est pas encore revenu
 
         # --- Entrées ---
         self.create_subscription(PointStamped, VISION_BOX_TOPIC, self._on_person_box, 1)   # T307 : la dernière mesure seule
@@ -164,9 +181,14 @@ class PersonFollowerNode(Node):
         self.create_subscription(StringTime, topics.CORPS_SUR_ETAT, self._on_corps_sur, qos.latched())
         self.create_subscription(StringTime, CAMERA_SOURCE_STATE_TOPIC, self._on_camera_source, qos.latched())
 
+        self.create_subscription(Twist, topics.CMD_VEL_REMOTE, self._on_conduite, 1)
+        self.create_subscription(Twist, CMD_VEL_WEB_TOPIC, self._on_conduite_web, 1)
+        self.create_subscription(StringTime, topics.DESIGNATE, self._on_designate, 10)
+
         self._publish_state()
         self._publish_info("")
         self.create_timer(1.0 / tick_hz, self._on_tick)
+        self.create_timer(BATTEMENT_S, self._publish_state)
 
         self.get_logger().info(
             "person_follower démarré, désactivé : direction_sign={} max_lin={} max_ang={}"
@@ -199,11 +221,15 @@ class PersonFollowerNode(Node):
         self.guide.pose_didier(pose.position.x, pose.position.y,
                                lacet_depuis_quaternion(pose.orientation.z, pose.orientation.w), _now_ms())
 
-    def _on_follow_cmd(self, ros_msg):
+    def _on_follow_cmd(self, ros_msg, info):
         # Même contrat que gaze/chat : "on"/"off", json ou brut tolérés.
         raw = ros_msg.msg
         value = stringtime.decode_or_raw(raw, FOLLOW_CMD_TOPIC)
         if value in ("on", True, 1, "1"):
+            if self._trop_vieux(info):
+                self.get_logger().warning("follow ON refusé : resté en file pendant un gel (ou heure d'arrivée inconnue)")
+                self._publish_info("refusé : demande trop vieille, redemande")
+                return
             if not self.corps_arme:
                 self.get_logger().warning("follow ON refusé : le corps sûr n'est pas armé (ou son état est inconnu)")
                 self._publish_info("refusé : le corps sûr n'est pas armé")
@@ -212,9 +238,15 @@ class PersonFollowerNode(Node):
                 self.get_logger().warning("follow ON refusé : la vision n'est pas sur la caméra de Didier (ou l'état est inconnu)")
                 self._publish_info("refusé : la vision n'est pas sur la caméra de Didier (Gazebo)")
                 return
+            if self.conduite_ms is not None and _now_ms() - self.conduite_ms <= CONDUITE_RECENTE_MS:
+                self.get_logger().warning("follow ON refusé : David conduit à la main")
+                self._publish_info("refusé : tu conduis à la main")
+                return
             if self.follow.enabled or self.demande_ms is not None:
                 return   # déjà en route : une demande répétée ne prolonge pas l'attente
-            self.demande_ms = _now_ms()
+            self.demande_ms = self.tick_ms = now = _now_ms()
+            if self.presence_ms is not None and now - self.presence_ms > PRESENCE_MAX_MS:
+                self.presence_ms = None      # la page d'avant n'est plus là : elle ne surveille pas cette demande
             self._servir_demande()
             if self.demande_ms is not None:
                 self._publish_state()
@@ -232,18 +264,26 @@ class PersonFollowerNode(Node):
         now = _now_ms()
         if now - self.demande_ms > ATTENTE_ROUTE_MS:
             self._couper("la route n'a pas été coupée à temps")
+        elif now - self.tick_ms > FIGE_MAX_MS:
+            self._couper("il s'est figé un moment")
         elif self.route_state in ROUTE_LIBRE:
             self.demande_ms = None
-            self.vue_ms = self.boite_ms = now
+            self.vue_ms = self.boite_ms = self.tick_ms = now
             self.guide.demarrer()
             self.phase = FACE
             self.follow.set_enabled(True)
             self._publish_state()
             self.get_logger().info("follow ON : suivi aux roues activé")
 
-    def _couper(self, cause):
+    @staticmethod
+    def _trop_vieux(info):
+        """Lu trop longtemps après son arrivée : pendant le gel, le STOP qui le suivait a pu être évincé de sa file."""
+        arrive = dates(info).arrive
+        return arrive is None or time.time() - arrive > FIGE_MAX_MS / 1000
+
+    def _couper(self, cause, liberer=True):
         """Coupe le suivi (zéro franc au prochain tick, puis silence) et oublie la demande en attente,
-        jusqu'au prochain `follow on`."""
+        jusqu'au prochain `follow on`. `liberer` faux : la vision tient déjà le choix d'un autre, on le lui laisse."""
         if not self.follow.enabled and self.demande_ms is None:
             return
         self.demande_ms = None
@@ -251,11 +291,13 @@ class PersonFollowerNode(Node):
         self._publish_state()
         if self.guide.designe:
             self.guide.demarrer()
-            self._designer("off")
+            if liberer:
+                self._designer("off")
         self._publish_info(f"suivi coupé : {cause}")
         self.get_logger().info(f"suivi coupé : {cause}")
 
     def _designer(self, valeur):
+        self.mes_designations.append((valeur, _now_ms()))
         self.designate_pub.publish(StringTime(msg=valeur, time=0, anim=False))
 
     def _publish_state(self):
@@ -285,8 +327,29 @@ class PersonFollowerNode(Node):
         if not self.camera_ok:
             self._couper("la vision n'est pas sur la caméra de Didier (Gazebo)")
 
+    def _on_conduite(self, _twist):
+        self.conduite_ms = _now_ms()
+        self._couper("tu as repris la conduite")
+
+    def _on_conduite_web(self, twist):
+        # Un zéro n'est pas une conduite : le pont en envoie un à chaque STOP et à chaque pilote perdu.
+        if twist.linear.x or twist.angular.z:
+            self._on_conduite(twist)
+
+    def _on_designate(self, ros_msg):
+        """Une désignation qui n'est pas la sienne : la vision ne tient plus forcément David."""
+        now = _now_ms()     # un écho perdu ne doit pas masquer plus tard la même désignation, venue d'un autre
+        self.mes_designations = [d for d in self.mes_designations if now - d[1] <= FIGE_MAX_MS]
+        mienne = next((d for d in self.mes_designations if d[0] == ros_msg.msg), None)
+        if mienne is not None:
+            self.mes_designations.remove(mienne)
+        else:
+            self._couper("quelqu'un d'autre a choisi qui regarder", liberer=False)
+
     def _on_console(self, ros_msg):
         ordre = stringtime.decode_or_raw(ros_msg.msg, topics.JEU_CONSOLE)
+        if isinstance(ordre, dict) and ordre.get("presence") is True:
+            self.presence_ms = _now_ms()
         if isinstance(ordre, dict) and ordre.get("cmd") == console.STOP:
             self._couper("STOP de la console")
 
@@ -302,10 +365,15 @@ class PersonFollowerNode(Node):
 
     def _on_tick(self):
         now = _now_ms()
-        self._servir_demande()
-        cause = self._cause_perdu(now) if self.follow.enabled else None
+        fige, self.tick_ms = now - self.tick_ms > FIGE_MAX_MS, now
+        cause = None
+        if self.follow.enabled or self.demande_ms is not None:
+            cause = ("il s'est figé un moment" if fige else
+                     "plus aucune page ne le surveille" if self._sans_surveillance(now) else
+                     self._cause_perdu(now) if self.follow.enabled else None)
         if cause:
             self._couper(cause)
+        self._servir_demande()
         command = self._suivre(now) if self.follow.enabled else self.follow.tick(now)
         if command is None:
             return  # IDLE/désactivé : silence total (le mux retombe ailleurs)
@@ -314,6 +382,9 @@ class PersonFollowerNode(Node):
         twist.linear.x = lin
         twist.angular.z = ang
         self.pub.publish(twist)
+
+    def _sans_surveillance(self, now):
+        return self.presence_ms is not None and now - self.presence_ms > PRESENCE_MAX_MS
 
     def _cause_perdu(self, now):
         """Pourquoi couper, faute d'avoir vu David à temps ; None s'il reste du temps."""

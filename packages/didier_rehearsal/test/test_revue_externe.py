@@ -408,3 +408,21 @@ def test_11_commande_mal_typee_refusee_sans_tuer_le_relais(monkeypatch, champs):
         msg='{"relay": "cmd_vel_follow", "op": "drop", %s}' % champs))
     assert n.relay.op == "pass"
     assert [niveau for niveau, _ in n.journal.lignes].count("warning") == 1
+
+
+def test_t233_route_coupee_pendant_le_retard_publie_un_zero(monkeypatch):
+    banc = rclpy_factice.installer(monkeypatch)
+    module = banc.importer("didier_rehearsal.fault_relay_node")
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    monkeypatch.setattr(module, "_now_ms", lambda: 0)
+    banc.parametres["relay"] = "cmd_vel_follow"
+    n = module.FaultRelayNode()
+    n.relay.heartbeat(0)
+    n.relay.set_op("delay", {"delay_ms": 1500}, 0, 5000)
+    ordre = rclpy_factice.Twist()
+    ordre.linear.x = 0.3
+    n.abonnements["cmd_vel_follow_raw"].rappel(ordre)
+    n.abonnements["route_state"].rappel(rclpy_factice.StringTime(msg="goto"))
+    assert n.publies == []
+    n.abonnements["route_state"].rappel(rclpy_factice.StringTime(msg="off"))
+    assert [(t, m.linear.x) for t, m in n.publies] == [("cmd_vel_follow", 0.0)]
