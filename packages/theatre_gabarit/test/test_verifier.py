@@ -156,6 +156,12 @@ CAS = {
                            "#!/bin/bash\nexit 0\nexec ros2 launch sono_core sono.launch.py\n"},
                           ["G8 machine : un « exit » précède « exec ros2 launch » dans "
                            "scripts/launch-ros-in-docker.sh (le launch pourrait ne jamais partir, T19)"]),
+    # T306 : seule la sortie d'une compilation ratée est permise ; une autre, après elle, rougit.
+    "entree_exit_apres_la_garde": ({"machines/sono/scripts/launch-ros-in-docker.sh":
+                                    "#!/bin/bash\nif ! colcon build; then\n    exit 1\nfi\nexit 1\n"
+                                    "exec ros2 launch sono_core sono.launch.py\n"},
+                                   ["G8 machine : un « exit » précède « exec ros2 launch » dans "
+                                    "scripts/launch-ros-in-docker.sh (le launch pourrait ne jamais partir, T19)"]),
     **{f"arm_{cle}": ({"machines/sono/docker/arm/docker-compose-arm.yml":
                        f"services:\n  dadou-sono:\n    stop_signal: SIGINT\n    {cle}: {valeur}\n"},
                       [f"G8 machine : docker/arm/docker-compose-arm.yml avec « {cle}: » (le launch doit être le "
@@ -248,6 +254,16 @@ def test_exception_telecommande_admise_ailleurs_refusee(tmp_path):
         "PUBLIES_HORS_PREFIXE (theatre_gabarit/essais.py, D28)",
         "G2 contrat : publication 'telecommande/etat' hors du préfixe « sono/ » et absente de "
         "PUBLIES_HORS_PREFIXE (theatre_gabarit/essais.py, D28)"]
+
+
+def test_le_squelette_refuse_un_build_rate_comme_la_sono():
+    """T306 : la garde de la sono, jouée par didier_core (test_deploiement_echecs), est celle du squelette."""
+    def garde(script):
+        texte = script.read_text(encoding="utf-8")
+        return texte[texte.index("    if ! colcon build; then"):texte.index("    rm -f ")]
+    entree = "scripts/launch-ros-in-docker.sh"
+    squelette = MONO / "packages/theatre_gabarit/squelette/machines/appareil_gabarit" / entree
+    assert garde(squelette) == garde(MONO / "machines/sono" / entree)
 
 
 @pytest.mark.parametrize("nom", ["sono", "telecommande"])

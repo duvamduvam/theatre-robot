@@ -20,6 +20,10 @@ packages/didier_core/change
 # launch-ros-in-docker.sh après `colcon build`. Elle était SUIVIE (vision/change) : dette soldée.
 packages/didier_vision/change
 
+# Sentinelles de la sono et de la télécommande (T306) : une compilation ratée les (re)pose.
+packages/sono_core/change
+packages/telecommande_core/change
+
 # Lot L1e-4c (11/11) : la conf des machines est dans machines/ (ex conf/ des projets legacy, dont
 # les .gitignore portaient ces lignes). SÉCURITÉ (dépôt PUBLIC) : un secret ne se versionne jamais
 # — sur le Pi il est posé par le rôle Ansible `secrets` depuis ~/.config/didier/ du PC.

@@ -20,7 +20,7 @@ Les 11 causes, dans cet ordre (L3a : 1-9 ; bilan L3d du 28/11 : 10, 11, et les c
    `stop_signal: SIGINT`, ou a un `pid:`, `command:`, `entrypoint:` ou `extends:` ; l'ENTRYPOINT de
    docker/Dockerfile ne fait pas que sourcer le script d'entrée ; la dernière commande du script
    d'entrée (scripts/launch-ros-in-docker.sh) n'est pas `exec ros2 launch` seul (ni tube, ni `&`,
-   ni `||`), ou un `exit` la précède (T3 et T19, spec L4 décision 31 : sur un Pi, le launch est le
+   ni `||`), ou un `exit` la précède (hors compilation ratée, T306 ; T3 et T19, spec L4 décision 31 : sur un Pi, le launch est le
    PID 1 du conteneur ; tué, il emporte tout, aucun nœud orphelin armé) ;
 6. le package n'est pas dans la matrice de .github/workflows/tests.yml ;
 7. le service <m> manque dans machines/sim/docker-compose.yml, ou n'a pas `stop_signal: SIGINT`
@@ -245,8 +245,9 @@ def _machine(fichier: pathlib.Path) -> list[str]:
     if _entrypoint(fichier.parent / DOCKERFILE) != attendue:
         gestes.append(f"G8 machine : l'ENTRYPOINT de {DOCKERFILE} n'est pas {attendue} "
                       "(le launch doit être le PID 1 du conteneur, T19)")
-    mots = [_mots(l.strip()) for l in (_lire(fichier.parent / ENTREE) or "").splitlines()
-            if l.strip() and not l.strip().startswith("#")]
+    lignes = [l.strip() for l in (_lire(fichier.parent / ENTREE) or "").splitlines()
+              if l.strip() and not l.strip().startswith("#")]
+    mots = [_mots(l) for l in _sans_sortie_de_build(lignes)]
     if not mots or not mots[-1] or mots[-1][:3] != LANCEMENT_PID_1.split() or OPERATEURS & set(mots[-1]):
         gestes.append(f"G8 machine : la dernière commande de {ENTREE} n'est pas « {LANCEMENT_PID_1.strip()} » "
                       "(le launch doit être le PID 1 du conteneur, T3)")
@@ -264,6 +265,19 @@ def _mots(ligne: str) -> list[str] | None:
         return list(lex)
     except ValueError:
         return None
+
+
+def _sans_sortie_de_build(lignes: list[str]) -> list[str]:
+    """Les lignes sans le `exit 1` d'une compilation ratée (T306), seule sortie permise avant le launch."""
+    reste, garde = [], False
+    for ligne in lignes:
+        if ligne == "if ! colcon build; then":
+            garde = True
+        elif ligne in ("fi", "else") or ligne.startswith("elif "):
+            garde = False
+        if not (garde and ligne == "exit 1"):
+            reste.append(ligne)
+    return reste
 
 
 def _entrypoint(fichier: pathlib.Path) -> Any:

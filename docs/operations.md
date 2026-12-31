@@ -17,6 +17,10 @@ ansible-playbook -i hosts deploy-pios.yml -e target_group=vision   # puis robot
   `.bashrc`), rsync du code, sentinelle de build, secrets depuis `~/.config/didier/` du PC
   (échec clair s'il en manque un), `docker compose up -d --force-recreate`, attente des nœuds
   attendus (`noeuds_attendus` du `machines/<machine>/machine.yml`) puis `running` + `restarts=0` — sinon il échoue.
+- Compilation ratée au démarrage (T306) : le conteneur ne lance RIEN (pas même l'ancien `install/`),
+  garde la sentinelle, sort en erreur après 10 s ; `restart: unless-stopped` le relance, qui
+  recompile. La cause : `sudo docker logs <conteneur>`, ligne « ERREUR : colcon build a échoué ».
+  `~/scripts/compose-up-pi.sh` rend le code d'échec de Docker (service en échec, plus « actif »).
   Durée : ≈ 1 min vision, ≈ 2-3 min robot (build incrémental).
 - IP par défaut dans `hosts` (robot .131, vision .151 ; mDNS cassé côté PC) ; une autre IP :
   `-e ansible_host=192.168.1.x`. Utilisateur `pi` et clé `~/.ssh/keys/didier` : dans `hosts`.
