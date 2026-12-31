@@ -160,3 +160,9 @@ def test_didascalie_without_known_keyword_returns_empty_list():
 
 def test_didascalie_empty_string_returns_empty_list():
     assert didascalie("") == []
+
+
+def test_emotion_qui_n_est_pas_une_chaine_est_ignoree():
+    # Revue externe 6.9 : une liste ou un objet levait TypeError, hors de tout rattrapage (conversation morte).
+    assert emotion({"emotion": []}) == []
+    assert emotion({"emotion": {}}) == []

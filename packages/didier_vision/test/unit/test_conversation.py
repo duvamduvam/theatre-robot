@@ -4639,3 +4639,48 @@ def test_pas_de_bips_de_reflexion_sur_une_chanson(spectacle, bips):
     finally:
         _cleanup_beeps(engine)
     assert ("player_play_async_raw" in _tags(timeline)) is bips
+
+
+# --------------------------------------------------------------------------
+# Revue externe 6.5 : le budget de la tâche se relit au départ du geste de continuation.
+# --------------------------------------------------------------------------
+
+def _continuation_a(timeline, clock, avant_le_geste, garde=None):
+    task = _tache_en_attente(clock.t)
+    engine, brain, ordres = _tache_engine(
+        timeline, clock, task, deltas=_geste_puis_dire("avancer", "Encore un bout.", metres=2))
+    engine._closed_guard = garde
+    brain.pause_avant_geste = avant_le_geste
+    try:
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    return task, brain, ordres
+
+
+def test_continuation_le_llm_repond_apres_le_budget_rien_ne_part(timeline, clock):
+    task, brain, ordres = _continuation_a(timeline, clock, lambda: setattr(clock, "t", clock.t + 180.0))
+    assert ordres == [] and task.last_close == "budget"
+    assert brain.resultats == ["Refusé : ta tâche est finie : tu ne fais plus de geste pour elle."]
+
+
+def test_continuation_un_stop_tardif_pendant_l_attente_de_la_garde_rien_ne_part(timeline, clock):
+    """La tâche se ferme APRÈS le premier contrôle : relue au moment de publier."""
+    class Garde:
+        def join_transcriber(self, _timeout):
+            task_vue[0].close("stop")
+            return True
+
+    task_vue = []
+    vrai = MoveTask.suite_permise
+
+    def suivre(self, now):
+        task_vue[:] = [self]
+        return vrai(self, now)
+
+    MoveTask.suite_permise = suivre
+    try:
+        _task, _brain, ordres = _continuation_a(timeline, clock, None, garde=Garde())
+    finally:
+        MoveTask.suite_permise = vrai
+    assert ordres == []

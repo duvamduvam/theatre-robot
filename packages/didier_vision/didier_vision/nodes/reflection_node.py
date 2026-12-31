@@ -627,8 +627,9 @@ class ReflectionNode(Node):
             # `text` D'ABORD : allow() consomme l'objet croisé quand il accorde
             # un tour en marche — un résultat sans texte ne doit pas le brûler, ni STOP IMPRO.
             # L'impro se relit ICI : elle a pu s'éteindre pendant l'appel (4-7 s).
-            initiative = not gele and impro.encore_allumee(self._impro, now)
-            speak = bool(text) and (initiative or job.deep) and self._policy.allow(
+            # Rien de l'ancien personnage ne sort, ni parole (réponse profonde comprise) ni arrêt ; la mission, elle, reste.
+            initiative = meme_persona and not gele and impro.encore_allumee(self._impro, now)
+            speak = bool(text) and meme_persona and (initiative or job.deep) and self._policy.allow(
                 parler, job.deep, self._chat_state, now,
                 self._last_transcript_s, self._last_spontaneous_s,
                 moving=self._board.moving(), passing_poi=inputs["passing_poi"], personne=personne)

@@ -128,6 +128,10 @@ class TargetPicker:
 
     def __init__(self, ema_alpha: float = 0.4, adherence_radius: float = 0.3,
                  adherence_bonus: float = 1.5, designated_radius: float = 0.3):
+        # Paramètre ROS libre : hors de ]0, 1], le lissage sort des bornes du contrat (hauteur
+        # négative, NaN) ou se fige (0), et le suivi roule dessus.
+        if not 0.0 < ema_alpha <= 1.0:      # faux aussi pour NaN
+            raise ValueError(f"ema_alpha doit être dans ]0, 1], reçu {ema_alpha}")
         self._ema_alpha = ema_alpha
         self._adherence_radius = adherence_radius
         self._adherence_bonus = adherence_bonus

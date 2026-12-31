@@ -1136,6 +1136,7 @@ class ChatNode(Node):
             self.get_logger().info("chat ON : mode interactif activé")
         elif value in ("off", False, 0, "0"):
             self._enabled.clear()
+            self._engine.couper_gestes()    # sa phrase finit, un geste encore au LLM ne part plus
             # Interrompt une ÉCOUTE en cours : read_frame() bloquant retourne
             # None dès que le subprocess arecord meurt, la boucle run_forever
             # voit alors enabled baissé et se met en attente. Une RÉPLIQUE en
@@ -1584,6 +1585,10 @@ class ChatNode(Node):
         stop_event = getattr(self, "_stop_event", None)
         if stop_event is not None:
             stop_event.set()
+
+        engine = getattr(self, "_engine", None)
+        if engine is not None:
+            engine.couper_gestes()
 
         mic = getattr(self, "_mic", None)
         if mic is not None:
