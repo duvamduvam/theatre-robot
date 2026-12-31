@@ -43,6 +43,8 @@ TEMOIN_POINTS_MIN = 5
 TEMOIN_ECART_TYPE_MAX_M = 0.02
 TEMOIN_DISTANCE_MIN_M = 0.05
 TEMOIN_BANDE_M = 0.05
+TEMOIN_BANDE_MIN_M = 0.001    # corps_sur.yaml refuse un minimum nul
+TOUR_ENTIER_DEG = 359.9       # au-delà, l'arrondi au 1/100° ferait un masque de largeur nulle
 
 
 @dataclass
@@ -126,7 +128,7 @@ def _indices_en_masques(indices: Sequence[int], n: int, angle_min: float, inc: f
     if len(fusion) > 1 and fusion[-1][1] - 360.0 >= fusion[0][0]:
         dernier = fusion.pop()
         fusion[0] = [dernier[0] - 360.0, max(fusion[0][1], dernier[1] - 360.0)]
-    if any(f[1] - f[0] >= 360.0 for f in fusion):
+    if any(f[1] - f[0] >= TOUR_ENTIER_DEG for f in fusion):
         return [[-180.0, 180.0]]
     return [[round(_norm_deg(a), 2), round(_norm_deg(b), 2)] for a, b in fusion]
 
@@ -181,7 +183,7 @@ def analyser(balayages: Sequence[Balayage], caisse, pose, marge_arret_m: float =
                 "exige": True,
                 "secteur_deg": [round(_norm_deg(math.degrees(ref.angle_min) + a * pas), 2),
                                 round(_norm_deg(math.degrees(ref.angle_min) + b * pas), 2)],
-                "distance_m": [round(max(0.0, min(d) - TEMOIN_BANDE_M), 3), round(max(d) + TEMOIN_BANDE_M, 3)],
+                "distance_m": [round(max(TEMOIN_BANDE_MIN_M, min(d) - TEMOIN_BANDE_M), 3), round(max(d) + TEMOIN_BANDE_M, 3)],
                 "points_min": max(TEMOIN_POINTS_MIN, int(0.8 * len(idx))),
             }
     cov = couverture.calculer_couverture(caisse, pose, masques, marge_arret_m=marge_arret_m,
@@ -209,6 +211,11 @@ def extrait_yaml(res: Resultat) -> str:
 
 # ----------------------------------------------------------------------------- capture (ROS)
 
+def en_json(r: float) -> Optional[float]:
+    """Un rayon : -inf (« trop près », REP 117) devient 0, sous toute portée minimale ; +inf et NaN, None."""
+    return r if math.isfinite(r) else 0.0 if r == -math.inf else None
+
+
 def capturer(nombre: int, topic: str, delai_s: float) -> List[Dict]:
     """`nombre` balayages consécutifs de `topic` (QoS capteur, best effort). Importe rclpy ici seulement."""
     import time
@@ -227,7 +234,7 @@ def capturer(nombre: int, topic: str, delai_s: float) -> List[Dict]:
                           "frame_id": m.header.frame_id, "angle_min": m.angle_min,
                           "angle_increment": m.angle_increment, "range_min": m.range_min,
                           "range_max": m.range_max,
-                          "ranges": [r if math.isfinite(r) else None for r in m.ranges]})
+                          "ranges": [en_json(r) for r in m.ranges]})
 
     noeud.create_subscription(LaserScan, topic, sur_scan, qos_profile_sensor_data)
     limite = time.monotonic() + delai_s
