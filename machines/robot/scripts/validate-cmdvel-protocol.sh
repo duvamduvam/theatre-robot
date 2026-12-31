@@ -27,6 +27,8 @@
 # « 0 PWM » ne prouve rien si rien n'a été demandé : C2 et C3a comptent les cmd_vel_remote reçus.
 # NON CONCLU = pas mesuré : jamais compté comme réussi. Journal illisible, tourné ou raccourci depuis le
 # repère : KO, jamais « 0 PWM ».
+# 2e relecture (31/12) : en C3b et C3c, un arrêt jamais vu ou une reprise pose l'e_stop et finit là (C4 tuerait
+# le garde qui reste). En C4, l'e_stop, en amont du deadman tué, n'arrête plus rien : couper la puissance.
 source /opt/ros/${ROS_DISTRO}/setup.sh
 source /home/ros2_ws/install/setup.bash
 # Namespace du robot (lot L1b) : les nœuds vivent sous /<ROBOT_NAME>/ (défaut
@@ -39,12 +41,26 @@ LOG=/home/ros2_ws/log/robot.log
 ok=0; ko=0; nc=0
 PORT_COUPURE=${PORT_COUPURE:-8799}                  # le même dans couper-liaison.sh
 ATTENTE_COUPURE_S=${ATTENTE_COUPURE_S:-180}
+IP_TELECOMMANDE=${IP_TELECOMMANDE:-}                # demandée avant C3b : elle seule fait dater une coupure
 
 # --- lecture des preuves (testée sans lancer ce script : test_protocole_camera.py) ---
 # repere : « lignes:inode » du journal (les preuves se lisent APRÈS lui), ou « illisible ».
 repere() { local n; n=$(wc -l 2>/dev/null < "$LOG") && echo "$n:$(stat -c %i "$LOG")" || echo illisible; }
 # lisible <repère> : le journal est toujours celui du repère, et pas plus court.
 lisible() { [ -r "$LOG" ] && [ "$(stat -c %i "$LOG")" = "${1#*:}" ] && [ "$(wc -l < "$LOG")" -ge "${1%:*}" ]; }
+# journal_entier : vrai si robot.log porte encore tous les nœuds. Chaque nœud tourne lui-même le journal à
+# minuit : le dernier à le faire laisse les autres écrire dans l'ancien fichier, et « 0 PWM » ne prouve plus
+# rien. Vrai seulement si le conteneur (PID 1) a démarré aujourd'hui, et qu'aucun fichier tourné n'a été
+# renommé ni écrit depuis.
+journal_entier() {
+  local age debut f
+  age=$(ps -o etimes= -p 1) && [[ "$age" =~ ^\ *[0-9]+$ ]] || return 1
+  debut=$(( EPOCHSECONDS - age ))
+  [ "$(printf '%(%F)T' "$debut")" = "$(printf '%(%F)T' -1)" ] || return 1
+  for f in "$LOG".*; do
+    [ ! -e "$f" ] || [ "$(stat -c %Z "$f")" -lt "$debut" ] || return 1
+  done
+}
 # preuves <repère> : « N_pwm N_stop dernier_évènement écart_ms » des lignes écrites depuis le repère
 # (écart = du dernier PWM posé à l'arrêt qui le suit, -1 sans arrêt : PAS un délai de réaction, voir
 # delai_coupure). Journal illisible : « -1 -1 illisible -1 », que tout verdict refuse.
@@ -120,12 +136,17 @@ import re, sys
 poses = re.findall(r"cmd left \S+ duty cycle (\d+) .*?cmd right \S+ duty cycle (\d+)", sys.stdin.read())
 print(max((int(g) for g, _d in poses), default=0), max((int(d) for _g, d in poses), default=0))'
 }
+# plafond_40 <PWM à 100 %> : le plus grand PWM admis à 40 % de vitesse. Le PWM part de MIN_PWM (Wheels.duty) :
+# seul ce qui le dépasse est réduit. 160 : la consigne est tronquée au pour cent (137), le PCA9685 au pas de 16.
+MIN_PWM=5000      # Wheels.MIN_PWM (didier_core/actions/wheels.py)
+plafond_40() { echo $(( MIN_PWM + ($1 - MIN_PWM) * 40 / 100 + 160 )); }
 # recus <fichier> <lignes à sauter> : « N_reçus N_non_nuls » des Twist écrits par ecouter_remote (CSV, six nombres).
 recus() {
   tail -n +"$(( $2 + 1 ))" "$1" | awk -F, 'NF == 6 { n++; if ($1 + 0 != 0 || $6 + 0 != 0) m++ } END { print n + 0, m + 0 }'
 }
 # attendre_coupure <reseau|service> : attend couper-liaison.sh, note l'heure d'ICI (celle de robot.log), PUIS
-# répond « ok » ; écrit cet instant, ou rien. Un autre mot ne reçoit pas de ok : l'autre côté ne coupe rien.
+# répond « ok » ; écrit cet instant, ou rien. Un autre mot, ou une autre adresse que $IP_TELECOMMANDE (le port est
+# ouvert à tout le réseau), ne reçoit pas de ok : l'autre côté ne coupe rien. L'appelant est affiché.
 attendre_coupure() {
   python3 -c '
 import socket, sys, time
@@ -135,10 +156,14 @@ with socket.create_server(("", int(sys.argv[2]))) as ecoute:
     while (reste := fin - time.monotonic()) > 0:
         ecoute.settimeout(reste)
         try:
-            lien, _adresse = ecoute.accept()
+            lien, (adresse, _port) = ecoute.accept()
         except TimeoutError:
             break
         with lien:
+            if adresse != sys.argv[4]:
+                print(f"    coupure demandée par {adresse} : REFUSÉE (attendue de « {sys.argv[4]} »)", file=sys.stderr)
+                continue
+            print(f"    coupure demandée par {adresse}", file=sys.stderr)
             lien.settimeout(2)
             try:
                 if lien.recv(64).strip() != mot:
@@ -148,7 +173,7 @@ with socket.create_server(("", int(sys.argv[2]))) as ecoute:
             except OSError:
                 continue
         print(instant)
-        break' "$1" "$PORT_COUPURE" "$ATTENTE_COUPURE_S"
+        break' "$1" "$PORT_COUPURE" "$ATTENTE_COUPURE_S" "$IP_TELECOMMANDE"
 }
 # verdict 1|nc|0 : nc = NON CONCLU, jamais compté comme réussi.
 verdict() {
@@ -161,9 +186,10 @@ verdict() {
 # --- fin de la lecture des preuves ---
 geste() { echo; echo ">>> $1"; read -r -p "    (Entrée quand c'est fait) " _; }
 # ecouter_remote : les cmd_vel_remote reçus, un par ligne, dans $TRACE (lecture seule) ; fin_ecoute l'arrête.
-ecouter_remote() {
+ecouter_remote() { ecouter cmd_vel_remote geometry_msgs/msg/Twist; }
+ecouter() {
   TRACE=$(mktemp)
-  PYTHONUNBUFFERED=1 ros2 topic echo $NS/cmd_vel_remote geometry_msgs/msg/Twist --csv >> "$TRACE" 2>/dev/null &
+  PYTHONUNBUFFERED=1 ros2 topic echo $NS/$1 "$2" --csv >> "$TRACE" 2>/dev/null &
   ECOUTE=$!
   disown "$ECOUTE"
   trap fin_ecoute EXIT
@@ -174,8 +200,33 @@ consigne_coupure() {
   echo "    sur le Pi de la télécommande : sudo ~/ros2_ws/src/telecommande/conf/scripts/couper-liaison.sh $1 IP_DU_ROBOT"
   echo "    (IP de ce robot : $(hostname -I)) — attendue pendant $ATTENTE_COUPURE_S s ; elle coupe 5 s après son lancement"
 }
+arret() {
+  echo "=== PROTOCOLE ARRÊTÉ ($1) : $ok OK, $ko KO, $nc non conclu(s) $(date +%T) — e_stop NON levé ; à la main :" \
+    "ros2 topic pub $NS/e_stop std_msgs/msg/Bool \"{data: false}\" --once ==="
+  exit 1
+}
+poser_e_stop() { ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: true}" --once --max-wait-time-secs 5 >/dev/null; }
+# tourne_encore <délai ou mot> : l'arrêt n'a pas été vu, ou n'a pas tenu.
+tourne_encore() { [[ "$1" =~ ^(jamais|reprise|illisible)$ ]]; }
+couper_puissance() {
+  echo; echo "  ################################################"
+  echo "  ###   ROUES EN MARCHE : COUPER LA PUISSANCE   ###"
+  echo "  ################################################"; echo "  $1"
+}
+# finir_si_tourne <délai ou mot> <étape> : e_stop posé et protocole fini, avant l'étape qui tue le deadman.
+finir_si_tourne() {
+  tourne_encore "$1" || return 0
+  if poser_e_stop; then couper_puissance "e_stop posé ; si elles tournent encore, il n'a pas suffi"
+  else couper_puissance "e_stop NON posé (aucun abonné en 5 s)"; fi
+  arret "$2 : arrêt « $1 »"
+}
 
 echo "=== C0 battement de la chaîne roues $(date +%T) ==="
+journal_entier || {
+  echo "=== PROTOCOLE REFUSÉ : conteneur démarré avant minuit, ou robot.log tourné depuis ; des nœuds peuvent écrire" \
+    "dans l'ancien. Sur le Pi du robot : sudo systemctl restart robot.service, puis relancer ce script ==="
+  exit 1
+}
 # Les 3 s partent du PREMIER battement reçu (horodatage de réception, -i), pas du lancement de la
 # CLI : son démarrage et la découverte en mangeaient une partie (faux KO, T20). 10 s au plus en tout.
 n=$(timeout 10 ros2 topic echo $NS/roues/battement std_msgs/msg/Empty --qos-reliability best_effort -i 2>/dev/null \
@@ -205,8 +256,8 @@ r=$(repere)
 geste "Réglages : vitesse manuelle à 40 %, puis Conduire, armer, pousser les deux faders À FOND, LÂCHER"
 read -r pwm stops fin ecart <<< "$(preuves "$r")"
 read -r g40 d40 <<< "$(maxima "$r")"
-verdict "$([ "$g40" -ge 1 ] && [ "$d40" -ge 1 ] && [ "$g40" -lt "$g100" ] && [ "$d40" -lt "$d100" ] && [ "$fin" = stop ] && echo 1 || echo 0)" \
-  "C1 à 40 % : $pwm PWM posés, au plus $g40 à gauche et $d40 à droite (moins qu'à 100 % : $g100 et $d100), fin « $fin »"
+verdict "$([ "$g40" -ge 1 ] && [ "$d40" -ge 1 ] && [ "$g40" -le "$(plafond_40 "$g100")" ] && [ "$d40" -le "$(plafond_40 "$d100")" ] && [ "$fin" = stop ] && echo 1 || echo 0)" \
+  "C1 à 40 % : $pwm PWM posés, au plus $g40 à gauche et $d40 à droite (≤ $(plafond_40 "$g100") et $(plafond_40 "$d100"), pour $g100 et $d100 à 100 %), fin « $fin »"
 
 echo "=== C2 repos des faders $(date +%T) ==="
 ecouter_remote
@@ -221,13 +272,7 @@ verdict "$(juger_sans_pwm "$pwm" "$n")" \
 echo "=== C3 on coupe, faders poussés $(date +%T) ==="
 # T20 : le verrou n'est levé que s'il a été reçu (sinon la CLI échoue au bout de 5 s, erreur
 # affichée) et que tout est OK jusque-là ; sinon il RESTE posé et le protocole s'arrête.
-arret() {
-  echo "=== PROTOCOLE ARRÊTÉ ($1) : $ok OK, $ko KO, $nc non conclu(s) $(date +%T) — e_stop NON levé ; à la main :" \
-    "ros2 topic pub $NS/e_stop std_msgs/msg/Bool \"{data: false}\" --once ==="
-  exit 1
-}
-ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: true}" --once --max-wait-time-secs 5 >/dev/null \
-  || { verdict 0 "C3a e_stop non posé (aucun abonné en 5 s)"; arret "verrou non posé"; }
+poser_e_stop || { verdict 0 "C3a e_stop non posé (aucun abonné en 5 s)"; arret "verrou non posé"; }
 ecouter_remote
 r=$(repere)
 geste "(a) e_stop VERROUILLÉ : armer, pousser les deux faders 3 s, lâcher"
@@ -243,19 +288,33 @@ ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: false}" --once --max-wait-ti
 echo "  verrou levé $(date +%T)"
 
 echo "=== C3b réseau de la télécommande coupé 10 s $(date +%T) ==="
-r=$(repere)
+while [ -z "$IP_TELECOMMANDE" ] && read -r -p "    IP du Pi de la télécommande (hostname -I, là-bas) : " IP_TELECOMMANDE; do :; done
+ecouter telecommande/etat theatre_interfaces/msg/StringTime      # publié toutes les 2 s, même manche désarmé
+r=$(repere); revenus=0
 echo ">>> (b) Préparer la commande, armer, la lancer, puis POUSSER les deux faders et les TENIR jusqu'au retour de la liaison :"
 consigne_coupure reseau
 coupure=$(attendre_coupure reseau)
 if [ -n "$coupure" ]; then
   echo "  coupure annoncée $coupure, réseau rétabli dans 10 s"
   sleep 12      # une reprise ne se cherche qu'APRÈS le retour, même si Entrée vient trop tôt
+  deja=$(wc -l < "$TRACE")
   geste "Faders TOUJOURS poussés : attendre « liaison » verte à l'écran de la télécommande"
   sleep 5
+  revenus=$(( $(wc -l < "$TRACE") - deja ))
 fi
+fin_ecoute
 delai=$(delai_coupure "$r" "$coupure")
-verdict "$(juger_delai "$delai" 0)" \
-  "C3b réseau coupé : arrêt « $delai » (ms depuis la coupure, < 1 000), pas de reprise au retour ; « liaison perdue » à l'écran"
+read -r pwm stops fin ecart <<< "$(preuves "$r")"
+bon=$(juger_delai "$delai" 0); motif=""
+# Liaison perdue, l'arrêt vient d'un délai de 400 ms ; plus tôt, un zéro est arrivé (faders lâchés, liaison pas
+# coupée). Et sans rien reçu de la télécommande après le retour, « pas de reprise » n'a pas été mis à l'épreuve.
+if [ "$bon" = 1 ] && [ "$ecart" -lt 390 ]; then
+  bon=nc; motif=" : arrêté par un zéro reçu, PAS par la perte de la liaison"
+elif [ "$bon" = 1 ] && [ "$revenus" -lt 1 ]; then
+  bon=nc; motif=" : liaison pas revenue, l'absence de reprise n'est PAS prouvée"
+fi
+verdict "$bon" "C3b réseau coupé : arrêt « $delai » (ms depuis la coupure, < 1 000), $ecart ms après le dernier PWM (≥ 390), $revenus message(s) de la télécommande au retour (≥ 1), pas de reprise$motif ; « liaison perdue » à l'écran"
+finir_si_tourne "$delai" C3b
 
 echo "=== C3c service de la télécommande arrêté $(date +%T) ==="
 geste "Faders au centre, toucher STOP puis GO si besoin"
@@ -267,6 +326,7 @@ coupure=$(attendre_coupure service)
 delai=$(delai_coupure "$r" "$coupure")
 # L'arrêt du service prend lui-même un temps que rien ne mesure : 1 s ou plus ne dit pas à qui il revient.
 verdict "$(juger_delai "$delai" nc)" "C3c service arrêté : arrêt « $delai » (ms depuis la demande d'arrêt, < 1 000)"
+finir_si_tourne "$delai" C3c
 
 echo "=== C4 (DERNIER) twist_deadman tué en plein mouvement $(date +%T) ==="
 r=$(repere)     # AVANT le geste : il faut voir les roues tourner à l'instant de la coupure
@@ -283,5 +343,8 @@ if [[ "$delai" =~ ^[0-9]+$ ]] && { [ "$ecart" -lt 390 ] || vivant twist_deadman;
   bon=nc; motif=" : ce n'est PAS le garde local qui a été vu"
 fi
 verdict "$bon" "C4 deadman tué : arrêt « $delai » (ms depuis le signal, < 1 000), $ecart ms après le dernier PWM (≥ 390)$motif ; « liaison perdue » à l'écran"
+tourne_encore "$delai" && couper_puissance "l'e_stop n'y peut rien : il agit avant le twist_deadman tué"
+# Minuit passé pendant le protocole : le contrôle du départ ne vaut plus.
+journal_entier || verdict nc "robot.log tourné pendant le protocole : des preuves ont pu partir dans l'ancien ; tout rejouer"
 echo "=== PROTOCOLE : $ok OK, $ko KO, $nc non conclu(s) $(date +%T) — restaurer : systemctl restart robot.service ==="
 [ "$ko" = 0 ] && [ "$nc" = 0 ]   # code de sortie : une épreuve non conclue n'autorise aucun roulage

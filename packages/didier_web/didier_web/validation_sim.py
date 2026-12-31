@@ -9,9 +9,10 @@ et tamponne `rejeu` quand l'élément a été joué jusqu'au bout sans incident 
 - séquence : `animation_state` passe au nom puis revient à "" entre 0,95 × `duration` et
   `duration` + 5 s ; aucune ligne ERROR/CRITICAL nouvelle dans le journal du robot (lu depuis le
   repère noté au départ), journal illisible, tourné ou raccourci = refus ; les nœuds présents au départ
-  toujours là ; piste roues : `cmd_vel` reçu pendant le jeu, chaque SENS de marche demandé sur
-  `cmd_vel_anim` ressorti du corps sûr sur `cmd_vel_anim_sur` (T302 ; `cmd_vel` mêle les autres sources :
-  il ne prouve que l'arrêt), et de 1 à 2,5 s après la fin le dernier `cmd_vel` nul, arrivé APRÈS elle (le
+  toujours là ; piste roues : `cmd_vel` reçu pendant le jeu, chaque consigne demandée sur
+  `cmd_vel_anim` ressortie du corps sûr sur `cmd_vel_anim_sur`, comptée par SENS de marche (T302), corps
+  sûr jamais verrouillé, et au moins un `cmd_vel` non nul si l'une est sortie (`cmd_vel` mêle les autres
+  sources : il ne prouve pas la piste, mais resté nul il dit qu'elle n'est pas arrivée aux roues) ; de 1 à 2,5 s après la fin le dernier `cmd_vel` nul, arrivé APRÈS elle (le
   deadman en publie à 20 Hz au repos : son absence dit que la chaîne s'est tue). Seule exception : des
   RECULS retenus parce que l'arrière n'est pas vu (corps sûr armé tout le jeu) laissent tamponner, avec
   l'avertissement `recul_jamais_vu` dans le verdict et dans le tampon ;
@@ -21,7 +22,7 @@ et tamponne `rejeu` quand l'élément a été joué jusqu'au bout sans incident 
   pas dans robot.log ; /rosout n'est pas écouté (règle gravée : aucun abonnement à un nom
   absolu, test_namespace_contract) — ses deux erreurs possibles (JSON invalide, séquence
   inconnue) dépendent du message, que l'observateur vérifie lui-même contre le disque.
-Empreinte déjà au registre → aucune écriture (la fumée ne salit rien).
+Empreinte déjà au registre, mêmes avertissements → aucune écriture (la fumée ne salit rien).
 
 Validation à l'œil des roues (`valider_roues`) : acceptée seulement si le tampon `rejeu` de la
 séquence égale son empreinte actuelle — on ne valide pas une trajectoire qu'on n'a pas vue.
@@ -38,6 +39,7 @@ import json
 import math
 import os
 import re
+from collections import Counter
 
 from theatre_contrats import bugs_joues, donnees
 from theatre_contrats.domaine import DOMAINE_SIM, est_sim
@@ -49,6 +51,9 @@ ATTENTE_ARRET_ROUES_MS = 1_000
 # Sans arrêt observé à 1 s, attendre encore : le deadman compte 0,4 s de SIM, et la sim descend à 0,45 du
 # temps réel (1 s de sim = 2,2 s d'ici).
 ATTENTE_ARRET_ROUES_MAX_MS = 2_500
+# Consignes d'un même sens qui peuvent manquer à la sortie du corps sûr : ses files n'en gardent qu'une (T307), une
+# sim chargée en perd une sans que rien n'ait été retenu. Jamais la seule d'un sens, ni la majorité.
+SORTIES_PERDUES_MAX = 1
 TENUE_MAX_MS = 10_000  # expression et lumière : min(duration, 10 s)
 
 # Nœuds dont l'absence en fin de jeu empêche le tampon (s'ils étaient là au départ).
@@ -275,7 +280,7 @@ class Observateur:
     def roues_anim(self, cote, v, w):
         """`cote` : "demande" (cmd_vel_anim) ou "sortie" (cmd_vel_anim_sur) du corps sûr."""
         if self.sequence is not None:
-            self.sequence[cote].add(sens(v, w))
+            self.sequence[cote][sens(v, w)] += 1
         return []
 
     def corps_sur(self, etat):
@@ -326,7 +331,7 @@ class Observateur:
                          "mouvement": demande_mouvement(sequence.get("wheels")),
                          "ecrits": sens_ecrits(sequence.get("wheels")),
                          "cmd_vel": set(),   # les `nul` reçus pendant le jeu
-                         "demande": set(), "sortie": set(),   # les sens, avant et après le corps sûr
+                         "demande": Counter(), "sortie": Counter(),   # consignes par sens, autour du corps sûr
                          "corps_sur": [self.etat_corps_sur],
                          "empreinte": donnees.empreinte_contenu("sequence", chemin, self.data_dir),
                          "repere": self.journal.repere(),
@@ -355,8 +360,9 @@ class Observateur:
 
     @staticmethod
     def _retenus(jeu):
-        """Les sens demandés au corps sûr et jamais ressortis."""
-        return jeu["demande"] - jeu["sortie"] - {ARRET}
+        """Les sens demandés au corps sûr et jamais ressortis, ou trop peu (il rend une sortie par entrée)."""
+        return {s for s, n in jeu["demande"].items() if s != ARRET
+                and (not jeu["sortie"][s] or n - jeu["sortie"][s] > SORTIES_PERDUES_MAX)}
 
     def _refus_roues(self, jeu, t):
         """(code, détail) si rien ne prouve le mouvement pendant le jeu, ou l'arrêt après (T302, T305)."""
@@ -364,16 +370,22 @@ class Observateur:
             return "roues_sans_cmd_vel", "aucun cmd_vel reçu pendant le jeu (chaîne roues lancée ?)"
         if not self.dernier_cmd_vel[1]:
             return "roues_non_arretees", "dernier cmd_vel non nul {} ms après la fin".format(t - jeu["fin"])
-        if None in jeu["cmd_vel"] | jeu["demande"] | jeu["sortie"]:
+        if None in jeu["cmd_vel"] | set(jeu["demande"]) | set(jeu["sortie"]):
             return "roues_sans_cmd_vel", "consigne non finie (NaN ou infini) pendant le jeu"
-        absents = jeu["ecrits"] - jeu["demande"]
-        if absents or (jeu["mouvement"] and not jeu["demande"] - {ARRET}):
+        demandes = set(jeu["demande"]) - {ARRET}
+        absents = jeu["ecrits"] - demandes
+        if absents or (jeu["mouvement"] and not demandes):
             return "roues_sans_cmd_vel", "écrit dans la piste, jamais demandé sur cmd_vel_anim : {}".format(
                 dire_sens(absents) or "aucun mouvement")
+        if demandes and any(isinstance(e, dict) and e.get("etat") != "ARME" for e in jeu["corps_sur"]):
+            return "roues_sans_cmd_vel", "corps sûr verrouillé ou pas armé pendant le jeu"
         retenus = self._retenus(jeu)
         if retenus and not self._reculs_aveugles(jeu, retenus):
-            return "roues_sans_cmd_vel", ("demandé sur cmd_vel_anim, jamais vu sur cmd_vel_anim_sur : {} (corps "
-                                          "sûr absent, verrouillé, obstacle ?)").format(dire_sens(retenus))
+            return "roues_sans_cmd_vel", ("demandé sur cmd_vel_anim, pas ou trop peu vu sur cmd_vel_anim_sur : {} "
+                                          "(corps sûr absent, obstacle ?)").format(dire_sens(retenus))
+        if set(jeu["sortie"]) - {ARRET} and False not in jeu["cmd_vel"]:
+            return "roues_sans_cmd_vel", ("sorti du corps sûr, jamais arrivé sur cmd_vel (télécommande armée, "
+                                          "plus prioritaire ?)")
         if not self._arret_vu(jeu):
             return "roues_non_arretees", "aucun cmd_vel reçu après la fin : arrêt non observé"
         return None
@@ -414,7 +426,7 @@ class Observateur:
         erreurs = self.journal.erreurs_depuis(jeu["repere"], filtre=jeu["noeud"])
         if erreurs:
             return self._refus(jeu, "erreur_journal", erreurs)
-        return self._tamponner(jeu)
+        return self._tamponner(jeu, [])
 
     # ------------------------------------------------------------ horloge
     def tic(self, t):
@@ -515,11 +527,12 @@ class Observateur:
             detail = [detail]
         return verdict(jeu["kind"], jeu["name"], code, detail)
 
-    def _tamponner(self, jeu, avertissements=()):
-        """Tampon posé si l'empreinte du jeu n'y est pas déjà (registre relu : jamais d'écrasement
-        d'une écriture faite entre-temps)."""
+    def _tamponner(self, jeu, avertissements):
+        """Tampon posé si l'empreinte du jeu n'y est pas déjà avec les mêmes avertissements (registre relu :
+        jamais d'écrasement d'une écriture faite entre-temps)."""
         registre = donnees.lire_registre(self.data_dir)
-        if registre[jeu["kind"]].get(jeu["name"], {}).get("rejeu") == jeu["empreinte"]:
+        entree = registre[jeu["kind"]].get(jeu["name"], {})
+        if entree.get("rejeu") == jeu["empreinte"] and entree.get("avertissements", []) == avertissements:
             return verdict(jeu["kind"], jeu["name"], "deja_tamponnee", avertissements=avertissements)
         try:
             ecrire_registre(self.data_dir, sans_orphelines(

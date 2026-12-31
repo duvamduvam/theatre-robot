@@ -335,6 +335,7 @@ MOON_WALK = {"duration": 4000, "wheels": [[0.2, [0, 0]], [0.6, [-0.4, -0.4]], [1
 MIXTE = {"duration": 4000, "wheels": [[0.1, [0.4, 0.4]], [0.3, [-0.4, -0.4]], [0.5, [-0.3, 0.3]], [0.7, [0, 0]]]}
 AVANCE, RECUL, GAUCHE, ARC_RECUL, NUL = (0.4, 0.0), (-0.4, 0.0), (0.0, 1.0), (-0.3, -1.0), (0.0, 0.0)
 MIXTES = [AVANCE, RECUL, GAUCHE, NUL]
+AVANCES = {"duration": 4000, "wheels": [[0.1, [0.4, 0.4]], [0.2, [0.4, 0.4]], [0.3, [0.4, 0.4]], [0.4, [0.4, 0.4]], [0.5, [0, 0]]]}
 
 
 @pytest.mark.parametrize("sequence, demandes, sorties, etats, code, averti", [
@@ -342,7 +343,16 @@ MIXTES = [AVANCE, RECUL, GAUCHE, NUL]
     (MOON_WALK, [NUL, RECUL, NUL], [NUL], [ARME_AVEUGLE], "tamponnee", True),
     (MIXTE, MIXTES, [AVANCE, NUL, GAUCHE, NUL], [ARME_AVEUGLE, ARME_AVEUGLE], "tamponnee", True),
     (MIXTE, MIXTES, MIXTES, [ARME_VOYANT], "tamponnee", False),                       # tout vu : rien à dire
-    (MIXTE, MIXTES, MIXTES, [VERROU], "tamponnee", False),
+    (MIXTE, MIXTES, MIXTES, [VERROU], "roues_sans_cmd_vel", False),
+    (MIXTE, MIXTES, MIXTES, [ARME_VOYANT, VERROU, ARME_VOYANT], "roues_sans_cmd_vel", False),
+    # Comptées par sens : quatre avances demandées, une sortie. Une seule manquante : file de profondeur 1 (T307).
+    (AVANCES, [AVANCE] * 4, [AVANCE] + [NUL] * 3, [ARME_AVEUGLE], "roues_sans_cmd_vel", False),
+    (AVANCES, [AVANCE] * 4, [AVANCE] * 2, [ARME_AVEUGLE], "roues_sans_cmd_vel", False),
+    (AVANCES, [AVANCE] * 4, [AVANCE] * 3, [ARME_AVEUGLE], "tamponnee", False),
+    (AVANCES, [AVANCE] * 2, [AVANCE], [ARME_AVEUGLE], "tamponnee", False),
+    (AVANCES, [AVANCE], [NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),
+    (MIXTE, MIXTES + [GAUCHE] * 2, [AVANCE, NUL, GAUCHE, NUL, NUL, NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),
+    (MIXTE, MIXTES + [RECUL] * 3, [AVANCE, NUL, GAUCHE] + [NUL] * 4, [ARME_AVEUGLE], "tamponnee", True),
     (MIXTE, MIXTES, [NUL, NUL, GAUCHE, NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),    # avance jamais vue
     (MIXTE, MIXTES, [AVANCE, NUL, NUL, NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),    # rotation jamais vue
     (MIXTE, [AVANCE, RECUL, NUL], [AVANCE, NUL], [ARME_AVEUGLE], "roues_sans_cmd_vel", False),  # jamais demandée
@@ -381,6 +391,48 @@ def test_mouvement_juge_a_la_sortie_du_corps_sur(banc, sequence, demandes, sorti
         assert entree is None
 
 
+@pytest.mark.parametrize("sorties, aux_roues, code", [
+    ([AVANCE, NUL], [True, True], "roues_sans_cmd_vel"),          # masquée après le corps sûr : cmd_vel resté nul
+    ([AVANCE, NUL], [True, False], "tamponnee"),
+])
+def test_une_consigne_sortie_du_corps_sur_doit_arriver_aux_roues(banc, sorties, aux_roues, code):
+    obs, _, _, _ = banc
+    obs.etat_animation(0, "roule")
+    for cote in ("demande", "sortie"):
+        for consigne in sorties:
+            obs.roues_anim(cote, *consigne)
+    for nul in aux_roues:
+        obs.cmd_vel(500, nul)
+    obs.etat_animation(4000, "")
+    obs.cmd_vel(4100, True)
+    assert codes(obs.tic(5000)) == [("sequence", "essai/roule", code, code == "tamponnee")]
+
+
+def test_l_avertissement_est_ecrit_sur_un_tampon_deja_a_jour(banc):
+    """Tamponnée avant T305, sans avertissement : le rejeu l'ajoute, garde le reste, puis n'écrit plus."""
+    obs, racine, _, _ = banc
+    ecrire(racine, "json/sequences/essai/recule.json", BUG1)
+    chemin = racine / "json/validations-sim.json"
+    rejeu = donnees.empreinte_contenu("sequence", "essai/recule", racine)
+    ecrire(racine, "json/validations-sim.json", {"version": 1, "sequence": {
+        "essai/recule": {"rejeu": rejeu, "roues": "R", "origine_roues": "heritee"}}})
+    obs.corps_sur(ARME_AVEUGLE)
+    for t, code in ((0, "tamponnee"), (10000, "deja_tamponnee")):
+        obs.etat_animation(t, "recule")
+        obs.roues_anim("demande", *RECUL)
+        obs.roues_anim("sortie", *NUL)
+        obs.cmd_vel(t + 500, True)
+        obs.etat_animation(t + 4000, "")
+        obs.cmd_vel(t + 4100, True)
+        v, = obs.tic(t + 5000)
+        assert (v["code"], v["avertissements"]) == (code, ["recul_jamais_vu"])
+        assert registre(racine)["sequence"]["essai/recule"] == {
+            "rejeu": rejeu, "roues": "R", "origine_roues": "heritee", "avertissements": ["recul_jamais_vu"]}
+        if t:
+            assert os.stat(chemin).st_mtime == 1
+        os.utime(chemin, (1, 1))
+
+
 def test_l_avertissement_suit_la_validation_des_roues_et_tombe_au_tampon_suivant(banc):
     obs, racine, _, _ = banc
     obs.corps_sur(ARME_AVEUGLE)
@@ -389,7 +441,7 @@ def test_l_avertissement_suit_la_validation_des_roues_et_tombe_au_tampon_suivant
         obs.etat_animation(t, "recule")
         obs.roues_anim("demande", *RECUL)
         obs.roues_anim("sortie", *sorti)
-        obs.cmd_vel(t + 500, True)
+        obs.cmd_vel(t + 500, sorti == NUL)
         obs.etat_animation(t + 4000, "")
         obs.cmd_vel(t + 4100, True)
         return obs.tic(t + 5000)[0]

@@ -29,8 +29,11 @@ exec 3>&-
 [ "$reponse" = ok ] || refus "pas de « ok » du robot"
 
 if [ "$quoi" = reseau ]; then
-  setsid bash -c 'ip link set "$1" down; sleep 10; until ip link set "$1" up; do sleep 1; done' \
-    coupure "$interface" </dev/null >/dev/null 2>&1 &
+  # La coupure détachée dit « coupee » quand elle a réussi. PIPE ignoré : si ce script est mort avant de la
+  # lire, elle rétablit l'interface quand même.
+  read -r fait < <(setsid bash -c 'trap "" PIPE; ip link set "$1" down || exit 1; echo coupee; exec >/dev/null
+    sleep 10; until ip link set "$1" up; do sleep 1; done' coupure "$interface" </dev/null 2>/dev/null)
+  [ "$fait" = coupee ] || { echo "ÉCHEC : $interface pas coupée" >&2; exit 1; }
   echo "$interface coupée, rétablie dans 10 s"
 else
   docker stop "$CONTENEUR" || { echo "ÉCHEC : $CONTENEUR pas arrêté" >&2; exit 1; }

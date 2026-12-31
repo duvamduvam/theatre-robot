@@ -99,6 +99,40 @@ def test_les_epreuves_passent_par_ces_mesures():
     assert appels(ast.parse((SIM / "corps_sur_pivot.py").read_text(encoding="utf-8"))) == {"dmin": 1, "cmd_mesure": 1}
 
 
+def _verdict(nom):
+    """La condition du verdict `nom` de validate-corps-sur.sh, telle quelle : espace -> valeur."""
+    condition, = [a.args[0] for a in ast.walk(_pilote()[0]) if isinstance(a, ast.Call)
+                  and getattr(a.func, "id", None) == "verdict" and isinstance(a.args[1], ast.JoinedStr)
+                  and a.args[1].values[0].value.startswith(nom)]
+    code = compile(ast.Expression(condition), nom, "eval")
+    return lambda **espace: bool(eval(code, dict(espace, mesures=m, math=math)))
+
+
+def _cmd(duree):
+    return [(10.0 + i * 0.05, 0.0, 0.0) for i in range(round(duree / 0.05) + 1)]
+
+
+@pytest.mark.parametrize("deplacements, bon", [((0.1, 0.15), True), ((0.1, 0.16), False), ((0.1, NAN), False), ((NAN, 0.1), False)])
+def test_cs2b_refuse_un_deplacement_non_mesure(deplacements, bon):
+    assert _verdict("CS2b")(tous=[{"deplacement": d} for d in deplacements]) is bon
+
+
+@pytest.mark.parametrize("recul_vu, motif, duree, bon", [
+    ([], "recul_aveugle", 31.5, True), ([], "recul_aveugle", 30.0, False), ([], "recul_aveugle", 1.0, False),
+    ([-0.4], "recul_aveugle", 31.5, False), ([], None, 31.5, False),
+])
+def test_cs5_mesure_moon_walk_en_entier(recul_vu, motif, duree, bon):
+    assert _verdict("CS5")(recul_vu=recul_vu, motif=motif, n=SimpleNamespace(cmd=_cmd(duree)), debut=10.0) is bon
+
+
+@pytest.mark.parametrize("non_nuls, etat, duree, bon", [
+    ([], "VERROU", 3.0, True), ([0.3], "VERROU", 3.0, False), ([], "ARME", 3.0, False), ([], "VERROU", 1.5, False),
+])
+def test_cs8b_exige_les_trois_preuves(non_nuls, etat, duree, bon):
+    n = SimpleNamespace(cmd=_cmd(duree), etat=lambda: {"etat": etat})
+    assert _verdict("CS8b")(non_nuls=non_nuls, n=n, t_cont=10.0) is bon
+
+
 def test_aucun_nom_importe_n_est_reaffecte_dans_le_script():
     """CS6 faisait `mesures = {}` dans l'espace du module importé : CS8b plantait ensuite. Vaut pour tout nom
     importé, fonction ou classe du Python embarqué ; corps_sur_pivot les reçoit par `globals()`."""

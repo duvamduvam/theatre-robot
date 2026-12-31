@@ -122,12 +122,14 @@ Fingerprints : `theatre_contrats.donnees.empreinte_contenu` / `empreinte_roues`.
   line in the robot log (unreadable, rotated — other inode — or shortened log → `erreur_journal`, never a
   stamp), nodes present at start still there, and for a wheel track a `cmd_vel` received during the play and
   every direction written in the track (sign of v, sign of ω ; a frame at 100 % is never played, T178) asked on
-  `cmd_vel_anim` AND seen on `cmd_vel_anim_sur`, else `roues_sans_cmd_vel` (`cmd_vel` mixes the other sources : it
-  only proves the stop) — and, from 1 s to 2.5 s after the end (slow sim), a last `cmd_vel` null AND received
+  `cmd_vel_anim`, and the commands counted per direction on `cmd_vel_anim_sur` : at most one missing (depth-1
+  queues, T307), never all of them ; `corps_sur/etat` never other than `ARME` ; at least one non-null `cmd_vel` if
+  a movement left the safe body ; else `roues_sans_cmd_vel` (`cmd_vel` mixes the other sources : it
+  proves the stop, not the track) — and, from 1 s to 2.5 s after the end (slow sim), a last `cmd_vel` null AND received
   after the end (the deadman sends zeros at 20 Hz at rest), else `roues_non_arretees` ;
   a NaN is neither a movement nor a stop (T302, T305) ; expression / light — name
   received on `face` / `robot_lights`, `face_sim_node` / `leds_sim_node` alive and error-free for
-  min(`duration`, 10 s) without another command. Same fingerprint already stamped → no write.
+  min(`duration`, 10 s) without another command. Same fingerprint already stamped with the same warnings → no write.
 - **Warning `recul_jamais_vu`** : only reverse motions (v < 0) were held back, by a `corps_sur` that answered
   and whose `corps_sur/etat` stayed `ARME` with `vue.arriere` false during the whole play → stamped, with
   `"avertissements": ["recul_jamais_vu"]` in the verdict (also in the answers to a wheel validation) and next
