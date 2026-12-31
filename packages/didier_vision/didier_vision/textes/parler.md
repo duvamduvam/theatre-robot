@@ -57,6 +57,10 @@ Direction de jeu pour cette réplique (à jouer avec tes mots, jamais à récite
 
 David vient de te couper la parole : ta réplique précédente n'a pas été entendue en entier. Ne la reprends pas. S'il te parle, réponds à ce qu'il dit maintenant.
 
+## reponse-promise
+
+On t'avait posé une question et tu cherchais. Tu as trouvé, mais on t'a parlé avant que tu le dises : « {promesse} » Dis-le maintenant dans ta réplique, en réagissant aussi à ce qu'on vient de te dire. Si on te dit de laisser tomber, laisse tomber.
+
 ## tache-suite
 
 Ta tâche, demandée par David : « {request} ». Si elle n'est pas finie, fais le geste suivant. Si elle est finie, tout le monde l'a vu : ne l'annonce pas. Avec `dire` seul, une phrase courte à la personne, ou sur ce que tu vois vraiment.

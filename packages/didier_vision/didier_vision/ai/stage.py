@@ -350,7 +350,11 @@ class StageState:
             if not due and self._eteinte(now_s):
                 return False
             if due:
+                # Une promesse n'en efface pas une autre (T247) : les deux se disent dans le même tour.
+                attendue = self._prompts.get(True)
                 self._prompts.clear()
+                if attendue is not None and attendue[0] != direction:
+                    direction = f"{attendue[0]} {direction}"
             self._prompts[due] = (direction, now_s)
             return True
 
@@ -387,15 +391,20 @@ class StageState:
         """Verrou pris. Un « on » plus republié (sélecteur mort) vaut éteinte."""
         return self._impro_suivie and not impro.encore_allumee(self._impro_on_s, now_s)
 
-    def clear_prompt(self) -> None:
-        """Vide l'emplacement du tour spontané. Appelé dès qu'un énoncé de
+    def clear_prompt(self) -> Optional[str]:
+        """Vide l'emplacement du tour spontané, et rend la réponse promise qui attendait (T225) : la réplique
+        à David la dira, au lieu qu'elle soit perdue. Appelé dès qu'un énoncé de
         David est servi (ConversationEngine._reply_with_stage). Revue
         adversariale du 23/10 (I7) : une direction calculée AVANT sa
         dernière réplique (« demande-lui son prénom ») était jouée APRÈS,
         à contretemps — David venait justement de le donner. La consigne d'un bug joué tombe de même."""
         with self._lock:
+            promesse, _t = self._prompts.pop(True, (None, 0.0))
             self._prompts.clear()
             self._consigne_bug = None
+            if promesse is not None:
+                logger.info("Réponse promise rendue au tour de David : %r", promesse)
+            return promesse
 
     # --- Consigne d'un bug joué (topic chat_prompt, champ `bug`, lot B5d) ---
 

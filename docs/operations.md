@@ -1434,9 +1434,9 @@ pendant que Didier s'était arrêté de lui-même, il reste arrêté : GO le rel
 Éteindre pendant qu'il s'approche de quelqu'un de lui-même : il finit l'étape en cours (1 m au plus) et s'arrête là ;
 pour l'arrêter net, STOP. Une phrase déjà commencée se termine, aucune autre ne suit, même pendant un bug qu'il a lancé
 seul ; un bug lancé du bouton garde toutes ses phrases. La réponse promise à quelqu'un est dite quand même, après la
-séquence en cours s'il y en a une. Elle est perdue si on parle à Didier avant (T225), si une
-autre réponse promise arrive avant (T247), s'il ne peut pas la dire dans
-les 8 s où l'écoute est libre, ou si le chat est éteint. Cliquer deux fois vite allume puis éteint : au doute, la page éteint.
+séquence en cours s'il y en a une. Si on parle à Didier avant, il la donne dans sa
+réplique (T225) ; deux réponses promises se disent ensemble (T247). Elle est perdue sur un « stop » ou un « suis-moi »,
+s'il ne peut pas la dire dans les 8 s où l'écoute est libre, ou si le chat est éteint. Cliquer deux fois vite allume puis éteint : au doute, la page éteint.
 **Sur le vrai robot, le sélecteur de jeu (`jeu_node`) ne tourne pas** (il refuse tout domaine autre que 43) : personne n'y
 publie `jeu/impro_state`, donc l'impro y vaut éteinte et **Didier ne prend plus la parole de lui-même**. Il répond toujours
 quand on lui parle. Le sélecteur mort ou figé en sim : même effet en 3 s.

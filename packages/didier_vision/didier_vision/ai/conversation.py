@@ -223,6 +223,7 @@ SPONTANEOUS_USER_TEXT = texte("parler", "silence")
 # Le même, pour la consigne d'un bug joué (lot B5d, 26/12) ; ce que le bug lui fait arrive en direction. Dans
 # l'historique, ce texte dit aussi à Didier que sa réplique était jouée. `dire` est le seul outil offert.
 BUG_USER_TEXT = texte("parler", "bug-joue")
+PROMESSE_DIRECTION = texte("parler", "reponse-promise")
 
 # Tâche en cours (lot M4, 01/11, dadou_robot_ros/docs/spec-aller-voir.md §9) :
 # silence d'écoute minimal (s) avant de servir une CONTINUATION — court (pas
@@ -1233,7 +1234,10 @@ class ConversationEngine:
             # Revue adversariale du 23/10 (I7) : David vient de parler — une
             # direction de tour spontané calculée AVANT cette réplique est
             # caduque (elle répondait à une scène qui n'existe plus).
-            self._stage.clear_prompt()
+            promesse = self._stage.clear_prompt()
+            # Sauf la réponse promise (T225) : dite dans cette réplique. Pas sur un arrêt ni un « suis-moi ».
+            if promesse and not is_emergency_stop(text) and suivi_voix.ordre_de_suivi(text) is None:
+                direction = " ".join(filter(None, (direction, PROMESSE_DIRECTION.format(promesse=promesse))))
             # Lot S4-g : et tout démenti d'une réplique d'avant sa parole est abandonné.
             self._stage.david_a_parle(time.monotonic())
         # Lot M4 : David a parlé — la tâche en cours est close AVANT sa

@@ -2516,6 +2516,21 @@ def test_enonce_de_david_vide_l_emplacement_du_tour_spontane(timeline):
     assert stage.pop_prompt(time.monotonic()) is None
 
 
+@pytest.mark.parametrize("dit, attendue", [("Alors ?", True), ("Stop !", False)])
+def test_la_reponse_promise_se_dit_dans_la_replique_a_david(timeline, dit, attendue):
+    """T225 : on parle à Didier avant qu'il ait donné sa réponse : il la donne là, sauf sur un arrêt."""
+    stage = StageState()
+    stage.push_prompt("Il s'appelle Titan.", time.monotonic(), due=True)
+    stage.push_text(dit)
+    engine, brain = _make_stage_engine(timeline, stage, brain_deltas=["Titan !"])
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    assert ("« Il s'appelle Titan. »" in (brain.calls[0]["direction"] or "")) is attendue
+    assert stage.pop_prompt(time.monotonic(), due=True) is None     # une fois, pas deux
+
+
 def test_ecart_minimal_entre_deux_tours_spontanes_cote_parole(timeline, clock):
     # M5, scénario : un second éditeur de chat_prompt (ou un reflection_node
     # relancé, état perdu) pousse une direction juste après la précédente —

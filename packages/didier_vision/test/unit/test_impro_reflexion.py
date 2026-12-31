@@ -248,8 +248,22 @@ def test_l_emplacement_distingue_la_reponse_promise():
     regie.push_prompt("Relance.", 4.0)
     regie.push_prompt("Elle s'appelle Iris.", 4.0, due=True)    # la plus récente remplace l'initiative
     assert regie.pop_prompt(4.0) is None
-    regie.clear_prompt()                                # David a parlé : tout tombe
+    assert regie.clear_prompt() == "Elle s'appelle Iris."     # David a parlé : la promesse part dans sa réponse
     assert regie.pop_prompt(4.0, due=True) is None
+
+
+def test_deux_promesses_se_disent_ensemble():
+    """T247 : la seconde réponse promise n'efface plus la première."""
+    regie = StageState()
+    regie.push_prompt("Il s'appelle Titan.", 0.0, due=True)
+    regie.push_prompt("Il pèse 20 kg.", 7.0, due=True)
+    assert regie.pop_prompt(14.0, due=True) == "Il s'appelle Titan. Il pèse 20 kg."
+    assert regie.clear_prompt() is None
+    regie.push_prompt("Titan.", 0.0, due=True)
+    regie.push_prompt("Titan.", 1.0, due=True)          # la même, redonnée : dite une fois
+    assert regie.clear_prompt() == "Titan."
+    regie.push_prompt("Relance.", 2.0)
+    assert regie.clear_prompt() is None                 # une initiative, elle, est caduque
 
 
 def test_une_promesse_perimee_laisse_une_ligne_au_journal(caplog):

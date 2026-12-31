@@ -30,6 +30,7 @@ Ce dépôt contient tout ce qui le fait vivre.
 | 🎭 **Improviser** | Il choisit seul quoi faire : aller voir un objet, faire une remarque, bouder. |
 | 💥 **Tomber en panne, pour rire** | Sept faux bugs joués : court-circuit, bégaiement, faux redémarrage… |
 | 👀 **Regarder** | Une caméra lui dit où sont les gens et ce qui l'entoure. En simulation, il commente aussi ce qu'il voit : un pantalon bordeaux, un photographe. |
+| 🚶 **Aller vers les gens** | En simulation : « Suis-moi » et il suit le comédien, « Va voir les gens » et il s'approche d'un passant. |
 | 🛑 **S'arrêter** | « Stop ! », télécommande ou arrêt d'urgence : la sécurité passe avant le jeu. |
 
 <div align="center">
